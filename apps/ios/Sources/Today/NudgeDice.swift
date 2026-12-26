@@ -1,9 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// The dice on a rhythm nudge's What (frames `Sheet/rhythm-nudge`, its reroll menu and "Make it a…"; board 4's blue,
-/// decided 2026-12-12): the rolls left, and a menu of the six ways to roll. At the day's limit or with none left it
-/// doesn't open; it says why instead.
+/// "Another idea" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
+/// six ways to roll. At the day's limit or with none left it doesn't open; it says why instead.
 struct NudgeDice: View {
     /// The friend's name, for the menu's words.
     let name: String
@@ -86,26 +85,10 @@ struct NudgeDice: View {
         }
     }
 
-    /// "⚄ New idea · 3" on the nudge blue, the count in a lighter weight than the words: tap to roll. The words say what the dice
-    /// do, so they're noticed (Tim, 2026-12-14).
+    /// "Another idea" with the dice: tap to roll. VoiceOver also says how many are left.
     private var chip: some View {
-        HStack(spacing: NudgeSpace.xs) {
-            if rolling {
-                ProgressView().controlSize(.mini).tint(NudgeColor.blueText)
-            } else {
-                Image(systemName: "dice")
-            }
-            Text("New idea")
-            // Quieter by weight, not by colour, so it stays as readable as the words.
-            Text(paused ? "· 3 AM" : "· \(left)").font(NudgeFont.link)
-        }
-        .lineLimit(1).fixedSize()
-        .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
-        .padding(.horizontal, NudgeSpace.m)
-        .frame(minHeight: 32)
-        .background(NudgeColor.blue.opacity(0.12), in: Capsule())
-        .contentShape(Capsule())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(paused ? "New idea, more at 3 AM" : "New idea, \(left) left")
+        AnotherIdeaLabel(rolling: rolling)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(paused ? "Another idea, more at 3 AM" : "Another idea, \(left) left")
     }
 }

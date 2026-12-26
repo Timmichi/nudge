@@ -1,57 +1,49 @@
 import NudgeUI
 import SwiftUI
 
-/// A rhythm nudge's PROMISE FOR row (specs/011-one-tap-promise; frame `Sheet/details · rhythm nudge`, DECIDED
-/// 2026-12-15): Today, Tomorrow and the last day that keeps the rhythm, as tiles, then More… for the month. Nothing is
-/// picked until a tap, and a tap promises it at once. Also the whole sheet when a rhythm nudge is dropped on Promise.
+/// "Or promise a day" on a due friend's sheet (specs/008-stars-streak, "Bubbles"; board "Tap the due bubble"): the next
+/// four days as tiles, and any other from the calendar. A tap promises it at once. Also the whole sheet when "Catch up
+/// with Leo" is dropped on Promise.
 struct PromiseDayRow: View {
     let item: TodayBoard.Item
     let today: String
-    /// The friend's rhythm due day, from Friends; nil when it isn't known (then Today alone, always a day it takes).
-    let due: String?
     let store: TodayStore
-    /// Off while the sheet saves or rolls a new idea, so a promise never goes out with words about to change.
+    var title = "Or promise a day"
+    /// Off while the sheet rolls a new idea, so a promise never goes out with words about to change.
     var disabled = false
     @State private var picked: String?
     @State private var calendarShown = false
     @State private var calendarDay: String?
     @Environment(\.nudgeSheetExpanded) private var expanded
 
+    /// Tomorrow and the three days after it.
+    static func days(after today: String) -> [String] { (1...4).map { LocalDay.adding($0, to: today) } }
+
     var body: some View {
-        let days = PromiseDays(today: today, due: due ?? today)
-        VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            Text("Promise for").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+        SheetGroup(title) {
+            if let late = item.promiseIsLate {
+                Text(late).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            }
             if calendarShown {
+                let day = calendarDay ?? LocalDay.adding(1, to: today)
                 DayPicker(
                     selection: Binding {
-                        calendarDay ?? days.last
+                        day
                     } set: {
                         calendarDay = $0
                     }, today: today, plans: [:])
-                let day = calendarDay ?? days.last
-                if day > days.last {
-                    Text("Pick \(Self.words(days.last)) or earlier to keep your rhythm.")
-                        .font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
-                }
                 NudgeButton("Promise for \(Self.words(day))", systemImage: "calendar.badge.checkmark") {
                     promise(day)
                 }
-                .disabled(day > days.last || day < today)
+                .disabled(day < today)
                 NudgeButton("Back to the days", kind: .quiet) { calendarShown = false }
             } else {
-                DayTiles(
-                    selection: Binding {
-                        picked
-                    } set: {
-                        $0.map(promise)
-                    },
-                    days: days.tiles, style: .promise(today: today, due: due == nil ? nil : days.due),
-                    more: days.more
-                        ? {
-                            // Full height first, as Pick a new day does, so a six-week month doesn't move the arrows.
-                            expanded?.wrappedValue = true
-                            calendarShown = true
-                        } : nil)
+                DayGrid(Self.days(after: today), across: 4, picked: picked, pick: promise)
+                NudgeButton("Another day", kind: .quiet) {
+                    // Full height first, as Pick a new day does, so a six-week month doesn't move the arrows.
+                    expanded?.wrappedValue = true
+                    calendarShown = true
+                }
             }
         }
         .disabled(disabled || picked != nil)
@@ -70,49 +62,24 @@ struct PromiseDayRow: View {
     }
 }
 
-/// The days a rhythm nudge can be promised for: today to its due day, or once overdue today to today plus 7 (the
-/// server's `lastPromiseDay`). Tiles for today, tomorrow and the last day; More… when there are days between.
-struct PromiseDays: Equatable {
-    let tiles: [String]
-    let last: String
-    /// The due day, marked on its tile; nil once overdue.
-    let due: String?
-    let more: Bool
-
-    init(today: String, due: String?) {
-        let onTime = due.flatMap { $0 >= today ? $0 : nil }
-        last = onTime ?? LocalDay.adding(7, to: today)
-        self.due = onTime
-        var tiles: [String] = []
-        for day in [today, LocalDay.adding(1, to: today), last] where day <= last && !tiles.contains(day) {
-            tiles.append(day)
-        }
-        self.tiles = tiles
-        more = LocalDay.adding(tiles.count - 1, to: today) < last
-    }
-}
-
-/// A rhythm nudge dropped on Promise: just its PROMISE FOR row, as on its sheet. It reads the bubble from the board,
-/// so it closes by itself once the bubble is answered elsewhere.
+/// "Catch up with Leo" dropped on Promise: the days alone, as on its sheet. It reads the bubble from the board, so it
+/// closes by itself once the bubble is answered elsewhere.
 struct PromiseDaySheet: View {
     let id: String
     let store: TodayStore
-    let friends: FriendsStore
+    let photos: ContactPhotos
 
     var body: some View {
-        if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
-            let nudge = item.nudge
-        {
-            let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
-            NudgeSheet(eyebrow: words.eyebrow, eyebrowEnd: words.eyebrowEnd, title: item.title) {
-                PromiseDayRow(item: item, today: today.date, due: friend(item)?.rhythmDueOn, store: store)
+        if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }), item.nudge != nil {
+            let friend = item.friends.first
+            NudgeSheet {
+                FriendSheetTop(
+                    item.bubbleTitle, detail: item.dueDetail(on: today.date), name: friend?.shortName ?? "",
+                    photo: photos.photo(for: friend?.contactId))
+                PromiseDayRow(item: item, today: today.date, store: store, title: "Promise a day")
             } footer: {
                 NudgeButton("Cancel", kind: .quiet) { store.sheet = nil }
             }
         }
-    }
-
-    private func friend(_ item: TodayBoard.Item) -> FriendItem? {
-        item.friends.first.flatMap { friend in friends.all.first { $0.id == friend.id } }
     }
 }

@@ -428,42 +428,58 @@ import SwiftUI
             plainName($0.shortName)
         }
         let names = named.isEmpty ? promise.friends.map { plainName($0.shortName) } : named
-        // The header's stars move at once by what the bubble shows (when the total is known), on whichever day it's
-        // kept from; the answer then says the real total.
+        // By what the bubble shows, on whichever day it's kept from.
         let shown = board?.days.lazy.compactMap { $0.open.first(where: { $0.id == promise.id })?.stars }.first ?? 0
-        starMoves += 1
-        let move = starMoves
-        // The server allows Undo for 10 s from the keep itself; one saved later on Try again shows no Undo it would refuse.
-        let started = ContinuousClock.now
         // The bubble leaves Today unless friends not in `friendIds` are still on it ("I went anyway" keeps Priya's part).
         let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
         // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
-        moment = Moment(bubbleId: promise.id, kind: .done(stars: shown), counted: starTotal != nil)
-        let moved = starTotal == nil ? 0 : shown
-        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: moved) {
-            [api] in
+        let done = startDone(promise.id, promise.countsAs, with: PromiseItem.joined(names), shown: shown)
+        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: done.moved) { [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
-            guard let self else { return }
-            let done: Pill.Kind =
-                .done(
-                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord,
-                    noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)), weekFull: kept.weekFull)
-            // Only the newest save's total counts: answers can arrive out of order.
-            let newest = move == self.starMoves
-            if newest { self.starTotal = kept.starTotal }
-            // The week moved by what the bubble showed; it paid what it paid (a ★80 can pay +30 at the limit). Every
-            // answer settles its own part, in any order.
-            self.weekStars = self.weekStars.map { $0 - moved + kept.stars + kept.keptYourWord }
-            if kept.keptYourWord > 0 {
-                self.moment = Moment(
-                    bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord), counted: newest)
-            }
-            self.show(
-                done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
-            self.showRenewed(kept.renewed, stillWant: kept.stillWant)
+            self?.finish(done, kept, undoing: promise.id)
         }
+    }
+
+    /// Something done on its way to the server: whose bubble left, what was done and with whom, and the stars the
+    /// header moved by.
+    struct Done {
+        let bubbleId: String
+        let countsAs: CountsAs
+        let names: String
+        let moved: Int
+        fileprivate let move: Int
+        /// The server allows Undo for 10 s from here; one saved later on Try again shows no Undo it would refuse.
+        fileprivate let started = ContinuousClock.now
+    }
+
+    /// The header's stars move at once by what was `shown` (when the total is known); the answer then says the real
+    /// total.
+    func startDone(_ bubbleId: String, _ countsAs: CountsAs, with names: String, shown: Int) -> Done {
+        starMoves += 1
+        moment = Moment(bubbleId: bubbleId, kind: .done(stars: shown), counted: starTotal != nil)
+        return Done(
+            bubbleId: bubbleId, countsAs: countsAs, names: names, moved: starTotal == nil ? 0 : shown, move: starMoves)
+    }
+
+    /// Saved: the real stars, the bonus if earned, and the done pill. `undoing` is the bubble Undo takes back.
+    func finish(_ done: Done, _ kept: PromiseCalls.Kept, undoing id: String) {
+        // Only the newest save's total counts: answers can arrive out of order.
+        let newest = done.move == starMoves
+        if newest { starTotal = kept.starTotal }
+        // The week moved by what the bubble showed; it paid what it paid (a 40 can pay 30 at the limit). Every answer
+        // settles its own part, in any order.
+        weekStars = weekStars.map { $0 - done.moved + kept.stars + kept.keptYourWord }
+        if kept.keptYourWord > 0 {
+            moment = Moment(bubbleId: done.bubbleId, kind: .keptYourWord(kept.keptYourWord), counted: newest)
+        }
+        show(
+            .done(
+                done.countsAs, done.names, stars: kept.stars, keptYourWord: kept.keptYourWord,
+                noStars: Self.noStars(kept.noneBecause, names: done.names), weekFull: kept.weekFull),
+            undo: Self.undo(id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: done.started))
+        showRenewed(kept.renewed, stillWant: kept.stillWant)
     }
 
     /// Call it off: free before its day, broken on it (the sheet asked first). Answers whether it was saved, so the
