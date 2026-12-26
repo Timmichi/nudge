@@ -27,7 +27,7 @@ enum ReminderCardPings {
             case ..<0: "\(-early) days after"
             default: "\(early) days before"
             }
-        return ReminderPingLine(sentence: "Pings you \(words)", when: "\(dayWords(ping.day, today: today)) at \(clock)")
+        return ReminderPingLine(sentence: "Pings you \(words)", when: "\(dayWords(ping, today: today)) at \(clock)")
     }
 
     /// The card's day row: "Due today, Tue Dec 22", "Due tomorrow, Wed Dec 23", or "Due Thu, Dec 24"; "Was
@@ -108,10 +108,10 @@ enum ReminderCardPings {
     }
 
     /// "Today", "Tomorrow", or "Sat, Mar 27".
-    private static func dayWords(_ day: String, today: String) -> String {
-        if day == today { return "Today" }
-        if day == LocalDay.adding(1, to: today) { return "Tomorrow" }
-        return ReminderWords.happens(day)
+    private static func dayWords(_ ping: ReminderItem.Ping, today: String) -> String {
+        if ping.day == today { return "Today" }
+        if ReminderWords.isTomorrow(ping, today: today) { return "Tomorrow" }
+        return ReminderWords.happens(ping.day)
     }
 }
 
