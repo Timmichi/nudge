@@ -125,6 +125,22 @@ public struct NoteLine<Words: View>: View {
             unsure(tag.id, chip: "\(said)?", title: "Which \(said)?", choices: choices)
         case .who(let said, let choices):
             unsure(tag.id, chip: "Who?", title: "Who is \"\(said)\"?", choices: choices)
+        case .whoNoGuess(let said):
+            whoNoGuess(tag.id, said: said)
+        }
+    }
+
+    /// "Who?" with no friend to guess: the same chip, and a tap opens the screen's friend tray instead of a menu.
+    @ViewBuilder private func whoNoGuess(_ id: String, said: String) -> some View {
+        let spoken = "Who? Who is \"\(said)\"? Pick one."
+        if let act {
+            Button {
+                act(.answer(id))
+            } label: {
+                dottedChip("Who?")
+            }.buttonStyle(.plain).accessibilityLabel(spoken)
+        } else {
+            dottedChip("Who?").accessibilityElement(children: .ignore).accessibilityLabel(spoken)
         }
     }
 
@@ -140,12 +156,16 @@ public struct NoteLine<Words: View>: View {
                 Button("Not a friend", systemImage: "xmark") { act(.remove(id)) }
             }
         } label: {
-            Text(chip).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
-                .foregroundStyle(NudgeColor.inkSoft)
-                .padding(.horizontal, 10).frame(minHeight: 26)
-                .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
-                .contentShape(Capsule())
+            dottedChip(chip)
         }
+    }
+
+    private func dottedChip(_ words: String) -> some View {
+        Text(words).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+            .foregroundStyle(NudgeColor.inkSoft)
+            .padding(.horizontal, 10).frame(minHeight: 26)
+            .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
+            .contentShape(Capsule())
     }
 
     /// A tag's pill: its picture, then the name.
@@ -237,6 +257,8 @@ public struct NoteTag: Identifiable, Sendable {
         case unsure(said: String, choices: [Bubble.Person])
         /// Nudge couldn't tell who the words mean ("she", "her sister"): the friends it thinks likely, at least one.
         case who(said: String, choices: [Bubble.Person])
+        /// The same with no likely friend: every friend is offered, in a tray.
+        case whoNoGuess(said: String)
     }
 
     public let id: String
@@ -274,6 +296,8 @@ public enum NoteLineAction: Equatable, Sendable {
     case change(String)
     /// The friend picked for a "Sam?", by their place in its choices.
     case pick(String, Int)
+    /// A "Who?" with no friend to guess: pick from every friend, or Not a friend.
+    case answer(String)
     /// The empty spot: tag a friend or Me.
     case add
     /// Split into lines: the screen cuts the line at its sentence ends and shows "Split into 5 lines" with Undo.

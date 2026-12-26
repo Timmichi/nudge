@@ -14,7 +14,12 @@ import NudgeUI
     func rows(_ lines: [NotePage.Line]) -> [NoteLineChips] {
         lines.map { line in
             let tags = tags([line], asksWho: true)
-            let who = tags.contains { if case .who = $0.kind { true } else { false } }
+            let who = tags.contains { tag in
+                switch tag.kind {
+                case .who, .whoNoGuess: true
+                case .friend, .me, .unsure: false
+                }
+            }
             let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
             // Split into lines: more than one sentence, with a "Who?" or more than 2 people (spec 015, item 8).
             let split = (who || people > 2) && NotePageStore.sentences(line.text).count > 1
@@ -30,7 +35,13 @@ import NudgeUI
             .map { NoteTag(id: $0.id, .friend(person($0), pips: nil)) }
         if lines.contains(where: { $0.me != nil }) { tags.append(NoteTag(id: "me", .me)) }
         let offered = offered(lines)
-        for said in lines.flatMap(\.unsure).map(\.said) where seen.insert(NotePage.Line.unsureTag(said)).inserted {
+        for unsure in lines.flatMap(\.unsure) where seen.insert(NotePage.Line.unsureTag(unsure.said)).inserted {
+            let said = unsure.said
+            // No guess from the server. Guesses the friends list doesn't have yet keep their menu.
+            if unsure.friendIds.isEmpty {
+                if asksWho { tags.append(NoteTag(id: NotePage.Line.unsureTag(said), .whoNoGuess(said: said))) }
+                continue
+            }
             let choices = (offered[said] ?? []).map(person)
             let named = Self.isName(said, of: choices.map(\.name))
             guard named || asksWho else { continue }
@@ -71,7 +82,15 @@ import NudgeUI
         return names.allSatisfy { $0.lowercased().hasPrefix(word) }
     }
 
-    private static let pronouns: Set<String> = ["he", "she", "they", "him", "her", "them", "his", "hers", "their"]
+    /// Words from the start of a line, inside a title: "He" is "he". Others stay as typed, since they may be a name.
+    nonisolated static func midSentence(_ said: String) -> String {
+        guard let first = said.split(separator: " ").first?.lowercased(), pronouns.contains(first) else { return said }
+        return first + said.dropFirst(first.count)
+    }
+
+    nonisolated private static let pronouns: Set<String> = [
+        "he", "she", "they", "him", "her", "them", "his", "hers", "their",
+    ]
 
     /// Each date once, at most `most`: a long note can have dozens.
     func dates(_ lines: [NotePage.Line], most: Int = 3) -> [NoteDate] {
@@ -101,7 +120,7 @@ struct NoteLineChips {
         let who = tags.map { tag in
             switch tag.kind {
             case .friend(let person, _): "\(tag.id) \(look(person))"
-            case .me: tag.id
+            case .me, .whoNoGuess: tag.id
             case .unsure(_, let choices), .who(_, let choices): "\(tag.id) \(choices.map(look))"
             }
         }
