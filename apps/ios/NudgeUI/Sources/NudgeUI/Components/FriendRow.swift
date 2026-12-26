@@ -90,6 +90,9 @@ public struct GhostFace: View {
 /// One friend in the Friends list: their face (contact photo, or the ghost), name, one status line and pips, opening
 /// their page when tapped (the Friends/list frames). `urgent` shows the status in danger red, for the Needs you group
 /// (maroon is only for promise things, 2026-12-07).
+///
+/// With a `tag` in place of the pips (spec 008, "Tags"; board "Friends · Who needs you"), the tag has the colour and
+/// the line stays quiet ("1 day late").
 public struct FriendRow: View {
     let name: String
     let fullName: String
@@ -97,7 +100,9 @@ public struct FriendRow: View {
     let status: String
     let urgent: Bool
     let pips: Int
+    let tag: FriendTag.State?
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - name: the name shown ("Sam", or "Sam K." when two friends share it).
@@ -114,6 +119,22 @@ public struct FriendRow: View {
         self.urgent = urgent
         // Kept to 0 to 5 like the pips drawn, so VoiceOver never says "6 of 5" (from CodeRabbit).
         self.pips = min(max(pips, 0), 5)
+        self.tag = nil
+        self.action = action
+    }
+
+    /// A row with their tag instead of pips; the screen gives the line ("1 day late", "Due Tue, Jan 5").
+    public init(
+        name: String, fullName: String? = nil, photo: Image? = nil, status: String, tag: FriendTag.State,
+        action: @escaping () -> Void = {}
+    ) {
+        self.name = name
+        self.fullName = fullName ?? name
+        self.photo = photo
+        self.status = status
+        self.urgent = false
+        self.pips = 0
+        self.tag = tag
         self.action = action
     }
 
@@ -122,15 +143,23 @@ public struct FriendRow: View {
             HStack(spacing: NudgeSpace.m) {
                 FriendFace(name: fullName, photo: photo)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink).lineLimit(1)
+                    Text(name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink)
+                        .lineLimit(tag == nil ? 1 : 2)
                     Text(status).font(NudgeFont.rowStatus).foregroundStyle(
                         urgent ? NudgeColor.danger : NudgeColor.inkSoft
                     )
                     .lineLimit(2)
+                    // No room beside the words at the largest text sizes: the tag goes under them.
+                    if let tag, typeSize.isAccessibilitySize { FriendTag(tag).padding(.top, NudgeSpace.xs) }
                 }
                 Spacer(minLength: NudgeSpace.s)
-                Pips(pips)
-                Image(systemName: "chevron.right").font(NudgeFont.caption).foregroundStyle(NudgeColor.quiet)
+                if let tag {
+                    if !typeSize.isAccessibilitySize { FriendTag(tag) }
+                } else {
+                    Pips(pips)
+                }
+                Image(systemName: "chevron.right").font(NudgeFont.caption)
+                    .foregroundStyle(tag == nil ? NudgeColor.quiet : NudgeColor.inkSoft)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 9)
@@ -139,7 +168,7 @@ public struct FriendRow: View {
         .buttonStyle(.plain)
         // VoiceOver: "Noah" as the name, then "Rhythm 9 days overdue, 2 of 5 pips" as the value.
         .accessibilityLabel(name)
-        .accessibilityValue("\(status), \(pips) of 5 pips")
+        .accessibilityValue("\(status), \(tag?.words ?? "\(pips) of 5 pips")")
     }
 }
 

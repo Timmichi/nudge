@@ -22,6 +22,8 @@ public struct ComponentsGallery: View {
                 todayParts
                 Text("Bubble").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 bubbles
+                BubbleLabelStates()
+                BubbleLabelStates(.long)
                 Text("Person chip").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PersonChipStates()
                 Text("What field").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -35,6 +37,10 @@ public struct ComponentsGallery: View {
                 StreakMilestoneStates()
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
+                Text("Morning check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                CheckInCardStates(.yes)
+                CheckInCardStates(.letGo)
+                CheckInCardStates(.long)
                 Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 TextDraftStates()
                 Text("Streak and stars").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -42,6 +48,10 @@ public struct ComponentsGallery: View {
                 StreakSheetStates(.noStreak)
                 StreakSheetStates(.threeReasons)
                 StarsSheetStates()
+                StarsPageStates()
+                FlameStates(.pills)
+                FlameStates(.paused)
+                FlameStates(.out)
                 Text("Welcome back").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 WelcomeBackStates()
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -179,6 +189,7 @@ public struct ComponentsGallery: View {
                 }
                 Text("Friends").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 friendParts
+                FriendTagStates()
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
                 NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }
