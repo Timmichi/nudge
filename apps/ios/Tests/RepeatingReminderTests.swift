@@ -25,16 +25,17 @@ import Testing
 
     // Rule 3's words, with what the server answers to Done. Break: "Next one Mon" for a weekly one a week from now, the
     // time of a ping the day before given as the date's own, or a weekday for a date weeks away.
-    @Test(arguments: [
-        ("2026-12-15", "09:00", "Next one tomorrow at 9 AM"),
-        ("2026-12-15", nil, "Next one tomorrow"),
-        ("2026-12-15", "18:00 before", "Next one tomorrow"),
-        // 1 AM is still its own day, which ends at 3 AM.
-        ("2026-12-15", "01:00 after", "Next one tomorrow at 1 AM"),
-        ("2026-12-21", "09:00", "Next one Monday at 9 AM"),
-        ("2027-01-05", "09:00", "Next one Tue, Jan 5 at 9 AM"),
-        (nil, "09:00", nil),
-    ])
+    @Test(
+        arguments: [
+            ("2026-12-15", "09:00", "Next one tomorrow at 9 AM"),
+            ("2026-12-15", nil, "Next one tomorrow"),
+            ("2026-12-15", "18:00 before", "Next one tomorrow"),
+            // 1 AM is still its own day, which ends at 3 AM.
+            ("2026-12-15", "01:00 after", "Next one tomorrow at 1 AM"),
+            ("2026-12-21", "09:00", "Next one Monday at 9 AM"),
+            ("2027-01-05", "09:00", "Next one Tue, Jan 5 at 9 AM"),
+            (nil, "09:00", nil),
+        ] as [(String?, String?, String?)])
     func whenTheNextOneIs(_ next: String?, _ ping: String?, _ words: String?) {
         let parts = ping?.split(separator: " ").map(String.init) ?? []
         let day = parts.last == "before" ? "2026-12-13" : parts.last == "after" ? "2026-12-15" : Self.today
