@@ -6,6 +6,7 @@ import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import type { Db } from "../promises/read.js";
 import { flameNow } from "../streak/flame-now.js";
+import { historyReads, type HistoryReads } from "../streak/friend-history.js";
 import { standingReads, type StandingReads } from "../streak/standings.js";
 import { questionAnswers, type QuestionAnswers } from "./answer-question.js";
 import { settlePassedDays } from "./passed-days.js";
@@ -39,7 +40,7 @@ interface CheckIns {
 
 // The check-in, plus the streak and stars sheets' reads (streak-reads.ts), which settle the same way, and answering a
 // question (answer-question.ts).
-export type CheckInStore = CheckIns & StreakReads & StandingReads & QuestionAnswers;
+export type CheckInStore = CheckIns & StreakReads & StandingReads & HistoryReads & QuestionAnswers;
 
 export const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
@@ -61,6 +62,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
     summary: summaryOf(pool),
     ...streakReads(pool),
     ...standingReads(pool),
+    ...historyReads(pool),
     ...questionAnswers(pool),
     async settleEveryone(now, onError) {
       const people = await pool.query<Person>(
