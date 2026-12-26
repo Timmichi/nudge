@@ -8,6 +8,8 @@ import { countStreak, type CountedFriend } from "./count.js";
 export interface LateFriend {
   friendId: string;
   daysLate: number;
+  // The day they're late from is a missed promise's, which a catch-up doesn't end: keeping the promise does.
+  promise: boolean;
 }
 
 export interface FlameNow {
@@ -36,7 +38,7 @@ export const lateOn = (friends: CountedFriend[], day: string): LateFriend[] =>
   friends
     .flatMap(({ friendId, misses }) => {
       const from = lateFrom(misses, day);
-      return from === null ? [] : [{ friendId, daysLate: daysLateFrom(from, day) }];
+      return from === null ? [] : [{ friendId, daysLate: daysLateFrom(from, day), promise: misses.some((m) => m.day === from && m.reason === "promise") }];
     })
     .sort((a, b) => b.daysLate - a.daysLate);
 
