@@ -83,7 +83,7 @@ struct RepeatEdit: Equatable {
         if pick == nil { answered(nil) }
     }
 
-    /// ✓ before the server's words came: the pill's own until they do, so the row never says Never for one that repeats.
+    /// ✓ before the server's words came: the pill's own until they do, so the row never says Never by mistake.
     mutating func settle() { if waiting { answered(nil) } }
 
     /// The server's words for what was asked; nil when they couldn't be read, and the pill's own do.

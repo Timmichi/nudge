@@ -63,7 +63,7 @@ struct DeleteRepeatingSheet: View {
     }
 }
 
-/// "Stop repeating “Take vitamins”?" over the reminder's card, as a promise's (`StopRepeatingSheet`): Never in its tray.
+/// "Stop repeating “Take vitamins”?" over a reminder's card, as a promise's (`StopRepeatingSheet`): Never in its tray.
 /// Kept, the card is as you left it.
 struct StopRepeatingReminderSheet: View {
     let reminder: ReminderItem
