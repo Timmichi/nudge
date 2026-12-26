@@ -42,7 +42,9 @@ with a ref and who it's about. For each line in "lines", answer with its ref:
   the writer ("I'm away Jan 3 to 10", "I'm vegetarian", "free on Tuesdays"); "none" when it is about nobody on the list
   (a recipe, a thought about the day, someone who isn't a friend); "unsure" when it points at someone you can't place
   ("she", "her sister", a name two friends could be). "above" holds the lines just above it, with who they are
-  about: use them to work out who "she" or "he" is.
+  about: use them to work out who "she" or "he" is. When a line names one friend and goes on with "he", "she" or
+  "they", that's the same friend, however many sentences it runs, with no unsure entry, unless the words show it's
+  someone else ("Mom called. He was at the door"). After two friends, "they" is both of them, with no unsure entry.
 - unsure: for each person you couldn't place, the words that point at them as written ("she"), the refs of the
   friends it most likely is (leave it empty if you have no idea), and a short key such as "p1", the same on every line
   about that same person.
@@ -304,20 +306,37 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
 
 // The line's "Who?"s: one a word (two "she"s merged, and two words sharing a likely friend), and none for words the line
 // already asks about ("Sam?") or for a person one of whose friends is already on the line, tagged or removed. With none
-// of those, one about a word with no likely friend (askWithNoGuess).
+// of those, one about a word with no likely friend, or that could be two friends tagged on the line (askWithNoGuess): a
+// friend has one row a line, so those two can't be its guesses.
 async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, unsure: Answers["lines"][number]["unsure"], friends: SentFriend[], call: string) {
   const friendOf = new Map(friends.map((f) => [f.ref, f.id]));
-  const groups = new Map<string, { said: string; at: number | null; friendIds: string[]; person: string }>();
+  const onLine = await db.query<{ friend_id: string; said: string | null; tagged: boolean }>(
+    `select friend_id::text, lower(said) as said, state in ('you', 'auto') as tagged
+     from note_tags where line_id = $1 and user_id = $2 and friend_id is not null`,
+    [line.id, userId],
+  );
+  const tagged = new Set(onLine.rows.filter((row) => row.tagged).map((row) => row.friend_id));
+  // A name two friends share is asked about as "Sam?", never here.
+  const shared = new Set(codeTags(line.text, friends).unsure.map((u) => u.said.toLowerCase()));
+  const groups = new Map<string, { said: string; at: number | null; friendIds: string[]; person: string; noGuess: boolean }>();
   for (const person of unsure) {
     // Looked for before the words are cut, and with the phone's curly ’ as the AI's '.
     const at = foundAt(line.text.replaceAll("’", "'"), person.said.trim().replaceAll("’", "'"));
     const said = Array.from(person.said.trim()).slice(0, SAID_MAX).join("");
     const friendIds = person.likely.flatMap((label) => friendOf.get(label) ?? []);
     if (said.length === 0) continue;
+    // Judged by this entry's own guesses: "she" for Priya and another "she" for Jess are both clear.
+    const twoOnLine = !shared.has(said.toLowerCase()) && new Set(friendIds.filter((id) => tagged.has(id))).size > 1;
+    const who = `r:${call}:${person.person.slice(0, 20)}`;
     const group = groups.get(said.toLowerCase());
-    if (group === undefined) groups.set(said.toLowerCase(), { said, at, friendIds, person: `r:${call}:${person.person.slice(0, 20)}` });
-    else group.friendIds.push(...friendIds);
+    if (group === undefined) groups.set(said.toLowerCase(), { said, at, friendIds, person: who, noGuess: twoOnLine });
+    else {
+      group.friendIds.push(...friendIds);
+      // The question is about this "she", so its answer goes to her other lines, not to a clear "she"'s.
+      if (twoOnLine && !group.noGuess) Object.assign(group, { noGuess: true, person: who });
+    }
   }
+  const noGuess = [...groups.values()].filter((g) => g.noGuess || g.friendIds.length === 0);
   // Two words with a likely friend in common are one "Who?" (a friend has one row a line), asked by the first word.
   const merged: { said: string; friendIds: string[]; person: string }[] = [];
   for (const group of [...groups.values()].filter((g) => g.friendIds.length > 0)) {
@@ -325,10 +344,6 @@ async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Un
     if (same === undefined) merged.push(group);
     else same.friendIds.push(...group.friendIds);
   }
-  const onLine = await db.query<{ friend_id: string; said: string | null }>(
-    "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2 and friend_id is not null",
-    [line.id, userId],
-  );
   for (const group of merged) {
     const friendIds = [...new Set(group.friendIds)];
     if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || friendIds.includes(row.friend_id))) continue;
@@ -341,10 +356,10 @@ async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Un
       );
     }
   }
-  await askWithNoGuess(db, userId, line, [...groups.values()].filter((g) => g.friendIds.length === 0), friends);
+  await askWithNoGuess(db, userId, line, noGuess, friends);
 }
 
-// The "Who?" with nobody to guess (Tim, 2026-12-26): at most one a line, about the first of the words the line says, and
+// The "Who?" with no guess (Tim, 2026-12-26): at most one a line, about the first of the words the line says, and
 // none beside a "Who?" with guesses. Once answered it stays on the line as a removed row, which blocks another for good.
 // So does a friend you tagged whom the words don't name: that's who "he" is.
 async function askWithNoGuess(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, words: { said: string; at: number | null; person: string }[], friends: SentFriend[]) {

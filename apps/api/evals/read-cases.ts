@@ -144,6 +144,8 @@ export const WHO_CASES: WhoCase[] = [
   // The named friend is tagged, and the other person is asked about once.
   asks("then-he", "Priya got the job. He then went to the store.", "he"),
   asks("sam-says-she", "Sam says she can't make it on Friday.", "she"),
+  // Two friends named, and nothing says which one "she" is.
+  asks("two-then-she", "Priya and Jess came over. She starts a new job on Monday.", "she"),
   // The AI's instructions name "her sister" as someone it can't place.
   asks("her-sister", "Had lunch with Priya and her sister.", "her sister"),
   // The line says who she is: someone who isn't a friend.
@@ -152,6 +154,10 @@ export const WHO_CASES: WhoCase[] = [
   // The friend is clear, from the line or from the one above.
   quiet("clear", "Priya got the job, she starts on Monday.", ["Priya"]),
   quiet("his-guitar", "Noah brought his guitar and played all night.", ["Noah"]),
+  // One friend all the way through, however many sentences (Tim, 2026-12-26).
+  quiet("same-he", "Sam got the job. He's also moving to New York, and he's running a marathon.", ["Sam"]),
+  quiet("same-she", "Jess got the job. She's also moving to New York. She's running a marathon.", ["Jess"]),
+  quiet("both-they", "Priya and Jess came over. They stayed until midnight.", ["Priya", "Jess"]),
   { ...quiet("above", "She starts on Monday.", ["Priya"]), above: "Priya got the job" },
   { ...quiet("recipe", "Need to try that lemon pasta recipe.", []), group: "Lines about nobody" },
   quiet("me", "I'm away Jan 3 to 10.", ["me"]),

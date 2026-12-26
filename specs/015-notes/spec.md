@@ -172,12 +172,18 @@ you write, with no confirm step; one tap removes a wrong one, and a removed tag 
   line to her; Not a friend drops the "Who?" and keeps the line's other tags. Code's two Sams work the same way
   ("Sam?", menu 'Which Sam?', the two Sams, Someone else…, Not a friend). The AI also says when unsure words on different lines of one page
   are the same person; answering "Who?" on one line answers those lines too.
+- **One friend all the way through (Tim, 2026-12-26).** A line that names one friend and goes on with "he", "she" or
+  "they" is about that friend, however many sentences it runs, and asks nothing, unless its words show it's someone
+  else: "Jess got the job. She's also moving to New York. She's running a marathon." is all Jess. After
+  two friends, "they" is both, and asks nothing.
 - **"Who?" with no guess (Tim, 2026-12-26).** When the AI is unsure who a word means and finds no likely friend, the line
   still shows "Who?", also on a line that names a friend ("Priya got the job. He then went to the store" asks about
   "he"). At most one a line, about the first such word, and none beside a "Who?" with guesses. A word whose only guess is
-  already on the line stays quiet, and Nudge adds none to a line you had tagged to a friend its words don't name. Tapping
-  it opens the friend tray, titled 'Who is "he"?', with **Not a friend** first and then your friends; ✓ tags the friend
-  picked. Not a friend drops it. Either answer holds: Nudge never asks a "Who?" with no guess on that line again, also
+  already on the line stays quiet. One that could be either of two friends tagged on the line is asked about, as a "Who?"
+  with no guess ("Priya and Jess came over. She starts a new job on Monday."); a friend you took off the line doesn't
+  count, and picking Priya or Jess there leaves one tag each. Nudge adds none to a line you had tagged to a friend its
+  words don't name. Tapping it opens the friend tray, titled 'Who is "he"?', with **Not a friend** first and then your
+  friends; ✓ tags the friend picked. Not a friend drops it. Either answer holds: Nudge never asks a "Who?" with no guess on that line again, also
   after its words change.
 - **Context:** up to 2 tagged lines just above it on the page, with their tags, so "She's been vegetarian" follows a
   Priya line. Lines about nobody and lines with crisis words are never sent as context.
