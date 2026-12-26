@@ -153,7 +153,7 @@ struct SavedLine: View {
         HStack(spacing: NudgeSpace.m) {
             Image(systemName: "checkmark.circle.fill").font(NudgeFont.display(24, relativeTo: .title3))
                 .foregroundStyle(NudgeColor.onFill, NudgeColor.swipeDone).accessibilityHidden(true)
-            (Text(words).fontWeight(.semibold) + Text(detail.map { "  \($0)" } ?? ""))
+            Text("\(Text(words).fontWeight(.semibold))\(detail.map { "  \($0)" } ?? "")")
                 .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
         }
