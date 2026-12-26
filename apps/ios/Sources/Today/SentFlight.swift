@@ -1,7 +1,7 @@
 import NudgeUI
 import SwiftUI
 
-/// A bubble sent to another day with Not today, floating from where it was on the board into that day's pill in the
+/// A bubble sent to another day (a promise made for tomorrow from its question), floating from where it was on the board into that day's pill in the
 /// strip, so it's clear it moved rather than went (Tim, 2026-12-22: "it should float off the screen to the right … this
 /// bubble is just moving to another day"). It bows right before it rises, shrinks to a photo's size and fades as it
 /// arrives, on `NudgeMotion.sent`; as it gets there `landed` pops the pill and puts the friend's photo in it.

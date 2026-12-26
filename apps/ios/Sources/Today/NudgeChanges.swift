@@ -140,14 +140,16 @@ extension TodayBoard {
                 date: day.date, name: day.name,
                 open: day.open.map { item in
                     guard item.id == id, let nudge = item.nudge else { return item }
-                    return Item(
-                        id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
-                        stars: words.stars ?? item.stars, countsAs: words.countsAs, friends: item.friends,
-                        promise: item.promise,
-                        nudge: Nudge(
-                            details: words.details, day: nudge.day, yours: words.yours,
-                            rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
-                        renewsRhythmFor: item.renewsRhythmFor)
+                    var changed = item
+                    changed.title = words.text
+                    changed.countsAs = words.countsAs
+                    if let stars = words.stars { changed.stars = stars }
+                    changed.nudge = Nudge(
+                        details: words.details, day: nudge.day, yours: words.yours,
+                        rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft)
+                    // The server's own line has the old words in it.
+                    changed.shortSentence = nil
+                    return changed
                 }, faces: day.faces, done: day.done, total: day.total)
         }
         return board

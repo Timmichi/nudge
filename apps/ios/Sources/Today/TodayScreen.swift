@@ -153,7 +153,6 @@ struct TodayScreen: View {
         // Show up now on a promise: its sheet, the same way.
         case .showUpNow: openAfterDrop(id, .showUp(id))
         case .skip: Task { await store.skip(item) }
-        case .notToday: Task { await store.notToday(item) }
         case .callOff:
             // The bubble floats back first, then the question comes up (on a later day it's free, so it goes at once):
             // unless a sheet opened meanwhile, or the promise left the board, or Today closed.
@@ -241,13 +240,18 @@ extension TodayView {
                 left: today?.left(for: face.friendID) ?? 0)
         }
         let bubble = { (item: TodayBoard.Item) in
-            Bubble(
-                id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
-                stars: item.stars,
+            // A server from before these rules sends no weekly limit, and its own stars show.
+            let upTo = weekLimit == nil ? nil : item.starsUpTo
+            var bubble = Bubble(
+                id: item.id, kind: item.kind, eyebrow: item.label, title: item.bubbleTitle, subline: item.bubbleLine,
+                stars: upTo ?? item.starsShown,
                 // The API sends a friend's short name only, so it also gives the initials.
                 people: item.friends.map {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                 }, reminds: item.promise?.reminds == true)
+            bubble.label = today.flatMap { item.dueLabel(on: $0.date) }
+            bubble.starsUpTo = upTo != nil
+            return bubble
         }
         var open = (today?.open ?? []).map(bubble)
         // Last, so the others keep their spots; and only where there's one free: a fifth would move them to the strip.

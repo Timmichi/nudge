@@ -59,7 +59,7 @@ struct TodayView: View {
     var onStreak: () -> Void = {}
     /// The flame and its number glow while it goes up (`FlameMoment`).
     var streakGlow = false
-    /// Whether a bubble was sent to another day (Not today), by its id (`TodayStore.isSentAway`): it floats into
+    /// Whether a bubble was sent to another day, by its id (`TodayStore.isSentAway`): it floats into
     /// tomorrow's pill as it leaves (`flies`).
     var sentAway: (String) -> Bool = { _ in false }
 
@@ -211,7 +211,7 @@ struct TodayView: View {
                         hintOn = false
                     },
                     onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay,
-                    // Not today sends a bubble to tomorrow, so from today it floats into tomorrow's pill.
+                    // A bubble sent to tomorrow floats from today into tomorrow's pill.
                     sentAway: { other == nil && flies($0) }, onSentAway: { floats($0) })
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
@@ -397,7 +397,7 @@ struct TodayView: View {
         }
     }
 
-    /// Bubble `id` is leaving Today for tomorrow (Not today), and can float into tomorrow's pill: not with Reduce Motion,
+    /// Bubble `id` is leaving Today for tomorrow, and can float into tomorrow's pill: not with Reduce Motion,
     /// nor before the pill or the bubble on tomorrow is known. Otherwise it leaves as an answered one does, and the
     /// pill has its friends at once.
     private func flies(_ id: String) -> Bool {
@@ -405,7 +405,7 @@ struct TodayView: View {
         return nextDays.first { $0.date == day }?.bubbles.contains { $0.id == id } == true
     }
 
-    /// A bubble left the board for tomorrow (Not today): it floats into tomorrow's pill.
+    /// A bubble left the board for tomorrow: it floats into tomorrow's pill.
     private func floats(_ sent: SentBubble) {
         guard let day = days.first?.id, let pill = pills[day],
             let bubble = nextDays.first(where: { $0.date == day })?.bubbles.first(where: { $0.id == sent.id })
@@ -667,8 +667,12 @@ private struct BoardClip: Shape {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
-            // Stars at the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40.
+            // In the server's order: promises, the birthday, the friend who's due, then Nudge's nudges.
+            var leo = Bubble(
+                id: "job", kind: .rhythm, eyebrow: "Rhythm · due today", title: "Catch up with Leo",
+                subline: "Maybe ask about the new job", stars: 40, person: .init(name: "Leo"))
+            leo.label = "Due today"
+            leo.starsUpTo = true
             let sample = TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
@@ -676,14 +680,12 @@ private struct BoardClip: Shape {
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                         people: [.init(name: "Sam"), .init(name: "Priya Shah")], reminds: true),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 40,
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 20,
                         person: .init(name: "Noah")),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
                         stars: 10, person: .init(name: "Mom")),
-                    Bubble(
-                        id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                        subline: "This, or any catch-up by Fri", stars: 40, person: .init(name: "Leo")),
+                    leo,
                     Bubble(
                         id: "offer", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
                         stars: 10, person: .init(name: "Priya Shah")),
@@ -713,7 +715,7 @@ private struct BoardClip: Shape {
                             Bubble(
                                 id: "jersey", kind: .promise, eyebrow: "Promise · Wed",
                                 title: "Give Sam his jersey back",
-                                stars: 20, person: .init(name: "Sam"))
+                                stars: 40, person: .init(name: "Sam"))
                         ]
                     ),
                     (
@@ -734,10 +736,7 @@ private struct BoardClip: Shape {
                             Bubble(
                                 id: "couch", kind: .promise, eyebrow: "Promise · Fri",
                                 title: "Help Noah move his couch",
-                                stars: 40, person: .init(name: "Noah")),
-                            Bubble(
-                                id: "leo", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Call Leo", stars: 40,
-                                person: .init(name: "Leo")),
+                                stars: 40, person: .init(name: "Noah"))
                         ]
                     ),
                     // A day with nothing on it yet: only the board changes, never the header or the strip.
