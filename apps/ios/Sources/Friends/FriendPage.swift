@@ -194,7 +194,7 @@ struct FriendPage: View {
                         ?? "No nudges about \(name) for a while, and no catching up due. Nothing is lost."
                 ) { sheet = .takeBreak(friend) }
             } else {
-                SettingsRow("End the break with \(name)", subtitle: friend.pageLine, style: .signOut) {
+                SettingsRow("End the break with \(name)", subtitle: friend.breakLine, style: .signOut) {
                     Task { problem = await store.endBreak(id) ? nil : "Couldn't end the break. Try again." }
                 }
             }

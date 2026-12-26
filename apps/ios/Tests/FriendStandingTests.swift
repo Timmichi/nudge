@@ -52,6 +52,13 @@ import Testing
         #expect(friend(nil).pageLine == "Rhythm due Jan 5")
     }
 
+    // "End the break" says when it ends anyway. Break: the row saying only "2 days late" while a missed promise waits.
+    @Test func endingABreakSaysWhenItEnds() {
+        let late = FriendStanding(tag: .onBreak, daysLate: 2)
+        #expect(friend(late, onBreak: .init(until: "2027-01-11")).breakLine == "Back Mon, Jan 11")
+        #expect(friend(late, onBreak: .init(until: nil)).breakLine == "Until you're ready")
+    }
+
     // Break: "13 of 16" the wrong way round, "0 of 0" shown to a new friend, or an older server's friend not loading.
     @Test func readsOnTimeAndStars() async {
         let friends = [
