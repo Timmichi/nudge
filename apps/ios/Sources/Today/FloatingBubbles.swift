@@ -24,6 +24,8 @@ struct FloatingBubbles: View {
     /// A later day's board: a promise there has only Already showed up and Call it off, and a nudge nothing to drop on,
     /// so it doesn't lift (`HoldAction.actions(for:laterDay:)`).
     var laterDay = false
+    /// The all-clear moment plays over them: gone from view and touch, though a swipe on the board still changes day.
+    var faded = false
     /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
     /// word the board's middle.
     var moment: TodayStore.Moment?
@@ -163,7 +165,9 @@ struct FloatingBubbles: View {
                     .animation(NudgeMotion.Hold.stagedFade) {
                         $0.opacity(hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity)
                     }
+                    .animation(NudgeMotion.settle) { $0.opacity(faded ? 0 : 1) }
                     .opacity(node?.opacity ?? 0)
+                    .accessibilityHidden(faded)
                     .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
                     // The held one over the others (under the stage's pills), and on its way home; the rest by `depth`.
                     .zIndex(isHeld || motion.physics.landing == bubble.id ? 10_000 : node?.depth ?? 0)
@@ -174,7 +178,7 @@ struct FloatingBubbles: View {
                             reduceMotion: reduceMotion)
                     )
                     // Off the strip's ends, faded away: not there to touch.
-                    .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
+                    .allowsHitTesting(isHeld || (!faded && (node?.opacity ?? 0) > 0.5))
             }
             if let held {
                 HoldStage(actions: actions(for: held), over: hold.over, stage: stage) {

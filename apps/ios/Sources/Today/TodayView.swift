@@ -176,7 +176,7 @@ struct TodayView: View {
                     onOpen: onOpen,
                     // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
                     // 2026-12-15).
-                    onDrop: onDrop, laterDay: other != nil, moment: moment,
+                    onDrop: onDrop, laterDay: other != nil, faded: clearPlaying && other == nil, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
                     onOver: {
                         holdOver = $0
@@ -219,14 +219,14 @@ struct TodayView: View {
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
                     .id([selected, boardCount])
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                    .opacity(clearPlaying && other == nil ? 0 : 1)
-                    .animation(NudgeMotion.settle, value: clearPlaying)
                     .overlay {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
                             if other == nil && (bubbles.isEmpty || justCleared) {
+                                // It waits for a bubble in hand to be let go.
                                 AllClearView(
-                                    day: day, faces: todayFaces, justCleared: justCleared, answering: clearing,
+                                    day: day, faces: todayFaces, justCleared: justCleared,
+                                    answering: clearing || holding,
                                     bubblesLeft: !bubbles.isEmpty, playing: $clearPlaying, effects: effects)
                             }
                         }
@@ -352,7 +352,7 @@ struct TodayView: View {
         .onChange(of: moment?.id) { if let moment, shown { effects.owe(moment, reduceMotion: reduceMotion) } }
         // Cleared from a card on another tab, the moment doesn't play out of sight (it plays once a day).
         .onChange(of: clears) { if shown { justCleared = true } }
-        .onChange(of: bubbles.allSatisfy(\.isOptional)) { _, finished in if !finished { justCleared = false } }
+        .onChange(of: bubbles.map(\.id)) { old, new in if Self.cameBack(old, new) { justCleared = false } }
         .onChange(of: undos) {
             justCleared = false
             // The stars went back with Undo: any still flying go too.
@@ -361,6 +361,7 @@ struct TodayView: View {
         // A new board (the day turned over at midnight): its days are different, so start again on today.
         .onChange(of: [day] + nextDays.map(\.date)) {
             boardCount += 1
+            justCleared = false
             going = nil
             // The old board (and any swipe or hold on it) is gone: nothing is held.
             holding = false
@@ -382,6 +383,9 @@ struct TodayView: View {
         }
         .nudgeSky()
     }
+
+    /// A bubble is on Today that wasn't: an answer that didn't save, or a new one. Either way the day isn't just cleared.
+    static func cameBack(_ old: [String], _ new: [String]) -> Bool { !Set(new).isSubset(of: old) }
 
     /// The strip's days, with the friends of a bubble still floating into one left out of its pill until it lands.
     private var stripDays: [StripDay] {

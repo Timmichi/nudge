@@ -1019,12 +1019,19 @@ enum TodaySheet {
 }
 
 extension TodayBoard {
-    /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
+    /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read, apart
+    /// from an optional one's, which may have been skipped: its friend isn't shown as done until the server says so.
     func hiding(_ ids: Set<String>) -> TodayBoard {
         var board = self
         board.days = days.map { day in
-            Day(
-                date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
+            let optional = day.open.filter { ids.contains($0.id) && !$0.counts }
+            let faces = day.faces.map { face in
+                Day.Face(
+                    friendID: face.friendID, name: face.name, contactId: face.contactId,
+                    count: face.count - optional.filter { $0.friends.contains { $0.id == face.friendID } }.count)
+            }
+            return Day(
+                date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: faces,
                 done: day.done, total: day.total)
         }
         // A reminder ticked, moved or deleted leaves the tray the same way.

@@ -38,7 +38,7 @@ struct AllClearView: View {
             if let start {
                 TimelineView(.animation) { timeline in
                     Moment(
-                        faces: Array(faces.prefix(6)), heard: Self.heard(faces.map { plainName($0.name) }),
+                        faces: Array(faces.prefix(6)), heard: heard,
                         t: timeline.date.timeIntervalSince(start))
                 }
                 .overlay {
@@ -50,6 +50,9 @@ struct AllClearView: View {
                     }
                 }
                 .transition(.opacity)
+            } else if playing {
+                // With Reduce Motion, over the bubbles left: the moment's own last words, held as long.
+                Words(title: "All clear", detail: heard, big: true).transition(.opacity)
             } else if quiet && !bubblesLeft {
                 Words(
                     title: "All clear for today",
@@ -89,6 +92,11 @@ struct AllClearView: View {
                 haptic = DoneHaptics.shared.play(.allClear)
                 guard !reduceMotion else {
                     memory.remember(day)
+                    if bubblesLeft {
+                        withAnimation(NudgeMotion.settle) { playing = true }
+                        defer { withAnimation(NudgeMotion.settle) { playing = false } }
+                        try await Task.sleep(for: A.hold)
+                    }
                     withAnimation(NudgeMotion.settle) { quiet = true }
                     return
                 }
@@ -113,6 +121,8 @@ struct AllClearView: View {
             }
         }
     }
+
+    private var heard: String? { Self.heard(faces.map { plainName($0.name) }) }
 
     /// "Noah, Priya, Mom and Leo heard from you today." (nil with no one).
     static func heard(_ names: [String]) -> String? {

@@ -109,14 +109,14 @@ struct TodayBoardTests {
     // Spec 004, step 4: Nudge's optional bubble isn't part of the day's count, so today's card shows only who the day
     // is for. Break: Sam waiting on the card for a bubble nobody has to do, or nobody on it when that's all there is.
     @Test func todaysCardLeavesOutAFriendWithOnlyAnOptionalBubble() async {
-        func faces(_ bubbles: [String], _ friends: [String], total: Int) async -> [String] {
+        func faces(_ bubbles: [String], _ friends: [String], total: Int, hiding: Set<String> = []) async -> [String] {
             let counts = friends.map { #"{"id":"\#($0)","name":"\#($0.capitalized)","count":1}"# }
             let answer =
                 #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
                 + #""bubbles":[\#(bubbles.joined(separator: ","))],"friends":[\#(counts.joined(separator: ","))],"#
                 + #""done":0,"total":\#(total)}]}"#
             guard case .loaded(let board) = await load(StubTransport(json: answer)) else { return [] }
-            return board.days[0].countedFaces.map(\.name)
+            return board.hiding(hiding).days[0].countedFaces.map(\.name)
         }
         let song = Self.bubble("j1", kind: "nudge", nudgeType: "just_in_time", label: "Nudge · today only")
         let call = Self.bubble("p1", kind: "promise", label: "Promise", friend: "mom")
@@ -124,6 +124,15 @@ struct TodayBoardTests {
         #expect(await faces([call, song], ["mom", "sam"], total: 1) == ["Mom"])
         #expect(await faces([called, song], ["mom", "sam"], total: 1) == ["Mom"])
         #expect(await faces([song], ["sam"], total: 0) == ["Sam"])
+        // Sam's skipped, and the skip is on its way: he doesn't show as done meanwhile.
+        #expect(await faces([call, song], ["mom", "sam"], total: 1, hiding: ["j1"]) == ["Mom"])
+    }
+
+    // Spec F3: the all-clear moment is for a day just finished. Break: it plays over a bubble whose answer didn't save.
+    @MainActor @Test func aBubbleThatComesBackEndsTheAllClear() {
+        #expect(TodayView.cameBack([], ["j1"]))
+        #expect(TodayView.cameBack(["j1"], ["j1", "p1"]))
+        #expect(!TodayView.cameBack(["j1", "p1"], ["j1"]))
     }
 
     // Break: the wrong path or method.
