@@ -18,7 +18,7 @@ extension RepeatItem {
             id: id, text: text, details: details, countsAs: countsAs, day: next, time: time, place: place,
             keptYourWord: false, state: "open",
             friends: friends.map { .init(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open") },
-            reminder: reminder, repeats: .init(words: words, regularId: id))
+            reminder: reminder, shortSentence: shortSentence, repeats: .init(words: words, regularId: id))
     }
 }
 

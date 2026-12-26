@@ -287,9 +287,11 @@ enum PromiseCalls {
         }
     }
 
-    /// A repeat's own time, and the days Coming up lists of it.
+    /// A repeat's own time, how it comes back and from which day, and the days Coming up lists of it.
     struct RepeatDates: Equatable, Sendable {
         let time: String?
+        let pick: RepeatPick
+        let startsOn: String
         var days: [String] = []
     }
 
@@ -298,7 +300,10 @@ enum PromiseCalls {
     static func comingUp(_ api: Client) async -> Plans {
         guard let body = try? await api.getComingUp().ok.body.json else { return Plans() }
         var plans = Plans()
-        for repeating in body.repeating ?? [] { plans.repeats[repeating.id] = RepeatDates(time: repeating.time) }
+        for repeating in body.repeating ?? [] {
+            plans.repeats[repeating.id] = RepeatDates(
+                time: repeating.time, pick: .init(repeating._repeat), startsOn: repeating._repeat.startsOn)
+        }
         // The next 14 days, then the months after them: the same items in two shapes. Reminders and types this build
         // doesn't know are skipped.
         for day in body.days {
@@ -361,15 +366,20 @@ enum NewReminder: Equatable, Sendable {
     }
 
     /// What the New promise card's row sends: what it shows, since on with no time differs from the server's default.
-    static func from(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> NewReminder {
-        guard shownOn(on: on, picked: picked, defaults: defaults) else { return .off }
+    static func from(
+        on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?, repeats: Bool = false
+    ) -> NewReminder {
+        guard shownOn(on: on, picked: picked, defaults: defaults, repeats: repeats) else { return .off }
         return picked.map { .pings($0) } ?? .on
     }
 
     /// The row's switch: off when switched off, or when the default is known to be none (every default time has
-    /// passed, so the server would start it off) and no time was picked.
-    static func shownOn(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> Bool {
-        on && (picked != nil || defaults != [])
+    /// passed, so the server would start it off) and no time was picked. A repeat stays on: its later dates still have
+    /// theirs.
+    static func shownOn(
+        on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?, repeats: Bool = false
+    ) -> Bool {
+        on && (picked != nil || defaults != [] || repeats)
     }
 
     fileprivate var sent: Operations.makePromise.Input.Body.jsonPayload.reminderPayload {

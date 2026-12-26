@@ -24,7 +24,7 @@ interface Page {
 
 const page = async (who: Signed, day: string) => (await call(who, "GET", `/v1/notes/${day}`)).json<Page>();
 const save = (who: Signed, day: string, version: string | null, lines: { id: string; text: string }[]) =>
-  call(who, "PUT", `/v1/notes/${day}`, { title: null, version, lines });
+  call(who, "PUT", `/v1/notes/${day}`, { version, lines });
 const list = async (who: Signed) => (await call(who, "GET", "/v1/notes")).json<{ days: { day: string }[] }>().days.map((d) => d.day);
 
 beforeAll(async () => {
@@ -96,8 +96,8 @@ describe("DELETE /v1/notes/:day and POST /v1/notes/:day/restore", () => {
     await call(a, "DELETE", "/v1/notes/2026-12-20");
     const listed = (await call(a, "GET", "/v1/recently-deleted")).json<{ notes: object[] }>().notes;
     expect(listed).toEqual([
-      { id: expect.any(String) as string, day: "2026-12-20", title: "Sunday, Dec 20", firstWords: "Lemon pasta", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
-      { id: expect.any(String) as string, day: "2026-12-21", title: "Monday, Dec 21", firstWords: "Priya got the Figma job", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
+      { id: expect.any(String) as string, day: "2026-12-20", firstWords: "Lemon pasta", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
+      { id: expect.any(String) as string, day: "2026-12-21", firstWords: "Priya got the Figma job", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
     ]);
 
     expect((await call(a, "DELETE", "/v1/recently-deleted/notes/2026-12-21")).statusCode).toBe(204);

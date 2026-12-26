@@ -11,7 +11,7 @@ import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { dateByCode } from "./dates.js";
 import { newNote, NOTE_MAX } from "./lines.js";
 import { endLineNudges } from "./line-nudges.js";
-import { type Db, dayNote, type FoundNote, type Page, readNote, titleFor, yourNote } from "./pages.js";
+import { type Db, dayNote, type FoundNote, type Page, readNote, yourNote } from "./pages.js";
 
 export type Saved =
   | { status: "saved"; page: Page; crisis: boolean }
@@ -34,7 +34,7 @@ export interface PageSaver {
     userId: string,
     day: string,
     today: string,
-    sent: Sent & { title: string | null },
+    sent: Sent,
   ): Promise<Saved>;
 }
 
@@ -201,8 +201,8 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
           if (note === null) {
             // Nothing is made when the id is someone else's note, so the answer is a 400 and never an error.
             const made = await db.query<{ id: string }>(
-              "insert into notes (id, user_id, day, title) values ($1, $2, $3, $4) on conflict do nothing returning id::text as id",
-              [noteId, userId, writtenOn, titleFor(writtenOn)],
+              "insert into notes (id, user_id, day) values ($1, $2, $3) on conflict do nothing returning id::text as id",
+              [noteId, userId, writtenOn],
             );
             return made.rows[0]?.id ?? null;
           }
@@ -219,9 +219,8 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
         sent,
         (db) => dayNote(db, userId, day),
         async (db, note) => {
-          const title = sent.title ?? titleFor(day);
-          if (note === null) return newNote(db, userId, day, title);
-          await db.query("update notes set title = $3, updated_at = now() where id = $1 and user_id = $2", [note.id, userId, title]);
+          if (note === null) return newNote(db, userId, day);
+          await db.query("update notes set updated_at = now() where id = $1 and user_id = $2", [note.id, userId]);
           return note.id;
         },
       );

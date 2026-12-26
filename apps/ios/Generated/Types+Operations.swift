@@ -18988,7 +18988,7 @@ internal enum Operations {
     }
     /// The Notes list: your pages, newest first
     ///
-    /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
+    /// Each day's first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
     ///
     /// - Remark: HTTP `GET /v1/notes`.
     /// - Remark: Generated from `#/paths//v1/notes/get(listNotes)`.
@@ -19043,8 +19043,6 @@ internal enum Operations {
                         internal struct daysPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/day`.
                             internal var day: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/title`.
-                            internal var title: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/firstWords`.
                             internal var firstWords: Swift.String
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/faces`.
@@ -19053,23 +19051,19 @@ internal enum Operations {
                             ///
                             /// - Parameters:
                             ///   - day:
-                            ///   - title:
                             ///   - firstWords:
                             ///   - faces:
                             internal init(
                                 day: Swift.String,
-                                title: Swift.String? = nil,
                                 firstWords: Swift.String,
                                 faces: [Swift.String]
                             ) {
                                 self.day = day
-                                self.title = title
                                 self.firstWords = firstWords
                                 self.faces = faces
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case day
-                                case title
                                 case firstWords
                                 case faces
                             }
@@ -19371,8 +19365,6 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/day`.
                         internal var day: Swift.String
-                        /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/title`.
-                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/wontUse`.
@@ -19565,26 +19557,22 @@ internal enum Operations {
                         ///
                         /// - Parameters:
                         ///   - day:
-                        ///   - title:
                         ///   - version:
                         ///   - wontUse:
                         ///   - lines:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             wontUse: Swift.Bool? = nil,
                             lines: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.day = day
-                            self.title = title
                             self.version = version
                             self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
-                            case title
                             case version
                             case wontUse
                             case lines
@@ -19811,7 +19799,7 @@ internal enum Operations {
     }
     /// Save a day's page as typed
     ///
-    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
+    /// The whole page: its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
     ///
     /// - Remark: HTTP `PUT /v1/notes/{day}`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
@@ -19876,27 +19864,21 @@ internal enum Operations {
                     internal typealias linesPayload = [Operations.saveNote.Input.Body.jsonPayload.linesPayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/requestBody/json/lines`.
                     internal var lines: Operations.saveNote.Input.Body.jsonPayload.linesPayload
-                    /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/requestBody/json/title`.
-                    internal var title: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - version:
                     ///   - lines:
-                    ///   - title:
                     internal init(
                         version: Swift.String? = nil,
-                        lines: Operations.saveNote.Input.Body.jsonPayload.linesPayload,
-                        title: Swift.String? = nil
+                        lines: Operations.saveNote.Input.Body.jsonPayload.linesPayload
                     ) {
                         self.version = version
                         self.lines = lines
-                        self.title = title
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case version
                         case lines
-                        case title
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/requestBody/content/application\/json`.
@@ -19927,8 +19909,6 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/day`.
                         internal var day: Swift.String
-                        /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/title`.
-                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/wontUse`.
@@ -20123,21 +20103,18 @@ internal enum Operations {
                         ///
                         /// - Parameters:
                         ///   - day:
-                        ///   - title:
                         ///   - version:
                         ///   - wontUse:
                         ///   - lines:
                         ///   - crisis:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             wontUse: Swift.Bool? = nil,
                             lines: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayload,
                             crisis: Swift.Bool
                         ) {
                             self.day = day
-                            self.title = title
                             self.version = version
                             self.wontUse = wontUse
                             self.lines = lines
@@ -20145,7 +20122,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
-                            case title
                             case version
                             case wontUse
                             case lines
@@ -20822,8 +20798,6 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/day`.
                         internal var day: Swift.String
-                        /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/title`.
-                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/wontUse`.
@@ -21016,26 +20990,22 @@ internal enum Operations {
                         ///
                         /// - Parameters:
                         ///   - day:
-                        ///   - title:
                         ///   - version:
                         ///   - wontUse:
                         ///   - lines:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             wontUse: Swift.Bool? = nil,
                             lines: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.day = day
-                            self.title = title
                             self.version = version
                             self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
-                            case title
                             case version
                             case wontUse
                             case lines
@@ -21622,8 +21592,6 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/day`.
                         internal var day: Swift.String
-                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/title`.
-                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/wontUse`.
@@ -21816,26 +21784,22 @@ internal enum Operations {
                         ///
                         /// - Parameters:
                         ///   - day:
-                        ///   - title:
                         ///   - version:
                         ///   - wontUse:
                         ///   - lines:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             wontUse: Swift.Bool? = nil,
                             lines: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.day = day
-                            self.title = title
                             self.version = version
                             self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
-                            case title
                             case version
                             case wontUse
                             case lines
@@ -32506,8 +32470,6 @@ internal enum Operations {
                             internal var id: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/day`.
                             internal var day: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/title`.
-                            internal var title: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/firstWords`.
                             internal var firstWords: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/deletedAt`.
@@ -32519,21 +32481,18 @@ internal enum Operations {
                             /// - Parameters:
                             ///   - id:
                             ///   - day:
-                            ///   - title:
                             ///   - firstWords:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
                                 id: Swift.String,
                                 day: Swift.String,
-                                title: Swift.String? = nil,
                                 firstWords: Swift.String,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
                                 self.id = id
                                 self.day = day
-                                self.title = title
                                 self.firstWords = firstWords
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
@@ -32541,7 +32500,6 @@ internal enum Operations {
                             internal enum CodingKeys: String, CodingKey {
                                 case id
                                 case day
-                                case title
                                 case firstWords
                                 case deletedAt
                                 case wipedOn

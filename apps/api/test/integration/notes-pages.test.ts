@@ -48,9 +48,9 @@ afterAll(async () => {
 });
 
 describe("GET /v1/notes/:day", () => {
-  // Plan: "A day with no note answers an empty page (it's made on the first save)". Break: a 404, or no title.
+  // Plan: "A day with no note answers an empty page (it's made on the first save)". Break: a 404.
   it("answers an empty page for a day with no note", async () => {
-    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, wontUse: false, lines: [] });
+    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", version: null, wontUse: false, lines: [] });
   });
 
   // Plan: each line with its tags, "Sam?", Me and dates; a date's "?" only on a guess (Tim, 2026-12-21). Break: a
@@ -75,7 +75,6 @@ describe("GET /v1/notes/:day", () => {
     const read = await page(a, "2026-12-21");
     expect(read).toMatchObject({
       day: "2026-12-21",
-      title: "Mon, Dec 21",
       lines: [
         {
           id: job,
@@ -116,7 +115,7 @@ describe("GET /v1/notes/:day", () => {
 });
 
 describe("GET /v1/notes", () => {
-  // Plan: each day's title, first words and tagged faces, newest first, 30 a page, before a day. Break: an older page
+  // Plan: each day's first words and tagged faces, newest first, 30 a page, before a day. Break: an older page
   // first, first words from the wrong line, or `before` ignored.
   it("lists your pages newest first, with first words and the friends tagged", async () => {
     for (const day of ["2026-12-19", "2026-12-20"]) {
@@ -128,8 +127,8 @@ describe("GET /v1/notes", () => {
     }
     expect((await call(a, "GET", "/v1/notes")).json()).toEqual({
       days: [
-        { day: "2026-12-20", title: "Sun, Dec 20", firstWords: "Noah on 2026-12-20", faces: [noah, priya] },
-        { day: "2026-12-19", title: "Sat, Dec 19", firstWords: "Noah on 2026-12-19", faces: [noah, priya] },
+        { day: "2026-12-20", firstWords: "Noah on 2026-12-20", faces: [noah, priya] },
+        { day: "2026-12-19", firstWords: "Noah on 2026-12-19", faces: [noah, priya] },
       ],
       more: false,
     });

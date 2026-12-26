@@ -178,6 +178,18 @@ import UIKit
         }
     }
 
+    /// Break: a long paste cut short, or the box letting go of the keyboard after it.
+    @Test func aLongPasteAllGoesIn() async throws {
+        let (written, field, window) = try await opened()
+        defer { window.isHidden = true }
+        let words = String(String(repeating: "Dinner with Noah on Friday at seven. ", count: 60).prefix(1990))
+        // Not through the pasteboard: a simulator shares that with the Mac it runs on.
+        field.paste(itemProviders: [NSItemProvider(object: words as NSString)])
+        #expect(await eventually { written.words.text == words && field.text == words })
+        #expect(await eventually { written.cursor.location == 1990 })
+        #expect(field.isFirstResponder)
+    }
+
     /// Break: the cursor counted in another way than the marks, so a list never opens after an emoji or an accent.
     @Test func theCursorCountsAsTheMarksDo() async throws {
         let (written, field, window) = try await opened()
