@@ -1,7 +1,7 @@
 import NudgeUI
 import SwiftUI
 
-/// "Another nudge" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
+/// "Another idea" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
 /// six ways to roll. At the day's limit or with none left it doesn't open; it says why instead.
 struct NudgeDice: View {
     /// The friend's name, for the menu's words.
@@ -66,7 +66,7 @@ struct NudgeDice: View {
         .disabled(rolling)
         .alert("Tell Nudge what you want", isPresented: $telling) {
             TextField("A walk this weekend", text: $told)
-            Button("Another nudge") { roll(.tell(told)) }
+            Button("Reroll") { roll(.tell(told)) }
                 .disabled(told.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -85,10 +85,10 @@ struct NudgeDice: View {
         }
     }
 
-    /// "Another nudge" with the dice: tap to roll. VoiceOver also says how many are left.
+    /// "Another idea" with the dice: tap to roll. VoiceOver also says how many are left.
     private var chip: some View {
         AnotherIdeaLabel(rolling: rolling)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(paused ? "Another nudge, more at 3 AM" : "Another nudge, \(left) left")
+            .accessibilityLabel(paused ? "Another idea, more at 3 AM" : "Another idea, \(left) left")
     }
 }

@@ -73,7 +73,8 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     private var words: String {
         switch flame {
         case .paused: streak == 1 ? "day, paused" : "days, paused"
-        case .out: outSince.map { "Out since \($0)" } ?? "day flame"
+        // The day stays in one piece on its own line, never "Out since Tue," over "Dec 22".
+        case .out: outSince.map { "Out since \($0.replacing(" ", with: "\u{00A0}"))" } ?? "day flame"
         case .going, nil: "day flame"
         }
     }
@@ -120,7 +121,6 @@ private struct CountTile<Art: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(caption).font(NudgeFont.body(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(picked ? Color.white.opacity(0.72) : NudgeColor.inkSoft)
-                    .multilineTextAlignment(.center)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 152, maxHeight: .infinity)
