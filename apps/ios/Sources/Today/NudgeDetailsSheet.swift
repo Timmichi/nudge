@@ -3,8 +3,8 @@ import SwiftUI
 
 /// A nudge's details sheet (specs/006-nudges "Screens": the final `Sheet/details · rhythm nudge` and
 /// `Sheet/details · nudge`, with the colours of board "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what
-/// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Not today
-/// (a rhythm nudge) or Skip (any other), and a last row that opens "Nudges about Noah" on the friend's page. Its words
+/// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Skip
+/// (never on a rhythm nudge), and a last row that opens "Nudges about Noah" on the friend's page. Its words
 /// are the title, changed in place and saved by themselves (specs/013-edit-in-place); a rhythm nudge's dice, after the
 /// pencil, roll a new idea. It reads the bubble from Today's board by its id, so it closes by itself once the bubble is
 /// answered elsewhere.
@@ -12,8 +12,6 @@ struct NudgeDetailsSheet: View {
     let id: String
     let store: TodayStore
     let friends: FriendsStore
-    /// On the due day: "Noah's due today, so it can't wait…", shown after tapping the locked Not today.
-    @State private var tipShown = false
     /// A text field has the keyboard: the words wait for it to go before they're saved.
     @State private var typing = false
     /// Why a roll didn't go through ("More rerolls at 3 AM").
@@ -122,14 +120,6 @@ struct NudgeDetailsSheet: View {
             if let problem = problem ?? edits?.refusal {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
-            // The tip from frame UpNext/hold-rhythm-due · tip, in the spec's words.
-            if tipShown, nudge.notToday == .lockedDueToday, let name = words.name {
-                NudgeField("\(name)'s due today") {
-                    Text(
-                        "It can't wait for tomorrow. Any catch-up counts: a text, a call, a promise for today, or We "
-                            + "caught up.")
-                }
-            }
             answers(item, nudge: nudge, today: today)
             // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). It opens the reminder
             // card in this sheet's place, with the words as the sheet shows them (frame Sheet/details · nudge).
@@ -152,7 +142,7 @@ struct NudgeDetailsSheet: View {
         }
     }
 
-    /// Did it and Show up now, then a rhythm nudge's PROMISE FOR row and Not today, or Promise and Skip.
+    /// Did it and Show up now, then a rhythm nudge's PROMISE FOR row, or Promise and Skip.
     @ViewBuilder private func answers(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let answering = item.answering(on: today)
         HStack(spacing: NudgeSheetSpace.buttonGap) {
@@ -166,28 +156,8 @@ struct NudgeDetailsSheet: View {
             }
         }
         if item.kind == .rhythm {
-            // PROMISE FOR with its days, then Not today as a quiet line (frame Sheet/details · rhythm nudge).
             PromiseDayRow(
                 item: item, today: today, due: friend(item)?.rhythmDueOn, store: store, disabled: rolling)
-            switch nudge.notToday {
-            case .lockedDueToday:
-                // Due today it can't wait: a lock, and a tap says why (frame UpNext/hold-rhythm-due · tip). Not faded:
-                // a faded button here stopped taking taps.
-                NudgeButton("Not today", systemImage: "lock", kind: .quiet) { tipShown = true }
-                    .accessibilityHint("Due today, so it can't wait for tomorrow")
-            default:
-                NudgeButton("Not today", systemImage: "moon", kind: .quiet) {
-                    guard let answering else { return }
-                    store.sheet = nil
-                    // Once the sheet is down, so the bubble is seen floating into tomorrow's pill; not if it was
-                    // answered meanwhile (opened again and tapped).
-                    Task {
-                        try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
-                        guard store.isOnToday(answering.id) else { return }
-                        await store.notToday(answering)
-                    }
-                }
-            }
         } else {
             HStack(spacing: NudgeSheetSpace.buttonGap) {
                 // One tap, for its own day (specs/011-one-tap-promise).

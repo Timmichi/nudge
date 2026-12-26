@@ -85,9 +85,6 @@ import SwiftUI
     /// The day Today's strip shows, the server's date; nil for today.
     var shownDay: String?
     private(set) var moment: Moment?
-    /// Bubbles sent to another day with Not today, by id, and the day ("2026-12-23"): shown there from the moment
-    /// they're sent until Today is read again after the save.
-    private var sentTo: [String: String] = [:]
     /// Your stars, the header's chip: from Today, and from each answer that pays some; nil until one has said.
     private(set) var starTotal: Int?
     /// This week's stars (Monday 3 AM to Monday 3 AM), from Today; nil until it has said.
@@ -302,9 +299,8 @@ import SwiftUI
             result = loaded
             return
         }
-        // Saved before this read began, so this board already has them answered, and those sent on in their new place.
+        // Saved before this read began, so this board already has them answered.
         saved.subtract(settled)
-        sentTo = sentTo.filter { saving.contains($0.key) || saved.contains($0.key) }
         // The stars as the server counts them, unless they've moved here since this read began, or a save that moves
         // them is still on its way: that one's own total comes with its answer, and the next read has it.
         if let stars = board.stars, moves == starMoves, unanswered == 0 {
@@ -314,8 +310,8 @@ import SwiftUI
         if let limit = board.stars?.weekLimit { weekLimit = limit }
         serverBoard = board
         redraw()
-        // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
-        // list, the one its sheet reads: the sheet would be empty, so it closes.
+        // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
+        // would be empty, so it closes.
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
@@ -372,20 +368,15 @@ import SwiftUI
         redraw()
     }
 
-    /// The bubble `id` is on its way to another day with Not today: as it leaves Today it floats into that day's pill.
-    func isSentAway(_ id: String) -> Bool { sentTo[id] != nil || flying == id }
+    /// The bubble `id` is on its way to tomorrow: as it leaves Today it floats into tomorrow's pill.
+    func isSentAway(_ id: String) -> Bool { flying == id }
 
-    /// The bubble `id` is still open on Today, not answered nor being answered.
-    func isOnToday(_ id: String) -> Bool { board?.days.first?.open.contains { $0.id == id } == true }
-
-    /// Shows the server's board less the bubbles answered since, and those sent to another day (Not today) already on
-    /// it. A send that wasn't saved is neither saving nor saved, so it's back where it was. A reminder's tick shows as
-    /// last swiped, whatever a read says, until the server has it.
+    /// Shows the server's board less the bubbles answered since. An answer that wasn't saved is neither saving nor saved,
+    /// so its bubble is back where it was. A reminder's tick shows as last swiped, whatever a read says, until the server
+    /// has it.
     func redraw() {
         guard let serverBoard else { return }
-        let answered = saving.union(saved)
-        let sent = sentTo.filter { answered.contains($0.key) }
-        var board = serverBoard.moving(sent).hiding(answered.subtracting(sent.keys))
+        var board = serverBoard.hiding(saving.union(saved))
         for (at, reminder) in board.reminders.enumerated() {
             if let answer = answering[reminder.id] { board.reminders[at].done = answer.done }
         }
@@ -583,20 +574,6 @@ import SwiftUI
         }
     }
 
-    /// Not today: a rhythm nudge goes to tomorrow's board, and is there, with its friend in tomorrow's pill, at once.
-    /// Undo brings it back to today's.
-    func notToday(_ nudge: PromiseItem) async {
-        let actionId = UUID().uuidString
-        let started = ContinuousClock.now
-        await save("Not today", hiding: nudge.id, toTomorrow: true) { [api] in
-            await NudgeCalls.notToday(api, id: nudge.id, actionId: actionId)
-        } then: { [weak self] changeId in
-            self?.show(
-                .note("Not today · back tomorrow", detail: nudge.text),
-                undo: Self.undo(nudge.id, changeId, since: started))
-        }
-    }
-
     /// Undo for a change started at `started`, unless the server would refuse it by now: it allows 10 s from the change
     /// itself, which one saved late on Try again is past.
     static func undo(
@@ -787,21 +764,16 @@ import SwiftUI
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     /// `again` is what Try again does instead of resending this very save; one no longer `wanted` when it fails says
     /// nothing. `ended`: an Undo that something newer has ended on the server; with no answer it isn't tried again.
-    /// `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it saves.
     /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered. With `answered`,
     /// that runs at the answer instead, and ends it unless something else goes in it.
     @discardableResult
     func save<Value: Sendable>(
-        _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
+        _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
         turn: ReminderTurn? = nil, answered: (() -> Void)? = nil, again: (() async -> Void)? = nil,
         wanted: () -> Bool = { true }, ended: () -> Bool = { false },
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
-        // Sent to tomorrow (Not today), it shows there while it saves; tomorrow as the board has it now, also on Try
-        // again after 3 AM. Any other answer hides it, also one sent to tomorrow before.
-        let wasSentTo = hiding.flatMap { sentTo[$0] }
-        if let hiding { sentTo[hiding] = toTomorrow ? board?.days.dropFirst().first?.date : nil }
         if let hiding {
             let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
@@ -820,12 +792,7 @@ import SwiftUI
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
         if let answered { answered() } else { turn?.end() }
         unanswered -= 1
-        if let hiding {
-            saving.remove(hiding)
-            // Not saved: back where it was before this answer. A Not today that failed sends nothing to tomorrow
-            // later; another answer that failed leaves a nudge already sent there on tomorrow.
-            if case .saved = answer {} else { sentTo[hiding] = wasSentTo }
-        }
+        if let hiding { saving.remove(hiding) }
         // In the same turn as `then` below, which sets the answer's pill and moments.
         if unanswered == 0 { clearing = false }
         switch answer {
@@ -875,7 +842,7 @@ import SwiftUI
                             self?.dropUndo(for: turn.id)
                         }
                         await self?.save(
-                            name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars, turn: turn,
+                            name, hiding: hiding, bubble: bubble, stars: stars, turn: turn,
                             attempt, then: then)
                     }
                 ))
@@ -912,7 +879,6 @@ import SwiftUI
         case "would_break": "It's its day now, so calling it off would break it."
         case "nothing_to_make_up": "There's nothing to make up for."
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
-        case "due_today": "It's due today, so it can't wait."
         case "not_skippable", "not_rhythm": "That isn't an answer for this one."
         case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: nil
@@ -1018,24 +984,6 @@ enum TodaySheet {
 }
 
 extension TodayBoard {
-    /// The board with bubbles sent to another day (Not today), by id and that day's date, already there: off the day
-    /// they were on, after what's on their new day (a later day's board is its promises, then these), and their friends
-    /// in its pill and total, as the server counts them there. One the server already has there stays as it is; the
-    /// day it left keeps its counts until the next read, as with any answer.
-    func moving(_ sent: [String: String]) -> TodayBoard {
-        var board = self
-        for (id, date) in sent {
-            guard let to = board.days.firstIndex(where: { $0.date == date }),
-                !board.days[to].open.contains(where: { $0.id == id }),
-                let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id })
-            else { continue }
-            board.days = board.days.map { day in
-                day.date == date ? day.adding(item) : day.without(id)
-            }
-        }
-        return board
-    }
-
     /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
     func hiding(_ ids: Set<String>) -> TodayBoard {
         var board = self
