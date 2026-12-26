@@ -35326,15 +35326,23 @@ internal enum Operations {
                         internal typealias daysPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/days`.
                         internal var days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/questions`.
+                        internal var questions: [Components.Schemas.CheckInQuestion]?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - days:
-                        internal init(days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload) {
+                        ///   - questions:
+                        internal init(
+                            days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload,
+                            questions: [Components.Schemas.CheckInQuestion]? = nil
+                        ) {
                             self.days = days
+                            self.questions = questions
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case days
+                            case questions
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/application\/json`.

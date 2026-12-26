@@ -154,7 +154,7 @@ describe("Next day and the check-in", () => {
     );
 
     expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-14" });
-    expect((await call("GET", "/v1/check-in")).json()).toEqual({ days: [] });
+    expect((await call("GET", "/v1/check-in")).json()).toMatchObject({ days: [] });
     expect(await stateOf(dinner)).toEqual({ state: "missed", day: "2026-12-12" });
     expect(await stateOf(birthday)).toEqual({ state: "expired", day: "2026-12-12" });
     expect(await stateOf(playlist)).toEqual({ state: "open", day: "2026-12-14" });
@@ -172,7 +172,7 @@ describe("Next day and the check-in", () => {
     // streak is hit once, on the due day", F5). Break: it leaving Today each night for the check-in.
     expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-15" });
     expect(await onToday()).toEqual([playlist]);
-    expect((await call("GET", "/v1/check-in")).json()).toEqual({ days: [] });
+    expect((await call("GET", "/v1/check-in")).json()).toMatchObject({ days: [] });
     const settledMonday = await pool.query("select result from settled_days where user_id = $1 and day = '2026-12-14'", [a.id]);
     expect(settledMonday.rows).toEqual([{ result: "quiet" }]);
     expect((await call("POST", `/v1/bubbles/${playlist}/done`, { actionId: randomUUID() })).statusCode).toBe(200);

@@ -5,6 +5,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import { PaidStars } from "../promises/answer-routes.js";
+import { QuestionShape, shownQuestion } from "./question-shape.js";
 import { checkInRowOf, type CheckInRow, type CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
@@ -56,7 +57,9 @@ const Day = z.object({
   // Its rows answered by tap; a day all answered has rows empty until it settles.
   answered: z.array(AnsweredRow),
 });
-const Waiting = z.object({ days: z.array(Day) });
+// questions: what the check-in asks, oldest day first, with no closing time. Optional so the app's existing fixtures keep
+// decoding. days: going once no app in use reads it.
+const Waiting = z.object({ days: z.array(Day), questions: z.array(QuestionShape).optional() });
 const Submit = z.object({
   // The app's id for this Submit. A resend finds the days already settled and changes nothing.
   actionId: z.uuid(),
@@ -153,7 +156,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { days, streak } = await checkIns.read(account, clock());
+        const { days, streak, questions } = await checkIns.read(account, clock());
         const rowOf = (r: CheckInRow, day: string) => ({
           bubbleId: r.bubbleId,
           friendId: r.friend?.id ?? null,
@@ -187,6 +190,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
               stars: a.stars,
             })),
           })),
+          questions: questions.map(shownQuestion),
         };
       },
     );

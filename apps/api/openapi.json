@@ -980,6 +980,102 @@
           "outcome"
         ]
       },
+      "CheckInQuestionInput": {
+        "type": "object",
+        "properties": {
+          "bubbleId": {
+            "type": "string"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "promise",
+              "due_day"
+            ]
+          },
+          "day": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "countsAs": {
+            "type": "string",
+            "enum": [
+              "text",
+              "call",
+              "think_of_them",
+              "play",
+              "give",
+              "help",
+              "meet_up"
+            ]
+          },
+          "regularId": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "not_yet",
+                "cancelled",
+                "let_go"
+              ]
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "yes",
+              "not_yet",
+              "cancelled",
+              "let_go"
+            ]
+          },
+          "doneOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "changeId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "bubbleId",
+          "friendId",
+          "shortName",
+          "kind",
+          "day",
+          "title",
+          "sentence",
+          "shortSentence",
+          "countsAs",
+          "answers",
+          "answer",
+          "doneOn",
+          "changeId"
+        ]
+      },
       "Friend": {
         "type": "object",
         "properties": {
@@ -1945,6 +2041,102 @@
         },
         "required": [
           "outcome"
+        ]
+      },
+      "CheckInQuestion": {
+        "type": "object",
+        "properties": {
+          "bubbleId": {
+            "type": "string"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "promise",
+              "due_day"
+            ]
+          },
+          "day": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "countsAs": {
+            "type": "string",
+            "enum": [
+              "text",
+              "call",
+              "think_of_them",
+              "play",
+              "give",
+              "help",
+              "meet_up"
+            ]
+          },
+          "regularId": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "not_yet",
+                "cancelled",
+                "let_go"
+              ]
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "yes",
+              "not_yet",
+              "cancelled",
+              "let_go"
+            ]
+          },
+          "doneOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "changeId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "bubbleId",
+          "friendId",
+          "shortName",
+          "kind",
+          "day",
+          "title",
+          "sentence",
+          "shortSentence",
+          "countsAs",
+          "answers",
+          "answer",
+          "doneOn",
+          "changeId"
         ]
       }
     }
@@ -15612,6 +15804,12 @@
                           "rows",
                           "answered"
                         ]
+                      }
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CheckInQuestion"
                       }
                     }
                   },
