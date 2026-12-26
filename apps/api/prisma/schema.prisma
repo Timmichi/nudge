@@ -443,8 +443,6 @@ model Note {
   userId    String     @map("user_id") @db.Uuid
   // Your local date (the Nudge day).
   day       DateTime   @db.Date
-  // Unused; the next migration drops it.
-  title     String     @default("Note")
   // The whole note is marked "Nudge won't use this": its lines, later ones too, go to no AI job.
   wontUse   Boolean    @default(false) @map("wont_use")
   // In Recently deleted since then (30 days).
