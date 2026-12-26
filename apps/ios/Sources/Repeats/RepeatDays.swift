@@ -15,6 +15,13 @@ extension PromiseCalls.RepeatDates {
         return Int((to.timeIntervalSince(from) / 604_800).rounded()) % pick.interval == 0
     }
 
+    /// Whether it comes again after `day`: always, unless it ends.
+    func comes(after day: String) -> Bool {
+        guard let end = pick.endsOn else { return true }
+        // Two months: the longest it waits between dates is one.
+        return (1...62).map { LocalDay.adding($0, to: day) }.contains { $0 <= end && comesOn($0) }
+    }
+
     private func fits(_ day: String) -> Bool {
         switch pick.every {
         case .day: return true

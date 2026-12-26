@@ -167,22 +167,23 @@ import Testing
     }
 
     /// The repeat as a change answers it, with the pings it had: 7 AM and 9 AM.
-    private static let rule = FakeServer.Answer.json(
-        .ok,
-        #"{"regular":{"id":"g1","friendIds":[],"text":"Take vitamins","details":"","countsAs":null,"place":null,"#
-            + #""time":null,"repeat":{"every":"day","interval":1,"startsOn":"2036-12-20"},"words":"Every day","#
-            + #""next":"2036-12-23","remind":{"on":true,"pings":[{"daysBefore":0,"time":"07:00"},"#
-            + #"{"daysBefore":0,"time":"09:00"}]},"endedAt":null,"recent":null},"dates":[]}"#)
+    static let rule = FakeServer.Answer.json(.ok, #"{"regular":\#(regular),"dates":[]}"#)
+
+    static let regular =
+        #"{"id":"g1","friendIds":[],"text":"Take vitamins","details":"","countsAs":null,"place":null,"#
+        + #""time":null,"repeat":{"every":"day","interval":1,"startsOn":"2036-12-20"},"words":"Every day","#
+        + #""next":"2036-12-23","remind":{"on":true,"pings":[{"daysBefore":0,"time":"07:00"},"#
+        + #"{"daysBefore":0,"time":"09:00"}]},"endedAt":null,"recent":null}"#
 
     private static let moved = FakeServer.Answer.json(.ok, vitamins(day: "2036-12-24", rang: false))
 
-    private static func vitamins(day: String, rang: Bool) -> String {
+    static func vitamins(day: String, rang: Bool) -> String {
         #"{"id":"r1","friendId":null,"what":"Take vitamins","details":"","happensOn":null,"day":"\#(day)","#
             + #""pings":[{"day":"\#(day)","time":"09:00","sent":\#(rang)}],"promiseId":null,"on":true,"daysLate":null,"#
             + #""repeat":{"words":"Every day","regularId":"g1"},"done":false}"#
     }
 
-    private static func board(day: String = today, rang: Bool = false) -> FakeServer.Answer {
+    static func board(day: String = today, rang: Bool = false) -> FakeServer.Answer {
         .json(
             .ok,
             #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(today)","name":"Mon","bubbles":[],"#

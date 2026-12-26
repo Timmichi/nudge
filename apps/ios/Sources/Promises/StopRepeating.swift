@@ -44,7 +44,8 @@ extension TodayStore {
         return today.open.contains { $0.promise?.repeats?.regularId == repeats.regularId }
     }
 
-    /// What a stop and its Undo are known by, so one waiting for Try again isn't dropped by an answer to the promise.
+    /// What a stop is known by, so one waiting for Try again isn't dropped by an answer to the promise. Its Undo goes by
+    /// `undoing` of this.
     static func repeating(_ promiseId: String) -> String { "\(promiseId)/repeat" }
 
     /// "Stop repeating…?" for the second date in a row called off, once the pill's Undo is gone: the sheet would cover

@@ -51,6 +51,8 @@ struct TodaySheetView: View {
             ) { store.sheet = nil }
         case .keepReminder(let reminder, let ping):
             KeepReminderSheet(reminder: reminder, ping: ping, store: store)
+        case .deleteRepeating(let reminder):
+            DeleteRepeatingSheet(reminder: reminder, store: store)
         case .editReminder(let reminder, let what, let page):
             ReminderSheet(editing: reminder, what: what, page: page, store: store, photos: photos, friends: friends) {
                 store.sheet = nil

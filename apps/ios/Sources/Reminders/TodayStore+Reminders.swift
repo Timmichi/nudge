@@ -377,6 +377,7 @@ extension TodayStore {
         dropStale(of: reminder.id)
         dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
+        dropRetries(of: Self.repeating(reminder.id))
         return await save("Delete reminder", hiding: reminder.id, turn: takeTurn(reminder.id)) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { [weak self] _ in
