@@ -20,7 +20,8 @@ the founder" lists them. Where another spec disagrees with this file, this file 
    and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
    for the due bubble until its day, and one missed day is never two misses.
 6. **Coming back.** Any catch-up ends being late, apart from an open missed promise: that needs an answer too (kept,
-   cancelled or let go).
+   cancelled or let go). After you let go of one with Mom, she's Drifting and "Catch up with Mom" is on Today until you
+   do something for her. It isn't late, and it's no new miss.
 
 ## The tag
 

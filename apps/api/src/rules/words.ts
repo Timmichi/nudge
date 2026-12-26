@@ -51,7 +51,8 @@ export function wordsOf(bubble: BoardBubble, now: Now): Words {
     return { label: bubble.day === null ? "Birthday" : `Birthday · ${dayWord(bubble.day, now.date)}`, line: null };
   }
   if (bubble.nudgeType === "rhythm") {
-    const due = bubble.dueOn ?? bubble.day;
+    // Empty: "Catch up with Mom" after a promise you let go of, which has no due day.
+    const due = bubble.dueOn === undefined ? bubble.day : bubble.dueOn;
     if (due === null) return { label: "Rhythm", line: null };
     // Spec F5: the label shows the due day; the line says any catch-up by then keeps it.
     if (due < now.date) {
