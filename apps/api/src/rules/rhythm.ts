@@ -2,7 +2,7 @@
 // the due day, when "Catch up with Leo" (the rhythm nudge) shows, a rhythm change (5a), and what a catch-up or a "Sam
 // cancelled" does. Pure: plain values in, no database and no
 // clock. Days are Nudge days (YYYY-MM-DD) in your time zone (day.ts).
-import { addDays, dayNumber } from "./today.js";
+import { addDays } from "./today.js";
 
 export interface RhythmFriend {
   // Empty is rhythm None: never due.
@@ -71,26 +71,20 @@ export function afterBreak(
   return { day: latest([today, stretch.dueOn]) ?? today, dueOn: stretch.dueOn };
 }
 
-export const daysOverdue = (stretch: Stretch, today: string): number =>
-  Math.max(0, dayNumber(today) - dayNumber(stretch.dueOn));
-
 // Whether an open promise with them stands in for "Catch up with Leo" until its day: one dated from today to the due
 // day. It never moves the due day, so one for a later day changes nothing.
 export const standsIn = (dueOn: string, promiseDay: string, today: string): boolean => promiseDay >= today && promiseDay <= dueOn;
 
-// Whether "Catch up with Leo" is on Today. Never before its due day. On it, only when Leo has no other open bubble
-// there. After it, until something is done for him, except beside an open promise for the due day itself: that's the
-// same missed day, so it's asked about once.
-export function dueBubbleShows(dueOn: string, today: string, leo: { otherBubbleToday: boolean; promisedForDueDay: boolean }): boolean {
-  if (today < dueOn) return false;
-  return today === dueOn ? !leo.otherBubbleToday : !leo.promisedForDueDay;
-}
+// Whether "Catch up with Leo" is on Today: from its due day until something is done for him, except beside an open promise
+// for the due day itself. On the day that promise stands in for it; after it, it's the same missed day, so it's asked
+// about once.
+export const dueBubbleShows = (dueOn: string, today: string, promisedForDueDay: boolean): boolean => today >= dueOn && !promisedForDueDay;
 
 // When their next rhythm nudge comes, for the chat to say (specs/010-nudge-agent, "Answers about Nudge itself"): `made` once
 // it's there, so today's is on Today, and so is one left open since an earlier day. `openOn` and
 // `openDueOn` are the open one's day and due day (after a break, its new ones), `promised` the days of your open promises
-// with them, `madeFor` the last day whose nudges are made, `behindAnother` whether it's due and Today shows another of
-// their bubbles in its place (dueBubbleShows). `coveredBy` is a promise that stands in for it.
+// with them, `madeFor` the last day whose nudges are made, `behindAnother` whether it's due and Today shows a promise
+// with them in its place (dueBubbleShows). `coveredBy` is a promise that stands in for it.
 export type NextRhythmNudge = { on: string; made: boolean } | { coveredBy: string } | { none: "no rhythm" | "break" | "behind another" };
 
 export interface RhythmNudgeNow {

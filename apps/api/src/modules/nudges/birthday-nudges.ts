@@ -37,13 +37,21 @@ export async function endPassedBirthdayNudges(
   ]);
 }
 
+// "Catch up with Mom" after a promise you let go of: a rhythm nudge with no due day (let-go-bubble.ts).
+export interface LetGoWanted {
+  nudgeType: "rhythm";
+  key: string;
+  day: string;
+  dueOn: null;
+}
+
 // Saves one nudge Nudge made, in Nudge's words, keyed so it's never made twice, with the note line it came from. `order` puts nudges saved in one
 // transaction a millisecond apart, in the pick order: one transaction has one now(), and Today breaks ties by arrival.
 export async function insertNudge(
   db: Db,
   userId: string,
   friendId: string,
-  wanted: Wanted,
+  wanted: Wanted | LetGoWanted,
   words: { text: string; details: string; countsAs: CountsAs },
   order: number,
 ): Promise<string> {
@@ -51,8 +59,9 @@ export async function insertNudge(
     `with bubble as (
        insert into bubbles (kind, nudge_type, text, details, counts_as, day, due_on, rerolls_left, written_by,
                             created_at, from_line)
-       values ('nudge', $1, $2, $3, $4, $5, $6, case when $1 = 'rhythm' then 3 end, 'nudge',
-               now() + make_interval(secs => $10::int / 1000.0), $11)
+       values ('nudge', $1, $2, $3, $4, $5, $6,
+               case when $1 = 'rhythm' and exists (select 1 from friends where id = $8 and rhythm_days is not null) then 3 end,
+               'nudge', now() + make_interval(secs => $10::int / 1000.0), $11)
        returning id)
      insert into bubble_members (bubble_id, user_id, friend_id, nudge_key)
      select id, $7, $8, $9 from bubble returning bubble_id`,

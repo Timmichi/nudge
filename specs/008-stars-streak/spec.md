@@ -20,7 +20,8 @@ the founder" lists them. Where another spec disagrees with this file, this file 
    and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
    for the due bubble until its day, and one missed day is never two misses.
 6. **Coming back.** Any catch-up ends being late, apart from an open missed promise: that needs an answer too (kept,
-   cancelled or let go).
+   cancelled or let go). After you let go of one with Mom, she's Drifting and "Catch up with Mom" is on Today until you
+   do something for her. It isn't late, and it's no new miss.
 
 ## The tag
 
@@ -118,7 +119,7 @@ It asks about two things only, and never closes (Tim, 2026-12-26):
 
 "I did it earlier" (on a late bubble, and in the message when the flame goes out) and "We caught up" on a friend's page
 both let you pick today or one of the 6 days before. Nudge then counts those days again as if it had been told at the
-time (Tim, 2026-12-26). What that touches **(waiting 6)**:
+time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the builder's reading, for Tim to check). What that touches **(waiting 6)**:
 
 1. The streak goes to the number it would have been, also when it was out.
 2. The miss goes if the day picked was on time. A day late, and the miss stays.

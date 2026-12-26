@@ -3928,7 +3928,7 @@
       "get": {
         "operationId": "getToday",
         "summary": "Today and the next 6 days, in your time zone",
-        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.",
+        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.",
         "security": [
           {
             "bearerAuth": []
@@ -4183,6 +4183,12 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "doneFrom": {
+                                  "type": "string"
+                                },
+                                "suggestion": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -5300,7 +5306,7 @@
       "post": {
         "operationId": "keepBubble",
         "summary": "Keep it: done today, on its day or early",
-        "description": "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.",
+        "description": "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5319,6 +5325,11 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
                 "required": [

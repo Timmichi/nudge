@@ -15,6 +15,10 @@ export interface Standing {
   dueOn: string | null;
 }
 
+// Whether a missed promise you let go of still keeps them drifting: until you catch up (specs/008-stars-streak waiting 3).
+export const letGoStands = (misses: Miss[], lastCaughtUpOn: string | null): boolean =>
+  misses.some((m) => m.ended?.by === "let_go" && (lastCaughtUpOn === null || lastCaughtUpOn < m.ended.on));
+
 export function standingOf(
   // lastCaughtUpOn: the last day you caught up, or they cancelled, which counts the same.
   friend: { onBreak: boolean; dueOn: string | null; lastCaughtUpOn: string | null; misses: Miss[] },
@@ -24,9 +28,7 @@ export function standingOf(
   const { dueOn, lastCaughtUpOn } = friend;
   if (friend.onBreak) return { tag: "on_break", daysLate, dueOn: null };
   if (daysLate >= OUT_AFTER_DAYS) return { tag: "far_away", daysLate, dueOn };
-  // A missed promise you let go of keeps them drifting until you catch up (specs/008-stars-streak waiting 3).
-  const letGo = friend.misses.some((m) => m.ended?.by === "let_go" && (lastCaughtUpOn === null || lastCaughtUpOn < m.ended.on));
-  if (daysLate > 0 || letGo) return { tag: "drifting", daysLate, dueOn };
+  if (daysLate > 0 || letGoStands(friend.misses, lastCaughtUpOn)) return { tag: "drifting", daysLate, dueOn };
   return { tag: dueOn === today ? "due" : "caught_up", daysLate, dueOn };
 }
 
@@ -69,6 +71,9 @@ export function onTime(
   const good = keptOnTime + others;
   return { good, of: good + keptLate + notKept + dueMissed };
 }
+
+// A tag as the app says it (iOS FriendTag).
+export const tagWords: Record<Tag, string> = { caught_up: "Caught up", due: "Due", drifting: "Drifting", far_away: "Far away", on_break: "On a break" };
 
 // The five pips the TestFlight app still draws, worked out from the tag until no build in use reads them.
 export function pipsOf(tag: Tag): number {

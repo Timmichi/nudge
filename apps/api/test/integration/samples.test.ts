@@ -60,13 +60,13 @@ describe("staging samples", () => {
     }>();
     const read = (bubbles: { text: string; friend: { name: string } | null }[] = []) =>
       bubbles.map((b) => `${b.text} · ${b.friend?.name ?? "nobody"}`);
-    // Five on today's board and the soup two days out, not twice as many; no title names the friend, and each is for
-    // one. Break: a sample with a name in its title, or one for nobody.
+    // Four on today's board and the soup two days out, not twice as many; no title names the friend, and each is for
+    // one. Priya is late, so the idea for her is the line on her bubble (specs/008-stars-streak "Due days and being
+    // late", 2). Break: a sample with a name in its title, one for nobody, or the idea beside "Catch up with Priya".
     expect(read(days[0]?.bubbles)).toEqual([
       "Go for a run · Sam",
       "Basketball · Sam",
       "Wish a happy birthday · Priya",
-      "Ask how the week went · Priya",
       "Ask how the offer went · Priya",
     ]);
     expect(days[0]?.friends.map((f) => f.name)).toEqual(["Sam", "Priya"]);

@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
 import { dueBubbleAgain } from "../nudges/due-bubble.js";
+import { endIdeas } from "../nudges/ideas.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
@@ -265,9 +266,11 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const promised = await reread(db, userId, bubble.id);
         const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
         let dueBubble: string | null = null;
-        if (bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.dueOn != null && friendId !== undefined) {
+        let ideas: string[] = [];
+        if (bubble.nudgeType === "rhythm" && bubble.day !== null && friendId !== undefined) {
           await db.query("update bubble_members set nudge_key = null where bubble_id = $1 and user_id = $2", [bubble.id, userId]);
-          dueBubble = await dueBubbleAgain(db, userId, friendId, { day: bubble.day, dueOn: bubble.dueOn });
+          ideas = await endIdeas(db, userId, friendId, today);
+          dueBubble = await dueBubbleAgain(db, userId, friendId, { day: bubble.day, dueOn: bubble.dueOn ?? null });
         }
         // Kept for Undo (specs/011-one-tap-promise): the nudge as it was, and each friend's rhythm as it stood, so a
         // catch-up since (which renews it) ends Undo; after it, the promise's fingerprint and last-changed time, so
@@ -280,7 +283,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
             userId,
             bubble.id,
             changes.actionId ?? null,
-            { nudge: nudgeBefore, promisedOn: promisedOnOf(bubble), friends: await friendRhythms(db, userId, bubble), dueBubble },
+            { nudge: nudgeBefore, promisedOn: promisedOnOf(bubble), friends: await friendRhythms(db, userId, bubble), dueBubble, ideas },
             { after: fingerprint(promised), updatedAt: after.rows[0]?.updated_at ?? null },
             now,
           ],

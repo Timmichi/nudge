@@ -66,14 +66,5 @@ extension TodayBoard.Item {
 }
 
 extension CountsAs {
-    /// What each kind is worth: the same numbers as `starsFor` in the API (rules/stars.ts).
-    var stars: Int {
-        switch self {
-        case .text, .thinkOfThem: 10
-        case .call, .play: 20
-        case .give, .help, .meetUp: 40
-        }
-    }
-
     static let worth = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.stars) })
 }

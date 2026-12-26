@@ -85,7 +85,7 @@ function headOf(lookup: Lookup, friends: StoredFriend[], today: string): { text:
       const did = {
         most_done: `Counted what you did with ${whom}`,
         most_met_up: `Counted when you met up with ${whom}`,
-        rhythm_kept: `Checked your rhythm with ${whom}`,
+        on_time: `Checked what was on time with ${whom}`,
         longest_since: `Checked when you last did something with ${whom}`,
       };
       return { text: did[lookup.sort], words: [] };
@@ -155,7 +155,7 @@ interface PromisesFound {
 interface NumbersFound {
   since: string;
   of: number;
-  friends: { name: string; done: number; metUp: number; rhythmKept: { days: number; of: number } | null; lastDid: string | null }[];
+  friends: { name: string; done: number; metUp: number; onTime: { good: number; of: number } | null; lastDid: string | null }[];
   byPronouns?: { she: number; he: number; they: number; notSet: number };
 }
 interface DaysFound {
@@ -201,7 +201,7 @@ function rowsIn(lookup: Lookup, result: object, today: string): { lines: string[
       const row = {
         most_done: (f: NumbersFound["friends"][number]) => `${times(f.done)} since ${from}`,
         most_met_up: (f: NumbersFound["friends"][number]) => `met up ${times(f.metUp)} since ${from}`,
-        rhythm_kept: ({ rhythmKept: kept }: NumbersFound["friends"][number]) => (kept === null ? "no rhythm" : `kept ${String(kept.days)} of ${String(kept.of)} days`),
+        on_time: ({ onTime }: NumbersFound["friends"][number]) => (onTime === null ? "nothing yet" : `${String(onTime.good)} of ${String(onTime.of)} on time`),
         longest_since: (f: NumbersFound["friends"][number]) => (f.lastDid === null ? "nothing yet" : shortDate(f.lastDid, today)),
       }[lookup.sort];
       return { lines: friends.map((f) => `${f.name}: ${row(f)}`), of };

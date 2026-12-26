@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
-import { lateDays, lateFrom, daysLateFrom, type FriendHistory, type PromiseDay } from "./late.js";
+import { doneFrom, lateDays, lateFrom, daysLateFrom, type FriendHistory, type PromiseDay } from "./late.js";
 
 // specs/008-stars-streak "Due days and being late". Leo is weekly and was last caught up Wed, Dec 23, so he is due Wed,
 // Dec 30. Every expected day is worked out from the spec by hand.
@@ -133,5 +133,19 @@ describe("a rhythm change", () => {
     const called = (thenCaughtUp: boolean) => withLeo({ catchUps: alsoOn(MON), rhythmChanges: [{ ...change, thenCaughtUp }] });
     expect(daysLate(called(true), "2027-01-05")).toBe(0);
     expect(daysLate(called(false), "2027-01-05")).toBe(1);
+  });
+});
+
+describe("the first day you can say you kept a late promise", () => {
+  // Break: a day before you made it, a 7th day back, or the first friend's part deciding for one added later.
+  it.each([
+    ["made on Monday for Tuesday", ["2026-12-28"], "2026-12-28"],
+    ["made weeks ago", ["2026-12-01"], "2026-12-25"],
+    ["made on Sunday, and with Mia since Monday", ["2026-12-27", "2026-12-28"], "2026-12-28"],
+    // Its row was written after its day, so the day itself is the first that can count.
+    ["a repeat's date written late", ["2026-12-30"], "2026-12-29"],
+    ["with no day kept for when", [null], "2026-12-29"],
+  ])("%s", (_, promisedOn, first) => {
+    expect(doneFrom({ day: "2026-12-29", promisedOn }, "2026-12-31")).toBe(first);
   });
 });

@@ -4,7 +4,6 @@ import {
   afterBreak,
   nextRhythmNudge,
   changeRhythm,
-  daysOverdue,
   dueBubbleShows,
   renew,
   renewsRhythm,
@@ -65,8 +64,8 @@ describe("the due day", () => {
     const now = new Date("2026-12-14T23:30:00Z");
     const tokyo = todayFor({ timeZone: "Asia/Tokyo" }, now).date;
     const losAngeles = todayFor({ timeZone: "America/Los_Angeles" }, now).date;
-    expect(daysOverdue(stretch(noah, tokyo), tokyo)).toBe(1);
-    expect(daysOverdue(stretch(noah, losAngeles), losAngeles)).toBe(0);
+    expect([stretch(noah, tokyo).dueOn, tokyo]).toEqual(["2026-12-14", "2026-12-15"]);
+    expect([stretch(noah, losAngeles).dueOn, losAngeles]).toEqual(["2026-12-14", "2026-12-14"]);
   });
 });
 
@@ -123,20 +122,18 @@ describe("an open rhythm nudge after a break", () => {
 // specs/008-stars-streak, "Due days and being late" and "The bubbles". Leo is due Wed Dec 16.
 describe('when "Catch up with Leo" shows', () => {
   const due = "2026-12-16";
-  const nothing = { otherBubbleToday: false, promisedForDueDay: false };
-  const other = { ...nothing, otherBubbleToday: true };
-  // Break: showing it early, dropping it once he's late, or a second bubble for him on the due day.
-  it("comes on the due day when he has no other bubble there, and stays while he's late", () => {
-    expect(dueBubbleShows(due, "2026-12-15", nothing)).toBe(false);
-    expect(dueBubbleShows(due, due, nothing)).toBe(true);
-    expect(dueBubbleShows(due, due, other)).toBe(false);
-    expect(dueBubbleShows(due, "2026-12-17", nothing)).toBe(true);
-    expect(dueBubbleShows(due, "2026-12-17", other)).toBe(true);
+  // Break: showing it early, or dropping it once he's late.
+  it("comes on the due day and stays while he's late", () => {
+    expect(dueBubbleShows(due, "2026-12-15", false)).toBe(false);
+    expect(dueBubbleShows(due, due, false)).toBe(true);
+    expect(dueBubbleShows(due, "2026-12-17", false)).toBe(true);
   });
 
-  // "One missed day is never two misses." Break: Thursday asking about both Wednesday's promise and Wednesday.
-  it("leaves a missed promise for the due day to be asked about alone", () => {
-    expect(dueBubbleShows(due, "2026-12-17", { otherBubbleToday: true, promisedForDueDay: true })).toBe(false);
+  // "A promise dated from today to the due day stands in", and "one missed day is never two misses." Break: two bubbles
+  // for Leo on Wednesday, or Thursday asking about both Wednesday's promise and Wednesday.
+  it("leaves a promise for the due day to stand in, also once that's missed", () => {
+    expect(dueBubbleShows(due, due, true)).toBe(false);
+    expect(dueBubbleShows(due, "2026-12-17", true)).toBe(false);
   });
 
   // "You promise a call on Friday: Leo is late on Thursday." Break: Friday's promise hiding him, or one that has
