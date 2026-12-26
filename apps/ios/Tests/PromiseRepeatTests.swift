@@ -167,4 +167,17 @@ import Testing
         #expect(edit.detail == "Never")
         #expect(!edit.changed)
     }
+
+    // On a repeat's last date, after its ping, the next date the server counts is past the end: opening the tray leaves
+    // the end alone, and only a new pick can take it off. Break: a repeat that was to end today going on for good.
+    @Test func openingTheTrayKeepsTheEnd() {
+        let ending = RepeatPick(every: .week, weekdays: [0], endsOn: Self.day)
+        var edit = RepeatEdit(ending, words: "Every Sun", day: Self.day, startsOn: "2036-12-07", times: ["17:00"])
+        edit.answered(.init(words: "Every Sun", firstDay: "2037-01-04", line: ""))
+        #expect(edit.first == Self.day)
+        #expect(!edit.changed)
+        edit.choose(RepeatPick(every: .day, endsOn: Self.day))
+        edit.answered(.init(words: "Every day", firstDay: "2036-12-29", line: ""))
+        #expect(edit.first == "2036-12-29")
+    }
 }

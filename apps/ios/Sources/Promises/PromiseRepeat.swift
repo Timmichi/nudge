@@ -65,6 +65,8 @@ struct RepeatEdit: Equatable {
     mutating func answered(_ preview: RegularCalls.Preview?) {
         words = preview?.words ?? (changed ? RepeatPicker.words(pick, day: day) : wasWords)
         first = preview?.firstDay ?? day
+        // On its last date the next one is past its end, which the picker would take off: not before you change it.
+        if !changed, let ends = pick?.endsOn { first = min(first, ends) }
         line = preview?.line
     }
 }
