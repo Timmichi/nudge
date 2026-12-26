@@ -15,6 +15,7 @@ public struct NoteLine<Words: View>: View {
     let offersSplit: Bool
     let addSpot: NoteAddSpot
     let act: ((NoteLineAction) -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
@@ -46,11 +47,12 @@ public struct NoteLine<Words: View>: View {
             if showsSpot || !tags.isEmpty || !dates.isEmpty {
                 ChipFlow(spacing: 6) {
                     ForEach(tags) { tag in self.tag(tag).transition(NudgeMotion.makingRoom) }
-                    if showsSpot { spot }
-                    ForEach(Array(dates.enumerated()), id: \.offset) { place, date in
+                    if showsSpot { spot.transition(NudgeMotion.makingRoom) }
+                    ForEach(Array(dates.enumerated()), id: \.element.shown) { place, date in
                         self.date(date, place: place).transition(NudgeMotion.makingRoom)
                     }
                 }
+                .animation(reduceMotion ? nil : NudgeMotion.settle, value: tags.map(\.id) + dates.map(\.shown))
             }
             if offersSplit { splitButton }
         }
