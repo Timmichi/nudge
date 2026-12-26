@@ -40,7 +40,8 @@ import Testing
         let promise = try #require(store.board?.days.last?.open.first?.promise)
         store.sheet = .card(.edit(promise))
         if let time {
-            let edits = store.editing("p1", promise: true, from: .init(promise), repeating: promise)
+            let edits = store.editing(
+                "p1", promise: true, from: .init(promise), repeating: promise.repeats == nil ? nil : promise)
             var fields = edits.shown
             fields.time = time
             edits.change(fields)
