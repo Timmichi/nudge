@@ -308,6 +308,8 @@ struct ReminderSheet: View {
     }
 
     private func openRepeats() {
+        // Tapped twice while it's read: the second would open it again over what you picked.
+        guard !repeating.loading else { return }
         SheetKeyboard.putAway()
         whatTyping = false
         detailsTyping = false
@@ -319,7 +321,10 @@ struct ReminderSheet: View {
         guard let id = editing?.regularId, let saved = repeating.saved else {
             return showRepeats(RepeatEdit(nil, day: start, startsOn: start, times: times))
         }
+        closeTray()
+        repeating.loading = true
         Task {
+            defer { repeating.loading = false }
             guard let edit = await store.repeatEdit(of: id, words: saved, day: editing?.day ?? start, times: times)
             else {
                 problem = "Couldn't load how it repeats. Try again."

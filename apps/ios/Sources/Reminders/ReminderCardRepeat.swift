@@ -10,6 +10,8 @@ struct ReminderCardRepeat: Equatable {
     let history: String?
     var tray: RepeatEdit?
     private(set) var picked: RepeatEdit?
+    /// Its row was tapped, and how it repeats is still being read.
+    var loading = false
     /// Never on one that repeats: "Stop repeating “Take vitamins”?" is open.
     var stopping = false
 
