@@ -52,6 +52,8 @@ struct FriendItem: Identifiable, Equatable {
     let onBreak: Break?
     /// The row's one line, worked out by the server in your time zone ("Rhythm 3 days overdue").
     let status: String
+    /// Their tag, days late and due day; nil from a server that doesn't send them yet.
+    var standing: FriendStanding? = nil
 
     struct Break: Equatable {
         let until: String?
@@ -430,7 +432,8 @@ struct FriendGroup: Identifiable, Equatable {
             birthdayNudges: friend.birthdayNudges, lastCaughtUpOn: friend.lastCaughtUpOn,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, pips: friend.pips,
-            onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
+            onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status,
+            standing: friend.standing.map(FriendStanding.init))
     }
 }
 

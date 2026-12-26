@@ -177,15 +177,13 @@ struct FriendsView: View {
                         .padding(.top, NudgeSpace.l)
                 }
                 ForEach(shown) { group in
-                    ListHeader(
-                        group.title, count: group.kind == .everyoneElse ? nil : group.friends.count,
-                        dot: group.kind == .needsYou)
-                    card(group.friends, urgent: group.kind == .needsYou)
+                    ListHeader(group.title, count: group.kind == .everyoneElse ? nil : group.friends.count)
+                    card(group.friends)
                 }
             case .aToZ:
                 let everyone = shown.flatMap(\.friends).sorted(by: Self.byName)
                 ListHeader("A to Z", count: everyone.count)
-                card(everyone, urgent: false)
+                card(everyone)
             }
             if let resting = groups.first(where: { $0.kind == .takingABreak }), !resting.friends.isEmpty {
                 breakFold(resting.friends)
@@ -208,22 +206,22 @@ struct FriendsView: View {
         .buttonStyle(.plain)
         .accessibilityValue(breakShown ? "Shown" : "Folded")
         // In the server's order, unless the list is A to Z (from CodeRabbit).
-        if breakShown { card(order == .aToZ ? friends.sorted(by: Self.byName) : friends, urgent: false) }
+        if breakShown { card(order == .aToZ ? friends.sorted(by: Self.byName) : friends) }
     }
 
     /// A group's rows on a white card (spec 009).
-    private func card(_ friends: [FriendItem], urgent: Bool) -> some View {
-        VStack(spacing: 0) { rows(friends, urgent: urgent) }
+    private func card(_ friends: [FriendItem]) -> some View {
+        VStack(spacing: 0) { rows(friends) }
             .padding(.horizontal, NudgeSpace.l)
             .nudgeCard(radius: NudgeRadius.row)
     }
 
     /// Tapping a row opens the friend's page; holding it opens its menu (spec F2, flow 3).
-    private func rows(_ friends: [FriendItem], urgent: Bool) -> some View {
+    private func rows(_ friends: [FriendItem]) -> some View {
         ForEach(friends) { friend in
             FriendRow(
                 name: friend.name, fullName: friend.initialsName, photo: photos.photo(for: friend.contactId),
-                status: friend.status, urgent: urgent, pips: friend.pips
+                status: friend.rowLine, tag: friend.standing?.tag
             ) {
                 opened = friend.id
             }
@@ -262,7 +260,7 @@ struct FriendsView: View {
         VStack(spacing: 0) {
             if !matches.isEmpty {
                 ListHeader("Friends", count: matches.count)
-                card(matches, urgent: false)
+                card(matches)
             }
         }
         if !typed.isEmpty {
