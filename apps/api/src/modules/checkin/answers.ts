@@ -21,7 +21,7 @@ import { defaultChoice, doneWithPromise, promiseReminderOf, savePromiseReminder,
 import { standingOf, toToday, waitingRows, type Waiting, type You } from "./settle.js";
 import type { DayResult } from "../../rules/streak.js";
 import { lock, settleDueIn, type Person } from "./store.js";
-import { starsOf, type Summary } from "./summary.js";
+import { starsOf, type StarTotals } from "./summary.js";
 
 export type Then = "another_day" | "friend_cancelled" | "new_day" | "remind_me";
 
@@ -79,7 +79,7 @@ export type Tapped =
       changeId: string;
       row: RowKey & Picked;
       stars: Paid;
-      starsNow: Summary["stars"];
+      starsNow: StarTotals;
       // Other waiting rows this answer took away (a kept promise floats off that friend's rhythm nudge).
       closed: RowKey[];
       // Every row on its day that needs an answer has one.

@@ -86,8 +86,9 @@ const Today = z.object({
     // A streak that ended and hasn't been shown yet: the lost sheet.
     lost: z.object({ on: z.string(), from: z.int(), best: z.int() }).nullable(),
   }).optional(),
-  // All your stars, and this week's (Monday to Sunday; the chip shows week / 800 from 700).
-  stars: z.object({ total: z.int(), week: z.int() }).optional(),
+  // All your stars, and this week's (Monday to Sunday) against weekLimit; the chip shows "370 / 400" within 50 of it.
+  // weekLimit is always sent, but optional here so the app's Today fixtures keep building.
+  stars: z.object({ total: z.int(), week: z.int(), weekLimit: z.int().optional() }).optional(),
   // The rows waiting in the check-in, and when the soonest closes (null until the check-in has shown it).
   toSettle: z.object({ count: z.int(), closesAt: z.string().nullable() }).nullable().optional(),
   // Finishing the check-in (specs/008-stars-streak): the days settled since the app last showed the moment (POST

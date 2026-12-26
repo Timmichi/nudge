@@ -12,7 +12,7 @@ const Day = z.iso.date();
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const StarsSheet = z.object({
   total: z.int(),
-  // This week's, Monday to Sunday, against weekLimit (800).
+  // This week's, Monday to Sunday, against weekLimit (400).
   week: z.int(),
   weekLimit: z.int(),
   // What each kind earns for a friend.
@@ -52,7 +52,7 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
       {
         schema: {
           operationId: "getStars",
-          summary: "Your stars this week against 800, and what each kind earns",
+          summary: "Your stars this week against 400, and what each kind earns",
           security: [{ bearerAuth: [] }],
           response: { 200: StarsSheet, 401: Unauthorized, 404: NotFound },
         },

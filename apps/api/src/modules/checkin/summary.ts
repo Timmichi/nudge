@@ -4,7 +4,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { ANSWERED_WAIT_ON_TODAY_MS } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
-import { weekOf } from "../../rules/stars.js";
+import { WEEK_LIMIT, weekOf } from "../../rules/stars.js";
 import { monthRing, stateOf, streakOf, wentUp, type Settled, type StreakState } from "../../rules/streak.js";
 import { addDays } from "../../rules/today.js";
 import type { Db } from "../promises/read.js";
@@ -12,6 +12,12 @@ import { brokenOn, settledDays, todayRows, waitingRows } from "./settle.js";
 import { finishedOf, type Finished } from "./finished.js";
 import { doneFor } from "./settle-pips.js";
 import { lock, settleDueIn, type Person } from "./store.js";
+
+// All your stars, and this week's (Monday to Sunday).
+export interface StarTotals {
+  total: number;
+  week: number;
+}
 
 export interface Summary {
   streak: {
@@ -22,8 +28,7 @@ export interface Summary {
     wentUp: { from: number; to: number; milestone: number | null } | null;
     lost: { on: string; from: number; best: number } | null;
   };
-  // All your stars, and this week's (Monday to Sunday) against the 800.
-  stars: { total: number; week: number };
+  stars: StarTotals & { weekLimit: number };
   // What waits in the check-in: how many rows, and when the soonest closes once the check-in has shown it.
   toSettle: { count: number; closesAt: Date | null } | null;
   // The days settled since the app last showed the moment (POST /check-in/finished/seen): "Monday cleared · 42".
@@ -55,9 +60,8 @@ export async function streakNow(db: Db, person: Person, now: Date, settle = true
   return { today, waiting, onHold, settled, todayCounts, streak: streakOf(counted) };
 }
 
-// All your stars, and this week's (Monday to Sunday).
-export async function starsOf(db: Db, userId: string, today: string): Promise<Summary["stars"]> {
-  const found = await db.query<Summary["stars"]>(
+export async function starsOf(db: Db, userId: string, today: string): Promise<StarTotals> {
+  const found = await db.query<StarTotals>(
     `select (select coalesce(sum(amount), 0)::int from star_events where user_id = $1) as total,
        (select coalesce(sum(amount), 0)::int from star_events where user_id = $1 and day between $2::date and $3::date) as week`,
     [userId, weekOf(today), addDays(weekOf(today), 6)],
@@ -95,7 +99,7 @@ export function summaryOf(pool: pg.Pool) {
           wentUp: wentUp(row.streak_seen, streak.days),
           lost: row.streak_lost,
         },
-        stars: await starsOf(db, person.id, today),
+        stars: { ...(await starsOf(db, person.id, today)), weekLimit: WEEK_LIMIT },
         toSettle,
         finished: await finishedOf(db, person, settled, streak.days),
       };

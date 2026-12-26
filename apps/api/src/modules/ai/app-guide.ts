@@ -7,12 +7,13 @@ import { DAYS_FOR_A_PIP, MAX_PIPS } from "../../rules/pips.js";
 import { KEPT_DAYS } from "../../rules/recently-deleted.js";
 import { WEEK } from "../../rules/reminders.js";
 import { daysEarly } from "../../rules/rhythm.js";
-import { starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
+import { BONUS_STARS } from "../../rules/promises.js";
+import { FIRST_FRIEND_STARS, starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
 
 const n = String;
 const stars = (kind: CountsAs): string => n(starsFor(kind));
-// With Kept your word's extra half.
-const kept = (kind: CountsAs): string => n(starsFor(kind) * 1.5);
+// With Kept your word.
+const kept = (kind: CountsAs): string => n(starsFor(kind) + BONUS_STARS);
 
 export const APP_GUIDE = `- How Nudge works. A question about the app ("How does Nudge work?", "What can you do?", "What's a star?") is talk with
   no card and no look-up, answered from these lines and nothing else: only what they asked, in 2 or 3 sentences, with
@@ -38,9 +39,10 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - Birthday nudges come ${n(WEEK_BEFORE)} days before a friend's birthday and on the day, once it's saved: Did it, Promise or Skip.
   - You pick at most ${countTo(MAX_NUDGES_A_DAY)} nudges a day for each friend. A catch-up that's due and the birthday itself always come.
   - A break from a friend: no nudges about them and nothing due until it ends. Your promises with them stay.
-  - Stars are for what you do for friends: Text ${stars("text")}, Think of them ${stars("think_of_them")}, Call, Play or Give ${stars("call")}, Help or Meet up ${stars("meet_up")}.
-    A promise made ahead and kept on the day you first picked earns half again: ${kept("text")}, ${kept("think_of_them")}, ${kept("call")} or ${kept("meet_up")}
-    in all. Only the biggest thing for each friend each day counts, up to ${n(WEEK_LIMIT)} stars a week. They don't buy anything yet.
+  - Stars are for what you do for friends: Text or Think of them ${stars("text")}, Call or Play ${stars("call")}, Give, Help or Meet up ${stars("meet_up")}.
+    A promise made ahead and kept on the day you first picked adds ${n(BONUS_STARS)}, once a day for each friend: ${kept("text")}, ${kept("call")} or ${kept("meet_up")}
+    in all. Only the biggest thing for each friend each day counts, up to ${n(WEEK_LIMIT)} stars a week. Your first friend
+    gives you ${n(FIRST_FRIEND_STARS)} once, outside that limit. They don't buy anything yet.
   - Streak: a day counts when you answered everything on Today, broke no promise and did something for a friend. A quiet
     day changes nothing. One missed day keeps it, two in a row start it over.
   - Days end at ${n(DAY_ENDS_AT)} AM. Then the check-in, "Did these happen yesterday?", asks about what was left open.

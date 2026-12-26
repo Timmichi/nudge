@@ -6,7 +6,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/friends/:id/caught-up, "We caught up" (specs/005-promises, decision 14; the founder's addition of
 // 2026-12-07: a day up to 6 days back, counted on the day it happened). Expected from the spec: a done bubble of kind
-// caught_up, the kind's stars (a Call 40), the friend caught up on that day, made once.
+// caught_up, the kind's stars (a Call 20; Leo, the first friend, gave 100), the friend caught up on that day, made once.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend } = promiseHelpers(() => accounts);
@@ -42,8 +42,8 @@ describe("POST /v1/friends/:id/caught-up", () => {
     expect(made.statusCode).toBe(201);
     expect(made.json()).toMatchObject({
       bubble: { id, kind: "caught_up", text: "Caught up", details: "New job at the bakery", state: "done", day: "2026-12-10" },
-      stars: { kind: 40, keptYourWord: 0 },
-      starTotal: 40,
+      stars: { kind: 20, keptYourWord: 0 },
+      starTotal: 100 + 20,
     });
     expect(await lastCaughtUp(a, leo)).toBe("2026-12-10");
     const today = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: { id: string; label: string }[]; done: number }[] }>();
@@ -74,7 +74,7 @@ describe("POST /v1/friends/:id/caught-up", () => {
     expect(await lastCaughtUp(a, leo)).toBeNull();
     const today = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: unknown[] }[] }>();
     expect(today.days[0]?.bubbles).toEqual([]);
-    expect((await caughtUp(a, leo, { id })).json()).toMatchObject({ stars: { kind: 0 }, starTotal: 0 });
+    expect((await caughtUp(a, leo, { id })).json()).toMatchObject({ stars: { kind: 0 }, starTotal: 100 });
   });
 
   // Counted on the day it happened. Break: the rhythm moved to today, or moved back by an older catch-up.
@@ -83,8 +83,8 @@ describe("POST /v1/friends/:id/caught-up", () => {
     const made = await caughtUp(a, leo, { id: randomUUID().toUpperCase(), day: "2026-12-07", countsAs: "meet_up", text: "Dinner" });
     expect(made.json()).toMatchObject({
       bubble: { day: "2026-12-07", text: "Dinner", friends: [{ doneOn: "2026-12-07" }] },
-      stars: { kind: 80, keptYourWord: 0 },
-      starTotal: 80,
+      stars: { kind: 40, keptYourWord: 0 },
+      starTotal: 100 + 40,
     });
     expect(await lastCaughtUp(a, leo)).toBe("2026-12-07");
     expect((await caughtUp(a, leo, { day: "2026-12-04" })).statusCode).toBe(201);

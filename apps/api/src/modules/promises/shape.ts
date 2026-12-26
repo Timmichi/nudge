@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bonusOnOffer, bonusStars, memberStates, type PromiseFacts } from "../../rules/promises.js";
+import { bonusOnOffer, BONUS_STARS, memberStates } from "../../rules/promises.js";
 import { sentenceOf, type Sentences } from "../../rules/sentences.js";
 import { award, countsAsKinds, earlierFor, starsFor, type Stars } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
@@ -37,7 +37,7 @@ export const BubbleShape = z
     countsAs: z.enum(countsAsKinds),
     // What it's worth per friend, before Kept your word. On Today, what it would still add
     // if done now (F7): the most any one friend on it would, after what was already done for them today, the
-    // week's 800 left out; 0 when it would add nothing.
+    // week's 400 left out; 0 when it would add nothing.
     stars: z.int(),
     day: z.string().nullable(),
     time: z.string().nullable(),
@@ -69,12 +69,12 @@ export type BubbleAnswer = z.infer<typeof BubbleShape>;
 
 // What doing it now would add (specs/008-stars-streak "The rules"): each friend's row is paid as a keep would pay it,
 // from what's in today's ledger but this bubble's own rows, with the week left out; the most any one of them adds.
-function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts: Stored[]): Stars {
+function liveStars(bubble: YourBubble, today: string, parts: Stored[]): Stars {
   const others = parts.filter((p) => p.bubbleId !== bubble.id);
   let most: Stars = { kind: 0, keptYourWord: 0 };
   // Still open, only the rows still to do: a part already kept adds nothing more.
   const rows = bubble.state === "open" ? bubble.rows.filter((r) => r.state === "open") : bubble.rows;
-  const worth = { kind: starsFor(bubble.countsAs), keptYourWord: bubble.firstDay === null ? 0 : bonusStars(facts) };
+  const worth = { kind: starsFor(bubble.countsAs), keptYourWord: bubble.firstDay === null ? 0 : BONUS_STARS };
   for (const row of rows) {
     const { paid } = award(worth, { ...earlierFor(row.friend?.id ?? null, today, others), weekSoFar: 0 });
     if (paid.kind + paid.keptYourWord > most.kind + most.keptYourWord) most = paid;
@@ -94,7 +94,7 @@ export function bubbleSentences(bubble: YourBubble): Sentences {
 export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleAnswer {
   const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId, reminder } = bubble;
   const facts = factsOf(bubble);
-  const live = today === undefined ? null : liveStars(bubble, facts, now.date, today);
+  const live = today === undefined ? null : liveStars(bubble, now.date, today);
   return {
     id,
     kind,
@@ -111,7 +111,7 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
     place,
     firstDay,
     keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, now.date)),
-    bonusStars: live?.keptYourWord ?? (firstDay === null ? 0 : bonusStars(facts)),
+    bonusStars: live?.keptYourWord ?? (firstDay === null ? 0 : BONUS_STARS),
     makesUpForBubbleId,
     friends: bubble.rows.flatMap(({ friend, state: answer, doneOn }) => {
       if (friend === null) return [];
