@@ -434,7 +434,7 @@ function withRepeat(card: Exclude<CardForm, { kind: "note" }>, from: string | nu
     repeatOnCard({ words, modelDay: given(asDate), from, openDay: card.openDay ?? null, timed }, context, now);
   if (card.kind === "promise") {
     if (card.day === null || !saysRepeat(card.day)) return none;
-    const repeats = read(card.day, card.dayAsDate, [{ day: "that day", time: timeRead(card) }]);
+    const repeats = read(card.day, card.dayAsDate, [{ day: "that day", time: whenOf(card, context.today, context).time }]);
     return { card: { ...card, day: repeats.day, dayAsDate: null, dayFromNote: 0, pings: pingsOfRepeat(card.pings, repeats, from) }, repeats };
   }
   const own = given(card.happensOn);
@@ -494,15 +494,15 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
         ? pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time, saidDay, off }, context, now, from)
         : pingsFrom(card.pings, { day, time, saidDay, off }, { ...context, today: addDays(context.today, -MONTH) }, earlier(now), addDays(from, -MONTH));
   if (read === null) return null;
+  // A time in another place can move the day off the repeat's ("every Tuesday at 9 PM her time"): the card then asks.
+  const repeat = repeats !== null && day === saidDay ? repeats.repeat : null;
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
   // /code-review). Only pings to come reach the app, so the save never refuses one.
   const pings =
-    repeats === null
+    repeat === null
       ? read.filter((p) => allToCome(context.timeZone, [p], now))
-      : read.filter((p, i) => p.day >= addDays(repeats.day, -DAYS_BEFORE_MAX) && read.findIndex((q) => q.day === p.day && q.time === p.time) === i);
-  // A time in another place can move the day off the repeat's ("every Tuesday at 9 PM her time"): the card then asks.
-  const repeat = repeats !== null && day === saidDay ? repeats.repeat : null;
+      : read.filter((p, i) => p.day >= addDays(repeat.startsOn, -DAYS_BEFORE_MAX) && read.findIndex((q) => q.day === p.day && q.time === p.time) === i);
   const repeating = repeat === null ? {} : { repeat };
   const asksHowOften = repeats !== null && repeat === null ? ["repeats" as const] : [];
   if (card.kind === "promise") {

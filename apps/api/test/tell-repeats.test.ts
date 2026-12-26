@@ -54,8 +54,8 @@ describe("a repeat on a card", () => {
   });
 
   // Tasks.md, S7b: "For 2 weeks" counts from the first date made. Break: 13 days, as today's was never made.
-  it("counts two weeks from the first one", () => {
-    expect(vitamins({ happensOn: "every day for 2 weeks", pings: at9 })).toMatchObject({ repeat: { startsOn: "2031-07-17", endsOn: "2031-07-30" } });
+  it.each(["every day for 2 weeks", "every day starting today for 2 weeks"])("counts two weeks from the first one: %s", (happensOn) => {
+    expect(vitamins({ happensOn, pings: at9 })).toMatchObject({ repeat: { startsOn: "2031-07-17", endsOn: "2031-07-30" } });
   });
 
   // Break: "every month" said on the 31st turns into the 30th, because the next date is Sep 30.
@@ -94,5 +94,25 @@ describe("a repeat on a card", () => {
 
   it("leaves one day alone", () => {
     expect(gym({ day: "Tuesday night", dayAsDate: "2031-07-22" })).not.toHaveProperty("repeat");
+  });
+
+  // Break: a date the model wrote as words ("next Tue") fails the whole message.
+  it("goes by your words when the model's date isn't one", () => {
+    expect(gym({ dayAsDate: "next Tue" })).toMatchObject({ day: "2031-07-22", repeat: { weekdays: [2] }, needed: [] });
+  });
+
+  // Asked how often, the card can still be saved for one day. Break: a ping gone by today, which the save refuses.
+  it("goes on from tomorrow when it asks and today's time has gone by", () => {
+    expect(vitamins({ pings: [{ day: "every weekend", time: "09:00" }] }, { today: "2031-07-19", now: "2031-07-19T19:00:00Z" })).toMatchObject({
+      happensOn: "2031-07-20",
+      pings: [{ day: "2031-07-20", time: "09:00" }],
+      needed: ["repeats"],
+    });
+  });
+
+  // 9 AM in London is 4 AM in New York. Break: said at 7 AM, it starts today, on a call three hours ago.
+  it("starts on a time still to come on your clock", () => {
+    const call = { what: "Call June", day: "every day", time: null, timeWords: "9 AM London time" };
+    expect(gym(call, { now: "2031-07-16T11:00:00Z" })).toMatchObject({ day: "2031-07-17", time: "04:00", repeat: { startsOn: "2031-07-17" }, needed: [] });
   });
 });

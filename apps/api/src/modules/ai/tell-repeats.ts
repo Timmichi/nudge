@@ -1,7 +1,7 @@
 // The repeat a chat card's words say (specs/016-repeats, "Tell Nudge"). The answer's form has no room for a field of its
 // own (test/tell-format.test.ts), so the model copies your repeat words as the card's day ("every Tuesday"), with the
 // first date as its reading. Code makes the repeat and works out that first date.
-import { miscounted, pingDayFor, weekdayOf } from "../../rules/day-words.js";
+import { isDay, miscounted, pingDayFor, weekdayOf } from "../../rules/day-words.js";
 import { repeatFor, saysRepeat } from "../../rules/repeat-words.js";
 import { nextDate, startingFrom, type Repeat } from "../../rules/repeats.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -39,23 +39,30 @@ function agrees(repeat: Repeat, start: string, modelDay: string, from: string, y
   return repeat.every === "week" && repeat.weekdays.some((day) => miscounted(modelDay, WEEKDAY[day] ?? "", yours, from));
 }
 
-export function repeatOnCard({ words, modelDay, from, openDay, timed }: Said, context: { today: string; timeZone: string; yours: string[] }, now: Date): RepeatOnCard {
+export function repeatOnCard(said: Said, context: { today: string; timeZone: string; yours: string[] }, now: Date): RepeatOnCard {
+  const { words, from, openDay, timed } = said;
   const { today, timeZone } = context;
+  // A date the model wrote another way ("next Tue") is none.
+  const modelDay = said.modelDay !== null && isDay(said.modelDay) ? said.modelDay : null;
+  // The first date whose pings haven't all gone by.
+  const firstMade = (repeat: Repeat, on: RepeatOnCard): string | null => {
+    const pings = pingsOfRepeat(timed, on, from).flatMap(({ day, time }) => {
+      const pingDay = pingDayFor(day, addDays(on.readDay, -DAYS_BEFORE_MAX), on.readDay) ?? on.readDay;
+      return time === null ? [] : [{ daysBefore: Math.max(0, dayNumber(on.readDay) - dayNumber(pingDay)), time }];
+    });
+    return startingFrom(repeat, { time: null, on: true, pings }, timeZone, today, now)?.startsOn ?? null;
+  };
   const day = [modelDay, openDay].find((d) => d !== null && d >= today) ?? today;
   const asks = { repeat: null, day, readDay: day };
+  asks.day = firstMade({ every: "day", startsOn: day, endsOn: null }, asks) ?? day;
   const start = openDay !== null && openDay > from ? openDay : from;
   const read = repeatFor(words, from, start);
   if (read === null || (modelDay !== null && !agrees(read, start, modelDay, from, context.yours))) return asks;
   const readDay = nextDate(read, today);
-  if (readDay === null) return asks;
-  const pings = pingsOfRepeat(timed, { repeat: read, day: readDay, readDay }, from).flatMap(({ day, time }) => {
-    const pingDay = pingDayFor(day, addDays(readDay, -DAYS_BEFORE_MAX), readDay) ?? readDay;
-    return time === null ? [] : [{ daysBefore: Math.max(0, dayNumber(readDay) - dayNumber(pingDay)), time }];
-  });
-  const startsOn = startingFrom(read, { time: null, on: true, pings }, timeZone, today, now)?.startsOn ?? null;
+  const startsOn = readDay === null ? null : firstMade(read, { repeat: read, day: readDay, readDay });
   // "For 2 weeks" counts from the first date made.
-  const again = startsOn === null ? null : repeatFor(words, from, startsOn);
-  if (startsOn === null || again === null) return asks;
+  const again = startsOn === null ? null : repeatFor(words, from, start, startsOn);
+  if (readDay === null || startsOn === null || again === null) return asks;
   const repeat = { ...read, endsOn: again.endsOn };
   const first = nextDate(repeat, startsOn > today ? startsOn : today);
   // One date left is no repeat.
