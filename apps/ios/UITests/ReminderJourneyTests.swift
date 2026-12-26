@@ -41,7 +41,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
         let saveAt = app.buttons["Save reminder"].frame.minY
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.exists,
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch.exists,
             "The card should start on today")
         XCTAssertTrue(app.staticTexts["No ping"].exists, "A day with no time has no ping")
 
@@ -142,8 +142,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Which day is it for?"].waitForExistence(timeout: 5), "The day page should open")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["When is it due?"].waitForExistence(timeout: 5), "The day page should open")
         // A month away, so a week before is still to come.
         app.buttons["Next month"].tap()
         let day = try XCTUnwrap(Calendar.current.date(byAdding: .month, value: 1, to: .now))
@@ -343,7 +343,7 @@ final class ReminderJourneyTests: XCTestCase {
         let face = app.buttons["Remove Sam"]
         app.typeText("Get the same shirt")
         XCTAssertFalse(face.waitForExistence(timeout: 1), "\"same\" isn't Sam")
-        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch
         let before = [day.frame.minY, app.buttons["Save reminder"].frame.minY]
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "the same shirt".count) + "Sam a gift")
         XCTAssertTrue(face.waitForExistence(timeout: 5), "Sam's face should appear by itself")
@@ -461,7 +461,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(left.waitForExistence(timeout: 5), "At the limit the card should say none are left")
         attachScreenshot(named: "22-details-at-the-limit")
         XCTAssertTrue(left.isHittable, "Long details shouldn't push how many are left under the keyboard")
-        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch
         XCTAssertTrue(day.isHittable, "Long details shouldn't push the day under the keyboard")
         app.buttons["keyboard-strip-hide"].tap()
         let save = app.buttons["Save reminder"]
@@ -690,8 +690,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
         app.typeText("Water the plants")
         // For tomorrow, with a ping tonight: in today's tray, and still there once it's moved to today.
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Which day is it for?"].waitForExistence(timeout: 5), "The day page should open")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["When is it due?"].waitForExistence(timeout: 5), "The day page should open")
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
         let day = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", tomorrow.formatted(.dateTime.month(.wide).day()))

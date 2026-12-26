@@ -11,7 +11,7 @@ reminders tray and Nudge's own notifications.
 ## What you can do when F11 is done
 
 1. **Make a reminder by hand.** "＋ Reminder" over the box, the tray's +, a friend's page or Coming up opens the
-   reminder card (F11a). The card has one day, the day it's for, and under it each ping as a sentence counted from
+   reminder card (F11a). The card has one day, the day it's due, and under it each ping as a sentence counted from
    that day ("The day and its pings" below). **A reminder pings only when it has a time** (Tim, 2026-12-22): "Pick up
    Sam's jersey", Sam, Thu, with a ping that day at 6 PM, pings Thu 6 PM; with no ping it pings nobody, waits quietly
    in the tray on Thursday and shows in Coming up on Thursday. "+ Another ping" adds another ping to the same reminder
@@ -223,9 +223,10 @@ reminder, and asks once per reminder.
 
 Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 
-- **One day on the card,** the day it's for: "Thu, Dec 24 · Change", or "Today, Tue Dec 22". It's saved as WHEN IT
-  HAPPENS each time the card saves; the words WHEN IT HAPPENS leave the screen. A blank card starts on the day ＋ Promise
-  would. "No day yet" is a day choice too: then it has no pings, and its ping rows wait until a day is picked.
+- **One day on the card,** the day it's due: "Due today, Tue Dec 22", "Due tomorrow, Wed Dec 23" or "Due Thu, Dec 24".
+  Its day gone by and not ticked, "Was due Sat, Dec 19", as its row in the tray says.
+  Tapped, it opens "When is it due?" and the month. It's saved as WHEN IT HAPPENS each time the card saves; the words
+  WHEN IT HAPPENS leave the screen. A blank card starts on the day ＋ Promise would. "No day yet" is a day choice too: then it has no pings, and its ping rows wait until a day is picked.
 - **Each ping is a sentence counted from the day,** with its date and time under it when that isn't plain: "Pings you
   that day at 6 PM"; "Pings you the day before · Sat, Mar 27 at 6 PM"; "2 days before"; "a week before"; "5 days
   before" for a day picked by hand.

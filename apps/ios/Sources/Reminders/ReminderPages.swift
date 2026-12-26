@@ -85,7 +85,7 @@ struct ReminderPingPage: View {
     }
 }
 
-/// The day a reminder is for, on a page slid in over the card: "Which day is it for?" and the month. Nothing changes on
+/// The day a reminder is for, on a page slid in over the card: "When is it due?" and the month. Nothing changes on
 /// the card until "Choose Sat"; "No day yet" takes the day off, and its pings with it.
 struct ReminderDayPage: View {
     let today: String
@@ -104,7 +104,7 @@ struct ReminderDayPage: View {
     }
 
     var body: some View {
-        NudgeSheet(title: "Which day is it for?", back: SheetBack(back, go: close)) {
+        NudgeSheet(title: "When is it due?", back: SheetBack(back, go: close)) {
             DayPicker(
                 selection: Binding {
                     day
