@@ -385,7 +385,7 @@ Product rules below come from the board. The numbers that do not (time limits, f
 - The rules above (one star award per friend a day, the weekly cap, cleared days, never miss twice, time zones and the 3 AM day end) are tested as properties with fast-check, not hand-picked dates (section 9, "Testing by stage").
 
 **F8 Notes**
-- One running list, newest first, as many notes a day as you like (Tim, 2026-12-22). A note has no title; its date is only a label above it. New note, a glass button at the bottom right, opens a blank page that asks "What's new with your friends?" and saves itself as you type (Tim, 2026-12-23). A long note is cut short with "More". Notes are opened, saved and deleted one by one (`specs/015-notes`, "One running list").
+- One running list, newest first, as many notes a day as you like (Tim, 2026-12-22). A note has no title; its date is only a label above it. New note, a pencil in a glass circle at the bottom right, opens a blank page that asks "What's new with your friends?" and saves itself as you type (Tim, 2026-12-23). A long note is cut short with "More". Notes are opened, saved and deleted one by one (`specs/015-notes`, "One running list").
 - Tags appear on a line as you write: code tags names it knows, and the AI tags the rest once; one tap removes a wrong tag (Tim 2026-12-20, `specs/015-notes`). The note's words are never changed by the app.
 - A note holds up to 20,000 characters and stays smooth to type in; the Notes mic records up to 10 minutes (Tim 2026-12-14).
 - A note can be about anything. A line about nobody is stored and searchable, goes to the AI only the one time it's tagged, and never produces a bubble.
