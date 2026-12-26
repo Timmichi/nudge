@@ -175,8 +175,8 @@ struct FriendPage: View {
             SettingsGroup {
                 SettingsChoiceRow(
                     "Nudges a day",
-                    subtitle: "At most this many about \(name) on one day. When it's time to catch up with \(name), "
-                        + "that nudge always shows.",
+                    subtitle: "At most this many about \(name) on one day. On \(name)'s due day, "
+                        + "\u{201C}Catch up with \(name)\u{201D} always shows.",
                     options: [(1, "1"), (2, "2"), (3, "3")],
                     selection: setting($nudgesADay, \.nudgesADay, of: friend) { .init(nudgesADay: $0) })
                 if let line = NudgesAbout.birthdayLine(friend) {
@@ -311,20 +311,24 @@ enum NudgesAbout {
     }
 
     /// "Leo was due Wed, Dec 30. Anything you do for Leo starts a new 2 weeks." A rhythm waiting for the next catch-up
-    /// says that instead: "Monthly after your next catch-up." On a break nothing is due, so it says what a rhythm is.
+    /// says that instead: "Monthly after your next catch-up." For a daily rhythm the next one is always tomorrow, so it
+    /// says only that, or that they're due or late. On a break nothing is due, so it says what a rhythm is.
     /// Never "he" or "she": the app doesn't know.
     /// - Parameter today: the server's, to tell a due day that passed from one to come.
     static func rhythmLine(_ friend: FriendItem, today: String?) -> String {
         let name = plainName(friend.name)
-        guard let rhythm = friend.rhythmDays else { return "No rhythm nudges for \(name)." }
+        guard let rhythm = friend.rhythmDays else { return "No due days for \(name)." }
         let then =
-            friend.nextRhythm.map { "\(RhythmLine.often($0)) after your next catch-up." }
-            ?? "Anything you do for \(name) starts \(Rhythm.stretch(rhythm))."
+            friend.nextRhythm.map { " \(RhythmLine.often($0)) after your next catch-up." }
+            ?? (rhythm == 1 ? "" : " Anything you do for \(name) starts \(Rhythm.stretch(rhythm)).")
         guard let due = friend.rhythmDueOn else {
-            return "The longest you want to go without catching up with \(name). \(then)"
+            return "The longest you want to go without catching up with \(name).\(then)"
         }
-        guard let today, due <= today else { return "\(name) is due \(FriendItem.day(due)). \(then)" }
-        return due == today ? "\(name) is due today. \(then)" : "\(name) was due \(FriendItem.day(due)). \(then)"
+        guard let today, due <= today else {
+            let again = rhythm == 1 && today.map { due == LocalDay.adding(1, to: $0) } == true
+            return "\(name) is due \(again ? "again tomorrow" : FriendItem.day(due)).\(then)"
+        }
+        return due == today ? "\(name) is due today.\(then)" : "\(name) was due \(FriendItem.day(due)).\(then)"
     }
 
     /// "Noah's birthday is Mar 4. Nudge suggests planning something a week before, and saying happy birthday on the

@@ -34,17 +34,20 @@ struct FriendStanding: Equatable {
 }
 
 extension FriendItem {
-    /// The one line on their row (board "Friends · Who needs you"): "4 days late", "Every week, due today", "Due Tue, Jan
-    /// 5", "Back Mon, Jan 11". With no day to name, the server's own line ("No rhythm"), as from a server that doesn't
-    /// send how it stands yet.
+    /// The one line on their row (board "Friends · Who needs you"): "4 days late", "Every week" beside a Due tag, "Due
+    /// Tue, Jan 5", "Back Mon, Jan 11". With no day to name, `statusLine`, as from a server that doesn't send how it
+    /// stands yet.
     var rowLine: String {
-        guard let standing else { return status }
+        guard let standing else { return statusLine }
         // Someone on a break can still be waiting on a promise you missed, and that pauses the flame.
         if let late = standing.late { return late }
         if standing.tag == .onBreak { return breakLine }
-        if standing.tag == .due { return "\(Rhythm.words(rhythmDays)), due today" }
-        return standing.dueOn.map { "Due \(Self.day($0))" } ?? status
+        if standing.tag == .due { return Rhythm.words(rhythmDays) }
+        return standing.dueOn.map { "Due \(Self.day($0))" } ?? statusLine
     }
+
+    /// The server's own line ("Caught up Dec 3"), with "No due day" for its "No rhythm".
+    private var statusLine: String { status == "No rhythm" ? "No due day" : status }
 
     /// The line under their name on their page (board "Leo's page"): "Every 2 weeks · 1 day late", "Every week · due
     /// Tue, Jan 5".

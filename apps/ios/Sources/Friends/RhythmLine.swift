@@ -27,7 +27,7 @@ enum RhythmLine {
     static func words(for choice: RhythmChoice, rhythm: Int?, nextRhythm: Int?, name: String) -> Words {
         guard let days = choice.rhythm else {
             return Words(
-                title: "No rhythm nudges for \(name)", systemImage: "calendar.badge.minus",
+                title: "No due days for \(name)", systemImage: "calendar.badge.minus",
                 noChange: (nextRhythm ?? rhythm) == nil)
         }
         if days == (nextRhythm ?? rhythm) {

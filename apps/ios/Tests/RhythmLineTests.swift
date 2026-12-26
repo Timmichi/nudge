@@ -5,7 +5,7 @@ import Testing
 
 /// The rhythm sheet's line above Save (specs/006-nudges "Screens" 5, decided 2026-12-13), from the server's choices.
 /// Expected words are the board's: "Next due Sat Dec 19", "Monthly after your next catch-up" over "Still due Mon Dec
-/// 21", "No rhythm nudges for Noah", and "Due Mon Dec 21 · no change" with Save dimmed.
+/// 21", "No due days for Noah", and "Due Mon Dec 21 · no change" with Save dimmed.
 @MainActor struct RhythmLineTests {
     // Noah, every 2 weeks, due Mon Dec 21.
     private func line(_ choice: RhythmChoice, nextRhythm: Int? = nil) -> RhythmLine.Words {
@@ -29,7 +29,7 @@ import Testing
     // Break: No rhythm shown with a date, or the wrong friend's name.
     @Test func noRhythmSaysThereWillBeNoNudges() {
         let none = RhythmChoice(rhythm: nil, dueOn: nil, waitsForCatchUp: false)
-        #expect(line(none) == .init(title: "No rhythm nudges for Noah", systemImage: "calendar.badge.minus"))
+        #expect(line(none) == .init(title: "No due days for Noah", systemImage: "calendar.badge.minus"))
     }
 
     // Break: on a break (no due day for any choice), a rhythm described as No rhythm, or Save left on for the same.

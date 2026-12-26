@@ -24,7 +24,7 @@ import Testing
 
     // Break: the rhythm gone from the line of someone due today, or a date with no weekday.
     @Test func theRowSaysWhenTheyreDue() {
-        #expect(friend(.init(tag: .due, dueOn: "2026-12-31")).rowLine == "Every week, due today")
+        #expect(friend(.init(tag: .due, dueOn: "2026-12-31")).rowLine == "Every week")
         #expect(friend(.init(tag: .caughtUp, dueOn: "2027-01-05")).rowLine == "Due Tue, Jan 5")
         // Drifting because you let a promise go: nobody is late, so it names the next due day.
         #expect(friend(.init(tag: .drifting, dueOn: "2027-01-05")).rowLine == "Due Tue, Jan 5")
@@ -74,7 +74,7 @@ import Testing
 
     // Break: an empty line under a friend with no rhythm, or on a server that doesn't send the tag yet.
     @Test func withNoDayTheServersLineShows() {
-        #expect(friend(.init(tag: .caughtUp), rhythm: nil, status: "No rhythm").rowLine == "No rhythm")
+        #expect(friend(.init(tag: .caughtUp), rhythm: nil, status: "No rhythm").rowLine == "No due day")
         #expect(friend(nil).rowLine == "Rhythm due Jan 5")
     }
 

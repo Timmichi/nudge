@@ -33,6 +33,17 @@ import Testing
         #expect(NudgesAbout.rhythmTitle(noah(rhythm: nil, dueOn: nil)) == "Rhythm · None")
     }
 
+    // Agreed 2026-12-26: a daily friend's next due day is always tomorrow, so the line says only that. Break: "starts a
+    // new day", or "again tomorrow" for one who's due today or late.
+    @Test func aDailyFriendIsDueAgainTomorrow() {
+        let line = { NudgesAbout.rhythmLine(noah(rhythm: 1, next: $1), today: $0) }
+        #expect(line("2026-12-20", nil) == "Noah is due again tomorrow.")
+        #expect(line("2026-12-21", nil) == "Noah is due today.")
+        #expect(line("2026-12-22", nil) == "Noah was due Mon, Dec 21.")
+        #expect(line("2026-12-20", 7) == "Noah is due again tomorrow. Weekly after your next catch-up.")
+        #expect(NudgesAbout.rhythmLine(noah(rhythm: nil, dueOn: nil), today: nil) == "No due days for Noah.")
+    }
+
     // docs/copy.md, "Names in sentences" (Tim, 2026-12-20): a friend saved as "Ingrid ❤️" is "Ingrid" in the page's
     // sentences. Break: the heart left in ("Ingrid ❤️ is due"), or the possessive written "Ingrid ❤️'s".
     @Test func theSentencesUseThePlainName() {
