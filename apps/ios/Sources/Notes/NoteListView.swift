@@ -2,7 +2,8 @@ import NudgeUI
 import SwiftUI
 
 /// The Notes tab as one running list (spec 015; board "Notes, every step", approved 2026-12-23): every note, newest first,
-/// under the day it was written. "New note" in the bottom bar writes one.
+/// under the day it was written. New note in the bottom bar writes one, and search beside it shows the lines it finds in the
+/// list's place.
 struct NoteListView: View {
     @Bindable var store: NoteListStore
     let friends: FriendsStore
@@ -19,15 +20,36 @@ struct NoteListView: View {
     /// The note whose Delete a swipe uncovered.
     @State private var uncovered: String?
 
+    /// Reading a found note, to open it.
+    @State private var opening: Task<Void, Never>?
+
+    /// What's typed in search at the bottom (spec 009). Only the tab showing searches.
+    private var typed: String { shown ? NoteSearch.words(chrome.searchText) : "" }
+
     static let examples = [
         "Noah has an interview on Tuesday", "Priya can't eat peanuts", "Mom wants to see the lights",
     ]
 
     var body: some View {
         ListPage(tab: .notes, toTop: chrome.notesAdded) {
-            // "Couldn't save your note" stays until it's saved, so everything starts under it.
-            list.padding(.top, store.unsaved.isEmpty ? 0 : NudgeChrome.underHeader)
+            Group { if typed.isEmpty { list } else { found } }
+                // "Couldn't save your note" stays until it's saved, so everything starts under it.
+                .padding(.top, store.unsaved.isEmpty ? 0 : NudgeChrome.underHeader)
                 .animation(NudgeMotion.settle, value: store.unsaved.isEmpty)
+        }
+        .onChange(of: typed) {
+            uncovered = nil
+            opening?.cancel()
+        }
+        .task(id: typed) {
+            guard !typed.isEmpty else { return store.search.clear() }
+            // A moment after the last letter.
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { await store.search.search(typed) }
+        }
+        // A found note changed or deleted on its page.
+        .onChange(of: store.changes) {
+            if !typed.isEmpty, store.showing == nil { Task { await store.search.search(typed) } }
         }
         // Only once it scrolls: a finger merely down on the list may be on its way to Delete.
         .onScrollPhaseChange { _, phase in if phase == .interacting { uncovered = nil } }
@@ -35,6 +57,7 @@ struct NoteListView: View {
         .refreshable {
             await store.sendUnsent()
             await store.load(whole: true)
+            if !typed.isEmpty { await store.search.search(typed) }
         }
         // Read again each time the tab shows: a note saved from the chat or another phone shows up.
         .onChange(of: shown) { _, shown in
@@ -46,6 +69,17 @@ struct NoteListView: View {
             }
         }
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+    }
+
+    private var found: some View {
+        NoteSearchResults(search: store.search, chips: NoteChips(friends: friends, photos: photos)) { line in
+            chrome.searchTyping = false
+            // One at a time, and only while these results show: a note further back is read first.
+            opening?.cancel()
+            opening = Task {
+                if let note = await store.note(line.noteId), !Task.isCancelled { onOpen(note) }
+            }
+        }
     }
 
     @ViewBuilder private var list: some View {
