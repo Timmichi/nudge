@@ -5,14 +5,14 @@ import Testing
 
 @testable import Nudge
 
-/// The week's stars on Today (main spec F7, "Stars"): within 100 of the 800 the stars chip shows the week ("770 /
-/// 800"), "Full week ★" comes under the pill that reaches it, a friend's other bubbles show what they'd still add
+/// The week's stars on Today (specs/008-stars-streak, "Stars"): within 50 of the 400 the stars chip shows the week
+/// ("370 / 400"), "Full week ★" comes under the pill that reaches it, a friend's other bubbles show what they'd still add
 /// right after a done, and the streak and stars page lists each kind's value.
 @MainActor struct StarsWeekTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
     /// Today with Sam's meet-up (★`meetUp`) and his text (★`text`, no number when 0), and your stars.
-    private static func today(week: Int, meetUp: Int = 80, text: Int = 10) -> FakeServer.Answer {
+    private static func today(week: Int, meetUp: Int = 40, text: Int = 10) -> FakeServer.Answer {
         let bubble = { (id: String, words: String, kind: String, stars: Int) in
             #"""
             {"id":"\#(id)","kind":"promise","nudgeType":null,"text":"\#(words)","details":"","countsAs":"\#(kind)",
@@ -28,7 +28,7 @@ import Testing
             .ok,
             #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":["#
                 + bubbles.joined(separator: ",") + #"],"friends":[],"done":0,"total":2}],"#
-                + #""stars":{"total":1210,"week":\#(week)},"#
+                + #""stars":{"total":1210,"week":\#(week),"weekLimit":400},"#
                 + #""streak":{"days":4,"state":"going","monthRing":false,"wentUp":null,"lost":null},"toSettle":null}"#)
     }
 
@@ -40,7 +40,7 @@ import Testing
         return .json(
             .ok,
             #"{"bubble":{"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Basketball","details":"","#
-                + #""countsAs":"meet_up","stars":80,"day":"2026-12-08","time":null,"state":"done","label":"Promise","#
+                + #""countsAs":"meet_up","stars":40,"day":"2026-12-08","time":null,"state":"done","label":"Promise","#
                 + #""line":null,"place":null,"firstDay":"2026-12-08","keptYourWord":false,"bonusStars":0,"#
                 + #""makesUpForBubbleId":null,"friends":[]},"#
                 + #""stars":{"kind":\#(paid),"keptYourWord":0,"noneBecause":\#(none),"weekFull":\#(weekFull)},"#
@@ -63,40 +63,48 @@ import Testing
         try #require(store.board?.days.first?.open.first { $0.id == id })
     }
 
-    // Main spec F7: "within 100 of it the stars chip shows the week ('770 / 800')"; below that, your total. Break: the
+    // Spec 008, "Stars": the chip shows "370 / 400" within 50 of the limit, from 350; below that, your total. Break: the
     // chip showing the total all week, or the week from the start.
-    @Test(arguments: [(699, nil), (700, 700), (770, 770), (800, 800)] as [(Int, Int?)])
-    func theStarsChipShowsTheWeekWithin100OfTheLimit(week: Int, shown: Int?) async {
+    @Test(arguments: [(349, nil), (350, 350), (370, 370), (400, 400)] as [(Int, Int?)])
+    func theStarsChipShowsTheWeekWithin50OfTheLimit(week: Int, shown: Int?) async {
         let store = await store([Self.today(week: week)])
-        #expect(store.chipWeek == shown)
+        #expect(store.chipWeek?.stars == shown)
+        #expect(store.chipWeek?.limit == (shown == nil ? nil : 400))
         #expect(store.starTotal == 1210)
     }
 
-    // Main spec F7: the pill that reaches the 800 pays what's left ("Met up with Sam ★ +30") and brings "Full week ★"
-    // under it. Break: the answer's weekFull not reaching the pill.
+    // The limit is the server's. Break: a number written into the app, so a change of the limit leaves old phones wrong,
+    // or a guess at it when the server doesn't say (today's staging).
+    @Test func theLimitIsTheOneTheServerSends() {
+        #expect(TodayStore.chipWeek(560, limit: 600, flying: 0).map { [$0.stars, $0.limit] } == [560, 600])
+        #expect(TodayStore.chipWeek(560, limit: nil, flying: 0) == nil)
+    }
+
+    // The pill that reaches the 400 pays what's left ("Met up with Sam ★ +30") and brings "Full week ★" under it.
+    // Break: the answer's weekFull not reaching the pill.
     @Test func thePillThatReachesTheLimitBringsFullWeek() async throws {
-        let store = await store([Self.today(week: 770), Self.kept("meet", paid: 30, weekFull: true)])
+        let store = await store([Self.today(week: 370), Self.kept("meet", paid: 30, weekFull: true)])
         await store.keep(try #require(open(store, "meet").promise))
         #expect(
             store.pill?.kind == .done(.meetUp, "Sam", stars: 30, keptYourWord: 0, noStars: nil, weekFull: true))
-        #expect(store.chipWeek == 800)
+        #expect(store.chipWeek?.stars == 400)
     }
 
-    // The week moves at once by the bubble's number, then by what was really paid: a ★80 meet-up that paid nothing
-    // (Sam already earned today) leaves 720 at 720, not "800 / 800". Today can't be read again here (offline), so only
+    // The week moves at once by the bubble's number, then by what was really paid: a ★40 meet-up that paid nothing
+    // (Sam already earned today) leaves 360 at 360, not "400 / 400". Today can't be read again here (offline), so only
     // the answer can put it right. Break: the week left at what the bubble showed.
     @Test func theWeekEndsOnWhatTheDonePaidNotWhatTheBubbleShowed() async throws {
-        let store = await store([Self.today(week: 720), Self.kept("meet", paid: 0, noneBecause: "friend_today")])
+        let store = await store([Self.today(week: 360), Self.kept("meet", paid: 0, noneBecause: "friend_today")])
         await store.keep(try #require(open(store, "meet").promise))
-        #expect(store.chipWeek == 720)
+        #expect(store.chipWeek?.stars == 360)
     }
 
-    // Two dones at once, the older answer last: each settles the week by what it paid. At 770, Basketball (★80) waits
+    // Two dones at once, the older answer last: each settles the week by what it paid. At 370, Basketball (★40) waits
     // to try again while Sam's text (★10) goes through and pays 10; then Basketball pays nothing (Sam already earned
-    // today): 780. Today can't be read again here, so only the answers can put it right. Break: only the newest answer
-    // settling the week, so the meet-up's 80 stays and the chip shows "800 / 800".
+    // today): 380. Today can't be read again here, so only the answers can put it right. Break: only the newest answer
+    // settling the week, so the meet-up's 40 stays and the chip shows "400 / 400".
     @Test func overlappingDonesEachSettleTheWeek() async throws {
-        let transport = FakeServer([Self.today(week: 770)])
+        let transport = FakeServer([Self.today(week: 370)])
         let store = await store([], transport: transport)
         transport.answers = [.offline]
         let meet = try #require(open(store, "meet").promise)
@@ -108,26 +116,26 @@ import Testing
         transport.answers = [Self.kept("meet", paid: 0, noneBecause: "friend_today")]
         clock.advance(by: .seconds(1))
         await first.value
-        #expect(store.chipWeek == 780)
+        #expect(store.chipWeek?.stars == 380)
     }
 
-    // Stars still flying are held back from the chip, and only then is the week checked against 700 and 800: at 790 a
-    // ★80 done counts up from "790 / 800", and at 650 it shows the total until the week reaches 700. Break: the 800 cap
-    // or the 700 cut applied before the flying stars are taken off ("720 / 800" on the way to 800, or "650 / 800").
-    @Test(arguments: [(870, 80, 790), (870, 0, 800), (730, 80, nil), (730, 0, 730)] as [(Int, Int, Int?)])
+    // Stars still flying are held back from the chip, and only then is the week checked against 350 and 400: at 390 a
+    // ★40 done counts up from "390 / 400", and at 330 it shows the total until the week reaches 350. Break: the 400 cap
+    // or the 350 cut applied before the flying stars are taken off ("360 / 400" on the way to 400, or "330 / 400").
+    @Test(arguments: [(430, 40, 390), (430, 0, 400), (370, 40, nil), (370, 0, 370)] as [(Int, Int, Int?)])
     func theChipHoldsBackStarsStillFlyingBeforeTheLimits(week: Int, flying: Int, shown: Int?) {
-        #expect(TodayStore.chipWeek(week, flying: flying) == shown)
+        #expect(TodayStore.chipWeek(week, limit: 400, flying: flying)?.stars == shown)
     }
 
-    // Main spec F7: "text Sam, and his meet-up goes from ★80 to ★70" and his other text shows no number, never ★ 0,
-    // right after the done. Break: Today not read again after a done, so the bubbles keep their old numbers.
+    // Text Sam, and his meet-up goes from ★40 to ★30 and his other text shows no number, never ★ 0, right after the
+    // done. Break: Today not read again after a done, so the bubbles keep their old numbers.
     @Test func aFriendsBubblesTakeTheirNewNumberRightAfterADone() async throws {
         let store = await store([
-            Self.today(week: 100), Self.kept("text", paid: 10), Self.today(week: 110, meetUp: 70, text: 0),
+            Self.today(week: 100), Self.kept("text", paid: 10), Self.today(week: 110, meetUp: 30, text: 0),
         ])
-        #expect(try open(store, "meet").stars == 80)
+        #expect(try open(store, "meet").stars == 40)
         await store.keep(try #require(open(store, "text").promise))
-        #expect(try open(store, "meet").stars == 70)
+        #expect(try open(store, "meet").stars == 30)
     }
 
     // GET /v1/stars, as the streak and stars page lists it: each kind with its own value, in the main spec's order. The
@@ -135,13 +143,13 @@ import Testing
     @Test func thePageListsEachKindWithItsOwnValue() async throws {
         let answer = FakeServer.Answer.json(
             .ok,
-            #"{"total":1210,"week":770,"weekLimit":800,"values":{"text":1,"call":3,"think_of_them":2,"play":4,"#
+            #"{"total":1210,"week":370,"weekLimit":400,"values":{"text":1,"call":3,"think_of_them":2,"play":4,"#
                 + #""give":5,"help":6,"meet_up":7},"yourself":8}"#)
         let read = try #require(
             await StarsRead.load(
                 from: APIClient.make(config: config, transport: FakeServer([answer]), accessToken: { realToken })))
         #expect(read.values.map(\.kind) == [.text, .thinkOfThem, .call, .play, .give, .help, .meetUp])
         #expect(read.values.map(\.stars) == [1, 2, 3, 4, 5, 6, 7])
-        #expect(read.week == 770 && read.weekLimit == 800)
+        #expect(read.week == 370 && read.weekLimit == 400)
     }
 }

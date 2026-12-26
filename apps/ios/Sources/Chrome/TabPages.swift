@@ -27,9 +27,7 @@ struct TodayTab: View, Equatable {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
                 addFriend("")
             },
-            pips: friends.pips(of:),
             settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true }),
-            friend: friends.state == .loading ? nil : { id in friends.all.first { $0.id == id } },
             checkInOpen: checkIn.shown
         )
     }

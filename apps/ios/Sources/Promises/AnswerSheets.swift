@@ -43,7 +43,10 @@ struct TodaySheetView: View {
         case .stillWantNudge(let asked):
             StillWantNudgeSheet(asked: asked, store: store)
         case .streak:
-            StreakAndStarsSheet(api: store.api, today: store.board?.days.first?.date ?? "")
+            StreakAndStarsSheet(
+                api: store.api, today: store.board?.days.first?.date ?? "", flame: store.board?.flame,
+                promised: store.board?.latePromises ?? [],
+                name: { id in friends.all.first { $0.id == id }?.name })
         case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,

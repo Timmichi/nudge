@@ -116,19 +116,19 @@ struct TodayBoard: Equatable, Sendable {
     /// All your stars, and this week's (Monday 3 AM to Monday 3 AM), for the stars chip; nil from a server that doesn't
     /// send them yet.
     var stars: Stars? = nil
-    /// The streak's days, counting today once it's cleared (specs/008-stars-streak, "The API"); 0 from a server that
-    /// doesn't send it yet.
+    /// The flame's days (specs/008-stars-streak, "The API"); 0 from a server that doesn't send it yet.
     var streak = 0
+    /// How the flame is doing; nil with nobody to keep up with, and from a server that doesn't send it yet.
+    var flame: Flame? = nil
     /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
     /// server that doesn't send it yet.
     var reminders: [ReminderItem] = []
-    /// What the newest day settled through the check-in did, until the app has shown it (GET /today's `finished`); nil
-    /// for none, and from a server that doesn't send it.
-    var finished: FinishedDay? = nil
 
     struct Stars: Equatable, Sendable {
         let total: Int
         let week: Int
+        /// The most stars a week pays; nil from a server that doesn't send it yet.
+        let weekLimit: Int?
     }
 
     /// Every contact on the board once, first seen first, to read their photos. Each day's faces include everyone on
@@ -189,20 +189,29 @@ struct TodayBoard: Equatable, Sendable {
                         done: day.done,
                         total: day.total)
                 },
-                rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) },
-                streak: body.streak?.days ?? 0,
+                rerollsPaused: body.rerollsPaused,
+                stars: body.stars.map { Stars(total: $0.total, week: $0.week, weekLimit: $0.weekLimit) },
+                streak: body.streak?.days ?? 0, flame: body.streak.flatMap(flame),
                 reminders: (body.reminders ?? []).map {
                     ReminderItem(
                         id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
                         day: $0.day, pings: $0.pings.map { .init(day: $0.day, time: $0.time, sent: $0.sent) },
                         daysLate: $0.daysLate, done: $0.done, repeats: $0._repeat?.value1.words,
                         regularId: $0._repeat?.value1.regularId)
-                },
-                finished: body.finished.map { done in
-                    FinishedDay(
-                        day: done.day, cleared: done.cleared, streak: (done.streak.from, done.streak.to),
-                        pips: done.pips.map { .init(friendId: $0.friendId, from: $0.from, to: $0.to) })
                 }))
+    }
+
+    private static func flame(_ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload) -> Flame? {
+        let state: FlameState
+        switch streak.flame {
+        case .going: state = .going
+        case .paused: state = .paused
+        case .out: state = .out
+        case .some(.none), nil: return nil
+        }
+        return Flame(
+            state: state, late: (streak.late ?? []).map { .init(friendId: $0.friendId, daysLate: $0.daysLate) },
+            wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) })
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
