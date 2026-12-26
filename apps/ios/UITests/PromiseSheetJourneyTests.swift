@@ -225,6 +225,103 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "faces-undone")
     }
 
+    /// Tim, 2026-12-25 (spec F4, "Everyone on a promise"): with Remove open, one tap closes it and does what was tapped.
+    /// Break: another face, or the time, needing a second tap; or empty space or the same face leaving Remove open.
+    @MainActor
+    func testATapElsewhereClosesRemoveAndStillCounts() throws {
+        let app = try launchWithJeun()
+        let faces = try openLunchWithJeunAndMia(app)
+        let (jeun, mia) = (faces.buttons["Jeun"], faces.buttons["Mia"])
+        let (removeJeun, removeMia) = (app.buttons["Remove Jeun"], app.buttons["Remove Mia"])
+
+        jeun.tap()
+        XCTAssertTrue(removeJeun.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        mia.tap()
+        XCTAssertTrue(removeMia.waitForExistence(timeout: 5), "One tap on Mia's face should move Remove to Mia")
+        XCTAssertFalse(removeJeun.exists, "Jeun's Remove should be gone")
+        attachScreenshot(named: "remove-moved-to-mia")
+
+        mia.tap()
+        XCTAssertTrue(waitUntil { !removeMia.exists }, "A second tap on the same face should close Remove")
+
+        jeun.tap()
+        XCTAssertTrue(removeJeun.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        // Right of the title's top line, where nothing is.
+        let title = app.descendants(matching: .any)["title-words"]
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.width - 30, dy: title.frame.minY - 14)).tap()
+        XCTAssertTrue(waitUntil { !removeJeun.exists }, "A tap on empty space should close Remove")
+
+        jeun.tap()
+        XCTAssertTrue(removeJeun.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        app.buttons["Add a time"].tap()
+        XCTAssertTrue(
+            app.buttons["Remove the time"].waitForExistence(timeout: 5), "One tap on the time should open its wheel")
+        XCTAssertFalse(removeJeun.exists, "Remove should be gone")
+        attachScreenshot(named: "remove-gone-time-open")
+    }
+
+    /// Lunch tomorrow's whole card, with Mia added: the only friend on a promise has no Remove. Returns the faces.
+    @MainActor
+    private func openLunchWithJeunAndMia(_ app: XCUIApplication) throws -> XCUIElement {
+        try addFriend(app, "Mia")
+        _ = try openLunchTomorrow(app)
+        let faces = app.otherElements["promise-faces"]
+        swipeUp(app)
+        faces.buttons["Add a friend"].tap()
+        let whoElse = app.otherElements["who-else"]
+        whoElse.buttons["Mia"].tap()
+        XCTAssertTrue(faces.buttons["Mia"].waitForExistence(timeout: 5), "Mia's face should join the row")
+        // "Who else?" stands where the day and time do.
+        whoElse.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Done should show the time again")
+        return faces
+    }
+
+    /// Remove also closes for what the system draws and for a drag. Breaks if Counts as, the title or a drag up leaves
+    /// it hanging over the card (Tim, 2026-12-25: "it should just go away when you tap anywhere else").
+    @MainActor
+    func testCountsAsTheTitleAndADragCloseRemove() throws {
+        let app = try launchWithJeun()
+        let jeun = try openLunchWithJeunAndMia(app).buttons["Jeun"]
+        let remove = app.buttons["Remove Jeun"]
+
+        jeun.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        app.buttons["Counts as Meet up"].tap()
+        XCTAssertTrue(app.buttons["Give"].waitForExistence(timeout: 5), "One tap should open Counts as")
+        app.buttons["Give"].tap()
+        XCTAssertTrue(app.buttons["Counts as Give"].waitForExistence(timeout: 5), "It should count as Give")
+        XCTAssertTrue(waitUntil { !remove.exists }, "Counts as should close Remove")
+
+        if !remove.exists { jeun.tap() }
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        app.staticTexts["Details"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        XCTAssertTrue(waitUntil { !remove.exists }, "A drag should close Remove")
+        attachScreenshot(named: "remove-gone-after-drag")
+
+        // The same face, with a finger that slides a little and slowly before it lifts, sideways and down.
+        for slide in [CGVector(dx: 14, dy: 0), CGVector(dx: 0, dy: 14)] {
+            if !remove.exists { jeun.tap() }
+            XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+            let face = jeun.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+            face.press(
+                forDuration: 0.2, thenDragTo: face.withOffset(slide), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+            XCTAssertFalse(remove.exists, "A second tap that slid by \(slide) should close Remove, not open it again")
+        }
+
+        if !remove.exists { jeun.tap() }
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        app.descendants(matching: .any)["title-words"].tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["sheet-title-field"].waitForExistence(timeout: 5),
+            "One tap on the title should edit it")
+        XCTAssertTrue(waitUntil { !remove.exists }, "The title should close Remove")
+        attachScreenshot(named: "remove-gone-title")
+    }
+
     /// Tim, 2026-12-23 (spec F4, "Everyone on a promise"): ＋ Add shows "Who else?" over the day, time and counts as, and
     /// nothing moves: the closest four, then More with everyone, ticked if they're on it. Break: the card moving as Add
     /// opens or a friend joins, a tap on a face not putting them on, More's Done losing a pick, the list left

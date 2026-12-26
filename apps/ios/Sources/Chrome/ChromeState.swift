@@ -21,7 +21,17 @@ import SwiftUI
     var barFrame = CGRect.zero
     var boxFrame = CGRect.zero
     /// What's typed in the box; kept while it's closed.
-    var draft = ""
+    var words = MentionedText()
+    /// The words alone. Set, it keeps the friends whose names are still in it.
+    var draft: String {
+        get { words.text }
+        set {
+            words.rewrite(newValue)
+            cursor = words.end
+        }
+    }
+    /// Where the cursor is in them.
+    var cursor = NSRange()
     /// New notes written here so far: with each, Notes goes back to its top, where the new one is.
     var notesAdded = 0
     var searchOpen = false

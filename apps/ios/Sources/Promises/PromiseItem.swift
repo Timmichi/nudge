@@ -38,8 +38,6 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     let state: String
     /// In the order they were put on.
     let friends: [Friend]
-    /// The friends whose rhythm keeping it renews ("↻ Renews rhythm"; Today only).
-    var renewsRhythmFor: [String] = []
     /// Its day as first set: moved back to it, a promise that offered the bonus offers it again; nil when not sent.
     var firstDay: String? = nil
     /// The Kept your word bonus per friend, the server's own; on Today, what keeping it now would still add.
