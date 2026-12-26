@@ -125,16 +125,23 @@ extension TodayStore {
             if held.refusal != nil || held.line == .failed { return held.refusal ?? Self.tryAgain }
         }
         let sent = pick.sent(from: startsOn)
-        let answer: Saving.Answer<Components.Schemas.Regular>
-        if let repeats = promise.repeats {
-            answer = await Saving.send("Change a repeat", pause: retryPause, clock: clock) { [api] in
-                await RegularCalls.send(api, id: repeats.regularId, .init(_repeat: .init(value1: sent)))
+        let change = { [api, retryPause, clock] (id: String) in
+            await Saving.send("Change a repeat", pause: retryPause, clock: clock) {
+                await RegularCalls.send(api, id: id, .init(_repeat: .init(value1: sent)))
             }
+        }
+        var answer: Saving.Answer<Components.Schemas.Regular>
+        if let repeats = promise.repeats {
+            answer = await change(repeats.regularId)
         } else {
             let fields = held?.saved ?? .init(promise)
             let reminder = PromiseRemindMe.shown(
                 onToday: promises.first { $0.id == promise.id }, saved: promiseReminders[promise.id], opened: promise)
-            let pings = reminder.flatMap { RemindChange(pings: $0.pings).forEveryDate(fields.day) }
+            // One already sent goes with them, unless a repeat can't hold it, as after a move: the row doesn't show it.
+            let pings = reminder.flatMap {
+                RemindChange(pings: $0.pings).forEveryDate(fields.day)
+                    ?? RemindChange(pings: PromiseRemindMe.toCome($0)).forEveryDate(fields.day)
+            }
             if reminder?.on == true, pings == nil { return InPlaceEdits.why("pings_out_of_reach") }
             // With none left (its only one was before now), its dates get the usual ones.
             let kept = pings?.isEmpty == true ? nil : pings
@@ -146,6 +153,8 @@ extension TodayStore {
                 await RegularCalls.make(
                     api, actionId: actionId, fields, repeats: sent, remind: remind, fromBubbleId: promise.id)
             }
+            // An earlier try with no answer had made it, as picked then.
+            if case .saved(let made) = answer, RepeatPick(made._repeat) != pick { answer = await change(made.id) }
         }
         switch answer {
         case .saved(let regular):
