@@ -67,4 +67,29 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(
             StarsPageStates(.underTiles), named: "stars-page-large-text", .light, typeSize: .accessibility2)
     }
+
+    /// Break: a picked answer looking like the others, what you did missing under Yes, or the "to answer" pill gone.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func checkInYes(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            CheckInCardStates(.yes), named: "check-in-yes-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: Let it go no longer saying that the flame goes out.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func checkInLetGo(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            CheckInCardStates(.letGo), named: "check-in-let-go-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a long name's answer cut short, or squeezed beside another.
+    @Test func checkInLongName() async throws {
+        try await assertSnapshot(CheckInCardStates(.long), named: "check-in-long", .light)
+    }
+
+    /// Break: answers still side by side where they don't fit.
+    @Test func checkInLargeText() async throws {
+        try await assertSnapshot(
+            CheckInCardStates(.letGo), named: "check-in-large-text", .light, typeSize: .accessibility2)
+    }
 }
