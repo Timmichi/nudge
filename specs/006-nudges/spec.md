@@ -372,8 +372,8 @@ None.
   friend's birthday as it is now; the back line counts real days, so it's lost after a Next day.
 - Staging samples: a "Sam cancelled" day after the sample's catch-up still moves that friend's due day, so the
   three due days can drift on an account with recent cancels.
-- Task 13 left (2026-12-13): the move warning and "↻ Renews rhythm" on a promise's card come from Today, which reads
-  7 days ahead, so a covering promise further out (a monthly friend) shows neither, and a second covering promise
-  further out doesn't stop the warning.
+- Task 13 left (2026-12-13): the move warning on a promise's card comes from Today, which reads 7 days ahead, so a
+  covering promise further out (a monthly friend) doesn't show it, and a second covering promise further out doesn't
+  stop it.
   "We caught up" from Friends renews the rhythm but doesn't yet show the renewed line or ask "Still want to do
   this?" (its answer carries both); and with another sheet open when Undo ends, the question isn't asked.
