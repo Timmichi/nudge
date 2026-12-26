@@ -61,6 +61,9 @@ public enum NudgeColor {
     public static let gold = Color(light: 0xE8B04A, dark: 0xE8B04A)
     /// The streak flame. Obsidian keeps one warm colour, so in dark the flame is gold.
     public static let coral = Color(light: 0xFF7A59, dark: 0xE8B04A)
+    /// The words on a friend's Drifting tag (board "Friends · Who needs you"): a brown that stays readable on its pale
+    /// wash, orange in dark.
+    public static let drifting = Color(light: 0x94560A, dark: 0xF0A04B)
     /// The streak's warm glow as the streak goes up (frame `UpNext/check-in cleared · flame`): the flame's orange;
     /// gold in dark, like the flame there.
     public static let flameGlow = Color(light: 0xE8823A, dark: 0xE8B04A)
