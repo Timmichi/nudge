@@ -9,7 +9,6 @@ import { monthRing, stateOf, streakOf, wentUp, type Settled, type StreakState } 
 import { addDays } from "../../rules/today.js";
 import type { Db } from "../promises/read.js";
 import { brokenOn, settledDays, todayRows, waitingRows } from "./settle.js";
-import { finishedOf, type Finished } from "./finished.js";
 import { doneFor } from "./settle-pips.js";
 import { lock, settleDueIn, type Person } from "./store.js";
 
@@ -31,8 +30,6 @@ export interface Summary {
   stars: StarTotals & { weekLimit: number };
   // What waits in the check-in: how many rows, and when the soonest closes once the check-in has shown it.
   toSettle: { count: number; closesAt: Date | null } | null;
-  // The days settled since the app last showed the moment (POST /check-in/finished/seen): "Monday cleared · 42".
-  finished: Finished | null;
 }
 
 // Today as settling will judge it, if nothing changes before 3 AM (spec "Before 3 AM"): every row on it that needs an
@@ -101,7 +98,6 @@ export function summaryOf(pool: pg.Pool) {
         },
         stars: { ...(await starsOf(db, person.id, today)), weekLimit: WEEK_LIMIT },
         toSettle,
-        finished: await finishedOf(db, person, settled, streak.days),
       };
     });
 }

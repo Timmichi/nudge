@@ -578,9 +578,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
     func getStreak(_ input: Operations.getStreak.Input) async throws -> Operations.getStreak.Output
-    /// The app has shown the finishing moment for day
-    ///
-    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    /// Going: does nothing since days stopped being cleared
     ///
     /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
     /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.
@@ -1887,9 +1885,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// The app has shown the finishing moment for day
-    ///
-    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    /// Going: does nothing since days stopped being cleared
     ///
     /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
     /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.
