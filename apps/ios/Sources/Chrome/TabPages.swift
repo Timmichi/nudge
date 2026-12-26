@@ -53,11 +53,18 @@ struct ComingUpTab: View, Equatable {
             friend: { id in friends.all.first { $0.id == id } },
             today: { day },
             onOpen: { today.sheet = .card(.edit($0)) },
-            repeatCard: { item in
-                let people = item.friendIds.compactMap { id in friends.all.first { $0.id == id } }
-                return item.card(made: today.promises + comingUp.promises, friends: people, today: day)
-            },
+            openRepeat: openRepeat,
             onOpenReminder: { today.editFromComingUp($0) })
+    }
+
+    private func openRepeat(_ item: RepeatItem) -> (() -> Void)? {
+        guard item.isPromise else {
+            let made = (today.board?.reminders ?? []) + comingUp.reminders
+            return item.reminderCard(made: made, today: day).map { card in { today.editFromComingUp(card) } }
+        }
+        let people = item.friendIds.compactMap { id in friends.all.first { $0.id == id } }
+        return item.card(made: today.promises + comingUp.promises, friends: people, today: day)
+            .map { card in { today.sheet = .card(.edit(card)) } }
     }
 
     private var day: String { today.board?.days.first?.date ?? NudgeDay.of(.now) }

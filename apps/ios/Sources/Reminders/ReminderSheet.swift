@@ -227,7 +227,7 @@ struct ReminderSheet: View {
                 lit: pingEdit?.index, who: who, showsDetails: showsDetails,
                 // Remind me instead answers one nudge, so it comes once.
                 repeats: draft.fromBubbleId == nil ? repeating.line : nil, detailsTyping: $detailsTyping,
-                changeDay: { open(.day) }, changePing: { openTray(plan.edit($0)) },
+                changeDay: editing?.isNotMade == true ? nil : { open(.day) }, changePing: { openTray(plan.edit($0)) },
                 addPing: { openTray(plan.edit(nil)) }, removeWho: removeFriend,
                 addDetails: {
                     showsDetails = true

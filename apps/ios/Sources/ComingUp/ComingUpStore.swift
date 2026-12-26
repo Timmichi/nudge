@@ -121,13 +121,18 @@ struct ComingUpMonth: Identifiable, Equatable {
 
     init(api: Client) { self.api = api }
 
-    private var items: [ComingUpItem] {
+    private var daysAhead: [ComingUpDay] {
         guard case .loaded(let days, let months) = state else { return [] }
-        return (days + months.flatMap(\.days)).flatMap(\.items)
+        return days + months.flatMap(\.days)
     }
+
+    private var items: [ComingUpItem] { daysAhead.flatMap(\.items) }
 
     /// Every promise ahead that is made.
     var promises: [PromiseItem] { items.compactMap(\.promise) }
+
+    /// Every reminder ahead that is made.
+    var reminders: [ReminderItem] { daysAhead.flatMap(\.reminders) }
 
     /// Every contact on it, to read their photos.
     var contactIds: [String] {

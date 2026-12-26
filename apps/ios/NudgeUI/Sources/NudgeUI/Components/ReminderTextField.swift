@@ -13,11 +13,12 @@ extension ReminderFields where Details == ReminderTextField {
     ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
     ///   - repeats: how often it comes back; nil for no Repeats row. With No day yet there's none either.
     ///     `changeRepeats` opens its tray.
+    ///   - changeDay: nil when the day can't be changed, so its row has no link.
     ///   - detailsTyping: give Details the keyboard, and say when it has it.
     public init(
         details: Binding<String>, day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?,
         showsDetails: Bool, repeats: RepeatsLine? = nil, detailsTyping: FocusState<Bool>.Binding,
-        changeDay: @escaping () -> Void, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
+        changeDay: (() -> Void)?, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
         removeWho: @escaping () -> Void, addDetails: @escaping () -> Void, changeRepeats: @escaping () -> Void = {}
     ) {
         self.init(
