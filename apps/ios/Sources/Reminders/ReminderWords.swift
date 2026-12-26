@@ -47,13 +47,14 @@ enum ReminderWords {
     /// A tray row's quiet line, before who it's for (spec 012, item 4, Tim 2026-12-23): when it's due, then its next
     /// ping still to come, "Pings 6 PM", or else its last, "Pinged 9 AM", with "Sat" before the time on another day than
     /// today; no ping, nil. Ticked, only when it was due; No day yet names no ping, not even one that rang. One that
-    /// repeats doesn't say "Due today" beside its ping (specs/016-repeats, picture 5): it's due every time it shows.
+    /// repeats doesn't say "Due today" beside today's ping (specs/016-repeats, picture 5): that says it.
     static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (due: String?, ping: String?) {
         let due = due(reminder, today: today)
         let next = reminder.pingToCome(now: now)
         guard !reminder.done, reminder.day != nil, let ping = next ?? reminder.pings.last else { return (due, nil) }
         let words = "\(next == nil ? "Pinged" : "Pings") \(time(ping, today: today))"
-        return (reminder.repeats != nil && reminder.day == today ? nil : due, words)
+        let saysToday = reminder.repeats != nil && reminder.day == today && NudgeDay.of(ping: ping) == today
+        return (saysToday ? nil : due, words)
     }
 
     /// Under "Done" for one that repeats (specs/016-repeats, rule 3): "Next one tomorrow at 9 AM", "Next one Tuesday at

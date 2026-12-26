@@ -11,8 +11,9 @@ import Testing
     private let clock = ManualClock()
     private static let today = "2026-12-14"
 
-    // Picture 5: "Pings 9 AM · Just me · Every day" on its own day; the due day is said only when it's another one, or
-    // nothing else on the line opens it. Break: "Due today" back beside the ping, or a line that never says Sunday.
+    // Picture 5: "Pings 9 AM · Just me · Every day" on its own day; the due day is said when it's another one, or when
+    // no ping of today's says it. Break: "Due today" back beside today's ping, or the bins due today showing only the
+    // ping they had yesterday.
     @Test func itsRowSaysDueOnlyForAnotherDayOrNoPing() throws {
         let sixAM = try #require(ReminderWords.moment(.init(day: Self.today, time: "06:00")))
         func line(_ day: String, _ pings: [ReminderItem.Ping]) -> (String?, String?) {
@@ -21,6 +22,7 @@ import Testing
         #expect(line(Self.today, [.init(day: Self.today, time: "09:00")]) == (nil, "Pings 9 AM"))
         #expect(line("2026-12-20", [.init(day: Self.today, time: "09:00")]) == ("Due Sun", "Pings 9 AM"))
         #expect(line(Self.today, []) == ("Due today", nil))
+        #expect(line(Self.today, [.init(day: "2026-12-13", time: "18:00")]) == ("Due today", "Pinged Sun 6 PM"))
     }
 
     // Rule 3's words, with what the server answers to Done. Break: "Next one Mon" for a weekly one a week from now, the
