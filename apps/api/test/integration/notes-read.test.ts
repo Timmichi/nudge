@@ -388,9 +388,10 @@ describe("readLines", () => {
     expect((await page(a)).lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
   });
 
-  // Spec: "Who?" lists the likely friends, and with none likely there is no "Who?"; at most one "Who?" a word on a line
-  // (two "she"s become one). Break: a "Who?" with nobody in it, a friend off the list offered, or two menus for "she".
-  it("asks Who? only with a likely friend, once a word", async () => {
+  // Spec: "Who?" lists the likely friends; at most one "Who?" a word on a line (two "she"s become one), and one with no
+  // likely friend only where there's no other (Tim, 2026-12-26). Break: a friend off the list offered, two menus for
+  // "she", or "her sister" asked beside "She".
+  it("asks Who? once a word, with only friends on the list", async () => {
     const lena = await friend(a, "Lena");
     const moving = line("She said her sister is moving");
     const stranger = line("He was rude at the cafe");
@@ -418,7 +419,148 @@ describe("readLines", () => {
     ];
     await read(a);
     // From /code-review: two words sharing a likely friend are one "Who?", with every friend it could be.
-    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([[{ said: "She", friendIds: [priya, lena] }], [], [{ said: "Her", friendIds: [lena, priya] }]]);
+    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([
+      [{ said: "She", friendIds: [priya, lena] }],
+      [{ said: "He", friendIds: [] }],
+      [{ said: "Her", friendIds: [lena, priya] }],
+    ]);
+  });
+
+  // The words the fake AI can't place on every line that says them, with no likely friend, as one person.
+  const nobodyLikely = (...said: string[]) => (sent: Sent) =>
+    sent.lines.map((l) => ({
+      ref: l.ref,
+      who: ["unsure"],
+      unsure: said.filter((word) => l.text.toLowerCase().includes(word.toLowerCase())).map((word) => ({ said: word, likely: [], person: word })),
+    }));
+
+  // Tim, 2026-12-26: a word with no likely friend asks "Who?" too, once a line, about the first such word in the line's
+  // order, also on a line that names a friend; a word whose only guess is already on the line stays quiet. Break: "she"
+  // asked because the AI listed it first, two "Who?"s, none beside Priya, one for a word the line doesn't say, or "she"
+  // asked when it can only be Priya.
+  it("asks Who? with no likely friend, once a line, about its first word", async () => {
+    const store = line("Priya got the job. He then went to the store and she drove");
+    const only = line("Priya said she'd bring the tent");
+    const quiet = line("Long day at work");
+    await save(a, [store, only, quiet]);
+    answerFor = (sent) => [
+      ...nobodyLikely("she", "He")({ ...sent, lines: sent.lines.filter((l) => l.text === store.text) }),
+      { ref: ref(sent, only.text), who: ["unsure"], unsure: [{ said: "she", likely: [friendRef(sent, "Priya")], person: "p1" }] },
+      { ref: ref(sent, quiet.text), who: ["unsure"], unsure: [{ said: "my boss", likely: [], person: "p2" }] },
+    ];
+    await read(a);
+    const tags = [{ friendId: priya, state: "auto" }];
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual([
+      [tags, [{ said: "He", friendIds: [] }]],
+      [tags, []],
+      [[], []],
+    ]);
+  });
+
+  // Tim, 2026-12-26: the friend picked is tagged on every line about that person, and Not a friend is remembered on each
+  // of them, also after the words change. Break: the twin line left waiting, "he" asked again on a line that's answered,
+  // or Not a friend taking Priya's tag.
+  it("answers a Who? with no likely friend for good, on every line about the same person", async () => {
+    const noah = await friend(a, "Noah B");
+    const [job, monday] = [line("He got the job"), line("He starts on Monday")];
+    const [rude, cafe] = [line("Priya says she was rude"), line("She was at the cafe")];
+    await save(a, [job, monday, rude, cafe]);
+    answerFor = (sent) => sent.lines.map((l) => {
+      const said = l.text.startsWith("He") ? "He" : l.text.includes("she") ? "she" : "She";
+      return { ref: l.ref, who: ["unsure"], unsure: [{ said, likely: [], person: said.toLowerCase() }] };
+    });
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.unsure.map((u) => u.said))).toEqual([["He"], ["He"], ["she"], ["She"]]);
+    expect((await call(a, "PATCH", `/v1/notes/lines/${job.id}`, { who: { said: "He", answer: noah } })).statusCode).toBe(200);
+    expect((await call(a, "PATCH", `/v1/notes/lines/${rude.id}`, { who: { said: "she", answer: "not_a_friend" } })).statusCode).toBe(200);
+    const you = [{ friendId: noah, state: "you" }];
+    const answered = [
+      [you, []],
+      [you, []],
+      [[{ friendId: priya, state: "auto" }], []],
+      [[], []],
+    ];
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual(answered);
+    await save(
+      a,
+      (await page(a)).lines.map((l) => ({ id: l.id, text: `${l.text} again` })),
+    );
+    await read(a);
+    expect(requests[1]?.lines).toHaveLength(4);
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual(answered);
+  });
+
+  // From /code-review. Break: "She" asked again after every edit, because the line's words name the friend picked too.
+  it("keeps the answer when the line also names the friend picked", async () => {
+    const job = line("Priya got the job. She starts Monday");
+    await save(a, [job]);
+    answerFor = nobodyLikely("She");
+    await read(a);
+    await call(a, "PATCH", `/v1/notes/lines/${job.id}`, { who: { said: "She", answer: priya } });
+    await save(a, [{ id: job.id, text: "Priya got the job! She starts Monday" }]);
+    await read(a);
+    expect(requests).toHaveLength(2);
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual([[[{ friendId: priya, state: "you" }], []]]);
+  });
+
+  // From /code-review. Break: no "Who?" for words an iPhone typed with a curly ’, or for words cut at 40 characters.
+  it("finds the words it can't place as the line has them", async () => {
+    const [brother, guy] = [line("My neighbor’s brother got the job"), line("Met the guy from the climbing gym on Valencia Street")];
+    await save(a, [brother, guy]);
+    answerFor = nobodyLikely("My neighbor's brother", "the guy from the climbing gym on Valencia Street");
+    const all = answerFor;
+    answerFor = (sent) => all({ ...sent, lines: sent.lines.map((l) => ({ ...l, text: l.text.replaceAll("’", "'") })) });
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.unsure.map((u) => u.said))).toEqual([
+      ["My neighbor's brother"],
+      ["the guy from the climbing gym on Valenci"],
+    ]);
+  });
+
+  // Tim, 2026-12-26: Not a friend stops only the "Who?" with no guess. Break: a likely friend in the line's new words
+  // never offered.
+  it("still offers likely friends after Not a friend", async () => {
+    const tent = line("She has the tent");
+    await save(a, [tent]);
+    answerFor = nobodyLikely("She");
+    await read(a);
+    await call(a, "PATCH", `/v1/notes/lines/${tent.id}`, { who: { said: "She", answer: "not_a_friend" } });
+    await save(a, [{ id: tent.id, text: "She has the big tent" }]);
+    answerFor = (sent) => sent.lines.map((l) => ({ ref: l.ref, who: ["unsure"], unsure: [{ said: "She", likely: [friendRef(sent, "Priya")], person: "p1" }] }));
+    await read(a);
+    expect((await page(a)).lines[0]?.unsure).toEqual([{ said: "She", friendIds: [priya] }]);
+  });
+
+  // Spec: crisis words and a line marked "Nudge won't use this" are never read, so they never ask. Break: the old "Who?"
+  // left on a line that now has crisis words, or a marked line asking about its new words.
+  it("never asks on a line with crisis words, or one Nudge won't use", async () => {
+    const [bad, marked] = [line("He had a long day"), line("He was rude")];
+    await save(a, [bad, marked]);
+    answerFor = nobodyLikely("He");
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.unsure.length)).toEqual([1, 1]);
+    await call(a, "PATCH", `/v1/notes/lines/${marked.id}`, { known: "removed" });
+    await save(a, [{ id: bad.id, text: "He had a long day, I want to end it all" }, { id: marked.id, text: "He was rude again" }]);
+    await read(a);
+    expect(requests).toHaveLength(1);
+    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([[], []]);
+  });
+
+  // The app makes a line's id, so a line's key is (id, account). Break: the second account's "Who?" lost to the
+  // first's, or one account's answer changing the other's line.
+  it("asks and answers each account's own line when two share an id", async () => {
+    const b = await signedUp("America/Los_Angeles");
+    await allow(b);
+    const job = line("He got the job");
+    answerFor = nobodyLikely("He");
+    for (const who of [a, b]) {
+      await save(who, [job]);
+      await read(who);
+    }
+    const asked = [{ said: "He", friendIds: [] }];
+    expect([(await page(a)).lines[0]?.unsure, (await page(b)).lines[0]?.unsure]).toEqual([asked, asked]);
+    await call(a, "PATCH", `/v1/notes/lines/${job.id}`, { who: { said: "He", answer: "not_a_friend" } });
+    expect([(await page(a)).lines[0]?.unsure, (await page(b)).lines[0]?.unsure]).toEqual([[], asked]);
   });
 
   // Spec: "answering "Who?" on one line answers those lines too", for lines the reading call said are the same person;
