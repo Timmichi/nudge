@@ -490,6 +490,94 @@ describe("readLines", () => {
     expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual(answered);
   });
 
+  // Tim, 2026-12-26: "split into lines" is for a line where it's unclear who is meant, so two friends it could be, both on
+  // the line, are asked about. Break: "She" dropped because Priya is on the line; asked for one guess that's on the line,
+  // for two people the AI told apart, or for a friend you took off the line; or two of them on one line.
+  it("asks Who? with no guess when two friends on the line are both likely", async () => {
+    const jess = await friend(a, "Jess");
+    const both = line("Priya and Jess came over. She starts a new job on Monday");
+    const words = line("Priya and Jess swam. She said her car broke down");
+    const one = line("Priya and Jess called. She was tired");
+    const apart = line("Priya and Jess ran. She won and she fell");
+    const removed = line("Priya and Jess left. She forgot her coat");
+    await save(a, [both, words, one, apart, removed]);
+    await call(a, "PATCH", `/v1/notes/lines/${both.id}`, { tags: { add: [priya] } });
+    await call(a, "PATCH", `/v1/notes/lines/${removed.id}`, { tags: { remove: [jess] } });
+    answerFor = (sent) => {
+      const [p, j] = [friendRef(sent, "Priya"), friendRef(sent, "Jess")];
+      const about = (text: string, unsure: { said: string; likely: string[]; person: string }[]) => ({ ref: ref(sent, text), who: ["unsure"], unsure });
+      return [
+        about(both.text, [{ said: "She", likely: [p, j], person: "p1" }]),
+        about(words.text, [
+          { said: "She", likely: [p], person: "p2" },
+          { said: "her", likely: [p, j], person: "p3" },
+        ]),
+        about(one.text, [{ said: "She", likely: [p, p], person: "p4" }]),
+        about(apart.text, [
+          { said: "She", likely: [p], person: "p5" },
+          { said: "she", likely: [j], person: "p6" },
+        ]),
+        about(removed.text, [{ said: "She", likely: [p, j], person: "p7" }]),
+      ];
+    };
+    await read(a);
+    const lines = (await page(a)).lines;
+    expect(lines.map((l) => l.unsure)).toEqual([[{ said: "She", friendIds: [] }], [{ said: "her", friendIds: [] }], [], [], []]);
+    expect(lines[0]?.tags).toHaveLength(2);
+    expect(lines[0]?.tags).toEqual(
+      expect.arrayContaining([
+        { friendId: priya, state: "you" },
+        { friendId: jess, state: "auto" },
+      ]),
+    );
+  });
+
+  // The same "Who?", answered with a friend who already has a tag there. Break: the pick refused, a second tag for Jess, a
+  // tag lost to Not a friend, or "She" asked again when the same words, or new ones, are read later.
+  it("takes a friend already on the line as the answer, for good", async () => {
+    const jess = await friend(a, "Jess");
+    const [picked, twin, nobody] = [
+      line("Priya and Jess came over. She starts a new job"),
+      line("Saw Priya and Jess. She looked happy"),
+      line("Priya and Jess called. She was rude"),
+    ];
+    await save(a, [picked, twin, nobody]);
+    answerFor = (sent) =>
+      sent.lines.map((l) => ({
+        ref: l.ref,
+        who: ["unsure"],
+        unsure: [{ said: "She", likely: [friendRef(sent, "Priya"), friendRef(sent, "Jess")], person: l.text.includes("called") ? "p2" : "p1" }],
+      }));
+    await read(a);
+    const shown = async () => (await page(a)).lines.map((l) => [Object.fromEntries(l.tags.map((t) => [t.friendId, t.state])), l.tags.length, l.unsure]);
+    const asked = [{ said: "She", friendIds: [] }];
+    const auto = { [priya]: "auto", [jess]: "auto" };
+    expect(await shown()).toEqual([
+      [auto, 2, asked],
+      [auto, 2, asked],
+      [auto, 2, asked],
+    ]);
+    expect((await call(a, "PATCH", `/v1/notes/lines/${picked.id}`, { who: { said: "She", answer: jess } })).statusCode).toBe(200);
+    expect((await call(a, "PATCH", `/v1/notes/lines/${nobody.id}`, { who: { said: "She", answer: "not_a_friend" } })).statusCode).toBe(200);
+    const answered = [
+      [{ [priya]: "auto", [jess]: "you" }, 2, []],
+      [auto, 2, []],
+      [auto, 2, []],
+    ];
+    expect(await shown()).toEqual(answered);
+    await pool.query("update note_lines set read_at = null where user_id = $1", [a.id]);
+    await read(a);
+    expect(requests[1]?.lines).toHaveLength(3);
+    expect(await shown()).toEqual(answered);
+    await save(
+      a,
+      [picked, twin, nobody].map((l) => ({ id: l.id, text: `${l.text} again` })),
+    );
+    await read(a);
+    expect(requests[2]?.lines).toHaveLength(3);
+    expect(await shown()).toEqual(answered);
+  });
+
   // From /code-review. Break: "She" asked again after every edit, because the line's words name the friend picked too.
   it("keeps the answer when the line also names the friend picked", async () => {
     const job = line("Priya got the job. She starts Monday");
