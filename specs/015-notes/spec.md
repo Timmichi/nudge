@@ -19,8 +19,8 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
-- **New note** is a glass button at the bottom right, right of the action bar's orb. Scrolling folds it to its pencil, as
-  the tabs fold. + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
+- **New note** is a pencil in a glass circle at the bottom right, with no words (VoiceOver: "New note"). The action bar's
+  orb, search and the pencil sit side by side (Tim, 2026-12-24). + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
   a swipe), you're on Notes with it at the top. An empty one leaves you where you were.
 - **It opens a blank page**, asking "What's new with your friends?", with the mic. The keyboard comes up with the tap, so
   you can type right away. A note with words opens without it, to read; tap the words to change them.
@@ -30,17 +30,24 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   to come, or more than 30 days back, counts as today: the note is saved either way.
   Signing out sends them first, for up to 5 seconds. If any still aren't saved, it asks: "1 note isn't saved yet. Sign
   out anyway?" None is sent after you sign out.
-- **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
-  at its right and its date under it, no name tags.
-- **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's
-  room for both. A tap higher up never moves the page, and neither does a new tag or a line from another phone while
-  you read further up.
+- **Each line shows its own names and dates under it** as you type; tap one to change it on that line only. Return starts
+  the next line, which gets its own (Tim, 2026-12-24). A line about nobody shows the empty tag spot. The note is still one
+  text: you can select, cut and delete across lines. A chip row moves the lines below it down and never covers words.
+- **The line you type on stays above the mic and Done,** and its tags too when there's room for both. A new tag or a line
+  from another phone never moves the page while you read elsewhere in the note.
+- **In the list** a note shows small faces at its right and its date under it, no name tags. Its words are 15 pt, the
+  app's regular text; 17 pt on its own page (Tim, 2026-12-24).
+- **Search** is the button between the orb and the pencil. Words only for now: it lists the lines that have every word
+  typed, under their days, and a tap opens the line's note. Friends and meaning come later ("Searching notes").
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
 - **Hold a note** to read more of it without opening it. It lifts up with its day, faces, words and date, as tall as the
   note; a very long one fades out. Tap it to open it, or tap outside to put it back. Under it: Edit opens it with the
   keyboard up, after the last word; Copy takes every word; Delete note is the same as below.
-- **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
-  deleted for 30 days" offers Undo.
+- **Delete a note** from its ··· menu, or swipe its row left and tap the red **Delete** it uncovers (Tim, 2026-12-24).
+  Letting go never deletes, however far or fast the swipe. One row is open at a time; it closes when you tap a note,
+  scroll, or swipe it back. A reminder's swipe stays as it is.
+- **"Note deleted · Undo"** drops from the top, under the title, where Coming up and Friends show theirs (Tim,
+  2026-12-24). The title stays.
 - **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
   words, to change.
 - **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.
@@ -486,7 +493,7 @@ until it's checked with real answers, once there's a key (tasks, M5).
 
 **Which lines get numbers.** Only a line tagged to a friend (`you` or `auto`; not a friend in Recently deleted), on a
 page not in Recently deleted, not marked "Nudge won't use this" (the line or its whole note). A line about nobody, or
-only about you, never goes. A note with crisis words in its title, on a line or running over two lines sends none of its
+only about you, never goes. A note with crisis words on a line or running over two lines sends none of its
 lines. A search with crisis words never goes. Phone numbers and emails are masked first in both
 (`contact-details.ts`). The same rules pick which lines a search compares, so a line whose tag you took off is no
 longer found by meaning. Only crisis words differ: a line that had its numbers before you wrote them in its note keeps
@@ -651,9 +658,9 @@ and search couldn't use an index, and tags would stay unlinked to their lines.
 
 | Route | What it does |
 |---|---|
-| `GET /v1/notes?before=` | The Notes list: each day's title, first words and tagged faces, 30 days at a time |
+| `GET /v1/notes?before=` | The Notes list: each day's first words and tagged faces, 30 days at a time |
 | `GET /v1/notes/:day` | One page with its lines, each with tags, date and whether it's in What Nudge knows |
-| `PUT /v1/notes/:day` | Saves the whole page as typed (title and lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
+| `PUT /v1/notes/:day` | Saves the whole page as typed (its lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
 | `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to What Nudge knows, mark it "Nudge won't use this" or let Nudge use it again (or its whole note), Me |
 | `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted, listed in `GET /v1/recently-deleted` with Delete now; wiped 30 days on |
 | `GET /v1/friends/:id/notes?before=` | What Nudge knows about them, then their lines newest first, 50 at a time |

@@ -817,6 +817,8 @@ extension Components {
             internal var friendIds: [Swift.String]
             /// - Remark: Generated from `#/components/schemas/RegularInput/text`.
             internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RegularInput/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/RegularInput/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/RegularInput/countsAs`.
@@ -924,6 +926,7 @@ extension Components {
             ///   - id:
             ///   - friendIds:
             ///   - text:
+            ///   - shortSentence:
             ///   - details:
             ///   - countsAs:
             ///   - place:
@@ -938,6 +941,7 @@ extension Components {
                 id: Swift.String,
                 friendIds: [Swift.String],
                 text: Swift.String,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 countsAs: Components.Schemas.RegularInput.countsAsPayload? = nil,
                 place: Swift.String? = nil,
@@ -952,6 +956,7 @@ extension Components {
                 self.id = id
                 self.friendIds = friendIds
                 self.text = text
+                self.shortSentence = shortSentence
                 self.details = details
                 self.countsAs = countsAs
                 self.place = place
@@ -967,6 +972,7 @@ extension Components {
                 case id
                 case friendIds
                 case text
+                case shortSentence
                 case details
                 case countsAs
                 case place
@@ -2169,6 +2175,8 @@ extension Components {
             internal var friendIds: [Swift.String]
             /// - Remark: Generated from `#/components/schemas/Regular/text`.
             internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Regular/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Regular/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/Regular/countsAs`.
@@ -2276,6 +2284,7 @@ extension Components {
             ///   - id:
             ///   - friendIds:
             ///   - text:
+            ///   - shortSentence:
             ///   - details:
             ///   - countsAs:
             ///   - place:
@@ -2290,6 +2299,7 @@ extension Components {
                 id: Swift.String,
                 friendIds: [Swift.String],
                 text: Swift.String,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 countsAs: Components.Schemas.Regular.countsAsPayload? = nil,
                 place: Swift.String? = nil,
@@ -2304,6 +2314,7 @@ extension Components {
                 self.id = id
                 self.friendIds = friendIds
                 self.text = text
+                self.shortSentence = shortSentence
                 self.details = details
                 self.countsAs = countsAs
                 self.place = place
@@ -2319,6 +2330,7 @@ extension Components {
                 case id
                 case friendIds
                 case text
+                case shortSentence
                 case details
                 case countsAs
                 case place

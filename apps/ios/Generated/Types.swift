@@ -288,7 +288,7 @@ internal protocol APIProtocol: Sendable {
     func restoreOneNote(_ input: Operations.restoreOneNote.Input) async throws -> Operations.restoreOneNote.Output
     /// The Notes list: your pages, newest first
     ///
-    /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
+    /// Each day's first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
     ///
     /// - Remark: HTTP `GET /v1/notes`.
     /// - Remark: Generated from `#/paths//v1/notes/get(listNotes)`.
@@ -302,7 +302,7 @@ internal protocol APIProtocol: Sendable {
     func getNote(_ input: Operations.getNote.Input) async throws -> Operations.getNote.Output
     /// Save a day's page as typed
     ///
-    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
+    /// The whole page: its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
     ///
     /// - Remark: HTTP `PUT /v1/notes/{day}`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
@@ -1262,7 +1262,7 @@ extension APIProtocol {
     }
     /// The Notes list: your pages, newest first
     ///
-    /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
+    /// Each day's first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
     ///
     /// - Remark: HTTP `GET /v1/notes`.
     /// - Remark: Generated from `#/paths//v1/notes/get(listNotes)`.
@@ -1292,7 +1292,7 @@ extension APIProtocol {
     }
     /// Save a day's page as typed
     ///
-    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
+    /// The whole page: its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
     ///
     /// - Remark: HTTP `PUT /v1/notes/{day}`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
