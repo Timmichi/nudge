@@ -68,8 +68,8 @@ export const BubbleShape = z
 export type BubbleAnswer = z.infer<typeof BubbleShape>;
 
 // What doing it now would add (specs/008-stars-streak "The rules"): each friend's row is paid as a keep would pay it,
-// from what's in today's ledger but this bubble's own rows, with the week left out; the most any one of them adds. Its Kept your word is
-// the bonus's value whether or not it can still be earned, but only one that can be counts toward the most.
+// from what's in today's ledger but this bubble's own rows, with the week left out; the most any one of them adds. A
+// Kept your word it can't earn if done now is still in the answer (bonusStars is its value), but not in "the most".
 function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts: Stored[]): Stars {
   const others = parts.filter((p) => p.bubbleId !== bubble.id);
   let most: Stars = { kind: 0, keptYourWord: 0 };
