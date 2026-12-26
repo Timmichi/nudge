@@ -242,7 +242,7 @@ struct RemindersTray: View {
             endPicking()
             save(picking.reminder) {
                 await store.changeInRow(
-                    picking.reminder, movedTo: picking.movedTo(today: today),
+                    picking.reminder, pill: picking.movedTo(today: today).map { ("Moved to \($0)", nil) },
                     askPush: { await push?.askAfterSave() }
                 ) { fields in
                     fields.pings = picking.pings(with: ping)
@@ -253,7 +253,9 @@ struct RemindersTray: View {
             let reminder = picking.reminder
             guard day != reminder.day else { return }
             save(reminder) {
-                await store.changeInRow(reminder, movedTo: picking.movedTo(today: today)) { fields in
+                await store.changeInRow(
+                    reminder, pill: picking.movedTo(today: today).map { ("Moved to \($0)", nil) }
+                ) { fields in
                     fields.happensOn = day
                     // No day yet has no pings to move.
                     if let from = reminder.day {

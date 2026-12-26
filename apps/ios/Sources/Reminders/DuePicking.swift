@@ -4,7 +4,8 @@ import NudgeUI
 /// A tray row's day and pings while "Due day and pings" is open on it (spec 012, "The due day tray"): what's picked so
 /// far, and the words for it. Nothing is sent until ✓.
 struct DuePicking {
-    let reminder: ReminderItem
+    /// What it's compared with, to say and send what changed.
+    var reminder: ReminderItem
     let today: String
     private(set) var plan: ReminderCardPlan
     /// The ping open on its own page, as picked so far; nil on the due day's.
