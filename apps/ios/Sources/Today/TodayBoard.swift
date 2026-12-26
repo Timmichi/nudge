@@ -31,6 +31,8 @@ struct TodayBoard: Equatable, Sendable {
         var shortSentence: String? = nil
         /// Days past its day, or past the friend's due day, while it's still open; nil when it isn't late.
         var daysLate: Int? = nil
+        /// The first day a late promise can still be done on; nil when it isn't late, and for a nudge.
+        var doneFrom: String? = nil
     }
 
     /// A nudge's own fields, for its details sheet.
@@ -160,7 +162,8 @@ struct TodayBoard: Equatable, Sendable {
                                         shortSentence: bubble.shortSentence), bubble),
                                 nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
                                 renewsRhythmFor: bubble.renewsRhythmFor?.map(\.friendId) ?? [],
-                                shortSentence: bubble.shortSentence, daysLate: bubble.daysLate)
+                                shortSentence: bubble.shortSentence, daysLate: bubble.daysLate,
+                                doneFrom: bubble.doneFrom)
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)

@@ -1,5 +1,6 @@
 import Foundation
 import NudgeUI
+import SwiftUI
 import Testing
 
 @testable import Nudge
@@ -51,5 +52,98 @@ struct EarlierDayTests {
         let one = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 1)))
         #expect(CaughtUpSheet.today(from: one) == "2026-12-26")
         #expect(CaughtUpSheet.today(from: one.addingTimeInterval(3 * 3600)) == "2026-12-27")
+    }
+}
+
+/// "I did it earlier" on a promise whose day has gone by (specs/008-stars-streak, "Logging an earlier day"). Today is Wed,
+/// Dec 30.
+@MainActor struct EarlierPromiseTests {
+    private static func today(promisedFor day: String, late: (days: Int, doneFrom: String)?) -> String {
+        let late = late.map { #""daysLate":\#($0.days),"doneFrom":"\#($0.doneFrom)","# } ?? ""
+        let promise =
+            #"{"id":"call","kind":"promise","nudgeType":null,"text":"Call Mom","details":"","countsAs":"call","#
+            + #""stars":20,"day":"\#(day)","time":null,"state":"open","label":"Promise","line":null,"place":null,"#
+            + #""firstDay":"\#(day)","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,\#(late)"#
+            + #""friends":[{"id":"mom","shortName":"Mom","state":"open","doneOn":null}]}"#
+        return #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-30","name":"Wed","#
+            + #""bubbles":[\#(promise)],"friends":[],"done":0,"total":1}],"#
+            + #""stars":{"total":340,"week":240,"weekLimit":400},"toSettle":null}"#
+    }
+
+    private static let kept =
+        #"{"bubble":{"id":"call","kind":"promise","nudgeType":null,"text":"Call Mom","details":"","countsAs":"call","#
+        + #""stars":20,"day":"2026-12-28","time":null,"state":"done","label":"Promise","line":null,"place":null,"#
+        + #""firstDay":"2026-12-28","keptYourWord":true,"bonusStars":10,"makesUpForBubbleId":null,"friends":[]},"#
+        + #""stars":{"kind":20,"keptYourWord":10,"noneBecause":null},"starTotal":370,"changeId":"change-1","#
+        + #""rhythmRenewed":[{"friendId":"mom","shortName":"Mom","nextDueOn":"2027-01-04"}],"stillWant":null,"#
+        + #""streak":{"days":23,"wentUp":{"from":22,"to":23,"milestone":null}}}"#
+
+    private func onItsCard(
+        _ server: FakeServer, clock: ManualClock = ManualClock(), _ check: (UIView, TodayStore) async throws -> Void
+    ) async throws {
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
+        let store = TodayStore(api: api, clock: clock, retryPause: .zero)
+        await store.load()
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        let card = TodaySheetView(
+            sheet: .card(.edit(promise)), store: store, photos: ContactPhotos(), friends: FriendsStore(api: api))
+        try await VoiceOver.onScreen(card) { try await check($0, store) }
+    }
+
+    // Called Mom on Monday as promised, forgot to tick it, says so on Wednesday: the call counts on Monday. Break: a
+    // late promise with no way to say so, the day left out of what's sent (the call counts today and the miss stays),
+    // Monday called late, or nothing said about the flame coming back.
+    @Test func aLatePromiseIsKeptOnTheDayYouPick() async throws {
+        let server = FakeServer([])
+        server.today = .json(.ok, Self.today(promisedFor: "2026-12-28", late: (2, "2026-12-24")))
+        let clock = ManualClock()
+        try await onItsCard(server, clock: clock) { view, store in
+            #expect(try await VoiceOver.find("I did it earlier", in: view).accessibilityActivate())
+            _ = try await VoiceOver.find("When did you catch up?", in: view)
+            // Yesterday comes picked, a day after the promise's own.
+            _ = try await VoiceOver.find("That’s 1 day late, so it still counts as a miss.", in: view)
+            let days = VoiceOver.read(in: view).filter { $0.contains("December") }
+            #expect(days.count == 6, "Up to 6 days back: \(days)")
+            #expect(try await VoiceOver.find("Monday, December 28", in: view).accessibilityActivate())
+            _ = try await VoiceOver.find("That’s on time. Save it and Nudge counts your flame again.", in: view)
+            server.then(.json(.ok, Self.kept))
+            #expect(try await VoiceOver.find("Save", in: view).accessibilityActivate())
+            #expect(await eventually { store.pill != nil })
+            #expect(store.pill?.kind == .done(.call, "Mom", stars: 20, keptYourWord: 10))
+            let sent = try #require(
+                zip(server.requests, server.bodies).first { $0.0.path == "/v1/bubbles/call/done" }?.1)
+            let body = try #require(try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: String])
+            #expect(body["day"] == "2026-12-28")
+            // Once Undo is gone.
+            await clock.waitForSleepers(2)
+            clock.advance(by: NudgeMotion.undoWindow)
+            await store.renewing?.value
+            #expect(store.pill?.kind == .renewed("Your flame is at 23 · Mom is due Jan 4"))
+        }
+    }
+
+    // Made on Sunday for Monday: a promise can't be kept before you made it, so the days stop at Sunday. Break: Saturday
+    // offered, which the server refuses.
+    @Test func noDayBeforeYouMadeThePromise() async throws {
+        let server = FakeServer([])
+        server.today = .json(.ok, Self.today(promisedFor: "2026-12-28", late: (2, "2026-12-27")))
+        try await onItsCard(server) { view, _ in
+            #expect(try await VoiceOver.find("I did it earlier", in: view).accessibilityActivate())
+            _ = try await VoiceOver.find("When did you catch up?", in: view)
+            let days = VoiceOver.read(in: view).filter { $0.contains("December") }
+            #expect(days == ["Tuesday, December 29", "Monday, December 28", "Sunday, December 27"])
+        }
+    }
+
+    // Once late: on its own day there is nothing earlier to say. Break: the button on every promise, which the server
+    // then refuses.
+    @Test func aPromiseForTodayDoesntAsk() async throws {
+        let server = FakeServer([])
+        server.today = .json(.ok, Self.today(promisedFor: "2026-12-30", late: nil))
+        try await onItsCard(server) { view, _ in
+            _ = try await VoiceOver.find("Already showed up", in: view)
+            #expect(!VoiceOver.read(in: view).contains("I did it earlier"))
+        }
     }
 }
