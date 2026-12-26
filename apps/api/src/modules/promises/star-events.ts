@@ -2,7 +2,7 @@
 // and the total. Every write of a row's stars_earned writes that row's star_events too, in the same transaction, so a
 // rollback to task 1 (which reads stars_earned) sees the same total.
 import { addDays } from "../../rules/today.js";
-import { award, earlierFor, repay, weekOf, type Award, type CountsAs, type NoneBecause, type Part, type Stars } from "../../rules/stars.js";
+import { award, earlierFor, FIRST_FRIEND_STARS, repay, weekOf, type Award, type CountsAs, type NoneBecause, type Part, type Stars } from "../../rules/stars.js";
 import type { Db } from "./read.js";
 
 // One of your rows on a bubble: the friend it's for (null: a promise to yourself, from before
@@ -108,6 +108,16 @@ export async function recordStars(db: Db, row: Row, done: { worth: Stars; paid: 
   );
 }
 
+// The stars for your first friend, in the transaction that adds a friend. The ledger holds one such row per account and it
+// is never taken back, so a later friend, or the same one deleted and added again, pays nothing.
+export async function payFirstFriend(db: Db, userId: string): Promise<void> {
+  await db.query(
+    `insert into star_events (user_id, reason, worth, amount, source) values ($1, 'first_friend', $2, $2, 'first_friend')
+     on conflict (user_id) where reason = 'first_friend' do nothing`,
+    [userId, FIRST_FRIEND_STARS],
+  );
+}
+
 // That row's stars taken back (Undo): its rows leave the ledger.
 export async function forgetStars(db: Db, row: Row): Promise<void> {
   await db.query("delete from star_events where user_id = $1 and bubble_id = $2 and friend_id is not distinct from $3::uuid", [
@@ -144,8 +154,8 @@ export async function repayAfterUndo(db: Db, userId: string, week: Stored[], und
   }
 }
 
-// What a keep's rows paid in all, for the done answer: the stars, why none were added when none were (the week's 800
-// first, as the pill says "Full week of stars"), and whether one of them reached the 800.
+// What a keep's rows paid in all, for the done answer: the stars, why none were added when none were (the week's 400
+// first, as the pill says "Full week of stars"), and whether one of them reached the 400.
 export interface Paid extends Stars {
   noneBecause: NoneBecause | null;
   weekFull: boolean;

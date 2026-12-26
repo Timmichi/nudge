@@ -94,15 +94,15 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
     const actionId = randomUUID();
     const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId, friendIds: [sam] });
-    // Kept early: 80, no bonus (Tim, 2026-12-16).
-    expect(kept.json()).toMatchObject({ starTotal: 80 });
+    // Kept early: 40, no bonus (Tim, 2026-12-16).
+    expect(kept.json()).toMatchObject({ starTotal: 100 + 40 });
     await remove(a, lunch);
     // A resend of that keep now finds it deleted. Break: answering 200 with it as if live.
     expect((await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId, friendIds: [sam] })).statusCode).toBe(404);
     await call(a, "DELETE", `/v1/recently-deleted/bubbles/${lunch}`);
     // Coffee with Priya, not Sam: Sam's stars for today are already earned (F7, once per friend a day).
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [priya] })).json<{ id: string }>().id;
-    expect((await call(a, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 90 });
+    expect((await call(a, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 100 + 40 + 10 });
   });
 
   // Break: Delete now leaving it, or deleting one not in Recently deleted.
@@ -122,7 +122,7 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     accounts.clock.now = at("2026-12-11");
     const tea = (await make(a, { text: "Tea", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     // Coffee kept a day early (10, no bonus) and Tea (10): Basketball's delete took nothing.
-    expect((await call(a, "POST", `/v1/bubbles/${tea}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 10 + 10 });
+    expect((await call(a, "POST", `/v1/bubbles/${tea}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 100 + 10 + 10 });
     const lunch = (await make(a, { text: "Lunch", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     await call(a, "POST", `/v1/bubbles/${lunch}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
     const madeUp = randomUUID();

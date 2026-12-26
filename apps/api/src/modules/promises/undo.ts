@@ -182,6 +182,6 @@ export async function putBack(
   await recatchUp(db, userId, change.new.caughtUp ?? []);
   if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
   // Every row done after it this week pays again from what's left: the meet-up after an undone text goes back
-  // to 80, a call stopped by the week's 800 pays.
+  // to 40, a call stopped by the week's 400 pays.
   if (week !== null) await repayAfterUndo(db, userId, week, (rows ?? []).map((r) => `${bubble.id} ${r.friendId?.toLowerCase() ?? ""}`));
 }

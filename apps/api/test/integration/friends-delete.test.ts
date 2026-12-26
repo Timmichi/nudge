@@ -71,7 +71,7 @@ describe("deleting a friend", () => {
     const text = (id: string) => call(a, "POST", `/v1/friends/${id}/caught-up`, { id: randomUUID(), countsAs: "text" });
     await text(sam);
     await remove(a, sam);
-    expect((await text(leo)).json()).toMatchObject({ starTotal: 20 });
+    expect((await text(leo)).json()).toMatchObject({ starTotal: 100 + 20 });
   });
 
   // Break: a second Sam shown as "Sam K." next to a Sam no longer on the list.

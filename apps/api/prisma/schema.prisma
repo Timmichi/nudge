@@ -361,24 +361,24 @@ model AiCall {
 // amount. Rows are never lost: a wiped bubble's rows keep their stars with the bubble emptied, and friend_id has no
 // foreign key, so a wiped friend's rows stay theirs. The migration (0013) adds the checks and the two partial unique
 // indexes Prisma can't say: one row per (user, bubble, friend, reason) while the bubble is there, an empty friend
-// counting as one value; one wiped row per person.
+// counting as one value; one wiped row per person. 0045 adds the stars for your first friend, one row per person.
 model StarEvent {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  // Empty on the wiped row.
+  // Empty on the wiped row and the first friend's.
   friendId  String?   @map("friend_id") @db.Uuid
   // Emptied if the bubble is ever wiped.
   bubbleId  String?   @map("bubble_id") @db.Uuid
-  // kind or kept_your_word.
+  // kind, kept_your_word or first_friend.
   reason    String
   // What it was worth before any limit (a friend's day is its biggest worth), and what it paid (0 to worth).
   worth     Int
   amount    Int
-  // What the bubble counted as, copied. Empty on the wiped row.
+  // What the bubble counted as, copied. Empty on the wiped row and the first friend's.
   kind      String?
-  // bubble, or wiped: the stars kept from rows wiped before the ledger.
+  // bubble, first_friend, or wiped: the stars kept from rows wiped before the ledger.
   source    String
-  // Your date it counts on; empty on the wiped row.
+  // Your date it counts on; empty on the wiped row and the first friend's, so no week counts them.
   day       DateTime? @db.Date
   // Done order: each part's later than the one before; a part's two rows share it.
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

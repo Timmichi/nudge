@@ -6,7 +6,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/check-in/answers (specs/008-stars-streak "Each tap counts"): each tap counts at once, and another tap on
 // the row replaces it, taking away what the first one made. End to end on the real database with the clock faked.
-// Expected answers are the spec's, worked out by hand: a Meet up is 80 stars, Sam and Priya start at 3 pips. Paris
+// Expected answers are the spec's, worked out by hand: a Meet up is 40 stars, the first friend 100, Sam and Priya start at 3 pips. Paris
 // days: Sat Dec 12 2026 is the promise's day; on Sun Dec 13 at 10 AM it waits in the check-in.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -36,8 +36,9 @@ const stateOf = async (bubbleId: string, friendId: string | null) =>
     "select state, done_on::text as done_on from bubble_members where bubble_id = $1 and friend_id is not distinct from $2::uuid",
     [bubbleId, friendId],
   )).rows[0];
+// What your bubbles earned, without the first friend's 100.
 const totalStars = async (userId: string) =>
-  (await pool.query<{ n: number }>("select coalesce(sum(amount), 0)::int as n from star_events where user_id = $1", [userId])).rows[0]?.n;
+  (await pool.query<{ n: number }>("select coalesce(sum(amount), 0)::int as n from star_events where user_id = $1 and reason <> 'first_friend'", [userId])).rows[0]?.n;
 const makeUps = async (bubbleId: string) =>
   (await pool.query<{ day: string }>("select day::text as day from bubbles where makes_up_for_bubble_id = $1", [bubbleId])).rows;
 const reminders = async (userId: string) =>
@@ -98,8 +99,8 @@ describe("one tap", () => {
     expect(answer.statusCode).toBe(200);
     expect(answer.json()).toMatchObject({
       row: { bubbleId: id, friendId: sam, day: SAT, answer: "yes" },
-      stars: { ...NO_STARS, kind: 80 },
-      starsNow: { total: 80, week: 80 },
+      stars: { ...NO_STARS, kind: 40 },
+      starsNow: { total: 140, week: 40 },
       closed: [],
       dayAnswered: true,
     });
@@ -115,7 +116,7 @@ describe("one tap", () => {
     const again = await tap(a, { bubbleId: id, friendId: sam, answer: "yes" }, actionId);
     expect(again.statusCode).toBe(200);
     expect(again.json<{ changeId: string }>().changeId).toBe(first.json<{ changeId: string }>().changeId);
-    expect(await totalStars(a.id)).toBe(80);
+    expect(await totalStars(a.id)).toBe(40);
   });
 
   // Main spec F7: "a promise Yes (counts) or No (breaks it), a rhythm nudge Yes or Move to today, a just-in-time
@@ -188,7 +189,7 @@ describe("changing your mind", () => {
     await tap(a, { bubbleId: id, friendId: priya, answer: "no" });
     expect(await stateOf(id, priya)).toMatchObject({ state: "missed" });
     const yes = await tap(a, { bubbleId: id, friendId: priya, answer: "yes" });
-    expect(yes.json()).toMatchObject({ row: { answer: "yes" }, starsNow: { total: 80 } });
+    expect(yes.json()).toMatchObject({ row: { answer: "yes" }, starsNow: { total: 140 } });
     expect(await stateOf(id, priya)).toEqual({ state: "done", done_on: SAT });
   });
 
@@ -197,7 +198,7 @@ describe("changing your mind", () => {
     const id = await basketball();
     await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
     const no = await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
-    expect(no.json()).toMatchObject({ row: { answer: "no" }, stars: NO_STARS, starsNow: { total: 0, week: 0 } });
+    expect(no.json()).toMatchObject({ row: { answer: "no" }, stars: NO_STARS, starsNow: { total: 100, week: 0 } });
     expect(await stateOf(id, sam)).toEqual({ state: "missed", done_on: null });
     expect(await caughtUpOn(sam)).toBeNull();
   });
@@ -213,10 +214,10 @@ describe("changing your mind", () => {
       { state: "done", done_on: SAT },
       { state: "done", done_on: SAT },
     ]);
-    expect(await totalStars(a.id)).toBe(160);
+    expect(await totalStars(a.id)).toBe(80);
     await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
     expect([(await stateOf(id, sam))?.state, (await stateOf(id, priya))?.state]).toEqual(["missed", "done"]);
-    expect(await totalStars(a.id)).toBe(80);
+    expect(await totalStars(a.id)).toBe(40);
   });
 
   // A rhythm nudge moved to today goes back to its day when the row becomes a Yes. Break: it stays on Today too.
@@ -261,7 +262,7 @@ describe("changing your mind", () => {
     expect(await reminders(a.id)).toEqual([{ what: "Basketball", friend_id: sam }]);
     // Friday, before its day: kept, counted on Friday.
     const kept = await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "another_day", doneOn: "2026-12-11" });
-    expect(kept.json()).toMatchObject({ stars: { kind: 80 }, starsNow: { total: 80 } });
+    expect(kept.json()).toMatchObject({ stars: { kind: 40 }, starsNow: { total: 140 } });
     expect(await reminders(a.id)).toEqual([]);
     expect(await stateOf(id, sam)).toEqual({ state: "done", done_on: "2026-12-11" });
   });
@@ -271,7 +272,7 @@ describe("changing your mind", () => {
   it("deletes a kept make-up and its stars when Did it another day goes back to a plain No", async () => {
     const id = await basketball();
     const later = await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "another_day", doneOn: "2026-12-13" });
-    expect(later.json()).toMatchObject({ stars: { kind: 80 }, starsNow: { total: 80 } });
+    expect(later.json()).toMatchObject({ stars: { kind: 40 }, starsNow: { total: 140 } });
     expect(await makeUps(id)).toEqual([{ day: "2026-12-13" }]);
     await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
     expect(await makeUps(id)).toEqual([]);
@@ -294,7 +295,7 @@ describe("changing your mind", () => {
     const id = await basketball([priya]);
     await tap(a, { bubbleId: id, friendId: priya, answer: "no", after: "friend_cancelled" });
     const yes = await tap(a, { bubbleId: id, friendId: priya, answer: "yes" });
-    expect(yes.json()).toMatchObject({ stars: { kind: 80 }, starsNow: { total: 80 } });
+    expect(yes.json()).toMatchObject({ stars: { kind: 40 }, starsNow: { total: 140 } });
     expect(await stateOf(id, priya)).toEqual({ state: "done", done_on: SAT });
     expect(await caughtUpOn(priya)).toBe(SAT);
   });
@@ -407,7 +408,7 @@ describe("when a day settles", () => {
     });
     expect(submit.statusCode).toBe(200);
     expect(submit.json()).toMatchObject({ days: [{ day: SAT, result: "showed_up" }] });
-    expect(await totalStars(a.id)).toBe(160);
+    expect(await totalStars(a.id)).toBe(80);
   });
 });
 
@@ -426,7 +427,7 @@ describe("opening the check-in again", () => {
     await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
     const [day] = await read(a);
     expect(day?.rows.map((r) => r.friendId)).toEqual([priya]);
-    expect(day?.answered).toMatchObject([{ bubbleId: id, friendId: sam, day: SAT, answer: "yes", after: null, stars: { kind: 80 } }]);
+    expect(day?.answered).toMatchObject([{ bubbleId: id, friendId: sam, day: SAT, answer: "yes", after: null, stars: { kind: 40 } }]);
   });
 
   // "A day all answered is listed with rows empty", until it settles. Break: the day dropping out of the sheet while

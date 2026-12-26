@@ -8,7 +8,8 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // Each date of a repeating promise scores like a promise made by hand (specs/016-repeats, 6), on the real database. One
 // account repeats "Gym with June, every Tue" from Mon Dec 14 2026; the other makes the same promise by hand each time the
 // job makes a date, and both answer the same way. Expected scores are worked out by hand from specs/008-stars-streak: a
-// Meet up is 80 stars, 40 more for Kept your word; June starts at 3 pips with a 14-day rhythm; New York days.
+// Meet up is 40 stars, 10 more for Kept your word, 100 once for June, the first friend; June
+// starts at 3 pips with a 14-day rhythm; New York days.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -64,7 +65,7 @@ const idOn = async ({ who }: Person, day: string): Promise<string> => {
 const keepBoth = async (day: string): Promise<void> => {
   for (const person of [repeats, byHand]) {
     const kept = await call(person.who, "POST", `/v1/bubbles/${await idOn(person, day)}/done`, { actionId: randomUUID() });
-    expect(kept.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40, noneBecause: null } });
+    expect(kept.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10, noneBecause: null } });
   }
 };
 
@@ -104,7 +105,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     await tuesday("2026-12-15", "2026-12-22");
     await keepBoth("2026-12-15");
     tenAm("2026-12-16");
-    const kept = { stars: 120, streak: 1, state: "going", month: ["2026-12-15 showed_up"], pips: 3, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
+    const kept = { stars: 150, streak: 1, state: "going", month: ["2026-12-15 showed_up"], pips: 3, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
     await expectBoth(kept);
 
     // Skipped on Monday, before its day: free.
@@ -139,6 +140,6 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     }
     tenAm("2026-12-30");
     const month = ["2026-12-15 showed_up", "2026-12-22 showed_up", "2026-12-29 showed_up"];
-    await expectBoth({ stars: 360, streak: 3, state: "going", month, pips: 4, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
+    await expectBoth({ stars: 250, streak: 3, state: "going", month, pips: 4, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
   });
 });

@@ -71,7 +71,7 @@ describe("POST /v1/regulars/:id/end, for a promise", () => {
     at("2026-12-15T15:00:05Z");
     expect((await end(a, id)).json()).toMatchObject({ regular: { endedAt: "2026-12-15T15:00:00.000Z" } });
     const kept = await call(a, "POST", `/v1/bubbles/${today?.id ?? ""}/done`, { actionId: randomUUID() });
-    expect([kept.statusCode, kept.json<{ stars: { kind: number } }>().stars.kind]).toEqual([200, 80]);
+    expect([kept.statusCode, kept.json<{ stars: { kind: number } }>().stars.kind]).toEqual([200, 40]);
     const waiting = (await call(a, "GET", "/v1/check-in")).json<{ days: { day: string; rows: { title: string }[] }[] }>().days;
     expect(waiting.map((day) => [day.day, day.rows.map((row) => row.title)])).toEqual([["2026-12-14", ["Gym"]]]);
     // The other one goes on, so the job still comes by.
