@@ -63,6 +63,8 @@ import Testing
         #expect(
             offers("Priya and Jess came over. She has a new job.", tagged: ["Priya", "Jess"], unsure: [("She", [])]))
         #expect(offers("He got the job. She is moving.", unsure: [("He", ["Noah"]), ("She", ["Priya"])]))
+        // Before the friends list has loaded, Priya still counts.
+        #expect(offers(job, tagged: ["not-loaded-yet"], unsure: [("He", [])]))
         // One sentence has nothing to split.
         #expect(!offers("Priya got the job and he went to the store", tagged: ["Priya"], unsure: [("he", [])]))
         // Clear, however many sentences or friends.

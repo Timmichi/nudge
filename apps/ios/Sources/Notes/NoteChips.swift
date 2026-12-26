@@ -20,7 +20,7 @@ import NudgeUI
                 case .friend, .me, .unsure: false
                 }
             }
-            let people = tags.filter { if case .me = $0.kind { false } else { true } }.count
+            let people = line.tags.count + line.unsure.count
             // Split into lines, only when it's unclear who a sentence is about: more than one sentence, a "Who?", and
             // someone else on the line too (spec 015, item 8).
             let split = who && people > 1 && NotePageStore.sentences(line.text).count > 1
