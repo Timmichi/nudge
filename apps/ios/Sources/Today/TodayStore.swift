@@ -111,7 +111,9 @@ import SwiftUI
     var sheet: TodaySheet? {
         didSet {
             // A sheet's changes in place go as it closes, or as another sheet takes its place.
-            if let id = oldValue?.editing, id != sheet?.editing { inPlace[id]?.close() }
+            if let id = oldValue?.editing, id != sheet?.editing { closeCard(id) }
+            // "Move Gym to 7 PM?" closed with no answer: the changes go.
+            if case .changeRepeat(let promise, _) = oldValue { inPlace[promise.id]?.drop() }
             if let id = sheet?.editing { inPlace[id]?.reopen() }
             // Any sheet but the question's own day picker moves on from it.
             if case .askedDay = sheet {} else if sheet != nil { endQuestion() }
@@ -145,6 +147,8 @@ import SwiftUI
     private var resending: [(bubble: String?, words: String?, send: () async -> Void)] = []
     /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
     var inPlace: [String: InPlaceEdits] = [:]
+    /// What Coming up last said of each repeat, for its question's words.
+    var repeats: [String: PromiseCalls.RepeatDates] = [:]
     /// Each promise's reminder as a save this run answered it (a switch, its pings, a move), for a promise past
     /// Today's 7 days, where no Today read brings it. A promise's card clears its own when it opens.
     var promiseReminders: [String: ReminderItem] = [:]
@@ -500,6 +504,8 @@ import SwiftUI
         if promise.day == today {
             sheet = .cantMakeIt(promise)
         } else {
+            // A repeating date's changes go with it, for this date only.
+            inPlace[promise.id]?.asks = false
             sheet = nil
             Task { await callOff(promise, onItsDay: false) }
         }
@@ -922,6 +928,8 @@ enum TodaySheet {
     case stillWant(PromiseItem)
     /// Stop repeating, from its card or after the second date in a row called off.
     case stopRepeating(PromiseItem)
+    /// The card of a repeating date closed with changes: for this date, or for every date from today on?
+    case changeRepeat(PromiseItem, RepeatQuestion)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
     /// The pill at the top of Today: the streak and stars page.
@@ -963,7 +971,7 @@ enum TodaySheet {
             .reminder, .editReminder, .keepReminder, .askedDay:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
-            .newDay(let promise, _):
+            .changeRepeat(let promise, _), .newDay(let promise, _):
             promise.id
         }
     }
@@ -985,6 +993,7 @@ enum TodaySheet {
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
         case .stopRepeating(let promise): "stop-repeating-\(promise.id)"
+        case .changeRepeat(let promise, _): "change-repeat-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .askedDay(let question): "asked-day-\(question.id)"
         case .nudge(let id): "nudge-\(id)"

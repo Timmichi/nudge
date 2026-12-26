@@ -156,7 +156,8 @@ struct PromiseSheet: View {
                 newDraft = newValue
                 return
             }
-            let edits = store.editing(promise.id, promise: true, from: original)
+            let edits = store.editing(
+                promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
             edits.typing = typing
             edits.change(newValue)
         }
@@ -232,7 +233,9 @@ struct PromiseSheet: View {
         .task(id: edits?.saved.day) {
             let read = await PromiseCalls.comingUp(store.api)
             // A failed read answers empty: it never replaces one already read, nor does a read a newer move replaced.
-            if !Task.isCancelled, !read.days.isEmpty || comingUp.isEmpty { comingUp = read.days }
+            guard !Task.isCancelled else { return }
+            if !read.days.isEmpty || comingUp.isEmpty { comingUp = read.days }
+            if !read.repeats.isEmpty { store.repeats = read.repeats }
         }
         // A new promise's Remind me default follows its day and time; times picked by hand stay, as code never changes
         // them (Tim, 2026-12-21). On the sheet, not the card, so a page over the card doesn't cancel the read; a read
@@ -626,7 +629,7 @@ struct PromiseSheet: View {
                 EarlyKeepLine(line: line, tallest: $bonusHeight)
             }
             NudgeButton("Already showed up", systemImage: "checkmark") {
-                close()
+                closeToAnswer()
                 Task { await store.keep(promise) }
             }
             HStack(spacing: NudgeSheetSpace.buttonGap) {
@@ -647,12 +650,12 @@ struct PromiseSheet: View {
                 HStack(spacing: NudgeSpace.xl) {
                     // Called off at no cost, and a reminder for its day instead (specs/012-reminders, spec 8).
                     NudgeButton("Make it a reminder instead", kind: .quiet) {
-                        close()
+                        closeToAnswer()
                         Task { await store.makeReminderInstead(promise) }
                     }
                     // Only before its day: it waits 30 days in Settings → Recently deleted.
                     NudgeButton("Delete", kind: .quiet) {
-                        close()
+                        closeToAnswer()
                         Task { await store.delete(promise) }
                     }
                 }
@@ -661,6 +664,12 @@ struct PromiseSheet: View {
                 NudgeButton("Stop repeating", kind: .quiet) { store.sheet = .stopRepeating(promise) }
             }
         }
+    }
+
+    /// Closed by an answer: a repeating date's changes go with it, for this date only, with no question.
+    private func closeToAnswer() {
+        edits?.asks = false
+        close()
     }
 
     // MARK: A new promise's keyboard walk (specs/014-quick-promise)

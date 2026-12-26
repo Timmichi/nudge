@@ -7,7 +7,8 @@ import Observation
 /// screen is the truth. A change waits, field by field, until nothing has changed for half a second (the words, details
 /// and place until the keyboard goes too), then goes in one save; one save at a time, and what changed while it was
 /// out goes once it answers. An answer only sets fields with nothing waiting. Held by `TodayStore`, so a save sent as
-/// the sheet closes still lands, and one that fails says so on Today's pill.
+/// the sheet closes still lands, and one that fails says so on Today's pill. On a date of a promise that repeats, nothing
+/// goes until its card closes, and then a question says for which dates (specs/016-repeats, rule 7).
 @MainActor @Observable final class InPlaceEdits {
     /// What a save, or the server's own Undo, came to.
     enum Outcome: Equatable, Sendable {
@@ -47,6 +48,12 @@ import Observation
     private(set) var refusal: String?
     /// The sheet has closed: a failure from now on goes to Today's pill.
     private(set) var closed = false
+    /// The date of a promise that repeats these are for; nil for any other bubble.
+    let repeating: PromiseItem?
+    /// The changes wait for the question; an answer to the bubble (Did it) takes them along for this date only.
+    var asks = false
+    /// What's sent is for every date from today on, as picked on the question.
+    private(set) var everyDate = false
 
     /// What the server has, as far as the phone knows.
     private(set) var saved: PromiseCalls.Fields
@@ -80,12 +87,13 @@ import Observation
     static let quiet: Duration = .milliseconds(500)
 
     init(
-        _ fields: PromiseCalls.Fields, clock: any Clock<Duration>,
+        _ fields: PromiseCalls.Fields, repeating: PromiseItem? = nil, clock: any Clock<Duration>,
         send: @escaping (String, PromiseCalls.Fields, PromiseCalls.Fields) async -> Outcome,
         undoMove: @escaping (String) async -> Outcome
     ) {
         shown = fields
         saved = fields
+        self.repeating = repeating
         self.clock = clock
         self.send = send
         self.undoMove = undoMove
@@ -96,6 +104,8 @@ import Observation
         guard fields != shown else { return }
         if runStart == nil { runStart = saved }
         shown = fields
+        asks = repeating != nil
+        everyDate = false
         refusal = nil
         if line == .saved {
             line = nil
@@ -106,10 +116,37 @@ import Observation
 
     /// The sheet closed: what's waiting goes now.
     func close() {
+        asks = false
         closed = true
         typing = false
         sendNow()
         finishIfDone()
+    }
+
+    /// The card of a repeating date closed: whether the question comes first. Not with nothing changed, nor for what
+    /// is always this date's own: a new day.
+    func closeToAsk() -> Bool {
+        guard asks else { return false }
+        closed = true
+        typing = false
+        var rest = shown
+        rest.day = saved.day
+        return !rest.sameAsSent(saved)
+    }
+
+    /// The question's answer: the changes go, for this date or for every date from today on.
+    func answer(everyDate: Bool) {
+        self.everyDate = everyDate
+        close()
+    }
+
+    /// The question closed with no answer: the promise stays as it was.
+    func drop() {
+        guard asks else { return }
+        asks = false
+        shown = sending ?? saved
+        line = nil
+        sendNow()
     }
 
     /// The sheet opened again while a save was still out: its failures show on the sheet again.
@@ -177,11 +214,11 @@ import Observation
         }
     }
 
-    /// Sends what's waiting, unless a save is out (its answer sends it).
+    /// Sends what's waiting, unless a save is out (its answer sends it) or it waits for the question.
     private func sendNow() {
         waiting?.cancel()
         waiting = nil
-        guard sending == nil else { return }
+        guard sending == nil, !asks else { return }
         // The words being typed stay as the server has them; emptied, they aren't sent.
         var next = shown.taking(saved) { typing && $0.typed }
         if next.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { next.text = saved.text }
@@ -248,7 +285,8 @@ import Observation
         runStart = nil
         runSaves = []
         undoing = false
-        guard let start, !saves.isEmpty, !wasUndo, !typing else { return }
+        // Nor on a repeating date, opened again while its save was out: Undo would put back that date alone.
+        guard let start, !saves.isEmpty, !wasUndo, !typing, repeating == nil else { return }
         undoTo = (start, saves.count == 1 ? saves[0] : nil)
         line = .saved
         savedShown += 1
@@ -280,6 +318,7 @@ import Observation
         case "past_day": "That day has passed. Pick another."
         case "past_due_day": "That's after the due day. Pick an earlier day to keep the rhythm."
         case "not_open": "Couldn't save that. It was already answered."
+        case "same_rule_day": "Another date of it is on that day. Pick another."
         default: "Couldn't save that."
         }
     }
