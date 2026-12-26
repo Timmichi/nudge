@@ -12,7 +12,7 @@ import Testing
     private static let today = "2026-12-14"
 
     // Picture 5: "Pings 9 AM · Just me · Every day" on its own day; the due day is said when it's another one, or when
-    // no ping of today's says it. Break: "Due today" back beside today's ping, or the bins due today showing only the
+    // no ping of today's says it. Break: "For today" back beside today's ping, or the bins due today showing only the
     // ping they had yesterday.
     @Test func itsRowSaysDueOnlyForAnotherDayOrNoPing() throws {
         let sixAM = try #require(ReminderWords.moment(.init(day: Self.today, time: "06:00")))
@@ -20,9 +20,9 @@ import Testing
             ReminderWords.rowLine(vitamins(day: day, pings: pings), today: Self.today, now: sixAM)
         }
         #expect(line(Self.today, [.init(day: Self.today, time: "09:00")]) == (nil, "Pings 9 AM"))
-        #expect(line("2026-12-20", [.init(day: Self.today, time: "09:00")]) == ("Due Sun", "Pings 9 AM"))
-        #expect(line(Self.today, []) == ("Due today", nil))
-        #expect(line(Self.today, [.init(day: "2026-12-13", time: "18:00")]) == ("Due today", "Pinged Sun 6 PM"))
+        #expect(line("2026-12-20", [.init(day: Self.today, time: "09:00")]) == ("For Sun", "Pings 9 AM"))
+        #expect(line(Self.today, []) == ("For today", nil))
+        #expect(line(Self.today, [.init(day: "2026-12-13", time: "18:00")]) == ("For today", "Pinged Sun 6 PM"))
     }
 
     // Rule 3's words, with what the server answers to Done. Break: "Next one Mon" for a weekly one a week from now, the

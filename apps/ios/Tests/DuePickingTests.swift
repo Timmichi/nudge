@@ -3,7 +3,7 @@ import Testing
 
 @testable import Nudge
 
-/// What "Due day and pings" picks for a tray row, sends and says (spec 012, "The due day tray"), on Mon, Dec 14 2026 at
+/// What "Day and pings" picks for a tray row, sends and says (spec 012, "The due day tray"), on Mon, Dec 14 2026 at
 /// 10 AM.
 @MainActor struct DuePickingTests {
     private typealias Ping = ReminderItem.Ping
@@ -99,7 +99,7 @@ import Testing
     @Test func theRowSaysTheSoonestPing() {
         var due = picking(today, [six])
         due.open(nil, now: now)
-        #expect(ReminderWords.rowLine(due.shown, today: today, now: now) == ("Due today", "Pings 11 AM"))
+        #expect(ReminderWords.rowLine(due.shown, today: today, now: now) == ("For today", "Pings 11 AM"))
     }
 
     /// × on a ping puts back only that ping; the day picked before it stays. Break: × closing or undoing it all.
