@@ -22,23 +22,34 @@ export interface BoardBubble {
 
 // Whether an open bubble is on the board for `date`. Today: promises and nudges for today (specs/006-nudges: the job
 // makes a day's nudges before it starts), except a rhythm nudge sent to a later day with Not today, which is on that
-// day's board instead. A later day: its promises and those rhythm nudges. An open promise or nudge from an earlier day
-// is on no board: it waits for that day's check-in, and a rhythm nudge comes back to Today, overdue, when the check-in
-// settles it (F7); from then on it stays (stillOverdue). A just-in-time nudge with no day (only staging's samples make
-// one) stays on Today until answered.
+// day's board instead. A later day: its promises and those rhythm nudges. What you didn't get to stays on Today
+// (staysOnToday). A just-in-time nudge with no day (only staging's samples make one) stays on Today until answered.
 // A hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made
 // stay (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {
+  if (date === today && staysOnToday(bubble, today)) return bubble.kind === "promise" || !nudgeHidden;
   if (bubble.kind === "promise") return bubble.day === date && date >= today;
   if (nudgeHidden) return false;
   if (bubble.day === null) return date === today;
-  if (date === today) return bubble.day === today || stillOverdue(bubble, today);
+  if (date === today) return bubble.day === today;
   return bubble.nudgeType === "rhythm" && bubble.day === date;
 }
 
-// A rhythm nudge from an earlier day that was already overdue on that day: "once overdue, it is the same bubble every
+// An open bubble from an earlier day that stays on Today, late, until it's answered (specs/008-stars-streak "The
+// bubbles"): a promise, and "Catch up with Leo". Another nudge left is gone.
+export const staysOnToday = (bubble: Pick<BoardBubble, "kind" | "nudgeType" | "day">, today: string): boolean =>
+  bubble.day !== null && bubble.day < today && (bubble.kind === "promise" || (bubble.kind === "nudge" && bubble.nudgeType === "rhythm"));
+
+// How many days late such a bubble is: from its promise's day, or a rhythm nudge's due day. Null while it isn't.
+export function daysLateOf(bubble: Pick<BoardBubble, "kind" | "nudgeType" | "day" | "dueOn">, today: string): number | null {
+  if (bubble.kind !== "promise" && bubble.nudgeType !== "rhythm") return null;
+  const missed = bubble.kind === "promise" ? bubble.day : (bubble.dueOn ?? null);
+  return missed !== null && missed < today ? dayNumber(today) - dayNumber(missed) : null;
+}
+
+// Going with the old check-in, which still settles by it: a rhythm nudge from an earlier day that was already overdue on that day: "once overdue, it is the same bubble every
 // day until something is done for that friend … the streak is hit once, on the due day" (F5). It stays on Today and
-// never waits in the check-in. One shown before or on its due day still does (F7: Yes or Move to today).
+// never waits in the old check-in. One shown before or on its due day still does (F7: Yes or Move to today).
 export const stillOverdue = (bubble: { nudgeType: NudgeType | null; day: string | null; dueOn?: string | null }, today: string): boolean =>
   bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.day < today && bubble.dueOn != null && bubble.dueOn < bubble.day;
 
