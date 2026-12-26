@@ -41,7 +41,7 @@ struct BubbleViewTests {
             id: "b", kind: .justInTime, eyebrow: "Nudge", title: "Ask how the offer went", stars: 0,
             person: .init(name: "Noah"))
         try await VoiceOver.onScreen(BubbleView(bubble)) { view in
-            _ = try await VoiceOver.find("Noah, Nudge, Ask how the offer went", in: view)
+            _ = try await VoiceOver.find("Noah, From Nudge, optional, Ask how the offer went", in: view)
         }
     }
 

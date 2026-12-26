@@ -22,8 +22,9 @@ public struct ComponentsGallery: View {
                 todayParts
                 Text("Bubble").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 bubbles
-                BubbleLabelStates()
-                BubbleLabelStates(.long)
+                TodayBubbleStates()
+                TodayBubbleStates(.long)
+                TodayBubbleStates(.longOptional)
                 Text("Person chip").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PersonChipStates()
                 Text("What field").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -343,12 +344,6 @@ extension ComponentsGallery {
             Bubble(
                 id: "p2", kind: .promise, eyebrow: "Promise", title: "Dinner", stars: 80,
                 people: [.init(name: "Sam Lee"), .init(name: "Priya", photo: SampleFace.named("priya"))]),
-            Bubble(
-                id: "j", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went", stars: 5,
-                person: .init(name: "Priya", photo: SampleFace.named("priya"))),
-            Bubble(
-                id: "r", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
             Bubble(
                 id: "b", kind: .birthday, eyebrow: "Birthday · Dec 19", title: "Plan something special",
                 subline: "Turns 30", stars: 20, person: .init(name: "Mom")),

@@ -73,7 +73,7 @@ public enum NudgeFont {
 public enum EyebrowStyle {
     /// The date above "Today" and section labels: 11 pt, spaced 1.3.
     case page
-    /// The line on top of a bubble: 8.5 pt, spaced 1.
+    /// The line on top of a bubble: 10.5 pt bold, spaced 0.8 (2026-12-26; it was 8.5).
     case bubble
     /// The line over a group of rows ("NEEDS YOU · 3"): 12 pt bold, spaced 1.2.
     case section
@@ -81,14 +81,14 @@ public enum EyebrowStyle {
     var font: Font {
         switch self {
         case .page: NudgeFont.body(11, .heavy, relativeTo: .caption2)
-        case .bubble: NudgeFont.body(8.5, .heavy, relativeTo: .caption2)
+        case .bubble: NudgeFont.body(10.5, .bold, relativeTo: .caption2)
         case .section: NudgeFont.body(12, .bold, relativeTo: .caption)
         }
     }
     var tracking: CGFloat {
         switch self {
         case .page: 1.3
-        case .bubble: 1
+        case .bubble: 0.8
         case .section: 1.2
         }
     }

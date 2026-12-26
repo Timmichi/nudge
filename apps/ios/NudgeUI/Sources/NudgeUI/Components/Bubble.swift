@@ -38,11 +38,11 @@ public struct Bubble: Identifiable, Sendable {
 
     public let id: String
     public let kind: Kind
-    /// The small line ("Promise · 6 PM", "Rhythm · due Fri").
+    /// The small line ("Promise · Today, 6 PM").
     public let eyebrow: String
     /// What to do, never the friend's name: the chip shows who.
     public let title: String
-    /// The line under the title, at most 2 lines ("This, or any catch-up by Fri").
+    /// The line under the title, at most 2 lines ("Ask about the new job", "Turns 30").
     public let subline: String?
     public let stars: Int
     /// Who it's for, in the promise's order: one for a nudge, up to 5 on a promise.
@@ -52,12 +52,17 @@ public struct Bubble: Identifiable, Sendable {
     /// A promise Nudge is asking about, not made yet: "Promise?" on an empty white ring. Turned off, it fills in where it
     /// is, at the same size (Tim, 2026-12-22; board `one-job-each-v2`).
     public var asking = false
-    /// Its day is today or gone by ("Due today", "1 day late"): a maroon label in place of the small line (spec 008;
-    /// board "Flame rules, every step"). A nudge wearing one drops its stamp; a promise keeps its handshake. The small
-    /// line's time and bell go with it, so a promise with a time says it here.
+    /// A friend who's due, or anything late ("Due today", "1 day late"): takes the small line's place, in maroon (spec
+    /// 008; board "Today's bubbles, at their longest", approved 2026-12-26). The bell goes with the small line.
     public var label: String?
-    /// The stars depend on what you end up doing, so they read "Up to 40".
+    /// The line under the title is what Nudge says ("Ask about the new job"), so the little alien stands beside it. Off
+    /// for your own words.
+    public var nudgeSays = false
+    /// The stars depend on what you end up doing, so they read "up to 40".
     public var starsUpTo = false
+
+    /// A nudge you can leave alone: it's signed "from (Nudge) · optional" in place of the small line.
+    public var isOptional: Bool { kind == .justInTime }
 
     public init(
         id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, people: [Person],
@@ -90,6 +95,8 @@ public struct Bubble: Identifiable, Sendable {
 public struct BubbleView: View {
     let bubble: Bubble
     @Environment(\.colorScheme) private var scheme
+    /// Room for a name of about 15 letters.
+    @ScaledMetric(relativeTo: .caption) private var chipWidth: CGFloat = 145
 
     /// The least room between the words and the edge.
     public static let margin: CGFloat = 26
@@ -115,8 +122,12 @@ public struct BubbleView: View {
         let bell = bubble.reminds ? ", reminder on" : ""
         // On a nudge the label says all the small line did; a promise is still called one.
         let label = bubble.label.map { "\($0), " } ?? ""
-        let eyebrow = bubble.label != nil && bubble.kind != .promise ? "" : "\(bubble.eyebrow)\(bell), "
-        let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
+        let eyebrow =
+            bubble.isOptional
+            ? "From Nudge, optional, "
+            : bubble.eyebrow.isEmpty || bubble.label != nil && bubble.kind != .promise
+                ? "" : "\(bubble.eyebrow)\(bell), "
+        let subline = bubble.subline.map { $0.isEmpty ? "" : ", \(bubble.nudgeSays ? "Nudge says: " : "")\($0)" } ?? ""
         let stars = bubble.stars > 0 ? ", \(bubble.starsUpTo ? "up to " : "")\(bubble.stars) stars" : ""
         return "\(person)\(label)\(eyebrow)\(bubble.title)\(subline)\(stars)"
     }
@@ -126,14 +137,16 @@ public struct BubbleView: View {
         // less room than a full-width one in the middle.
         CircleFit(margin: Self.margin) {
             if !bubble.people.isEmpty {
-                // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
-                PersonChip(bubble.people)
+                // A very long name ends in "…" instead of widening the bubble. Tapping the bubble shows all of it.
+                PersonChip(bubble.people).layoutValue(key: CircleFit.LeastOffer.self, value: chipWidth)
             }
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             // One Nudge is still asking about keeps its "Promise?".
             if let label = bubble.label, !bubble.asking {
-                BubbleLabel(label).nudgeFadesUnderGlass()
-            } else if bubble.kind != .birthdayToday {
+                BubbleEyebrow(text: label, reminds: false).foregroundStyle(NudgeColor.maroon).nudgeFadesUnderGlass()
+            } else if bubble.isOptional {
+                FromNudge().nudgeFadesUnderGlass()
+            } else if bubble.kind != .birthdayToday, !bubble.eyebrow.isEmpty {
                 BubbleEyebrow(text: bubble.eyebrow, reminds: bubble.reminds)
                     // Past the line's end, so taking it away moves nothing.
                     .overlay(alignment: .trailing) {
@@ -148,8 +161,13 @@ public struct BubbleView: View {
                 .opacity(bubble.asking ? 0.8 : 1)
                 .nudgeFadesUnderGlass()
             if let subline = bubble.subline {
-                if bubble.label != nil {
-                    BubbleSuggestion(subline).nudgeFadesUnderGlass()
+                if bubble.nudgeSays {
+                    NudgeSays(subline).nudgeFadesUnderGlass()
+                } else if bubble.kind == .rhythm {
+                    // Your own words: Nudge's line without the alien, and never in blue, which means "from Nudge".
+                    Text(subline).font(NudgeFont.body(12.5, .semibold, relativeTo: .caption2)).lineLimit(2)
+                        .foregroundStyle(NudgeColor.inkSoft)
+                        .nudgeFadesUnderGlass()
                 } else {
                     Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                         .foregroundStyle(lines)
@@ -160,10 +178,10 @@ public struct BubbleView: View {
             if bubble.stars > 0 {
                 HStack(spacing: NudgeCount.bubbleGap) {
                     RainbowStar(size: 13, relativeTo: .caption)
-                    Text(bubble.starsUpTo ? "Up to \(bubble.stars)" : "\(bubble.stars)").foregroundStyle(
+                    Text(bubble.starsUpTo ? "up to \(bubble.stars)" : "\(bubble.stars)").foregroundStyle(
                         NudgeColor.maroon)
                 }
-                .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
+                .font(NudgeFont.body(13, .bold, relativeTo: .caption))
                 // Keeps its room while asking, so the bubble fills in at the size it has.
                 .opacity(bubble.asking ? 0 : 1)
                 .nudgeFadesUnderGlass()
@@ -179,7 +197,8 @@ public struct BubbleView: View {
             GeometryReader { geo in
                 // On the circle at 45° top right: half over the edge.
                 let r = geo.size.width / 2
-                if bubble.label == nil || bubble.kind == .promise {
+                // What comes from Nudge is signed inside instead.
+                if bubble.kind != .rhythm && bubble.kind != .justInTime {
                     Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
                 }
             }
@@ -195,13 +214,6 @@ public struct BubbleView: View {
     private var glass: some View {
         Color.clear
             .background {
-                // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today
-                // in dark.
-                if bubble.kind == .promise && scheme == .dark {
-                    Circle().fill(
-                        LinearGradient(
-                            colors: [.clear, NudgeColor.maroon.opacity(0.22)], startPoint: .center, endPoint: .bottom))
-                }
                 if bubble.kind == .birthdayToday { SoapFilm() }
             }
             .nudgeGlass(.bubble, in: Circle())
@@ -229,9 +241,13 @@ struct BubbleEyebrow: View {
 /// smallest circle that leaves `margin` between every line's corners and the edge.
 struct CircleFit: Layout {
     let margin: CGFloat
-    var spacing: CGFloat = 4
+    var spacing: CGFloat = 5
     /// Widths the lines may wrap to.
     private static let widths: [CGFloat] = [96, 112, 128, 144, 160]
+
+    /// The least width a line is offered, however narrow the others wrap: a name isn't cut because a short title is
+    /// narrow.
+    struct LeastOffer: LayoutValueKey { static let defaultValue: CGFloat = 0 }
 
     struct Fit {
         var width: CGFloat = 0
@@ -242,7 +258,7 @@ struct CircleFit: Layout {
     }
 
     private func fit(_ lines: Subviews, width: CGFloat) -> Fit {
-        let sizes = lines.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        let sizes = lines.map { $0.sizeThatFits(Self.offer(width, to: $0)) }
         let height = sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
         let widest = sizes.map(\.width).max() ?? 0
         var best = Fit()
@@ -264,6 +280,10 @@ struct CircleFit: Layout {
         return best
     }
 
+    private static func offer(_ width: CGFloat, to line: LayoutSubview) -> ProposedViewSize {
+        ProposedViewSize(width: max(width, line[LeastOffer.self]), height: nil)
+    }
+
     func makeCache(subviews: Subviews) -> Fit {
         Self.widths.map { fit(subviews, width: $0) }.min { $0.diameter < $1.diameter } ?? Fit()
     }
@@ -278,7 +298,7 @@ struct CircleFit: Layout {
         for (line, size) in zip(subviews, cache.sizes) {
             line.place(
                 at: CGPoint(x: bounds.midX + cache.left, y: y), anchor: .topLeading,
-                proposal: ProposedViewSize(width: cache.width, height: nil))
+                proposal: Self.offer(cache.width, to: line))
             y += size.height + spacing
         }
     }
@@ -414,16 +434,6 @@ public enum SampleFace {
                 Bubble(
                     id: "1", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                     people: [.init(name: "Sam Lee"), .init(name: "Priya Shah")]))
-            BubbleView(
-                Bubble(
-                    id: "2", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                    subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")))
-        }
-        HStack(alignment: .top, spacing: 24) {
-            BubbleView(
-                Bubble(
-                    id: "3", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
-                    stars: 5, person: .init(name: "Priya", photo: SampleFace.named("priya"))))
             BubbleView(
                 Bubble(
                     id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 80,
