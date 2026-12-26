@@ -1,3 +1,4 @@
+import NudgeUI
 import OpenAPIRuntime
 
 /// The calls for a promise that repeats (specs/016-repeats, plan.md "Routes"), each read into `Saving.Answer`. The same
@@ -48,15 +49,83 @@ enum RegularCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// GET /repeats/preview: how a repeat reads on a card ("Every Tue"), its first date, and the tray's last line.
+    typealias Preview = Operations.previewRepeat.Output.Ok.Body.jsonPayload
+
+    /// - Parameter times: the clock times it pings at on each date; none when Remind me is off.
+    /// - Returns: nil when it can't be read.
+    static func preview(_ api: Client, _ pick: RepeatPick, startsOn: String, times: [String]) async -> Preview? {
+        let sent = pick.sent(from: startsOn)
+        guard let every = Operations.previewRepeat.Input.Query.everyPayload(rawValue: sent.every.rawValue) else {
+            return nil
+        }
+        return try? await api.previewRepeat(
+            query: .init(
+                every: every, interval: sent.interval, weekdays: sent.weekdays, monthDay: sent.monthDay,
+                startsOn: startsOn, times: times.isEmpty ? nil : times)
+        ).ok.body.json
+    }
+
+    typealias New = Operations.makeRegular.Input.Body.jsonPayload
+
+    /// POST /regulars, a promise that repeats. A resend with the same `actionId` answers the repeat already made.
+    /// - Parameter fromBubbleId: the saved promise that becomes its first date.
+    static func make(
+        _ api: Client, actionId: String, _ fields: PromiseCalls.Fields, repeats: Components.Schemas.RepeatInput,
+        remind: New.remindPayload?, fromBubbleId: String?
+    ) async -> Saving.Answer<Components.Schemas.Regular> {
+        // The API's kinds are the same seven words as CountsAs's.
+        guard let kind = New.countsAsPayload(rawValue: fields.countsAs.rawValue) else { return .refused("bad_request") }
+        let fields = fields.trimmed
+        let body = New(
+            actionId: actionId, makes: .promise, friendIds: fields.friendIds, text: fields.text,
+            details: fields.details.isEmpty ? nil : fields.details, countsAs: kind, place: fields.sentPlace,
+            time: fields.time, _repeat: repeats, remind: remind, fromBubbleId: fromBubbleId)
+        do {
+            switch try await api.makeRegular(body: .json(body)) {
+            case .created(let made): return .saved(try made.body.json.regular)
+            case .ok(let ok): return .saved(try ok.body.json.regular)
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// Promise it, on a new promise that repeats.
+    /// - Parameter first: what an earlier try with no answer sent. It may have made the repeat, which this then changes
+    ///   to what the card says now.
+    static func makeNew(
+        _ api: Client, actionId: String, _ fields: PromiseCalls.Fields, first: PromiseCalls.Fields?,
+        repeats: Components.Schemas.RepeatInput, reminder: NewReminder
+    ) async -> Saving.Answer<Bool> {
+        // Remind me stays as it was first sent, so its times are counted from the day it had then.
+        guard let remind = reminder.forEveryDate((first ?? fields).day) else {
+            return .refused("pings_out_of_reach")
+        }
+        let made = await make(
+            api, actionId: actionId, fields, repeats: repeats, remind: remind, fromBubbleId: nil)
+        guard case .saved(let regular) = made, let first, !first.sameAsSent(fields) else {
+            return made.map { _ in true }
+        }
+        return await change(
+            api, id: regular.id, from: first, to: fields, remind: nil,
+            repeats: first.day == fields.day ? nil : repeats
+        ).map { _ in true }
+    }
+
     /// One of a repeat's pings: "a day before at 9 AM".
     typealias Ping = Change.remindPayload.pingsPayloadPayload
     typealias Change = Operations.changeRegular.Input.Body.jsonPayload
 
     /// PATCH /regulars/:id, every date from today on: only what changed from `before`. A day isn't the repeat's.
-    /// - Parameter remind: Remind me, when one of its pings was picked by hand.
+    /// - Parameters:
+    ///   - remind: Remind me, when one of its pings was picked by hand.
+    ///   - repeats: how it repeats, when that changes with them.
     static func change(
         _ api: Client, id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields,
-        remind: Change.remindPayload?
+        remind: Change.remindPayload?, repeats: Components.Schemas.RepeatInput? = nil
     ) async -> Saving.Answer<Components.Schemas.Regular> {
         var body = Change()
         var remove: [Change.removePayloadPayload] = []
@@ -78,6 +147,7 @@ enum RegularCalls {
         if !remove.isEmpty { body.remove = remove }
         if after.friendIds != before.friendIds { body.friendIds = after.friendIds }
         body.remind = remind
+        body._repeat = repeats.map { .init(value1: $0) }
         let answer = await send(api, id: id, body)
         guard case .saved(let regular) = answer, remind == nil, let on = after.remind.on, on != before.remind.on else {
             return answer
@@ -87,7 +157,8 @@ enum RegularCalls {
         return await send(api, id: id, .init(remind: .init(on: on, pings: own)))
     }
 
-    private static func send(_ api: Client, id: String, _ body: Change) async
+    /// PATCH /regulars/:id with `body`.
+    static func send(_ api: Client, id: String, _ body: Change) async
         -> Saving.Answer<
             Components.Schemas.Regular
         >
@@ -101,5 +172,33 @@ enum RegularCalls {
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
         } catch { return Saving.thrown(error) }
+    }
+}
+
+extension RepeatPick {
+    /// How a saved repeat comes back, as the tray shows it.
+    init(_ saved: Components.Schemas.Repeat) {
+        let every: Every =
+            switch saved.every {
+            case .day: .day
+            case .week: .week
+            case .month: .month
+            }
+        self.init(
+            every: every, interval: saved.interval ?? 1, weekdays: saved.weekdays ?? [], monthDay: saved.monthDay,
+            endsOn: saved.endsOn)
+    }
+
+    /// As the server takes it, counted from `startsOn`.
+    func sent(from startsOn: String) -> Components.Schemas.RepeatInput {
+        let every: Components.Schemas.RepeatInput.everyPayload =
+            switch self.every {
+            case .day: .day
+            case .week: .week
+            case .month: .month
+            }
+        return .init(
+            every: every, interval: interval == 1 ? nil : interval, weekdays: weekdays.isEmpty ? nil : weekdays,
+            monthDay: monthDay, startsOn: startsOn, endsOn: endsOn)
     }
 }

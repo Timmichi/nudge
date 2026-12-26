@@ -33,14 +33,14 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 
 ## Routes (spec, "Routes"; all under `/v1`, Zod into `openapi.json`, then the Swift client)
 
-- `GET /notes?before=2026-12-20` → `{ days: [{ day, title, firstWords, faces: [friendId] }], more }`, 30 days a page.
-- `GET /notes/:day` → `{ day, title, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
+- `GET /notes?before=2026-12-20` → `{ days: [{ day, firstWords, faces: [friendId] }], more }`, 30 days a page.
+- `GET /notes/:day` → `{ day, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
   dates: [{ place, on, until, span, sure }] (0 to 2), unsure: [{ said, friendIds }], known, wontUse }], wontUse }`;
   `wontUse` is true on a line marked "Nudge won't use this" (its `known` is then null, as before) and on a note marked
   whole, each its own mark; `sure` is false
   only while the date's `state` is `guessed`, and a `removed` date isn't sent. A day with no note answers an empty page (it's made on the
   first save).
-- `PUT /notes/:day` with `{ title, version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
+- `PUT /notes/:day` with `{ version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
   the page as `GET` does, with code's tags already on it, and `crisis: true` when a new or changed line has the crisis
   words. 409 `note_full` (over 20,000), 409 `changed` (another phone saved since `version`, which is the note's
   `updated_at`), 400 for an id on another page.
@@ -58,7 +58,7 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   (2 letters or more, not a name code knows) starts the friend's first or last name ("Pri" for Priya; never "Paris").
   No date keeps the date as `removed`.
 - `DELETE /notes/:day` (204), `POST /notes/:day/restore` (the page; 404 once its 30 days are up). `GET
-  /recently-deleted` gains `notes: [{ day, title, firstWords, deletedAt, wipedOn }]`, with `DELETE
+  /recently-deleted` gains `notes: [{ day, firstWords, deletedAt, wipedOn }]`, with `DELETE
   /recently-deleted/notes/:day` (Delete now); the hourly wipe deletes a page 30 days on, as for promises.
 - By note, for the running list: `GET /notes/list?friendId=&before=<note id>` → `{ notes: [{ id, day, version, lines }],
   more }`, 30 at a time, newest first; `GET /notes/one/:id`, and `PUT` with `{ version, lines }`, answering as `PUT /notes/:day` does. The app

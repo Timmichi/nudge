@@ -117,6 +117,15 @@ public struct RepeatPicker: View {
         self.show = show
     }
 
+    /// The pill `pick` lights on a card for `day` ("Every week"), for when the preview's words can't be read.
+    nonisolated public static func words(_ pick: RepeatPick?, day: String) -> String { Choice(pick, day: day).rawValue }
+
+    /// `pick` once its card moves from `day` to `other`: Every week and Every month go with the day. Custom's days stay.
+    nonisolated public static func pick(_ pick: RepeatPick?, day: String, movedTo other: String) -> RepeatPick? {
+        let choice = Choice(pick, day: day)
+        return choice == .custom ? pick : choice.pick(from: pick, day: other)
+    }
+
     public var body: some View {
         // As tall as its words need; where the screen has less room (large text), it scrolls.
         ViewThatFits(in: .vertical) {

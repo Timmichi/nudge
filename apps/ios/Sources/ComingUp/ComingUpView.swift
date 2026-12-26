@@ -239,7 +239,7 @@ struct ComingUpView: View {
         let people = item.friendIds.compactMap(friend).map(photos.person)
         if let countsAs = item.countsAs {
             PromiseRow(
-                title: item.text, detail: [countsAs.title, item.clock].compactMap(\.self).joined(separator: " · "),
+                title: item.line, detail: [countsAs.title, item.clock].compactMap(\.self).joined(separator: " · "),
                 people: people, repeats: item.words, action: open(item))
         } else {
             ReminderAheadRow(
