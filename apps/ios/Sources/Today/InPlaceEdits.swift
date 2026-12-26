@@ -124,14 +124,12 @@ import Observation
     }
 
     /// The card of a repeating date closed: whether the question comes first. Not with nothing changed, nor for what
-    /// is always this date's own: a new day.
+    /// is always this date's own: a new day, or times a repeat can't hold.
     func closeToAsk() -> Bool {
         guard asks else { return false }
         closed = true
         typing = false
-        var rest = shown
-        rest.day = saved.day
-        return !rest.sameAsSent(saved)
+        return !shown.forEveryDate(from: saved).sameAsSent(saved)
     }
 
     /// The question's answer: the changes go, for this date or for every date from today on.
@@ -247,6 +245,8 @@ import Observation
             unsure = nil
             actionId = UUID().uuidString
             saved = sent.trimmed
+            // The reminder has it now.
+            saved.remind = RemindChange()
             runSaves.append(changeId)
             // Only fields with nothing changed since take the server's values.
             shown = shown.taking(saved) { !(typing && $0.typed) && shown.same($0, as: sent) }
@@ -328,7 +328,7 @@ import Observation
 extension PromiseCalls.Fields {
     /// The parts a sheet changes, each saved on its own terms.
     enum Part: CaseIterable {
-        case text, details, countsAs, day, time, place, friends
+        case text, details, countsAs, day, time, place, friends, remind
 
         /// Typed: it waits for the keyboard to go.
         var typed: Bool { self == .text || self == .details || self == .place }
@@ -343,6 +343,7 @@ extension PromiseCalls.Fields {
         case .time: time == other.time
         case .place: place == other.place
         case .friends: friendIds == other.friendIds
+        case .remind: remind == other.remind
         }
     }
 
@@ -358,6 +359,7 @@ extension PromiseCalls.Fields {
             case .time: fields.time = other.time
             case .place: fields.place = other.place
             case .friends: fields.friendIds = other.friendIds
+            case .remind: fields.remind = other.remind
             }
         }
         return fields

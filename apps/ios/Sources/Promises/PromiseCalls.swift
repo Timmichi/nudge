@@ -163,6 +163,8 @@ enum PromiseCalls {
         /// Only kept for Help and Meet up; empty is none.
         var place: String
         var friendIds: [String]
+        /// Remind me, held here only on a date of a promise that repeats: `changed` doesn't send it.
+        var remind = RemindChange()
 
         /// The place to send: only for Help and Meet up, and only when there is one.
         var sentPlace: String? {
@@ -325,7 +327,7 @@ extension PromiseCalls.Fields {
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
         return trim(text) == trim(other.text) && trim(details) == trim(other.details) && countsAs == other.countsAs
             && day == other.day && time == other.time && sentPlace == other.sentPlace
-            && Set(friendIds) == Set(other.friendIds)
+            && Set(friendIds) == Set(other.friendIds) && remind == other.remind
     }
 }
 
