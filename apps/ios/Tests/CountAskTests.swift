@@ -78,7 +78,8 @@ import Testing
         let held = FakeServer.Held(Self.ticked)
         let (store, server) = await StopRepeatingTests.store(Self.today(), then: [.held(held)])
         server.today = Self.today()
-        async let tick: Void = store.markDone(try #require(store.board?.reminders.first))
+        let row = try #require(store.board?.reminders.first)
+        async let tick: Void = store.markDone(row)
         await held.sent()
         switch gone {
         case "page": store.friendPage = "leo"
@@ -86,7 +87,7 @@ import Testing
         default: store.covered = true
         }
         held.release()
-        try await tick
+        await tick
         #expect(store.sheet == nil)
     }
 
@@ -97,11 +98,12 @@ import Testing
             let (store, server) = await StopRepeatingTests.store(Self.today(), then: [.held(held)])
             server.today = Self.today()
             store.covered = true
-            async let tick: Void = store.markDone(try #require(store.board?.reminders.first))
+            let row = try #require(store.board?.reminders.first)
+            async let tick: Void = store.markDone(row)
             await held.sent()
             store.covered = stays
             held.release()
-            try await tick
+            await tick
             #expect(asking(store) != nil)
         }
     }
