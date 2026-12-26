@@ -65,6 +65,8 @@ struct ReminderDraft: Equatable, Sendable {
     var pings: [ReminderItem.Ping]?
     /// Remind me instead: the just-in-time or birthday nudge it answers, Skipped as it's made.
     var fromBubbleId: String?
+    /// How it repeats, once that's set or changed on the card; nil leaves it as it was.
+    var repeats: Components.Schemas.RepeatInput?
 
     /// Save reminder is on once What has words (the server refuses one without).
     var canSave: Bool { !what.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -151,7 +153,8 @@ enum ReminderCalls {
     /// PATCH /v1/reminders/:id: sends only what the card changed from `was`. Pings replace the ones still to come; a
     /// sent one stays as it is, and so does one whose time came since Today was read (the server sends it, or has).
     /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one. Sent with an `actionId`, it
-    /// has an Undo (`undo`); any change ends the last one's. One date of a repeat goes to `RegularCalls.changeReminder`.
+    /// has an Undo (`undo`); any change ends the last one's. One date of a repeat goes to `RegularCalls.changeReminder`,
+    /// and one that starts to repeat to `RegularCalls.makeReminder`.
     static func change(
         _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now
     ) async -> Saving.Answer<ReminderItem> {
@@ -296,7 +299,7 @@ enum ReminderCalls {
         case "no_ping": "Pick when to remind you."
         case "not_found": "That friend isn't on your list anymore. Tap × by their name, then save."
         case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
-        case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
+        case "past_day", "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: "Couldn't save · Try again"
         }
     }

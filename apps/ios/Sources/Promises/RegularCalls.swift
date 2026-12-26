@@ -82,6 +82,11 @@ enum RegularCalls {
             actionId: actionId, makes: .promise, friendIds: fields.friendIds, text: fields.text,
             details: fields.details.isEmpty ? nil : fields.details, countsAs: kind, place: fields.sentPlace,
             time: fields.time, _repeat: repeats, remind: remind, fromBubbleId: fromBubbleId)
+        return await send(api, body)
+    }
+
+    /// POST /regulars with `body`.
+    private static func send(_ api: Client, _ body: New) async -> Saving.Answer<Components.Schemas.Regular> {
         do {
             switch try await api.makeRegular(body: .json(body)) {
             case .created(let made): return .saved(try made.body.json.regular)
@@ -186,6 +191,8 @@ extension RegularCalls {
         /// This date's pings, counted from its day.
         fileprivate let before: Set<Ping>
         fileprivate let after: Set<Ping>
+        /// How every date repeats from now on.
+        fileprivate let repeats: Change._repeatPayload?
 
         /// nil when a ping isn't from 7 days before to the day itself, all a repeat can hold.
         init?(_ was: ReminderItem, to fields: ReminderDraft) {
@@ -200,12 +207,52 @@ extension RegularCalls {
             if what != was.what { body.text = what }
             if details != was.details { body.details = details }
             if fields.friendId != was.friendId { body.friendIds = fields.friendId.map { [$0] } ?? [] }
-            // Sent as it is when only the pings changed: the answer has the repeat's own.
-            if before != after, body == Change() { body.text = what }
+            repeats = fields.repeats.map { .init(value1: $0) }
+            if before == after {
+                body._repeat = repeats
+            } else if body == Change() {
+                // Sent as it is when only the pings changed: the answer has the repeat's own.
+                body.text = what
+            }
         }
 
         /// Something every date gets. It ends the Undo of this one's new day on the server.
         var isEveryDates: Bool { body != Change() }
+    }
+
+    /// POST /regulars, a reminder that repeats from the card's day on, or `was`, a saved one, that starts to. A resend
+    /// with the same `actionId` answers the repeat already made.
+    /// - Parameter again: an earlier try from this card may have made it, so what the card says now is sent as a change
+    ///   too.
+    static func makeReminder(
+        _ api: Client, actionId: String, _ fields: ReminderDraft, repeats: Components.Schemas.RepeatInput,
+        again: Bool, from was: ReminderItem? = nil
+    ) async -> Saving.Answer<ReminderItem> {
+        let (day, asked) = (fields.happensOn ?? repeats.startsOn, fields.pings ?? was?.pings ?? [])
+        guard let pings = RemindChange(pings: asked).forEveryDate(day) else { return .refused("pings_out_of_reach") }
+        let what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
+        let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        let friends = fields.friendId.map { [$0] } ?? []
+        var answer = await send(
+            api,
+            New(
+                actionId: actionId, makes: .reminder, friendIds: friends, text: what,
+                details: details.isEmpty ? nil : details, _repeat: repeats,
+                remind: .init(on: true, pings: pings.map { .init(daysBefore: $0.daysBefore, time: $0.time) }),
+                fromReminderId: was?.id))
+        if case .saved(let made) = answer, again {
+            answer = await send(
+                api, id: made.id,
+                .init(
+                    friendIds: friends, text: what, details: details, _repeat: .init(value1: repeats),
+                    remind: .init(on: true, pings: pings)))
+        }
+        // Until Today is read again. A new one has its repeat's id, since its dates aren't in the answer.
+        return answer.map { made in
+            ReminderItem(
+                id: was?.id ?? made.id, friendId: fields.friendId, what: what, details: details, day: day, pings: asked,
+                repeats: made.words, regularId: made.id)
+        }
     }
 
     /// Sends what changed. A new day goes first, so the server counts the pings from it; with an `actionId` it has an
@@ -229,14 +276,20 @@ extension RegularCalls {
             let pings = Set(own ?? regular.time.map { [Ping(daysBefore: 0, time: $0)] } ?? [])
                 .subtracting(change.before.subtracting(change.after)).union(change.after.subtracting(change.before))
                 .sorted { ($1.daysBefore, $0.time) < ($0.daysBefore, $1.time) }
-            answer = await send(api, id: id, .init(remind: .init(on: !pings.isEmpty, pings: pings)))
+            // A new repeat goes with them: the server asks its pings whether today is still to come.
+            answer = await send(
+                api, id: id, .init(_repeat: change.repeats, remind: .init(on: !pings.isEmpty, pings: pings)))
             shown.pings = fields.pings ?? shown.pings
         }
         // Until Today is read again.
         shown.what = change.body.text ?? shown.what
         shown.details = change.body.details ?? shown.details
         shown.friendId = fields.friendId
-        return answer.map { [shown] _ in shown }
+        return answer.map { [shown] regular in
+            var shown = shown
+            shown.repeats = regular.words
+            return shown
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 import NudgeUI
 import SwiftUI
 
-/// What the "How it repeats" tray over a promise's card holds until ✓ (specs/016-repeats, rule 1).
+/// What the "How it repeats" tray over a promise's or a reminder's card holds until ✓ (specs/016-repeats, rule 1).
 struct RepeatEdit: Equatable {
     /// How it repeats now; nil when it doesn't.
     let was: RepeatPick?
@@ -37,6 +37,16 @@ struct RepeatEdit: Equatable {
 
     var changed: Bool { pick != was }
 
+    /// How it repeats as the server takes it, once ✓ kept something else; nil for Never, or as it was.
+    var sent: Components.Schemas.RepeatInput? { changed ? pick?.sent(from: startsOn) : nil }
+
+    /// The tray opened again on what ✓ kept, before the card is saved: "was" is still what's saved.
+    func opened(times: [String]) -> RepeatEdit {
+        var open = RepeatEdit(was, words: wasWords, day: day, startsOn: startsOn, times: times)
+        (open.pick, open.words, open.first) = (pick, words, first)
+        return open
+    }
+
     /// What the preview is asked for: when it ends changes none of its words.
     var asked: RepeatPick? {
         var asked = pick
@@ -54,7 +64,7 @@ struct RepeatEdit: Equatable {
         return now == before ? now : "\(now) · was \(before)"
     }
 
-    /// A new promise's repeat once its card's day changes. It can't end before it starts.
+    /// A repeat not saved yet, once its card's day changes. It can't end before it starts.
     func moved(to day: String) -> RepeatEdit {
         var moved = RepeatEdit(nil, day: day, startsOn: day, times: times)
         moved.pick = RepeatPicker.pick(pick, day: self.day, movedTo: day)
@@ -89,7 +99,7 @@ struct RepeatEdit: Equatable {
 }
 
 /// The tray itself: `RepeatPicker` in the keyboard's place, over the card, which doesn't move.
-struct PromiseRepeatTray: View {
+struct RepeatTray: View {
     @Binding var edit: RepeatEdit
     let api: Client
     let cancel: () -> Void
@@ -111,6 +121,8 @@ struct PromiseRepeatTray: View {
             }
         }
         .disabled(edit.saving)
+        // At the largest text its title stops growing, so it isn't cut beside × and ✓.
+        .environment(\.editBarFits, true)
         // One piece as it slides: without this a last line that arrives on the way up is drawn where it'll end up.
         .geometryGroup()
         .task(id: edit.asked) {
@@ -126,12 +138,17 @@ extension TodayStore {
     func repeatEdit(_ promise: PromiseItem, day: String, reminder: ReminderItem?) async -> RepeatEdit? {
         let times = reminder.map { $0.on ? Set($0.pings.map(\.time)).sorted() : [] } ?? []
         guard let now = promise.repeats else { return RepeatEdit(nil, day: day, startsOn: day, times: times) }
-        // Read as the card opens; here only when that failed.
-        if repeats[now.regularId] == nil { repeats = await PromiseCalls.comingUp(api).repeats }
-        guard let rule = repeats[now.regularId] else { return nil }
         // One moved by itself is still the date its repeat named.
-        return RepeatEdit(
-            rule.pick, words: now.words, day: promise.firstDay ?? day, startsOn: rule.startsOn, times: times)
+        return await repeatEdit(of: now.regularId, words: now.words, day: promise.firstDay ?? day, times: times)
+    }
+
+    /// The tray for a saved repeat, on its date `day`. nil when how it repeats can't be read.
+    func repeatEdit(of id: String, words: String, day: String, times: [String]) async -> RepeatEdit? {
+        // Read as the card opens; here only when that failed.
+        if repeats[id] == nil { await readRepeats() }
+        return repeats[id].map {
+            RepeatEdit($0.pick, words: words, day: day, startsOn: $0.startsOn, times: times)
+        }
     }
 
     /// ✓ on the tray: `promise` starts to repeat, or its repeat changes, for every date with nothing asked (rule 7).

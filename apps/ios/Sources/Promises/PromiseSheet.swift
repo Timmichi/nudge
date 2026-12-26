@@ -241,7 +241,7 @@ struct PromiseSheet: View {
         .allowsHitTesting(repeatEdit == nil).accessibilityHidden(repeatEdit != nil)
         .overlay(alignment: .bottom) {
             if let repeatEdit {
-                PromiseRepeatTray(
+                RepeatTray(
                     edit: Binding {
                         self.repeatEdit ?? repeatEdit
                     } set: {
