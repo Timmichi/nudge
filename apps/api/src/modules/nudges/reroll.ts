@@ -12,6 +12,7 @@ import { knownAction, lockYours } from "../promises/change.js";
 import { fingerprint, isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 import { reread } from "../promises/store.js";
 import { lockYou } from "./answers.js";
+import { endIdeas, openIdeas, withIdea } from "./ideas.js";
 import { RECENT, rhythmNotes } from "./night.js";
 import { todayFor } from "../../rules/day.js";
 import { NO_NOTES } from "../notes/for-ai.js";
@@ -33,8 +34,8 @@ export type RerollAnswer =
 
 export interface RerollStore {
   // Rerolls one of your rhythm nudges. `user` is your account as it really is (the caps count real days), `now` the
-  // moment.
-  reroll(user: AiUser, now: Date, id: string, request: RerollRequest): Promise<RerollAnswer>;
+  // moment, `today` the day your Today shows (a pretend one on staging).
+  reroll(user: AiUser, now: Date, today: string, id: string, request: RerollRequest): Promise<RerollAnswer>;
   // Whether you're at the daily limit, so the dice say "More rerolls at 3 AM" before you tap (7b).
   rerollsPaused(user: AiUser, now: Date): Promise<boolean>;
 }
@@ -103,7 +104,7 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
       return resent(db, userId, id, actionId);
     });
   return {
-    async reroll(user, now, id, request) {
+    async reroll(user, now, today, id, request) {
       const known = await resentNow(user.id, id, request.actionId);
       if (known !== null) return known;
       const found = await rerollable(pool, user.id, id, false);
@@ -115,8 +116,11 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
       const friendId = found.bubble.rows.find((r) => r.friend !== null)?.friend?.id ?? "";
       const friend = { ...rolling, notes: await rhythmNotes(pool, user.id, friendId, todayFor(user, now).date) };
       const { text, details, countsAs } = found.bubble;
+      // The words Today shows, which may be an idea's.
+      const shown = withIdea(found.bubble, await openIdeas(pool, user.id, friendId, today), today);
+      const current = { text: shown.text, details: shown.details, countsAs: shown.countsAs };
       const { how, kind, words } = request;
-      const rolled = await rerollNudge(ai, pool, user, { friend, current: { text, details, countsAs }, how, kind, words }, now);
+      const rolled = await rerollNudge(ai, pool, user, { friend, current, how, kind, words }, now);
       return inTransaction(pool, async (db) => {
         // One answer at a time for you: a resend whose first try was saved while this one was out answers as that
         // one did, even when this call failed.
@@ -138,6 +142,7 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
            where id = $1`,
           [bubble.id, rolled.nudge.text, rolled.nudge.details, rolled.nudge.countsAs],
         );
+        await endIdeas(db, user.id, friendId, today);
         const after = await reread(db, user.id, bubble.id);
         const old = { text: bubble.text, details: bubble.details, countsAs: bubble.countsAs, rerollsLeft };
         await db.query(

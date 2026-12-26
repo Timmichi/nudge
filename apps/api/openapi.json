@@ -13,6 +13,107 @@
       }
     },
     "schemas": {
+      "RepeatOfOneInput": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string"
+          },
+          "regularId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "regularId"
+        ]
+      },
+      "ReminderInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepeatOfOneInput"
+              }
+            ]
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done"
+        ]
+      },
       "FriendInput": {
         "type": "object",
         "properties": {
@@ -198,107 +299,6 @@
           "birthdayNudges",
           "rhythmDueOn",
           "nextRhythm"
-        ]
-      },
-      "RepeatOfOneInput": {
-        "type": "object",
-        "properties": {
-          "words": {
-            "type": "string"
-          },
-          "regularId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "words",
-          "regularId"
-        ]
-      },
-      "ReminderInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "friendId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "what": {
-            "type": "string"
-          },
-          "sentence": {
-            "type": "string"
-          },
-          "shortSentence": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "happensOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "day": {
-            "nullable": true,
-            "type": "string"
-          },
-          "pings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "day": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                },
-                "sent": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "day",
-                "time",
-                "sent"
-              ]
-            }
-          },
-          "promiseId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "on": {
-            "type": "boolean"
-          },
-          "done": {
-            "type": "boolean"
-          },
-          "repeat": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RepeatOfOneInput"
-              }
-            ]
-          },
-          "next": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "friendId",
-          "what",
-          "details",
-          "happensOn",
-          "day",
-          "pings",
-          "promiseId",
-          "on",
-          "done"
         ]
       },
       "BubbleInput": {
@@ -1076,6 +1076,107 @@
           "changeId"
         ]
       },
+      "RepeatOfOne": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string"
+          },
+          "regularId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "regularId"
+        ]
+      },
+      "Reminder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepeatOfOne"
+              }
+            ]
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done"
+        ]
+      },
       "Friend": {
         "type": "object",
         "properties": {
@@ -1261,107 +1362,6 @@
           "birthdayNudges",
           "rhythmDueOn",
           "nextRhythm"
-        ]
-      },
-      "RepeatOfOne": {
-        "type": "object",
-        "properties": {
-          "words": {
-            "type": "string"
-          },
-          "regularId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "words",
-          "regularId"
-        ]
-      },
-      "Reminder": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "friendId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "what": {
-            "type": "string"
-          },
-          "sentence": {
-            "type": "string"
-          },
-          "shortSentence": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "happensOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "day": {
-            "nullable": true,
-            "type": "string"
-          },
-          "pings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "day": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                },
-                "sent": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "day",
-                "time",
-                "sent"
-              ]
-            }
-          },
-          "promiseId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "on": {
-            "type": "boolean"
-          },
-          "done": {
-            "type": "boolean"
-          },
-          "repeat": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RepeatOfOne"
-              }
-            ]
-          },
-          "next": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "friendId",
-          "what",
-          "details",
-          "happensOn",
-          "day",
-          "pings",
-          "promiseId",
-          "on",
-          "done"
         ]
       },
       "Bubble": {
@@ -3789,7 +3789,7 @@
       "get": {
         "operationId": "getToday",
         "summary": "Today and the next 6 days, in your time zone",
-        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.",
+        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.",
         "security": [
           {
             "bearerAuth": []
@@ -4044,6 +4044,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "suggestion": {
+                                  "type": "string"
                                 }
                               },
                               "required": [

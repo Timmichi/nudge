@@ -37,8 +37,23 @@ async function rhythmNudge(day: string, dueOn: string, who?: string): Promise<st
   return id;
 }
 
+// A nudge of another kind for Sam, for that day.
+async function nudgeOn(type: "just_in_time" | "birthday", text: string, day: string): Promise<string> {
+  const made = await pool.query<{ id: string }>(
+    `insert into bubbles (kind, nudge_type, text, details, counts_as, day, written_by)
+     values ('nudge', $1, $2, 'The Stripe one.', 'text', $3, 'nudge') returning id`,
+    [type, text, day],
+  );
+  const id = made.rows[0]?.id ?? "";
+  await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);
+  return id;
+}
+const idea = (text: string, day: string) => nudgeOn("just_in_time", text, day);
+
 interface TodayBubble {
   id: string;
+  state: string;
+  suggestion?: string;
   daysLate?: number;
   writtenBy: string;
   rerollsLeft?: number;
@@ -85,19 +100,79 @@ describe("'Catch up with Sam' on Today", () => {
     expect((await today()).bubbles).toMatchObject([{ id: bubble, daysLate: 2 }]);
   });
 
-  // "Unless Leo has another bubble that day." Break: both on Today, or Sam gone from Today for good once the other one
-  // is skipped.
-  it("waits behind another bubble of his on the due day, and is back once that's skipped", async () => {
+  // "A nudge for a friend who's due is a small suggestion on 'Catch up with Leo', never its own bubble." Break: the idea
+  // hiding Sam on his due day, a bubble of its own beside him, or gone from his bubble once he's late.
+  it("holds Nudge's idea for him as its suggestion, on the due day and once late", async () => {
     const bubble = await rhythmNudge("2026-12-11", "2026-12-11");
+    await idea("Ask how the offer went", "2026-12-11");
     on("2026-12-11");
-    const made = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'just_in_time', 'Ask how the job is going', 'text', '2026-12-11') returning id",
-    );
-    const ask = made.rows[0]?.id ?? "";
-    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [ask, a.id, sam]);
+    expect(await today()).toMatchObject({ bubbles: [{ id: bubble, suggestion: "Ask how the offer went", details: "The Stripe one." }], total: 1 });
+    await idea("Send the hike photos", "2026-12-12");
+    on("2026-12-12");
+    expect(await today()).toMatchObject({ bubbles: [{ id: bubble, daysLate: 1, suggestion: "Send the hike photos" }], total: 1 });
+  });
+
+  // Break: no suggestion on a day Nudge had no idea, or an idea shown for a friend who isn't due.
+  it("keeps its own suggestion with no idea, and an idea is a bubble of its own before he's due", async () => {
+    const bubble = await rhythmNudge("2026-12-11", "2026-12-11");
+    const ask = await idea("Ask how the offer went", "2026-12-10");
     expect(await ids()).toEqual([ask]);
-    await call(a, "POST", `/v1/bubbles/${ask}/skip`, { actionId: randomUUID() });
-    expect(await ids()).toEqual([bubble]);
+    on("2026-12-11");
+    expect((await today()).bubbles).toMatchObject([{ id: bubble, suggestion: "Send that playlist" }]);
+  });
+
+  // "... with Another idea (the reroll) and your own words." Break: Nudge's idea over the words you typed.
+  it("keeps the words you typed over Nudge's idea", async () => {
+    const bubble = await rhythmNudge("2026-12-11", "2026-12-11");
+    await idea("Ask how the offer went", "2026-12-11");
+    on("2026-12-11");
+    await call(a, "PATCH", `/v1/bubbles/${bubble}`, { text: "Borrow his drill", actionId: randomUUID() });
+    expect((await today()).bubbles).toMatchObject([{ id: bubble, suggestion: "Borrow his drill" }]);
+  });
+
+  // "Popping the bubble with anything counts." Break: the idea left on Today as a bubble of its own once you've called
+  // him, or lost when you undo the call.
+  it("takes the idea with it when you catch up, and Undo brings back both", async () => {
+    const bubble = await rhythmNudge("2026-12-11", "2026-12-11");
+    await idea("Ask how the offer went", "2026-12-11");
+    on("2026-12-11");
+    const open = async () => (await today()).bubbles.filter((b) => b.state === "open");
+    const done = await call(a, "POST", `/v1/bubbles/${bubble}/done`, { actionId: randomUUID() });
+    expect(await open()).toEqual([]);
+    await call(a, "POST", `/v1/bubbles/${bubble}/undo`, { changeId: done.json<{ changeId: string }>().changeId });
+    expect(await open()).toMatchObject([{ id: bubble, suggestion: "Ask how the offer went" }]);
+  });
+
+  // "Leo's birthday nudge is a bubble of its own beside it." Break: Sam due on his birthday, and only the birthday on Today.
+  it("shows beside his birthday nudge", async () => {
+    const bubble = await rhythmNudge("2026-12-11", "2026-12-11");
+    const birthday = await nudgeOn("birthday", "Text happy birthday", "2026-12-11");
+    on("2026-12-11");
+    expect((await ids()).sort()).toEqual([bubble, birthday].sort());
+  });
+
+  // A missed promise makes him late too ("Being late", 4), and an idea never shows as its own bubble then. Break: the
+  // idea beside the promise you still have to answer.
+  it("holds the idea back while a missed promise with him is open", async () => {
+    const dinner = await promiseOn("2026-12-10");
+    await idea("Ask how the offer went", "2026-12-11");
+    on("2026-12-11");
+    expect((await today()).bubbles).toMatchObject([{ id: dinner, daysLate: 1 }]);
+  });
+
+  // Sam isn't due for weeks, so only the missed promise held the idea back. Break: you keep the promise late, and Today
+  // asks for Sam again at once.
+  it("lets the idea go with that promise once you keep it, and Undo brings back only the promise", async () => {
+    const dinner = await promiseOn("2026-12-10");
+    await idea("Ask how the offer went", "2026-12-11");
+    on("2026-12-11");
+    const open = async () => (await today()).bubbles.filter((b) => b.state === "open").map((b) => b.id);
+    const done = await call(a, "POST", `/v1/bubbles/${dinner}/done`, { actionId: randomUUID() });
+    expect(await open()).toEqual([]);
+    await call(a, "POST", `/v1/bubbles/${dinner}/undo`, { changeId: done.json<{ changeId: string }>().changeId });
+    expect(await open()).toEqual([dinner]);
+    const back = await pool.query("select 1 from bubble_members p join bubbles b on b.id = p.bubble_id where p.friend_id = $1 and p.state = 'open' and b.nudge_type = 'just_in_time'", [sam]);
+    expect(back.rowCount).toBe(1);
   });
 
   // Break: someone else's bubble hiding Sam's.
@@ -178,14 +253,11 @@ describe("a bubble on Today reads", () => {
   // Today, the wrong next due day, or no due day for the move warning.
   it("whose rhythm it renews, and a promise's friends' due day", async () => {
     await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-12-03T12:00:00")]);
-    const made = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'just_in_time', 'Ask how the job is going', 'text', '2026-12-10') returning id",
-    );
-    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [made.rows[0]?.id, a.id, sam]);
+    const birthday = await nudgeOn("birthday", "Text happy birthday", "2026-12-10");
     const dinner = await promiseOn("2026-12-10");
-    const bubbles = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: { id: string }[] }[] }>().days[0]?.bubbles ?? [];
+    const { bubbles } = await today();
     const mark = { renewsRhythmFor: [{ friendId: sam, nextDueOn: "2026-12-17" }] };
-    expect(bubbles.find((b) => b.id === made.rows[0]?.id)).toMatchObject(mark);
+    expect(bubbles.find((b) => b.id === birthday)).toMatchObject(mark);
     expect(bubbles.find((b) => b.id === dinner)).toMatchObject({ ...mark, friends: [{ id: sam, rhythmDueOn: "2026-12-10", rhythmOverdue: false }] });
   });
 
