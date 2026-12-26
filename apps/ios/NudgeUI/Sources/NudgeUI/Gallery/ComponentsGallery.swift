@@ -22,6 +22,8 @@ public struct ComponentsGallery: View {
                 todayParts
                 Text("Bubble").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 bubbles
+                BubbleLabelStates()
+                BubbleLabelStates(.long)
                 Text("Person chip").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PersonChipStates()
                 Text("What field").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

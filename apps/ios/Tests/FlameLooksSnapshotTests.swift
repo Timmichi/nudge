@@ -16,4 +16,17 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(
             FriendTagStates(.two), named: "friend-tag-large-text", .light, typeSize: .accessibility2)
     }
+
+    /// Break: the label gone or cut short, the small line back under it, a stamp on a nudge with a label, the
+    /// handshake gone from the promise, or "Up to" missing.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func bubbleLabel(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            BubbleLabelStates(), named: "bubble-label-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a long name cut short or outside the bubble, or a suggestion over two lines.
+    @Test func bubbleLabelLongName() async throws {
+        try await assertSnapshot(BubbleLabelStates(.long), named: "bubble-label-long", .light)
+    }
 }
