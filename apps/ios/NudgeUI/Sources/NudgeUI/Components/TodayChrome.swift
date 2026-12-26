@@ -13,17 +13,18 @@ public struct TodayHeader: View {
     ///   - spokenTitle: what VoiceOver reads for `title`, when that's more ("Wednesday, November 25").
     ///   - onMenu: tapping ≡ (opens the drawer).
     ///   - onStreak: tapping the pill (opens the streak and stars page).
-    ///   - week, starsLanded, streakGlow: see `StreakPill`.
+    ///   - week, starsLanded, streakGlow, flame: see `StreakPill`.
     public init(
         title: String = "Today", spokenTitle: String? = nil, streak: Int, stars: Int,
         week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, onMenu: @escaping () -> Void = {},
-        onStreak: @escaping () -> Void = {}, streakGlow: Bool = false
+        onStreak: @escaping () -> Void = {}, streakGlow: Bool = false, flame: FlameState? = nil
     ) {
         self.title = title
         self.spokenTitle = spokenTitle
         self.onMenu = onMenu
         self.pill = StreakPill(
-            streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, action: onStreak)
+            streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, flame: flame,
+            action: onStreak)
     }
 
     public var body: some View {
