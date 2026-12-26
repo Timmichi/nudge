@@ -9,12 +9,13 @@ struct DueTray: View {
     let what: String
     let cancel: () -> Void
     let keep: () -> Void
-    /// The whole tray. It never changes: a taller page (the month) covers the reminders a little instead of moving them.
+    /// The whole tray, but for the month: taller, it covers the reminders a little instead of moving them.
     private static let height: CGFloat = 400
 
     var body: some View {
         ZStack {
-            days.accessibilityHidden(true, isEnabled: due.ping != nil).allowsHitTesting(due.ping == nil)
+            // Under an open ping, which covers it, VoiceOver passes it over.
+            days.accessibilityHidden(true, isEnabled: due.ping != nil)
             if let ping = due.ping, let day = due.plan.day {
                 ReminderPingTray(
                     edit: Binding {
@@ -25,11 +26,13 @@ struct DueTray: View {
                     }, day: day, today: due.today, problem: due.refused ? PingEdit.passed : nil, height: Self.height,
                     cancel: { due.ping = nil }, keep: { due.keepPing() }, remove: { due.removePing() }
                 )
-                .transition(.opacity)
+                // Drawn over the day as it fades away too; without this it drops behind it and is gone at once.
+                .transition(.opacity).zIndex(1)
             }
         }
         .frame(height: Self.height, alignment: .bottom)
         .animation(.easeOut(duration: 0.2), value: due.ping != nil)
+        .environment(\.editBarFits, true)
     }
 
     /// The day and its pings, or the month from More…, in one tray: it glides up to the month's height and back down
@@ -46,6 +49,8 @@ struct DueTray: View {
                 if due.month { month.transition(.opacity) } else { fields.transition(.opacity) }
             }
         }
+        // The month at its own height; offered the tray's, it kept to that and ran off the screen's foot.
+        .fixedSize(horizontal: false, vertical: due.month)
         .animation(NudgeMotion.settle, value: due.month)
     }
 

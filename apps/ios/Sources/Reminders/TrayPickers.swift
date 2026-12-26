@@ -63,22 +63,6 @@ struct TrayPicking: Equatable {
     }
 }
 
-/// What the bottom draws in the keyboard's place while a row's time or who changes. Sent up from the tray, which knows
-/// the reminder, to the bottom, which knows where the screen ends.
-struct TrayPicker {
-    /// Changes when another row or part opens, so the tray slides in again.
-    let id: String
-    let view: AnyView
-
-    struct Key: PreferenceKey {
-        static var defaultValue: TrayPicker? { nil }
-
-        static func reduce(value: inout TrayPicker?, nextValue: () -> TrayPicker?) {
-            value = value ?? nextValue()
-        }
-    }
-}
-
 struct TrayPickerView: View {
     @Binding var picking: TrayPicking
     let today: String

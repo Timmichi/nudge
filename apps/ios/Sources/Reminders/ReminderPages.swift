@@ -154,9 +154,10 @@ struct ReminderPingTray: View {
                             if let picked = $0 { edit.picked = picked }
                         }, days: ReminderCardPings.pickable(day: day, today: today, picked: edit.picked))
                 }
+                // Clipped, a wheel takes taps over all of its 216 pt. Behind the rest, it leaves them the choices.
                 DatePicker("Time", selection: wheel, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 120, maxHeight: 216).clipped()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 120, maxHeight: 216).clipped().zIndex(-1)
                 if let problem {
                     Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.danger)
                         .frame(maxWidth: .infinity)
