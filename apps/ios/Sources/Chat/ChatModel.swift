@@ -27,7 +27,7 @@ struct ProposedCard: Codable, Equatable, Sendable {
     /// Names that aren't exactly one of your friends: "Who is Lily?".
     var unknownNames: [String]
     var pings: [Ping]
-    /// What Nudge couldn't tell ("what", "day", "friends", "pings"): the card waits for it.
+    /// What Nudge couldn't tell ("what", "day", "friends", "pings", "repeats"): the card waits for it.
     var needed: [String]
     /// Nudge offered it while talking (talk first): its buttons are Promise it and a quiet Not now. Optional, so chats
     /// kept before it still load.
@@ -42,6 +42,12 @@ struct ProposedCard: Codable, Equatable, Sendable {
         var time: String?
     }
     var guessed: Guessed? = nil
+    /// How a promise or a reminder repeats (specs/016-repeats, rule 10): its row shows while this is here. `pick` is nil
+    /// for Never, once that's picked by hand. Optional, so chats kept before it still load.
+    struct Repeats: Codable, Equatable, Sendable {
+        var pick: RepeatPick?
+    }
+    var repeats: Repeats? = nil
     /// The pings a saved promise got, its own or the usual ones, so its row stays true once they've passed. Optional, so
     /// chats kept before it still load.
     var savedPings: [Ping]? = nil
@@ -64,6 +70,17 @@ struct ProposedCard: Codable, Equatable, Sendable {
         if part == .day { guessed?.day = nil }
         if part == .time { guessed?.time = nil }
         if guessed?.day == nil && guessed?.time == nil { guessed = nil }
+    }
+
+    /// Nudge can't tell how often: its row asks.
+    var needsRepeat: Bool { needed.contains("repeats") }
+
+    /// The Repeats row: "Every Tue", "Never", or what Nudge asks; nil for no row.
+    var repeatsRow: String? { needsRepeat ? "Repeats?" : repeats.map { $0.pick?.words ?? "Never" } }
+
+    /// Whether both repeat the same way: a card with no row and one set to Never do.
+    func repeatsAs(_ other: ProposedCard) -> Bool {
+        needsRepeat == other.needsRepeat && repeats?.pick == other.repeats?.pick
     }
 
     /// Counts as on a promise's card, and the icon on an idea's line.
@@ -228,6 +245,9 @@ enum ChatWords {
         var parts: [String] = []
         if before.day != after.day, let day = after.day { parts.append("Moved to \(dayWords(day, today: today))") }
         if before.time != after.time { parts.append(after.time.map { "Time \(PromiseItem.clock($0))" } ?? "No time") }
+        if !before.repeatsAs(after) {
+            parts.append(after.needsRepeat ? "Repeats?" : now(after.repeats?.pick))
+        }
         let added = after.friendIds.filter { !before.friendIds.contains($0) }.map(name)
         let removed = before.friendIds.filter { !after.friendIds.contains($0) }.map(name)
         if !added.isEmpty { parts.append("Added \(PromiseItem.joined(added))") }
@@ -252,6 +272,13 @@ enum ChatWords {
         return parts.count > 2 ? parts.prefix(2).joined(separator: ", ") + " and more" : parts.joined(separator: ", ")
     }
 
+    /// "Now every Tue", "Now Mon, Wed, Fri", or "Doesn't repeat now".
+    private static func now(_ pick: RepeatPick?) -> String {
+        guard let words = pick?.words else { return "Doesn't repeat now" }
+        return "Now "
+            + words.replacing("Every", with: "every").replacing("Weekdays", with: "weekdays")
+    }
+
     /// "Today", "Sat 28" within the next week, "Sat, Dec 19" after, as the promise card words a day.
     static func dayWords(_ day: String, today: String) -> String {
         if day == today { return "Today" }
@@ -273,6 +300,7 @@ enum ChatWords {
         if !people.isEmpty { words += ", with \(PromiseItem.joined(people))" }
         if let day = card.day { words += card.kind == .reminder ? ", happens \(day)" : ", on \(day)" }
         if let time = card.time { words += " at \(time)" }
+        if let pick = card.repeats?.pick { words += ", repeats \(pick.words.lowercased())" }
         if card.kind == .promise { words += ", counts as \(card.countsAs)" }
         if !card.pings.isEmpty {
             words += ", pings " + card.pings.map { "\($0.day) \($0.time)" }.joined(separator: ", ")

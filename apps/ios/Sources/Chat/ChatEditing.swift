@@ -22,7 +22,8 @@ extension ChatStore {
     /// leave it. Only a promise Nudge proposed and not saved, not while it's saving, and not while Nudge is answering
     /// (its answer could change the same card under your hands).
     func startEditing(_ id: UUID, _ part: ChatPromisePart) {
-        guard !busy else { return }
+        // How it repeats has no tray here yet.
+        guard !busy, part != .repeats else { return }
         if let edit {
             guard edit.cardId != id || edit.part != part else { return }
             leave()
