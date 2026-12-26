@@ -42,7 +42,7 @@ struct DueSheet: View {
         NudgeSheet {
             FriendSheetTop(
                 item.bubbleTitle, detail: item.dueDetail(on: today),
-                name: friend?.name ?? item.friends.first?.shortName ?? "",
+                name: friend?.initialsName ?? item.friends.first?.shortName ?? "",
                 photo: photos.photo(for: item.friends.first?.contactId), saveLine: edits?.saveLine)
             VStack(alignment: .leading, spacing: NudgeSpace.xs) {
                 suggestion
@@ -56,9 +56,7 @@ struct DueSheet: View {
                     Task { await store.caughtUp(item, by: kind) }
                 }
             }
-            SheetGroup("Or promise a day") {
-                PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
-            }
+            PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
         } footer: {
             if let friend {
                 NudgeButton("Take a break from \(plainName(friend.name))", kind: .quiet) { takingABreak = true }

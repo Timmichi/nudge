@@ -66,6 +66,14 @@ import Testing
         #expect(try await item(label: "Rhythm · due Fri").dueDetail(on: Self.today) == "Anything you do counts.")
     }
 
+    // "Any other promise never moves the due day", so promising a later day says what it costs. Break: a tap on
+    // tomorrow that looks as if it saves the flame.
+    @Test func promisingALaterDaySaysLeoWouldBeLate() async throws {
+        #expect(try await item().promiseIsLate == "Leo is due today, so Leo would be late first.")
+        #expect(
+            try await item(label: "Rhythm · 2 days late", daysLate: 2).promiseIsLate == "Leo stays late until then.")
+    }
+
     // Board a2: Leo's promise on the due day stands in for "Catch up with Leo" and says Due today. Break: any promise
     // for today called due, a promise ahead of its friend's due day called due, or its time lost with the small line.
     @Test func aPromiseSaysDueTodayOnlyWhenItStandsInForTheDueDay() async throws {

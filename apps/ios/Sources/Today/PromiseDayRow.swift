@@ -21,6 +21,9 @@ struct PromiseDayRow: View {
 
     var body: some View {
         SheetGroup(title) {
+            if let late = item.promiseIsLate {
+                Text(late).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            }
             if calendarShown {
                 let day = calendarDay ?? LocalDay.adding(1, to: today)
                 DayPicker(
