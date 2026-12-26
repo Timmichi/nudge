@@ -90,8 +90,8 @@ private struct TryAgainRow: View {
         Button(action: action) {
             HStack(spacing: NudgeSpace.s) {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(NudgeColor.danger).accessibilityHidden(true)
-                (Text("Couldn’t save · ").foregroundStyle(NudgeColor.inkSoft)
-                    + Text("Try again").foregroundStyle(NudgeColor.ink).bold())
+                Text("Couldn’t save · \(Text("Try again").foregroundStyle(NudgeColor.ink).bold())")
+                    .foregroundStyle(NudgeColor.inkSoft)
             }
             .font(NudgeFont.body(15, .medium, relativeTo: .body))
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
