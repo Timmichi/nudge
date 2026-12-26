@@ -294,7 +294,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
 
     private func space(_ line: NSRange, after: CGFloat) {
         // A word half put together, as in Japanese, would be ended by this. The room changes with the whole word.
-        guard line.length > 0, markedTextRange == nil || offered != nil else { return }
+        guard line.length > 0, markedTextRange == nil || typedWords != text else { return }
         var same = NSRange()
         let now = textStorage.attribute(
             .paragraphStyle, at: line.location, longestEffectiveRange: &same, in: line)
