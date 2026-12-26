@@ -223,7 +223,8 @@ reminder, and asks once per reminder.
 ## Does it count? (Tim, 2026-12-26)
 
 Ticking off a reminder with a friend on it asks "Count this as catching up with Mom?", with the kind already picked from the words.
-Yes is a catch-up: that kind's stars, Mom's next due day, and never Kept your word. No only finishes the reminder. A
+Yes is a catch-up: that kind's stars, Mom's next due day, and never Kept your word. If you promised Mom the same kind for
+today or it's late, Yes asks "Was this that call?" first (`specs/008-stars-streak`). No only finishes the reminder. A
 repeating reminder asks each time, because each Sunday is its own catch-up. The tick is saved before the question, so
 closing it without an answer is a No.
 
