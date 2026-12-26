@@ -35,6 +35,30 @@ import Testing
         }
     }
 
+    // Break: "With Noah" coming in late and pushing "Nudges a day" down as you reach for it.
+    @Test func whatIsUnderTheHistoryWaitsForIt() async throws {
+        let server = RepeatsLater(holdsHistory: true)
+        try await VoiceOver.onScreen(await page(server)) { view in
+            _ = try await VoiceOver.find("Edit Noah", in: view)
+            #expect(!showsSettings(view))
+            await server.answerHistory()
+            #expect(await eventually { showsSettings(view) })
+            #expect(VoiceOver.read(in: view).contains("Called, Wed, Dec 16, 20 stars"))
+        }
+    }
+
+    // Break: a server that never answers the history leaving no way to take a break from Noah.
+    @Test func whatIsUnderTheHistoryShowsWithoutItInTheEnd() async throws {
+        try await VoiceOver.onScreen(await page(RepeatsLater(holdsHistory: true))) { view in
+            _ = try await VoiceOver.find("Edit Noah", in: view)
+            #expect(await eventually { showsSettings(view) })
+        }
+    }
+
+    private func showsSettings(_ view: UIView) -> Bool {
+        VoiceOver.read(in: view).contains { $0.hasPrefix("Take a break from Noah") }
+    }
+
     /// Noah's page, opened after Coming up read a repeat with Noah and one with Priya.
     private func page(_ server: RepeatsLater) async -> some View {
         let friends = FriendsStore(
@@ -76,10 +100,16 @@ import Testing
     }
 }
 
-/// Answers the list of friends (Noah alone) at once, and what repeats with Noah only when told to. No network.
+/// Answers the list of friends (Noah alone) at once, and what repeats with Noah, or a held history, only when told to.
+/// No network.
 private actor RepeatsLater: ClientTransport {
     private var repeats: (HTTPResponse.Status, String)?
     private(set) var answered = false
+    private var holdsHistory: Bool
+
+    init(holdsHistory: Bool = false) { self.holdsHistory = holdsHistory }
+
+    func answerHistory() { holdsHistory = false }
 
     func answer(_ status: HTTPResponse.Status, _ json: String) { repeats = (status, json) }
 
@@ -94,6 +124,11 @@ private actor RepeatsLater: ClientTransport {
                 + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true}]},"#
                 + #"{"group":"taking_a_break","friends":[]}]}"#
         )
+        if operationID == "getFriendHistory" {
+            while holdsHistory { try await Task.sleep(for: .milliseconds(5)) }
+            json =
+                #"{"items":[{"id":"b1","kind":"did","day":"2026-12-16","countsAs":"call","stars":20}],"next":null}"#
+        }
         if operationID == "listRegulars" {
             while repeats == nil { try await Task.sleep(for: .milliseconds(5)) }
             (status, json) = repeats ?? (status, json)
