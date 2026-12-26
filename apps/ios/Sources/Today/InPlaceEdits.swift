@@ -375,3 +375,14 @@ extension PromiseCalls.Fields {
         return fields
     }
 }
+
+extension InPlaceEdits {
+    /// The sheet's "Saved · Undo" or "Couldn't save · Try again".
+    var saveLine: SheetSaveLine? {
+        switch line {
+        case .saved: .saved { self.undo() }
+        case .failed: .failed { self.tryAgain() }
+        case nil: nil
+        }
+    }
+}

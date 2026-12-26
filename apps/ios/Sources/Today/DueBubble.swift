@@ -16,6 +16,11 @@ extension TodayBoard.Item {
         return kind == .rhythm && (label.hasSuffix("due today") || label.hasSuffix("due tonight")) ? "Due today" : nil
     }
 
+    /// The line under "Catch up with Leo" on its sheet: "Due today. Anything you do counts."
+    func dueDetail(on today: String) -> String {
+        [dueLabel(on: today).map { "\($0)." }, "Anything you do counts."].compactMap(\.self).joined(separator: " ")
+    }
+
     /// "1 day late", "3 days late".
     static func late(_ days: Int) -> String { days == 1 ? "1 day late" : "\(days) days late" }
 

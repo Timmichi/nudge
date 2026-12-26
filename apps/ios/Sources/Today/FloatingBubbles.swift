@@ -441,7 +441,8 @@ struct FloatingBubbles: View {
         onOver?(nil, nil)
         onHolding?(false)
         // Home again (let go anywhere, or on Promise or Call it off, which open a sheet): it squashes as it lands.
-        if action?.leavesTheBoard != true { squashes[id, default: 0] += 1 }
+        let kind = bubbles.first { $0.id == id }?.kind
+        if kind.flatMap({ action?.leavesTheBoard($0) }) != true { squashes[id, default: 0] += 1 }
         if let action {
             HoldHaptics.dropped(on: action)
             heldOnce = true

@@ -141,6 +141,8 @@ struct TodayScreen: View {
             let bubble = day.open.first(where: { $0.id == id }), let item = bubble.answering(on: day.date)
         else { return }
         switch action {
+        // "Catch up with Leo" asks what you did, on its sheet.
+        case .didIt where bubble.kind == .rhythm: openAfterDrop(id, .nudge(id))
         case .didIt, .showedUp: Task { await store.keep(item) }
         // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
         // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
