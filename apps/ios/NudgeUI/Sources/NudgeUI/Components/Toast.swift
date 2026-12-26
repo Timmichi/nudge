@@ -112,6 +112,8 @@ public struct Toast: View {
     public var body: some View {
         ZStack {
             pill
+                // As tall as Undo's tap area.
+                .background { Color.clear.frame(minHeight: 44).toastAnchor() }
                 // With Reduce Motion the whole pill fades over, with no change of width.
                 .id(reduceMotion ? message : "").transition(.opacity)
         }
@@ -200,6 +202,20 @@ public struct Toast: View {
         }
         if let undo { UndoButton(action: undo) }
     }
+}
+
+/// Where each pill is as it's drawn, as wide as its words: a `Toast` itself is as wide as the room it has, so a screen
+/// can't tell a tap on the pill from one beside it. Changes nothing about how a pill looks.
+public struct ToastAnchor: PreferenceKey {
+    public static var defaultValue: [Anchor<CGRect>] { [] }
+    public static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) {
+        value += nextValue()
+    }
+}
+
+extension View {
+    /// Marks the drawn part of a pill, before any frame that makes it wider.
+    func toastAnchor() -> some View { anchorPreference(key: ToastAnchor.self, value: .bounds) { [$0] } }
 }
 
 extension AnyTransition {

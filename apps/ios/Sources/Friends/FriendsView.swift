@@ -85,7 +85,11 @@ struct FriendsView: View {
     private var donePill: some View {
         ZStack(alignment: .top) {
             if let pill = store.pill {
-                pill.onGeometryChange(for: CGFloat.self) {
+                // A tap on its Undo reaches it with empty search open.
+                pill.toastFrame(
+                    in: chrome, shown: shown, above: chrome.pillTop(on: .friends), overTray: false
+                )
+                .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
                     chrome.donePillHeight = $0
