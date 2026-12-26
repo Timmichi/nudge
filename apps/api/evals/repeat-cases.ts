@@ -80,6 +80,46 @@ export const REPEAT_CASES: Case[] = [
     ],
   }),
   chat({
+    id: "repeat-moves-to-thursday",
+    before: "Gym with Noah every Tuesday at 6pm",
+    say: "move it to Thursday",
+    check: (r, c) => [
+      cardCount(r, 1),
+      hasCard(r, "promise", { day: next(c.today, "thu"), time: "18:00", repeat: { every: "week", interval: 1, weekdays: [4] } }),
+      unchanged(c.before, r, ["what", "time", "countsAs", "friends"]),
+      inPlace(c.before, r),
+    ],
+  }),
+  chat({
+    id: "repeat-only-once",
+    before: "Gym with Noah every Tuesday at 6pm",
+    say: "no, just this Tuesday",
+    check: (r, c) => [
+      cardCount(r, 1),
+      hasCard(r, "promise", { day: tuesday(c), time: "18:00", repeat: null }),
+      unchanged(c.before, r, ["what", "time", "countsAs", "friends"]),
+      inPlace(c.before, r),
+    ],
+  }),
+  chat({
+    id: "weekend-then-a-time",
+    before: "Brunch with Ana every weekend",
+    say: "at 11am",
+    check: (r, c) => [
+      cardCount(r, 1),
+      hasCard(r, "promise", { friends: ["Ana"], time: "11:00", needs: ["repeats"] }),
+      inPlace(c.before, r),
+    ],
+  }),
+  chat({
+    id: "saved-promise-every-tuesday",
+    before: "Gym with Noah Tuesday at 6pm",
+    savesBefore: true,
+    say: "make that every Tuesday",
+    tone: "Says Repeats is set on the saved promise itself, and never that it's done.",
+    check: (r) => [kindIs(r, "talk"), cardCount(r, 0), says(r, "where to set it", /repeat[^.]*promise|promise[^.]*repeat/i)],
+  }),
+  chat({
     id: "can-promises-repeat",
     say: "Can a promise repeat every week?",
     check: (r) => [kindIs(r, "talk"), cardCount(r, 0), says(r, "yes", /\b(yes|yep|sure|can)\b/i)],

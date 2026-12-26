@@ -93,7 +93,7 @@ const TURNS = [
 const tell = (who: Signed, text: string) =>
   call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text, spoken: false, turns: TURNS });
 const ASKS_REMINDER = "could you also remind me 4 hours ahead of that call?";
-const ALREADY = `You already have "Call Ingrid about garden layout" today. You can change its time or reminder from the promise itself.`;
+const ALREADY = `You already have "Call Ingrid about garden layout" today. You can change its time or reminder, or make it repeat, from the promise itself.`;
 
 describe("an answer about a saved promise", () => {
   // Golden set #62, answered with no look-up. Break: Nudge offers to set a time the chat can't set, or cuts an offer to
@@ -270,13 +270,15 @@ describe("a promise card repeating a saved promise", () => {
     expect((await tell(who, "call Noah about garden layout today")).json()).toMatchObject({ line: "Here's a plan for Noah.", answer: { kind: "cards" } });
   });
 
-  // Break: "gym with June every Tuesday" dropped as a copy of the one Tuesday already saved.
-  it("is shown when it repeats", async () => {
+  // Break: a repeating card let through, so its first date is a second copy of the promise already saved for that day.
+  it("isn't shown when it repeats from that day, and is when it starts on another", async () => {
     const { who } = await timWithIngrid();
-    next.cards = [promiseCard("Call Ingrid about garden layout", "every Tuesday")];
-    expect((await tell(who, "make that every Tuesday")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ day: TODAY, repeat: { weekdays: [2] } }] } });
-    next.cards = [promiseCard("Call Ingrid about garden layout", "every 3 weeks")];
-    expect((await tell(who, "make that every 3 weeks")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ needed: ["repeats"] }] } });
+    for (const often of ["every Tuesday", "every 3 weeks"]) {
+      next.cards = [promiseCard("Call Ingrid about garden layout", often)];
+      expect((await tell(who, `make that ${often}`)).json()).toMatchObject({ line: ALREADY, answer: { kind: "talk", cards: [] } });
+    }
+    next.cards = [promiseCard("Call Ingrid about garden layout", "every Thursday")];
+    expect((await tell(who, "and every Thursday")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ day: "2033-09-15", repeat: { weekdays: [4] } }] } });
   });
 
   // Break: counting a called-off or deleted promise as still there, so it can never be promised again.

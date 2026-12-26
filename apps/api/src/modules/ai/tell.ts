@@ -7,7 +7,7 @@ import { z } from "zod";
 import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
-import { allToCome } from "../../rules/reminders.js";
+import { allToCome, reminderDay } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
 import { dayFor, miscounted, saysHowLong } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
@@ -157,7 +157,7 @@ const FEEDBACK_MAX = 2000;
 const NOTE_DAYS_MAX = 2;
 const CALL_OFF = "You can call it off from the promise itself.";
 // Where to change a saved promise, which the chat can't do yet (spec 010, "No second copy of a saved promise").
-const CHANGE_SAVED = "You can change its time or reminder from the promise itself.";
+const CHANGE_SAVED = "You can change its time or reminder, or make it repeat, from the promise itself.";
 const WHO = "Who's it for?";
 // The most friends "Who's it for?" offers; typing a name works for the rest.
 const WHO_MAX = 5;
@@ -207,8 +207,10 @@ cards the user can save with a tap. You never save, send or change anything your
     often as its day, with any start or end they give ("every Tuesday", "every day until June 1", "every other Friday
     starting Jan 8"), and put its first date beside it. "Gym with June every Tuesday at 6" is a promise with day "every
     Tuesday". "Remind me every day at 9 to take vitamins" is a reminder with happensOn "every day" and a ping on "that
-    day". Copy words you can't place ("every weekend") too: the app asks how often. A change to how often an open card
-    repeats ("make it every other Tuesday") is its new day; any other change keeps its day as it is.
+    day". Copy words you can't place ("every weekend") too: the app asks how often, and the card keeps those words as
+    its day until they say. On an open card that repeats, new days, a start or an end give its whole new day ("move it
+    to Thursday" is "every Thursday", "until June 1" is "every Tuesday until June 1"), and "only once" or "just this
+    Tuesday" is that one date. Any other change ("make it 7") keeps its day as it is.
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend or
     about how Nudge works ("How does Nudge work?", "What's a star?"), a wish with no plan in it ("I should call Noah
     sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with Leo soon?", "what if I
@@ -302,9 +304,9 @@ cards the user can save with a tap. You never save, send or change anything your
 - "saved" lists the user's promises already saved with the friends in this chat, from today on: what, day, time,
   friends, and the pings its reminder still has to send. A turn from nudge showing one of them was saved since: it is
   no longer a card you can change. You can't change a saved promise, and never make it again: no card for it, new or
-  changed. A message about one ("can I get a reminder for this", "make it 8", "move it to Sunday") is talk: help with
-  what they asked, working out the time with them, then say they can change its time and Remind me on the promise
-  itself.
+  changed. A message about one ("can I get a reminder for this", "make it 8", "move it to Sunday", "make that every
+  Tuesday") is talk: help with what they asked, working out the time with them, then say they can change its time,
+  Remind me and Repeats on the promise itself.
 - "places" are places named in the chat, each with the time there now and hoursAhead (hours ahead of the user, behind
   when below 0), worked out by the app; yours is true where the user said they are. "changes" are the days its
   hoursAhead changes, for a plan on or after them. Use these for every time in another place, never your own idea of
@@ -1170,12 +1172,12 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
 // No second copy of a saved promise (spec 010; Tim's two "Call Ingrid about garden layout", staging 2026-12-22): a
 // promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
 // taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
-// saved promise yet, so it says where to. Any other cards stay, offered under that line. One that repeats is no copy of
-// its one saved day.
+// saved promise yet, so it says where to. Any other cards stay, offered under that line. One that repeats
+// from that day is a copy too: Repeats is set on the saved promise.
 function withoutCopies(told: Told, ask: TellAsk, torn: Map<string, string[]>): Told {
   if (told.outcome !== "answered" || (told.answer.kind !== "cards" && told.answer.kind !== "talk")) return told;
   const { answer } = told;
-  const twins = answer.cards.map((card) => (card.kind === "promise" && card.repeat === undefined && !card.needed.includes("repeats") ? savedTwin(card, ask.saved) : null));
+  const twins = answer.cards.map((card) => (card.kind === "promise" ? savedTwin(card, ask.saved) : null));
   const twin = twins.find((t) => t !== null);
   if (twin == null) return told;
   const rest = answer.cards.filter((_, i) => twins[i] === null);
@@ -1307,7 +1309,7 @@ function shownCards(
     const pairs = given.map((p, i): [PersonForm, PersonForm] => [p, grounded(people[i] ?? p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
     const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
-    const was = { openDay: open?.day ?? open?.happensOn ?? open?.pings[0]?.day ?? null, openRepeats: open?.repeat !== undefined };
+    const was = { openDay: open?.day ?? reminderDay(open?.happensOn ?? null, open?.pings ?? []), openRepeats: open?.repeat !== undefined };
     return "friends" in card
       ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after, ...was }
       : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null, ...was };
