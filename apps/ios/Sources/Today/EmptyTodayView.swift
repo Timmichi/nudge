@@ -14,7 +14,7 @@ struct EmptyTodayView: View {
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     /// The pill in the header: opens the streak and stars page, as on a full Today.
-    var onStreak: () -> Void = {}
+    var onStreak: (StreakStarsSide) -> Void = { _ in }
     var onAddFriend: () -> Void = {}
     /// The app's frame (absent in the preview).
     @Environment(ChromeState.self) private var chrome: ChromeState?

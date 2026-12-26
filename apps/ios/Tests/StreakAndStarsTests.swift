@@ -30,7 +30,8 @@ import UIKit
             #expect(pill.accessibilityHint == "Opens your streak and stars")
             #expect(pill.accessibilityActivate())
         }
-        guard case .streak = store.sheet else {
+        // One button to VoiceOver, so it opens on the flame, or on the stars while there's no flame.
+        guard case .streak(streak == 0 ? .stars : .streak) = store.sheet else {
             Issue.record("The pill should open the page, not \(String(describing: store.sheet))")
             return
         }
@@ -115,6 +116,15 @@ import UIKit
         }
     }
 
+    // Break: a tap on the pill's star opening the flame's side.
+    @Test func thePageOpensOnTheStarsWhenTheStarWasTapped() async throws {
+        try await VoiceOver.onScreen(sheet(Self.streakAndStars, opensOn: .stars)) { view in
+            _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
+            #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
+            #expect(!VoiceOver.read(in: view).contains("Best flame, 41 days"))
+        }
+    }
+
     // Break: a page with a 0 for the stars when only the streak could be read.
     @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
         let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
@@ -148,10 +158,10 @@ import UIKit
         + #""weekLimit":400,"values":{"text":10,"call":20,"think_of_them":10,"play":20,"give":40,"help":40,"#
         + #""meet_up":40},"yourself":10}"#
 
-    private func sheet(_ json: String) -> some View {
+    private func sheet(_ json: String, opensOn side: StreakStarsSide = .streak) -> some View {
         let api = api(json)
         return TodaySheetView(
-            sheet: .streak, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+            sheet: .streak(side), store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
     }
 
     private func api(_ json: String) -> Client {

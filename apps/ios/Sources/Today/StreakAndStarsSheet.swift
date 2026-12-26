@@ -96,13 +96,18 @@ struct StreakAndStarsSheet: View {
     var promised: Set<String> = []
     /// A friend's name by id.
     var name: (String) -> String? = { _ in nil }
+    /// The side of the pill that was tapped.
+    var opensOn: StreakStarsSide = .streak
     @State private var read: (streak: StreakRead, stars: StarsRead)?
     @State private var failed = false
 
     var body: some View {
         NudgeSheet {
             if let read {
-                StreakStarsPage(streak: read.streak.days, stars: read.stars.total, flame: flame?.state) {
+                StreakStarsPage(
+                    streak: read.streak.days, stars: read.stars.total, flame: flame?.state,
+                    daysLate: flame?.daysLate ?? 1, opensOn: opensOn
+                ) {
                     month(read.streak)
                     let card = (flame ?? Flame(state: .going)).card(today: today, promised: promised, name: name)
                     RuleCard(card.title, words: card.words, systemImage: "flame", tint: NudgeColor.maroon)

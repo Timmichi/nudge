@@ -42,12 +42,12 @@ struct TodayScreen: View {
                 EmptyTodayView(
                     streak: board.streak, stars: store.starTotal ?? 0,
                     week: store.chipWeek, onMenu: onMenu,
-                    onStreak: { store.sheet = .streak }, onAddFriend: onAddFriend)
+                    onStreak: { store.sheet = .streak($0) }, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars,
                     weekLimit: store.weekLimit, onMenu: onMenu,
-                    onStreak: { store.sheet = .streak },
+                    onStreak: { store.sheet = .streak($0) },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -214,7 +214,7 @@ extension TodayView {
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, weekLimit: Int? = nil,
         onMenu: @escaping () -> Void,
-        onStreak: @escaping () -> Void = {},
+        onStreak: @escaping (StreakStarsSide) -> Void = { _ in },
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
@@ -276,6 +276,7 @@ extension TodayView {
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state
+        self.daysLate = board.flame?.daysLate ?? 1
         let names = Dictionary(
             (today?.open ?? []).flatMap(\.friends).map { ($0.id, $0.shortName) },
             uniquingKeysWith: { first, _ in first })

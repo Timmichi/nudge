@@ -23,6 +23,9 @@ struct Flame: Equatable, Sendable {
     /// It pauses for 2 late days and goes out on the third.
     static let pausedDays = 2
 
+    /// How many days it has been paused: as long as the friend who has waited longest is late.
+    var daysLate: Int { late.first?.daysLate ?? 1 }
+
     /// Late the longest: catching up with them is what keeps the flame, or brings it back soonest.
     private var longest: [Late] { late.filter { $0.daysLate == late.first?.daysLate } }
 
