@@ -6,17 +6,20 @@
 // app couldn't save throws the whole answer away.
 import { birthdaySaid, type BirthdaySaid, type KnownBirthday } from "../../rules/birthday-words.js";
 import { agreedDay, agreedTime, dayFor, dayGuessed, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
-import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
+import { allToCome, defaultReminderPings, MORNING, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
 import { titleFits } from "../../rules/title.js";
 import { onYourClock, withoutTimeLine, type Place } from "../../rules/places.js";
+import { saysRepeat } from "../../rules/repeat-words.js";
+import type { Repeat } from "../../rules/repeats.js";
+import { DAYS_BEFORE_MAX, pingsOfRepeat, repeatOnCard, type RepeatOnCard } from "./tell-repeats.js";
 
 // A day is the user's words for it ("next Friday", "the day before"), with the date the model read them as
 // (`dayAsDate`); a time is the model's HH:MM, with the user's words for it (`timeWords`). Code reads the words, and a
 // reading the model disagrees with is no day or no time (rules/day-words.ts, agreedDay and agreedTime). Left out (not
 // null), the words are `day` and `time` alone, read by code.
-interface PingForm {
+export interface PingForm {
   day: string;
   dayAsDate?: string | null;
   time: string | null;
@@ -45,6 +48,8 @@ export type CardForm =
       // The open card's time, when the words say how far to move it ("an hour later"), and whether you typed those words
       // in this message (tell.ts).
       movedFrom?: { time: string; typed: boolean };
+      // The open card's day, which a repeat added to it starts on (tell.ts).
+      openDay?: string | null;
       friends: PersonForm[];
       countsAs: CountsAs;
       pings: PingForm[];
@@ -58,14 +63,18 @@ export type CardForm =
       happensOn: string | null;
       happensOnAsDate?: string | null;
       dayFromNote?: number | null;
+      openDay?: string | null;
       pings: PingForm[];
       needed: ("what" | "pings")[];
     }
   | { kind: "note"; line: string; friend: PersonForm | null };
 
-// A card as the app gets it: friends by id.
+// A card as the app gets it: friends by id. One that repeats has its `repeat`, with its first date as the card's day;
+// one whose words say it repeats but not clearly how ("every weekend") needs "repeats".
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords" | "movedFrom" | "dayFromNote"> & {
+  | (Omit<Extract<CardForm, { kind: "promise" }>, Readings | "pings" | "needed"> & {
+      repeat?: Repeat;
+      needed: ("what" | "day" | "friends" | "repeats")[];
       pings: Ping[];
       friendIds: string[];
       unknownNames: string[];
@@ -73,7 +82,13 @@ export type Card =
       // your words named both (spec 010, "A guessed day or time").
       guessed?: { day?: string; time?: string };
     })
-  | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings" | "happensOnAsDate" | "dayFromNote"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "reminder" }>, Readings | "pings" | "needed"> & {
+      repeat?: Repeat;
+      needed: ("what" | "pings" | "repeats")[];
+      pings: Ping[];
+      friendId: string | null;
+      unknownNames: string[];
+    })
   | { kind: "note"; line: string; friendId: string | null; unknownNames: string[] };
 
 export interface Idea {
@@ -209,7 +224,7 @@ export function matched(people: PersonForm[], friends: Context["friends"]) {
 
 // The card as Nudge wrote it, without the names it was given (the app gets friends by id) or its readings of days and
 // times (code's go out instead).
-type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "movedFrom" | "happensOnAsDate" | "dayFromNote";
+type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "movedFrom" | "openDay" | "happensOnAsDate" | "dayFromNote";
 function withoutNames<
   T extends {
     friends?: PersonForm[];
@@ -217,6 +232,7 @@ function withoutNames<
     dayAsDate?: string | null;
     timeWords?: string | null;
     movedFrom?: { time: string; typed: boolean };
+    openDay?: string | null;
     happensOnAsDate?: string | null;
     dayFromNote?: number | null;
   },
@@ -227,6 +243,7 @@ function withoutNames<
   delete rest.dayAsDate;
   delete rest.timeWords;
   delete rest.movedFrom;
+  delete rest.openDay;
   delete rest.happensOnAsDate;
   delete rest.dayFromNote;
   return rest as Omit<T, Readings>;
@@ -408,6 +425,33 @@ function withBirthdays<T extends Exclude<CardForm, { kind: "note" }>>(card: T, c
   return { ...card, happensOn: from.next, happensOnAsDate, dayFromNote: 0, pings: pings.length === 0 ? only : moved };
 }
 
+// The card with its repeat, when its day's words say one: the words become its first date, and its pings are said from
+// that. A reminder with no day of its own may say it in a ping ("every day at 9"). `repeats` is null for any other card.
+function withRepeat(card: Exclude<CardForm, { kind: "note" }>, from: string | null, context: Context, now: Date): { card: typeof card; repeats: RepeatOnCard | null } {
+  const none = { card, repeats: null };
+  if (from === null) return none;
+  const read = (words: string, asDate: string | null | undefined, timed: PingForm[]) =>
+    repeatOnCard({ words, modelDay: given(asDate), from, openDay: card.openDay ?? null, timed }, context, now);
+  if (card.kind === "promise") {
+    if (card.day === null || !saysRepeat(card.day)) return none;
+    const repeats = read(card.day, card.dayAsDate, [{ day: "that day", time: timeRead(card) }]);
+    return { card: { ...card, day: repeats.day, dayAsDate: null, dayFromNote: 0, pings: pingsOfRepeat(card.pings, repeats, from) }, repeats };
+  }
+  const own = given(card.happensOn);
+  const said = own === null ? card.pings.find((p) => saysRepeat(p.day)) : { day: own, dayAsDate: card.happensOnAsDate };
+  if (said === undefined || !saysRepeat(said.day)) return none;
+  // "Every morning" pings at 9 AM, as "tomorrow morning" does (withoutDayPings).
+  const asked: PingForm[] = card.pings.length === 0 && /morning/i.test(said.day) ? [{ day: said.day, time: null }] : card.pings;
+  const timed = asked.map((ping) => ({ ...ping, time: timeRead(ping) ?? (/morning/i.test(ping.day) ? MORNING : null) }));
+  const repeats = read(said.day, said.dayAsDate, timed);
+  return { card: { ...card, happensOn: repeats.day, happensOnAsDate: null, dayFromNote: 0, pings: pingsOfRepeat(asked, repeats, from) }, repeats };
+}
+
+// Every ping of a repeat is kept for its later dates, also when it has gone by for the first one, so they're read as if
+// said a month ago: nothing is moved to today or left out. A ping the save wouldn't take (DAYS_BEFORE_MAX) is left off.
+const MONTH = 31;
+const earlier = (now: Date): Date => new Date(now.getTime() - MONTH * 86_400_000);
+
 function checkedCard(written: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
   if (written.kind === "note") {
     const { ids, unknown } = matched(written.friend === null ? [] : [written.friend], context.friends);
@@ -415,9 +459,12 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
     if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
-  const form = withBirthdays(written, context);
+  const dated = withBirthdays(written, context);
   // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
-  const from = form.dayFromNote == null || form.dayFromNote === 0 ? context.today : (context.noteDays[form.dayFromNote - 1] ?? null);
+  const countsFrom = ({ dayFromNote }: { dayFromNote?: number | null }) =>
+    dayFromNote == null || dayFromNote === 0 ? context.today : (context.noteDays[dayFromNote - 1] ?? null);
+  const { card: form, repeats } = withRepeat(dated, countsFrom(dated), context, now);
+  const from = countsFrom(form);
   const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context) : form;
   const { ids, unknown } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
@@ -443,12 +490,21 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
   const read =
     from === null || (fromNote && day === null)
       ? []
-      : pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time, saidDay, off }, context, now, from);
+      : repeats === null
+        ? pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time, saidDay, off }, context, now, from)
+        : pingsFrom(card.pings, { day, time, saidDay, off }, { ...context, today: addDays(context.today, -MONTH) }, earlier(now), addDays(from, -MONTH));
   if (read === null) return null;
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
   // /code-review). Only pings to come reach the app, so the save never refuses one.
-  const pings = read.filter((p) => allToCome(context.timeZone, [p], now));
+  const pings =
+    repeats === null
+      ? read.filter((p) => allToCome(context.timeZone, [p], now))
+      : read.filter((p, i) => p.day >= addDays(repeats.day, -DAYS_BEFORE_MAX) && read.findIndex((q) => q.day === p.day && q.time === p.time) === i);
+  // A time in another place can move the day off the repeat's ("every Tuesday at 9 PM her time"): the card then asks.
+  const repeat = repeats !== null && day === saidDay ? repeats.repeat : null;
+  const repeating = repeat === null ? {} : { repeat };
+  const asksHowOften = repeats !== null && repeat === null ? ["repeats" as const] : [];
   if (card.kind === "promise") {
     // Only what the card is really missing: the model sometimes lists a field it filled in (Tim's 4 cards on staging,
     // 2026-12-22: "needed: what" on a promise with its title), and a card that needs something can't be saved.
@@ -472,7 +528,7 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
     const withTime = (text: string): string => [text, timeLine].filter((d) => d !== "").join("\n");
     const noted = withTime(shortened(details, (t) => fitsDetails(withTime(t)), whole));
     // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
-    return { ...withoutNames(card), what, details: noted, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown, ...marked };
+    return { ...withoutNames(card), what, details: noted, day, time, pings, needed: [...needed, ...asksHowOften], friendIds: ids, unknownNames: unknown, ...repeating, ...marked };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Only what the card is really missing (as for a promise, above): its words, or (below) a ping it has, aren't needed.
@@ -491,8 +547,8 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
   const unread = card.pings.some((p) => given(p.timeWords) !== null && timeRead(p) === null);
   const asksWhen = unread || (pings.length === 0 && (lost || (happensOn === null && asked.includes("pings"))));
-  const needed = [...asked.filter((field) => field !== "pings"), ...(asksWhen ? ["pings" as const] : [])];
-  return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
+  const needed = [...asked.filter((field) => field !== "pings"), ...(asksWhen ? ["pings" as const] : []), ...asksHowOften];
+  return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown, ...repeating };
 }
 
 // Every card checked, 1 to 5 of them; null when any fails.
