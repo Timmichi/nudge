@@ -15,11 +15,19 @@ public enum NudgeGlass {
     /// The sheet glass's tint over its frosting, at its top and its bottom. Dark is Obsidian: the same black one step
     /// lighter (0x121319); `NudgeSheet`'s footer uses its bottom one, so its backing is the sheet's own colour. Light
     /// sheets use the system's own glass (2026-12-15); the light tint is only for this recipe drawn by hand (the
-    /// tokens gallery) and for the chat's page (`NudgeChatPage`).
+    /// tokens gallery).
     static func sheetTint(dark: Bool) -> (top: Color, bottom: Color) {
         dark
             ? (Color(hex: 0x121319).opacity(0.97), Color(hex: 0x121319).opacity(0.97))
             : (.white.opacity(0.75), .white.opacity(0.62))
+    }
+
+    /// The chat's page's tint over its blur, at its top and its bottom (`NudgeChatPage`). The blur adds some white or
+    /// grey of its own: together they are the approved picture's colour.
+    static func chatTint(dark: Bool) -> (top: Color, bottom: Color) {
+        dark
+            ? (Color(hex: 0x14161F).opacity(0.7), Color(hex: 0x14161F).opacity(0.7))
+            : (.white.opacity(0.42), .white.opacity(0.36))
     }
 }
 
@@ -32,8 +40,9 @@ extension View {
     /// The app's frame's glass (spec 009): the menu, the tabs, the action bar, the reminders and search buttons and the
     /// docked box. Real Liquid Glass that flexes under a finger, so pieces sharing a `GlassEffectContainer` morph into
     /// each other. Over the soft page it gets a faint grey tint and a hairline rim, so it still reads as glass on a pale
-    /// page; Obsidian keeps the hairline. With Reduce Transparency, solid paper with a hairline. `shown`: off while the
-    /// view wears something else, so it stays the same view (the docked box as a card's editor).
+    /// page; Obsidian keeps the hairline. On the chat's hazy glass it's clear, with a bright edge and a soft blue shadow
+    /// (`nudgeOnGlass`). With Reduce Transparency, solid paper with a hairline. `shown`: off while the view wears
+    /// something else, so it stays the same view (the docked box as a card's editor).
     public func nudgeChromeGlass(
         in shape: some Shape, onSoftPage: Bool, interactive: Bool = true, shown: Bool = true
     ) -> some View {
@@ -44,11 +53,29 @@ extension View {
     public func nudgeChromeShadow(onSoftPage: Bool) -> some View {
         shadow(color: .black.opacity(onSoftPage ? 0.1 : 0.05), radius: 14, y: 4)
     }
+
+    /// Fades these words out while the chat's hazy glass is over them (spec 010, "Where it lives"): behind the messages
+    /// they'd be dark smudges.
+    public func nudgeFadesUnderGlass() -> some View {
+        modifier(FadesUnderGlass())
+    }
+}
+
+private struct FadesUnderGlass: ViewModifier {
+    @Environment(\.nudgeUnderGlass) private var underGlass
+
+    func body(content: Content) -> some View {
+        content.opacity(underGlass ? 0 : 1)
+    }
 }
 
 extension EnvironmentValues {
     /// Off while something covers the glass: it lights up under a finger even with another view in between.
     @Entry public var nudgeGlassReacts = true
+    /// This is on the chat's hazy glass (`NudgeChatPage`).
+    @Entry public var nudgeOnGlass = false
+    /// The chat's hazy glass is over this (`nudgeFadesUnderGlass`).
+    @Entry public var nudgeUnderGlass = false
 }
 
 private struct ChromeGlassModifier<S: Shape>: ViewModifier {
@@ -59,20 +86,38 @@ private struct ChromeGlassModifier<S: Shape>: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.nudgeGlassReacts) private var reacts
+    @Environment(\.nudgeOnGlass) private var onGlass
 
     func body(content: Content) -> some View {
         let dark = scheme == .dark
-        let tinted = onSoftPage && !dark ? Glass.regular.tint(Color(white: 0.5).opacity(0.12)) : Glass.regular
+        let grey = onSoftPage && !dark && !onGlass
+        let tinted = grey ? Glass.regular.tint(Color(white: 0.5).opacity(0.12)) : Glass.regular
         let glass = interactive && reacts ? tinted.interactive() : tinted
         content
             .background(reduceTransparency && shown ? NudgeColor.paper : .clear, in: shape)
             .glassEffect(reduceTransparency || !shown ? .identity : glass, in: shape)
-            .overlay(shape.stroke(shown ? rim(dark: dark) : .clear, lineWidth: 0.75).allowsHitTesting(false))
+            // Unseen rather than gone while it isn't shown: taken out as the box changes size, they stayed behind.
+            .overlay {
+                shape.stroke(rim(dark: dark), lineWidth: onGlass ? 1 : 0.75).opacity(shown ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .background {
+                if onGlass, !dark {
+                    OutsideShadow(shape: shape, color: Color(hex: 0x2A4A7A).opacity(0.15), radius: 8, y: 6)
+                        .opacity(shown ? 1 : 0)
+                }
+            }
     }
 
-    private func rim(dark: Bool) -> Color {
-        if dark { return .white.opacity(0.12) }
-        return NudgeColor.ink.opacity(onSoftPage || reduceTransparency ? 0.08 : 0)
+    private func rim(dark: Bool) -> AnyShapeStyle {
+        if onGlass {
+            let shine = dark ? [0.4, 0.12, 0.25] : [0.95, 0.2, 0.6]
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: shine.map { .white.opacity($0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        if dark { return AnyShapeStyle(.white.opacity(0.12)) }
+        return AnyShapeStyle(NudgeColor.ink.opacity(onSoftPage || reduceTransparency ? 0.08 : 0))
     }
 }
 
@@ -179,7 +224,7 @@ private struct GlassBackground<S: InsettableShape>: View {
 }
 
 /// A drop shadow drawn only outside `shape`, so it never shows through the translucent glass above it.
-private struct OutsideShadow<S: InsettableShape>: View {
+private struct OutsideShadow<S: Shape>: View {
     let shape: S
     let color: Color
     let radius: CGFloat

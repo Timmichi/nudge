@@ -6,6 +6,7 @@ import SwiftUI
 public struct YouSaid: View {
     let text: String
     let change: ChangeLine?
+    @Environment(\.nudgeOnGlass) private var onGlass
 
     public init(_ text: String, change: ChangeLine? = nil) {
         self.text = text
@@ -17,7 +18,10 @@ public struct YouSaid: View {
             Text(text).font(NudgeFont.reply).foregroundStyle(NudgeColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.m)
-                .background(NudgeColor.yourBubble, in: RoundedRectangle(cornerRadius: 22))
+                .background(
+                    onGlass ? NudgeColor.yourBubbleOnGlass : NudgeColor.yourBubble,
+                    in: RoundedRectangle(cornerRadius: 22)
+                )
                 .accessibilityLabel("You said: \(text)")
             change
         }

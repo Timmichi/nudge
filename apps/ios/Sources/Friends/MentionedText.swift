@@ -10,6 +10,8 @@ struct MentionedText: Equatable, Codable {
         let length: Int
         var end: Int { start + length }
         var range: NSRange { NSRange(location: start, length: length) }
+
+        func moved(by places: Int) -> Mark { Mark(friendId: friendId, start: start + places, length: length) }
     }
 
     /// The @ before the cursor and what you typed after it.
@@ -22,6 +24,9 @@ struct MentionedText: Equatable, Codable {
     private(set) var text = ""
     /// In the order they stand in the words, never overlapping.
     private(set) var marks: [Mark] = []
+
+    /// After the last word.
+    var end: NSRange { NSRange(location: (text as NSString).length, length: 0) }
 
     /// The friends picked, in the order they stand in the words, each one once.
     var friendIds: [String] {
@@ -142,6 +147,35 @@ struct MentionedText: Equatable, Codable {
             if removed.length == 0 { return mark.start < removed.location && removed.location < mark.end }
             return mark.start < NSMaxRange(removed) && removed.location < mark.end
         }
+    }
+}
+
+/// Words with their picks, taken out of the box and put back in it.
+extension MentionedText {
+    /// Without the spaces and empty lines around them.
+    var trimmed: MentionedText {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let before = (text as NSString).range(of: words).location
+        return MentionedText(text: words, marks: marks.map { $0.moved(by: -before) })
+    }
+
+    /// Other words all at once, as the mic and a suggestion write them; the names still in them stay picked. The mic takes
+    /// out the spaces around the old words as it adds to them, so those go first: a change at both ends reads as new words.
+    mutating func rewrite(_ new: String) {
+        self = trimmed
+        _ = type(new)
+    }
+
+    /// These words, and `next` on the line under them. Only the first `most` friends stay picked.
+    func followed(by next: MentionedText, atMost most: Int) -> MentionedText {
+        guard !text.isEmpty else { return next }
+        guard !next.text.isEmpty else { return self }
+        let start = (text as NSString).length + 1
+        var both = MentionedText(
+            text: text + "\n" + next.text, marks: marks + next.marks.map { $0.moved(by: start) })
+        let kept = both.friendIds.prefix(most)
+        both.marks.removeAll { !kept.contains($0.friendId) }
+        return both
     }
 }
 

@@ -64,14 +64,14 @@ export function nextUnmade(repeat: Repeat, onOrAfter: string, made: string[]): s
   return day;
 }
 
-// A list, sorted by day, with only the first date of each repeat, so it never shows two of one. `repeatId` says which
-// repeat an item is a date of; one that doesn't repeat always stays.
-export function oneOfEachRepeat<T>(sorted: T[], repeatId: (item: T) => string | undefined): T[] {
+// A list, sorted by day, with only the first date of each repeat, and any that `stays`. `repeatId` says which repeat an
+// item is a date of; one that doesn't repeat always stays.
+export function oneOfEachRepeat<T>(sorted: T[], repeatId: (item: T) => string | undefined, stays: (item: T) => boolean = () => false): T[] {
   const seen = new Set<string>();
   return sorted.filter((item) => {
     const id = repeatId(item);
     if (id === undefined) return true;
-    if (seen.has(id)) return false;
+    if (seen.has(id)) return stays(item);
     seen.add(id);
     return true;
   });

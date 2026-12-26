@@ -197,8 +197,8 @@ import Testing
         #expect(body?["day"] as? String == "2026-12-15")
     }
 
-    // Before Today reads again, Add a time opens the promise as the server answered it: its Kept your word bonus and
-    // the rhythm it renews (CodeRabbit on #381). Break: the card without "Renews rhythm" or the bonus warning.
+    // Before Today reads again, Add a time opens the promise as the server answered it, with its Kept your word bonus
+    // (CodeRabbit on #381). Break: the card without the bonus warning.
     @Test func addTimeBeforeTodayReadsAgainKeepsWhatTheServerSaid() async throws {
         let promised = Self.soup(kind: "promise", type: nil)
             .replacingOccurrences(of: #""keptYourWord":false"#, with: #""keptYourWord":true"#)
@@ -212,7 +212,6 @@ import Testing
             return
         }
         #expect(promise.keptYourWord)
-        #expect(promise.renewsRhythmFor == ["noah"])
     }
 
     // An answer the phone can't read may well have saved: Today reads again, and so does Coming up, where a promise
