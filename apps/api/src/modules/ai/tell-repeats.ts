@@ -1,7 +1,7 @@
 // The repeat a chat card's words say (specs/016-repeats, "Tell Nudge"). The answer's form has no room for a field of its
 // own (test/tell-format.test.ts), so the model copies your repeat words as the card's day ("every Tuesday"), with the
 // first date as its reading. Code makes the repeat and works out that first date.
-import { isDay, miscounted, pingDayFor, WEEKDAYS, weekdayOf } from "../../rules/day-words.js";
+import { isDay, miscounted, pingDayFor } from "../../rules/day-words.js";
 import { repeatFor, saysRepeat } from "../../rules/repeat-words.js";
 import { nextDate, startingFrom, type Repeat } from "../../rules/repeats.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -43,15 +43,27 @@ function agrees(repeat: Repeat, start: string, modelDay: string, from: string, y
 // The days a repeat falls on, whenever it starts and ends.
 const daysOf = (repeat: Repeat | null): string | null => (repeat === null ? null : JSON.stringify({ ...repeat, startsOn: null, endsOn: null }));
 
-// The day a new repeat counts from: today, or the open card's day. New days for a card that repeats already ("Mondays")
-// start on the first of them, or on the model's date; "every week" names no day, so it still takes the card's.
+// The day a new repeat counts from: today, or the open card's day. A card that repeats already keeps its first date
+// through a change it still falls on ("every week", "until Dec 31"); new days ("Mondays") start on the first of them, or
+// on the model's date.
 function startOf({ words, from, openDay, openRepeats }: Said, modelDay: string | null): string {
   if (openDay === null || openDay <= from) return from;
-  const at = (day: string) => repeatFor(words, from, day);
-  if (!openRepeats || daysOf(at(from)) !== daysOf(at(addDays(from, 1)))) return openDay;
-  if (modelDay === null || modelDay <= from) return from;
-  const read = at(modelDay);
-  return read !== null && nextDate(read, modelDay) === modelDay ? modelDay : from;
+  const fallsOn = (day: string) => {
+    const read = repeatFor(words, from, day);
+    return read !== null && nextDate(read, day) === day;
+  };
+  if (!openRepeats || fallsOn(openDay)) return openDay;
+  return modelDay !== null && modelDay > from && fallsOn(modelDay) ? modelDay : from;
+}
+
+// How many days before one of the repeat's dates a named day is: Monday is 1 before every Tuesday, the 10th 5 before
+// every 15th. 1 AM on Wednesday is still Tuesday night's, so -1.
+function daysBefore(repeat: Repeat, day: string, time: string | null): number {
+  const to = (from: string) => {
+    const next = nextDate({ ...repeat, ...(repeat.every === "week" ? { interval: 1 } : {}), startsOn: from, endsOn: null }, from);
+    return next === null ? 0 : dayNumber(next) - dayNumber(from);
+  };
+  return to(day) > 0 && time !== null && time < "03:00" && to(addDays(day, -1)) === 0 ? -1 : to(day);
 }
 
 export function repeatOnCard(said: Said, context: { today: string; timeZone: string; yours: string[] }, now: Date): RepeatOnCard {
@@ -60,8 +72,8 @@ export function repeatOnCard(said: Said, context: { today: string; timeZone: str
   // A date the model wrote another way ("next Tue") is none.
   const modelDay = said.modelDay !== null && isDay(said.modelDay) ? said.modelDay : null;
   // The first date whose pings haven't all gone by.
-  const firstMade = (repeat: Repeat, on: RepeatOnCard): string | null => {
-    const pings = pingsOfRepeat(timed, on, from).flatMap(({ day, time }) => {
+  const firstMade = (repeat: Repeat, on: RepeatOnCard, asked = timed): string | null => {
+    const pings = pingsOfRepeat(asked, on, from).flatMap(({ day, time }) => {
       const pingDay = pingDayFor(day, addDays(on.readDay, -DAYS_BEFORE_MAX), on.readDay) ?? on.readDay;
       return time === null ? [] : [{ daysBefore: Math.max(0, dayNumber(on.readDay) - dayNumber(pingDay)), time }];
     });
@@ -69,7 +81,9 @@ export function repeatOnCard(said: Said, context: { today: string; timeZone: str
   };
   const day = [modelDay, openDay].find((d) => d !== null && d >= today) ?? today;
   const asks = { repeat: null, day, readDay: day };
-  asks.day = firstMade({ every: "day", startsOn: day, endsOn: null }, asks) ?? day;
+  // Asked how often, the card goes on from a day with every ping still to come, so no time you gave is lost.
+  const toCome = timed.map((ping) => firstMade({ every: "day", startsOn: day, endsOn: null }, asks, [ping]) ?? day);
+  asks.day = [day, ...toCome].sort().at(-1) ?? day;
   const start = startOf(said, modelDay);
   const read = repeatFor(words, from, start);
   if (read === null || (modelDay !== null && !agrees(read, start, modelDay, from, context.yours))) return asks;
@@ -85,43 +99,41 @@ export function repeatOnCard(said: Said, context: { today: string; timeZone: str
   return { repeat: { ...repeat, startsOn: first }, day: first, readDay };
 }
 
-// The pings of a card that repeats, said from its first date: a repeat's pings are a rule for every date, so "every day",
-// "Tuesday" and "Thursday" are the day itself, and "Monday" for every Tuesday is the day before.
+// The pings of a card that repeats, said from its first date: a repeat's pings are a rule for every date, so "every day"
+// and "Tuesday" are the day itself, and "Monday" for every Tuesday is the day before.
 export function pingsOfRepeat(pings: PingForm[], { repeat, day: first, readDay }: RepeatOnCard, from: string): PingForm[] {
-  const daysBefore = (day: string): number => {
-    if (repeat?.every === "week") return Math.min(...repeat.weekdays.map((date) => (date - weekdayOf(day) + 7) % 7));
-    // "The 10th", for the 15th of every month, is before the next 15th from then.
-    const date = (repeat === null ? null : nextDate(repeat, day)) ?? readDay;
-    return Math.max(0, dayNumber(date) - dayNumber(day));
-  };
   return pings.map((ping) => {
     const onIt = /morning/i.test(ping.day) ? "that morning" : first;
     const day = pingDayOf(ping.day, from);
     // "The day before" and "an hour before" already count from the card's day.
-    if (day === null && ping.day !== DAY_AFTER) return { ...ping, day: saysRepeat(ping.day) ? onIt : ping.day, dayAsDate: null };
-    // 1 AM the next day is still that night's.
-    const late = day === null || (day === addDays(readDay, 1) && ping.time !== null && ping.time < "03:00");
-    const back = late ? -1 : daysBefore(day);
-    // Too early for the save: no day, so the card asks when.
-    if (back > DAYS_BEFORE_MAX) return { ...ping, day: "", dayAsDate: null };
+    if (day === null) return { ...ping, day: saysRepeat(ping.day) ? onIt : ping.day, dayAsDate: null };
+    // With no repeat yet, a day just before the card's stays there; any other goes on the card's day.
+    const gap = dayNumber(readDay) - dayNumber(day);
+    const back = repeat !== null ? daysBefore(repeat, day, ping.time) : gap <= DAYS_BEFORE_MAX ? Math.max(0, gap) : 0;
     return { ...ping, day: back === 0 ? onIt : addDays(first, -back), dayAsDate: null };
   });
 }
 
-// How an open card's ping after midnight is said to the model, and comes back (tell.ts).
+// How an open card's ping after midnight is said to the model (tell.ts), and read back (tell-cards.ts).
 export const DAY_AFTER = "the day after";
 
-// The day a ping names: "Monday", and "every Monday" too. Null for one that counts from the card's day, or on every date.
+// The next day a ping names: "Monday", "Mondays" and "every month on the 10th" too. Null for one that counts from the
+// card's day, or names no one day ("every week", "weekdays").
 function pingDayOf(said: string, from: string): string | null {
   if (!saysRepeat(said)) return pingDayFor(said, from, null);
-  const words = said.trim().toLowerCase().replace(/^every /, "");
-  return WEEKDAYS.has(words.split(" ")[0] ?? "") ? pingDayFor(words, from, null) : null;
+  const repeat = repeatFor(said, from, from);
+  if (repeat === null || repeat.every === "day" || (repeat.every === "week" && repeat.weekdays.length > 1)) return null;
+  return daysOf(repeat) === daysOf(repeatFor(said, from, addDays(from, 1))) ? nextDate(repeat, from) : null;
 }
 
-// Whether the pings are on other days than the first one's words say ("every Monday at 9 and every Thursday at 5").
+// Whether the pings are on other days than the first one's words say ("every Monday at 9 and every Thursday at 5"). A
+// day named alone is that day each time: "Monday" is on the days of "every other Monday".
 export function onOtherDays(pings: PingForm[], words: string, from: string): boolean {
+  const repeat = repeatFor(words, from, from);
+  const eachTime = repeat?.every === "week" ? { ...repeat, interval: 1 as const } : repeat;
   return pings.some(({ day }) => {
-    const days = daysOf(repeatFor(saysRepeat(day) ? day : `every ${day}`, from, from));
-    return (days !== null || saysRepeat(day)) && days !== daysOf(repeatFor(words, from, from));
+    if (saysRepeat(day)) return daysOf(repeatFor(day, from, from)) !== daysOf(repeat);
+    const named = repeatFor(`every ${day}`, from, from);
+    return named !== null && daysOf(named) !== daysOf(eachTime);
   });
 }

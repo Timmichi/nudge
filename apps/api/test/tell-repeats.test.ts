@@ -153,5 +153,48 @@ describe("a repeat on a card", () => {
   // 1 AM after Monday is Monday night's. Break: every Monday changed to every Tuesday leaves that ping on its old date.
   it("keeps a ping after midnight on its night", () => {
     expect(gym({ pings: [{ day: "the day after", time: "01:00" }] })).toMatchObject({ day: "2031-07-22", pings: [{ day: "2031-07-23", time: "01:00" }] });
+    expect(gym({ pings: [{ day: "every Wednesday", time: "01:00" }] })).toMatchObject({ day: "2031-07-22", pings: [{ day: "2031-07-23", time: "01:00" }] });
+    // The card is for one day again: the ping stays that night's.
+    expect(gym({ day: "2031-07-22", pings: [{ day: "the day after", time: "01:00" }] })).toMatchObject({ pings: [{ day: "2031-07-23", time: "01:00" }] });
+    // 9 AM the day after is a day late, which the save refuses.
+    expect(vitamins({ happensOn: "every Tuesday", pings: [{ day: "the day after", time: "09:00" }] })).toMatchObject({ pings: [], needed: ["pings"] });
+  });
+
+  // Every Tuesday from Aug 19, then "until Dec 31". Break: it starts next week.
+  it("keeps the first date when only the end changes", () => {
+    const open = { openDay: "2031-08-19", openRepeats: true };
+    expect(gym({ day: "every Tuesday until Dec 31", ...open })).toMatchObject({ day: "2031-08-19", repeat: { startsOn: "2031-08-19", endsOn: "2031-12-31" } });
+  });
+
+  // Break: a ping too early for the save is lost without a word.
+  it("never drops a ping that's too early", () => {
+    const rent = { what: "Pay rent", pings: [{ day: "the 1st", time: "09:00" }] };
+    expect(gym({ ...rent, day: "every month on the 15th" })).toMatchObject({ day: "2031-08-15", pings: [{ day: "2031-08-08", time: "09:00" }] });
+    const two = [...rent.pings, { day: "the 14th", time: "09:00" }];
+    expect(vitamins({ ...rent, happensOn: "every month on the 15th", pings: two })).toMatchObject({ pings: [{ day: "2031-08-14" }], needed: ["pings"] });
+    // Not a repeat yet: the ping waits on the card's day.
+    expect(gym({ day: "every weekend", openDay: "2031-08-19", pings: [{ day: "Friday", time: "09:00" }] })).toMatchObject({ day: "2031-08-19", pings: [{ day: "2031-08-19", time: "09:00" }], needed: ["repeats"] });
+  });
+
+  // Break: "Mondays" for every Tuesday pings on Tuesday.
+  it.each(["Mondays", "each Monday", "every other Monday", "every Monday until Dec 31"])("pings the day before for %s", (day) => {
+    expect(gym({ pings: [{ day, time: "20:00" }] })).toMatchObject({ day: "2031-07-22", pings: [{ day: "2031-07-21", time: "20:00" }] });
+  });
+
+  // Break: two times on the same Mondays are taken for two repeats.
+  it("takes a day named again as the same one", () => {
+    const pings = [{ day: "every other Monday", time: "09:00" }, { day: "Monday", time: "17:00" }];
+    expect(vitamins({ pings })).toMatchObject({ repeat: { interval: 2, weekdays: [1] }, pings: [{ time: "09:00" }, { time: "17:00" }], needed: [] });
+    expect(vitamins({ pings: [...at9, { day: "Monday", time: "17:00" }] })).toMatchObject({ needed: ["repeats"] });
+  });
+
+  // Asked how often, it keeps every time you gave. Break: 9 AM, gone by today, is lost; or 9 AM shows twice.
+  it.each([
+    ["17:00", ["09:00", "17:00"]],
+    ["09:00", ["09:00"]],
+  ])("keeps 9 AM Mondays and %s Thursdays while it asks", (time, kept) => {
+    const card = vitamins({ pings: [{ day: "every Monday", time: "09:00" }, { day: "every Thursday", time }] });
+    expect(card).toMatchObject({ happensOn: "2031-07-17", needed: ["repeats"] });
+    expect(card?.kind === "reminder" && card.pings.map((ping) => ping.time)).toEqual(kept);
   });
 });
