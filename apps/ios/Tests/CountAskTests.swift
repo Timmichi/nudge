@@ -25,7 +25,7 @@ import Testing
                 + #""friends":[],"done":0,"total":0}],"reminders":[\#(call(friendId: friendId))]}"#)
     }
 
-    private static let ticked = FakeServer.Answer.json(.ok, #"{"reminder":\#(call(friendId: "mom"))}"#)
+    private static let ticked = FakeServer.Answer.json(.ok, call(friendId: "mom"))
 
     private static func counted(stars: Int, because: String = "null") -> FakeServer.Answer {
         .json(
@@ -70,6 +70,40 @@ import Testing
         #expect(store.sheet == nil)
         await store.notDone(row)
         #expect(store.sheet == nil)
+    }
+
+    // The tick saves slowly and you've gone somewhere else. Break: the question over a friend's page, another tab or
+    // Settings, about a reminder no longer in sight.
+    @Test(arguments: ["page", "tab", "covered"]) func itNeverOpensOverSomethingElse(_ gone: String) async throws {
+        let held = FakeServer.Held(Self.ticked)
+        let (store, server) = await StopRepeatingTests.store(Self.today(), then: [.held(held)])
+        server.today = Self.today()
+        async let tick: Void = store.markDone(try #require(store.board?.reminders.first))
+        await held.sent()
+        switch gone {
+        case "page": store.friendPage = "leo"
+        case "tab": store.tab = .notes
+        default: store.covered = true
+        }
+        held.release()
+        try await tick
+        #expect(store.sheet == nil)
+    }
+
+    // The tray covers Today, and closing it isn't going somewhere else. Break: a tick in the tray never asking.
+    @Test func aTickInTheTrayAsksWithTheTrayOpenOrClosed() async throws {
+        for stays in [true, false] {
+            let held = FakeServer.Held(Self.ticked)
+            let (store, server) = await StopRepeatingTests.store(Self.today(), then: [.held(held)])
+            server.today = Self.today()
+            store.covered = true
+            async let tick: Void = store.markDone(try #require(store.board?.reminders.first))
+            await held.sent()
+            store.covered = stays
+            held.release()
+            try await tick
+            #expect(asking(store) != nil)
+        }
     }
 
     // A call is 20 stars, never with Kept your word. Break: the catch-up on another friend or kind, or a promise's

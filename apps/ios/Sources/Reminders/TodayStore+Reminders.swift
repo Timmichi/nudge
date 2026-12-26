@@ -255,6 +255,7 @@ extension TodayStore {
 
     private func send(_ reminder: ReminderItem, _ asked: Bool, in turn: ReminderTurn, undoing: String? = nil) async {
         let id = reminder.id
+        let (tab, covered) = (tab, covered)
         await turn.comes()
         // Swiped again while it waited: only the last swipe is sent.
         let done = answering[id].flatMap { $0.turn === turn ? $0.done : nil } ?? asked
@@ -277,8 +278,12 @@ extension TodayStore {
                 guard let self else { return }
                 self.savedDone(id, done)
                 guard last, done, !self.saving.contains(id) else { return }
-                // Whatever was opened meanwhile stays open: not answering is a No.
-                if reminder.friendId != nil, self.sheet == nil { self.sheet = .count(CountAsk(reminder: reminder)) }
+                // Not over whatever was opened meanwhile: not answering is a No. The tray it was ticked in is fine.
+                if reminder.friendId != nil, self.sheet == nil, self.tab == tab, self.friendPage == nil,
+                    covered || !self.covered
+                {
+                    self.sheet = .count(CountAsk(reminder: reminder))
+                }
                 let undo = self.undo(.done, id, actionId, since: started, in: turn)
                 guard saved.repeats != nil else { return self.show(.note("Done", detail: reminder.what), undo: undo) }
                 let next = ReminderWords.nextOne(saved, today: self.reminderToday)
