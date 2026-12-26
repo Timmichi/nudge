@@ -302,7 +302,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         let has = (now as? NSParagraphStyle)?.paragraphSpacing == after
         if same == line, has { return true }
         // A word half put together, as in Japanese, would be ended by this. The room changes with the whole word.
-        guard markedTextRange == nil || offered != nil else { return has }
+        guard markedTextRange == nil || typedWords != text else { return has }
         textStorage.addAttribute(.paragraphStyle, value: Self.style(after: after), range: line)
         return true
     }
