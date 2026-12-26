@@ -30,21 +30,21 @@ export const asSent = (text: string): string => masker().masked(text, false);
 export async function fillVectors(voyage: Voyage | null, pool: pg.Pool, userId: string): Promise<boolean> {
   if (voyage === null) return false;
   // The waiting lines, with the rest of their notes.
-  const found = await pool.query<{ id: string; noteId: string; title: string; text: string; position: number; waiting: boolean }>(
+  const found = await pool.query<{ id: string; noteId: string; text: string; position: number; waiting: boolean }>(
     `with waiting as (
        select l.id, l.note_id from note_lines l
        where l.user_id = $1 and btrim(l.text) <> '' and ${MAY_GO}
          and not exists (select 1 from note_line_vectors v where v.line_id = l.id and v.user_id = l.user_id and v.model = $2))
-     select l.id::text, n.id::text as "noteId", n.title, l.text, l.position, l.id in (select id from waiting) as waiting
+     select l.id::text, n.id::text as "noteId", l.text, l.position, l.id in (select id from waiting) as waiting
      from note_lines l join notes n on n.id = l.note_id and n.user_id = l.user_id
      where l.user_id = $1 and l.note_id in (select note_id from waiting)
      order by l.written_on desc, l.id`,
     [userId, MADE_BY],
   );
-  // Crisis words hold back their whole note: in its title, on any line, or running from one line to the next.
+  // Crisis words hold back their whole note: on any line, or running from one line to the next.
   const notes = new Map<string, string[]>();
   for (const line of found.rows.toSorted((a, b) => a.position - b.position)) {
-    const words = notes.get(line.noteId) ?? [line.title];
+    const words = notes.get(line.noteId) ?? [];
     notes.set(line.noteId, words);
     words.push(line.text);
   }
