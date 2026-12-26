@@ -322,13 +322,23 @@ extension TodayStore {
     func overtaken(_ id: String) -> Bool { answering[id]?.done == true || saving.contains(id) }
 
     /// The card's change, in line with the rest. The card says how it went, and drops Promise it once it's saved.
-    func sendChange(_ reminder: ReminderItem, to fields: ReminderDraft) async -> Saving.Answer<ReminderItem> {
+    /// - Parameters:
+    ///   - repeatId: for one that starts to repeat, the same for each try from one card, so it's never made twice.
+    ///   - again: an earlier try from the card may have made that repeat.
+    func sendChange(
+        _ reminder: ReminderItem, to fields: ReminderDraft, repeatId: String = UUID().uuidString,
+        again: Bool = false
+    ) async -> Saving.Answer<ReminderItem> {
         dropMovesUndo(of: reminder.id)
         let turn = takeTurn(reminder.id)
         await turn.comes()
         defer { turn.end() }
         let answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
-            await ReminderCalls.change(api, reminder, to: fields)
+            if reminder.regularId == nil, let repeats = fields.repeats {
+                return await RegularCalls.makeReminder(
+                    api, actionId: repeatId, fields, repeats: repeats, again: again, from: reminder)
+            }
+            return await ReminderCalls.change(api, reminder, to: fields)
         }
         if case .saved(let reminder) = answer {
             savedReminder(reminder)
