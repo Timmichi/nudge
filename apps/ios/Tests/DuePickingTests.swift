@@ -14,11 +14,11 @@ import Testing
     init() throws { now = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00"))) }
 
     /// `own`: its due day is its own, not only its last ping's.
-    private func picking(_ day: String?, _ pings: [Ping] = [], own: Bool = true) -> DuePicking {
+    private func picking(_ day: String?, _ pings: [Ping] = [], own: Bool = true, at now: Date? = nil) -> DuePicking {
         DuePicking(
             ReminderItem(
                 id: "r1", friendId: nil, what: "Return the library book", details: "", happensOn: own ? day : nil,
-                day: day, pings: pings, daysLate: nil), today: today, now: now)
+                day: day, pings: pings, daysLate: nil), today: today, now: now ?? self.now)
     }
 
     private func sent(_ due: DuePicking) -> ReminderDraft {
@@ -80,6 +80,18 @@ import Testing
         #expect(due.ping == nil && sent(due).happensOn == "2026-12-16" && sent(due).pings == tuesday)
         #expect(due.detail == "Pings Tue 9 PM · was Wed 6 PM")
         #expect(due.pill?.title == "Pings you Tue at 9 PM" && due.pill?.detail == nil)
+    }
+
+    /// A ping before 3 AM is said by the day on the clock (Tim, 2026-12-25), on Monday morning and at 1 AM on Tuesday,
+    /// when today is still Monday. Break: Tuesday's 2 AM as "Pings 2 AM" in the bar or "Pings you today" in the pill.
+    @Test(arguments: [Ping(day: "2026-12-14", time: "10:00"), Ping(day: "2026-12-15", time: "01:00")])
+    func aPingAfterMidnightSaysItsDay(at clock: ReminderItem.Ping) throws {
+        let now = try #require(ReminderWords.moment(clock))
+        var due = picking(today, [Ping(day: "2026-12-15", time: "01:30")], at: now)
+        due.open(0, now: now)
+        due.ping?.time = "02:00"
+        due.keepPing(now: now)
+        #expect(due.detail == "Pings Tue 2 AM · was Tue 1:30 AM" && due.pill?.title == "Pings you Tue at 2 AM")
     }
 
     /// A new ping before the one there is the next one, so the row says it while it's picked (from /code-review). Break:
