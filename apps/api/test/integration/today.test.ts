@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -121,6 +122,34 @@ describe("GET /v1/today", () => {
     expect((await today(a.authorization)).hasFriends).toBe(false);
     await friend(a.authorization, "Sam");
     expect((await today(a.authorization)).hasFriends).toBe(true);
+  });
+
+  // Break: a nudge you can leave alone counted before it's done, so the day never reads finished without it, or left out
+  // once it is.
+  it("counts Nudge's own bubble only once you've done it", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const mia = await friend(a.authorization, "Mia");
+    await bubble(a.id, sam, { kind: "promise", text: "Send the photos", day: "2026-12-08", at: 1 });
+    await bubble(a.id, sam, { kind: "promise", text: "Call about the trip", countsAs: "call", day: "2026-12-08", at: 2 });
+    const left = { kind: "nudge", nudgeType: "just_in_time", text: "Ask how the interview went", day: "2026-12-08", at: 3 } as const;
+    const nudge = await bubble(a.id, mia, left);
+
+    const [before] = (await today(a.authorization)).days;
+    expect(open(before)).toContain("Ask how the interview went");
+    expect(before?.friends).toContainEqual({ id: mia, name: "Mia", count: 1 });
+    expect([before?.done, before?.total]).toEqual([0, 2]);
+
+    const res = await accounts.app.inject({
+      method: "POST",
+      url: `/v1/bubbles/${nudge}/done`,
+      headers: { authorization: a.authorization },
+      payload: { actionId: randomUUID() },
+    });
+    expect(res.statusCode).toBe(200);
+    const [after] = (await today(a.authorization)).days;
+    expect([after?.done, after?.total]).toEqual([1, 3]);
   });
 
   // Break: a wrong filter (a later promise or yesterday's done bubble on today's board), done bubbles left out of the

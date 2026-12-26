@@ -11,8 +11,8 @@ the founder" lists them. Where another spec disagrees with this file, this file 
 
 1. **The due day** is the last catch-up plus the friend's rhythm. Any catch-up moves it: a text on Monday to a weekly
    friend due Wednesday makes them due next Monday. A friend with rhythm None has no due day.
-2. **On the due day** a bubble says "Catch up with Leo", unless Leo has another bubble that day. Nothing about the due
-   day shows on Today before it. In code it's still the `rhythm` nudge.
+2. **On the due day** a bubble says "Due today" and "Catch up", under Leo's chip, unless Leo has
+   another bubble that day. Nothing about the due day shows on Today before it. In code it's still the `rhythm` nudge.
 3. **Late starts the day after.** Leo is due Wednesday and nothing happened: on Thursday Leo is 1 day late.
 4. **A missed promise makes you late the same way,** from the promise's day, even when that friend's own due day is weeks
    away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts.
