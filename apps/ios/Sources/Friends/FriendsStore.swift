@@ -115,12 +115,22 @@ struct FriendGroup: Identifiable, Equatable {
     /// list from before midnight never replaces today's (from CodeRabbit).
     private var readsStarted = 0
     private var readShown = 0
+    @ObservationIgnored private var histories: [String: FriendHistoryStore] = [:]
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client) { self.api = api }
 
     /// What Nudge knows about one of them, for their page.
     func knows(_ id: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: id) }
+
+    /// What happened with one of them, for their page. Kept, so a page opened again starts with what it last showed and
+    /// nothing moves while it's read.
+    func history(_ id: String) -> FriendHistoryStore {
+        if let kept = histories[id] { return kept }
+        let history = FriendHistoryStore(api: api, friendId: id)
+        histories[id] = history
+        return history
+    }
 
     /// Every friend, whatever group they're in.
     var all: [FriendItem] {

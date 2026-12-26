@@ -2,8 +2,8 @@ import NudgeUI
 import SwiftUI
 
 /// A friend's page (spec "Screens" 2; board "Flame rules, every step · Leo's page"): their face, name and tag, how often
-/// and how late, what's on time and the stars with them, their Rhythm, and at the end Take a break. Between them, what
-/// repeats with them and "Nudges about Noah" (board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): what a
+/// and how late, what's on time and the stars with them, their Rhythm, what happened with them, and at the end Take a
+/// break. Between them, what repeats with them and "Nudges about Noah" (board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): what a
 /// nudge is, then Nudges a day and Birthday nudges. Under it all, What Nudge knows about them (spec 015; board
 /// "Friend/about · What Nudge knows").
 struct FriendPage: View {
@@ -29,6 +29,7 @@ struct FriendPage: View {
     /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
     @State private var saving: Task<Void, Never>?
     @State private var knows: FriendKnowsStore
+    @State private var history: FriendHistoryStore
     /// The note a fact came from.
     @State private var opened: NotePageStore?
     /// The last note opened from here, once it's been left.
@@ -46,6 +47,7 @@ struct FriendPage: View {
         self.repeating = repeating
         self.flame = flame
         _knows = State(initialValue: store.knows(id))
+        _history = State(initialValue: store.history(id))
     }
 
     var body: some View {
@@ -67,6 +69,11 @@ struct FriendPage: View {
                             subtitle: NudgesAbout.rhythmLine(friend, today: flame.today)
                         ) { sheet = .rhythm(friend) }
                     }
+                    // Read again when Nudge comes back to the front, and when anything about them changed.
+                    .task(id: HistoryRead(isActive: scenePhase == .active, friend: friend)) {
+                        if scenePhase == .active { await history.load() }
+                    }
+                    FriendHistory(name: plainName(friend.name), history: history)
                     // With Coming up not read yet, this comes in late, with no animation: fading in over what it pushes
                     // down, the words of both showed on top of each other.
                     RepeatingWithFriend(
@@ -320,6 +327,12 @@ enum NudgesAbout {
             "\(plainName(friend.name))'s birthday is \(words). Nudge suggests planning something a week before, and saying "
             + "happy birthday on the day."
     }
+}
+
+/// What makes the page read what happened with them again.
+private struct HistoryRead: Equatable {
+    let isActive: Bool
+    let friend: FriendItem
 }
 
 /// A choice on the friend's page still saving.
