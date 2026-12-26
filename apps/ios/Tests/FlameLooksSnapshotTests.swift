@@ -58,6 +58,28 @@ extension NudgeUISnapshotTests {
             FlameStates(.lastDay), named: "flame-last-day-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The flame's full screens, each drawn small to keep its picture under 200 KB; the same in dark mode. Break: words over
+    /// the buttons with several names, the low flame missing, or the halo not lit once it's saved.
+    @Test(arguments: ["going-out", "going-out-long", "saved", "out"])
+    func flameScreen(_ name: String) async throws {
+        let screens: [String: FlameScreen] = [
+            "going-out": .goingOutSample, "going-out-long": .longSample, "saved": .savedSample, "out": .outSample,
+        ]
+        let small = 0.4
+        try await assertSnapshot(
+            try #require(screens[name]).frame(width: 402, height: 874).scaleEffect(small)
+                .frame(width: 402 * small, height: 874 * small), named: "flame-screen-\(name)", .light)
+    }
+
+    /// Break: words over the buttons on a small phone.
+    @Test func flameScreenSmallPhone() async throws {
+        let small = 0.4
+        try await assertSnapshot(
+            FlameScreen.longSample.frame(width: 375, height: 667).scaleEffect(small)
+                .frame(width: 375 * small, height: 667 * small), named: "flame-screen-small-phone", .light,
+            typeSize: .accessibility2)
+    }
+
     /// Break: a day it was out drawn with a mark, or a long name cut short.
     @Test func flameOut() async throws {
         try await assertSnapshot(FlameStates(.out), named: "flame-out", .light)
