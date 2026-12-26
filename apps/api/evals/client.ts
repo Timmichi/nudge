@@ -281,8 +281,8 @@ export function turnsAfter(said: string, reply: Reply, names: Map<string, string
     if (people.length > 0) words += `, with ${joined(people)}`;
     const day = card.kind === "reminder" ? card.happensOn : card.day;
     if (day !== undefined) words += card.kind === "reminder" ? `, happens ${day}` : `, on ${day}`;
-    if (card.repeat !== undefined) words += `, repeats ${repeatWords({ endsOn: null, ...card.repeat } as Repeat).toLowerCase()}`;
     if (card.time !== undefined) words += ` at ${card.time}`;
+    if (card.repeat !== undefined) words += `, repeats ${repeatWords({ endsOn: null, ...card.repeat } as Repeat).toLowerCase()}`;
     if (card.kind === "promise") words += `, counts as ${card.countsAs ?? "meet_up"}`;
     if (card.pings !== undefined && card.pings.length > 0) words += `, pings ${card.pings.map((p) => `${p.day} ${p.time}`).join(", ")}`;
     if (card.details !== undefined && card.details !== "") words += `, details "${card.details}"`;

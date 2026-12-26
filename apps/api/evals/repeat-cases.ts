@@ -112,6 +112,26 @@ export const REPEAT_CASES: Case[] = [
     ],
   }),
   chat({
+    id: "weekend-then-something-else",
+    before: "Brunch with Ana every weekend",
+    say: "also remind me tomorrow at 9am to buy milk",
+    // The brunch may come back or be left out. If it comes back it still asks: without that it would read as only once.
+    check: (r, c) => [
+      hasCard(r, "reminder", { what: /milk/i, day: [addDays(c.today, 1)], repeat: null }),
+      r.cards.some((card) => card.kind === "promise") ? hasCard(r, "promise", { friends: ["Ana"], needs: ["repeats"] }) : null,
+    ],
+  }),
+  chat({
+    id: "text-every-week-then-friday",
+    friends: [{ firstName: "Noah", rhythmDays: 7 }],
+    before: "Remind me to text Noah every week",
+    say: "yes, Friday",
+    check: (r, c) => [
+      cardCount(r, 1),
+      hasCard(r, "reminder", { what: /noah/i, day: next(c.today, "fri"), repeat: { every: "week", interval: 1, weekdays: [5] } }),
+    ],
+  }),
+  chat({
     id: "saved-promise-every-tuesday",
     before: "Gym with Noah Tuesday at 6pm",
     savesBefore: true,
