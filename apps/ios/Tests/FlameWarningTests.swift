@@ -18,7 +18,8 @@ import Testing
             words(.init(tag: .drifting, daysLate: 1)) == "Leo is late, so this puts out your 22-day flame.")
         #expect(words(.init(tag: .due)) == "Leo is due today, so this puts out your 22-day flame.")
         #expect(
-            words(.init(tag: .drifting, dueOn: "2026-12-30")) == "Leo is due today, so this puts out your 22-day flame.")
+            words(.init(tag: .drifting, dueOn: "2026-12-30")) == "Leo is due today, so this puts out your 22-day flame."
+        )
         #expect(words(.init(tag: .due), name: "Leo 🎸")?.hasPrefix("Leo is due") == true)
     }
 
