@@ -215,13 +215,12 @@ extension NoteLine where Words == Text {
     }
 }
 
-/// The words of a note line: 17 pt, regular, as on the board. Also for the text field on today's page.
+/// A note's words: 17 pt on its own page, and the app's regular 15 pt in the list (Tim, 2026-12-24).
 public enum NoteLineFont {
     public static let words = NudgeFont.body(17, .regular, relativeTo: .body)
     /// A note's words in the list.
-    static let row = NudgeFont.body(16.5, .regular, relativeTo: .body)
-    /// A note's words on its own screen: a little larger, with more room between lines (`pageSpacing`).
-    public static let page = NudgeFont.body(18.5, .regular, relativeTo: .body)
+    static let row = NudgeFont.text
+    /// Between the rows of a line that wraps, on a note's own page.
     public static let pageSpacing: CGFloat = 3
 }
 
