@@ -50,7 +50,10 @@ reminders tray and Nudge's own notifications.
    "Due Sun · 🔔 Pinged 9 AM · Mom", "Due today · Just me" with no ping, "No day yet · Just me". A day within 6 days of
    today is its weekday, any other its date ("Due Dec 28"). One not ticked whose day has gone by says "Was due Mon · 🔔
    Pinged Mon 5 PM", or "Was due Nov 12" further back. Of several pings it names the next to come, or with none
-   left the last that rang; one on another day than today says its day. A ticked one names no ping: "Due Sun · Just me". When the line doesn't fit, the name is cut
+   left the last that rang; one on another day than today says its day. A ping's day is the day on the clock, here and
+   wherever a ping is named: on Thursday evening one at 1 AM reads "Pings Fri 1 AM" (Tim, 2026-12-25). One before 3 AM is
+   "Fri", never "tomorrow": at 1 AM on Friday today is still Thursday (it ends at 3 AM), and a ping at 2 AM is an hour
+   away. Which day a reminder is listed under still goes by the day that ends at 3 AM. A ticked one names no ping: "Due Sun · Just me". When the line doesn't fit, the name is cut
    and goes when only a letter of it would show, then the ping moves to a line of its own. VoiceOver reads the name either way. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
