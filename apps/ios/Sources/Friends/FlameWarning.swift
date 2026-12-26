@@ -22,7 +22,8 @@ enum FlameWarning {
         let why: String
         if standing.daysLate > 0 {
             why = "\(name) is late"
-        } else if standing.tag == .due {
+        } else if standing.tag == .due || standing.dueOn.map({ $0 == flame.today }) == true {
+            // Due today stays so when a promise you let go of has them drifting.
             why = "\(name) is due today"
         } else {
             return nil
