@@ -1,16 +1,16 @@
 // What Today shows of the streak, the stars and the check-in (specs/008-stars-streak "The API", GET /today): settles
-// what's due first, as the check-in does, but never starts a day's 12 hours (only the check-in sheet does).
+// the days that have passed first, as the check-in does.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { ANSWERED_WAIT_ON_TODAY_MS } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { WEEK_LIMIT, weekOf } from "../../rules/stars.js";
 import { wentUp, type StreakState } from "../../rules/streak.js";
 import { addDays } from "../../rules/today.js";
 import type { Db } from "../promises/read.js";
 import { flameNow, type FlameNow } from "../streak/flame-now.js";
-import { waitingRows } from "./settle.js";
-import { lock, settleDueIn, type Person } from "./store.js";
+import { settlePassedDays } from "./passed-days.js";
+import { questionsFor, type Question } from "./questions.js";
+import { lock, type Person } from "./store.js";
 
 // All your stars, and this week's (Monday to Sunday).
 export interface StarTotals {
@@ -28,8 +28,8 @@ export interface Summary {
     wentUp: { from: number; to: number; milestone: number | null } | null;
   };
   stars: StarTotals & { weekLimit: number };
-  // What waits in the check-in: how many rows, and when the soonest closes once the check-in has shown it.
-  toSettle: { count: number; closesAt: Date | null } | null;
+  // How many questions the check-in still asks, for the "2 to answer" pill.
+  toAnswer: { count: number };
 }
 
 export async function starsOf(db: Db, userId: string, today: string): Promise<StarTotals> {
@@ -43,24 +43,17 @@ export async function starsOf(db: Db, userId: string, today: string): Promise<St
 
 const OLD_STATE = { going: "going", paused: "at_risk", out: "none", none: "none" } as const;
 
+// A promise with two friends is one question, and so are the missed dates of one repeating promise.
+const asked = (questions: Question[]): number =>
+  new Set(questions.filter((q) => q.answered === null).map((q) => q.bubble.regular?.id ?? q.bubble.id)).size;
+
 export function summaryOf(pool: pg.Pool) {
   return (person: Person, now: Date): Promise<Summary> =>
     inTransaction(pool, async (db) => {
       await lock(db, person.id);
-      // Today is what the app reads when you leave the check-in, so a day all answered settles here after 10 s.
-      await settleDueIn(db, person, now, { waitFor: ANSWERED_WAIT_ON_TODAY_MS });
+      await settlePassedDays(db, person, now);
       const today = todayFor(person, now).date;
-      const waiting = await waitingRows(db, person, today);
       const streak = await flameNow(db, person.id, today);
-      let toSettle: Summary["toSettle"] = null;
-      if (waiting.length > 0) {
-        const days = [...new Set(waiting.map((r) => r.day))];
-        const clocks = await db.query<{ closes_at: Date | null }>(
-          "select min(closes_at) as closes_at from check_in_days where user_id = $1 and day = any($2::date[]) and settled_at is null",
-          [person.id, days],
-        );
-        toSettle = { count: waiting.length, closesAt: clocks.rows[0]?.closes_at ?? null };
-      }
       const user = await db.query<{ streak_seen: number }>("select streak_seen from users where id = $1", [person.id]);
       const row = user.rows[0];
       if (row === undefined) throw new Error("the account being read has no row");
@@ -73,7 +66,7 @@ export function summaryOf(pool: pg.Pool) {
           lost: null,
         },
         stars: { ...(await starsOf(db, person.id, today)), weekLimit: WEEK_LIMIT },
-        toSettle,
+        toAnswer: { count: asked(await questionsFor(db, person.id, today)) },
       };
     });
 }

@@ -98,7 +98,10 @@ const Today = z.object({
   // All your stars, and this week's (Monday to Sunday) against weekLimit; the chip shows "370 / 400" within 50 of it.
   // weekLimit is always sent, but optional here so the app's Today fixtures keep building.
   stars: z.object({ total: z.int(), week: z.int(), weekLimit: z.int().optional() }).optional(),
-  // The rows waiting in the check-in, and when the soonest closes (null until the check-in has shown it).
+  // How many questions the check-in still asks ("2 to answer"). Always sent, but optional here so the app's Today
+  // fixtures keep building.
+  toAnswer: z.object({ count: z.int() }).optional(),
+  // Going: toAnswer in the TestFlight app's words, null with nothing to answer. closesAt is always null.
   toSettle: z.object({ count: z.int(), closesAt: z.string().nullable() }).nullable().optional(),
   // Going: always null, since days are no longer cleared (specs/008-stars-streak). App builds that read it show nothing.
   finished: z
@@ -274,7 +277,7 @@ export function todayRoutes(
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        // First, so the board reads after anything due has settled (earlier days' rows leave it then).
+        // First, so the board reads after the days that have passed have settled.
         const summary = await checkIns.summary(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
@@ -321,7 +324,7 @@ export function todayRoutes(
             total: counted.length,
           };
         });
-        const { toSettle } = summary;
+        const { toAnswer } = summary;
         return {
           hasFriends,
           days,
@@ -329,14 +332,8 @@ export function todayRoutes(
           streak: summary.streak,
           stars: summary.stars,
           finished: null,
-          toSettle:
-            toSettle === null
-              ? null
-              : {
-                  count: toSettle.count,
-                  // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
-                  closesAt: toSettle.closesAt === null ? null : new Date(toSettle.closesAt.getTime() - account.daysAhead * 86_400_000).toISOString(),
-                },
+          toAnswer,
+          toSettle: toAnswer.count === 0 ? null : { ...toAnswer, closesAt: null },
           reminders: tray,
         };
       },

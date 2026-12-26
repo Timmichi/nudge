@@ -4,33 +4,31 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { daySql, todayFor } from "../../rules/day.js";
-import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
+import { answersFor, closedBy, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
 import { sentenceOf, stillWantOf } from "../../rules/sentences.js";
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
 import { readBubble } from "../promises/read.js";
 import { questionAnswers, type QuestionAnswers } from "./answer-question.js";
-import { checkInAnswers, makeUp, standingAnswers, type CheckInAnswers, type Standing } from "./answers.js";
+import { checkInAnswers, makeUp, type CheckInAnswers } from "./answers.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
-import { countStreak } from "../streak/count.js";
+import { flameNow } from "../streak/flame-now.js";
 import { standingReads, type StandingReads } from "../streak/standings.js";
 import type { Award } from "../../rules/stars.js";
-import { atStake, streakOf, type DayResult, type Settled, type Streak } from "../../rules/streak.js";
+import { streakOf, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
 import {
   closeRows,
-  resultAsItStands,
   settleDay,
   settledDays,
-  standingOf,
   toToday,
   waitingRows,
   type DaySettled,
   type Waiting,
-  type You,
 } from "./settle.js";
+import { settlePassedDays } from "./passed-days.js";
 import { questionsFor, type Question } from "./questions.js";
 import { summaryOf, type Summary } from "./summary.js";
 import { streakReads, type StreakReads } from "./streak-reads.js";
@@ -56,23 +54,10 @@ export interface CheckInRow {
   answers: [Answer, Answer];
 }
 
-export interface CheckInDay {
-  day: string;
-  closesAt: Date;
-  // Settling it as missed (after any earlier waiting days settle missed too) would end the streak: never miss twice.
-  streakAtRisk: boolean;
-  // What it comes to as it stands (settle.ts standingOf), for the sheet's header.
-  standing: DayResult | "open";
-  rows: CheckInRow[];
-  // Its rows answered by tap, so a sheet opened again shows them answered.
-  answered: Standing[];
-}
-
-// The days waiting, and the streak now, for what's at stake ("Settle by 8:40 PM to keep your 12-day streak").
+// What it asks, and the flame's days now.
 export interface CheckIn {
-  days: CheckInDay[];
-  streak: number;
   questions: Question[];
+  streak: number;
 }
 
 export interface Given {
@@ -100,16 +85,16 @@ export type Submitted =
   | { status: "bad_request"; reason: string };
 
 interface CheckIns {
-  // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
-  settleDue(person: Person, now: Date): Promise<DaySettled[]>;
+  // Settles the days that have passed for you, and counts your flame.
+  settleDue(person: Person, now: Date): Promise<void>;
   // The hourly job: settleDue for everyone, each in their own transaction. One person's error goes to onError with
   // their account id and the rest go on; the next hour tries them again.
   settleEveryone(now: Date, onError: (error: unknown, userId: string) => void): Promise<void>;
-  // The days waiting for you, oldest first. The first read of a day starts its 12 hours.
+  // What the check-in asks you now. Nothing closes it.
   read(person: Person, now: Date): Promise<CheckIn>;
   // Answers every waiting day's rows (optional ones may be left blank and settle as they stand), then settles them.
   submit(person: Person, now: Date, given: Given[]): Promise<Submitted>;
-  // What Today shows of the streak, stars and check-in (summary.ts). Settles what's due; never starts a day's 12 hours.
+  // What Today shows of the streak, stars and check-in (summary.ts). Settles the days that have passed.
   summary(person: Person, now: Date): Promise<Summary>;
 }
 
@@ -197,26 +182,6 @@ async function markSettled(db: Db, person: Person, day: string, by: "answered" |
   );
 }
 
-// The days after the last settled one and before today that wait for nothing, as they'll settle: for what's at stake on
-// a later waiting day (a showed-up Saturday between two waiting days counts).
-async function settlingBetween(
-  db: Db,
-  you: You,
-  settled: Settled[],
-  waiting: string[],
-  today: string,
-  first: string | undefined,
-): Promise<Settled[]> {
-  const last = settled.at(-1)?.day;
-  if (first === undefined) return [];
-  const between: Settled[] = [];
-  for (let day = last === undefined ? first : addDays(last, 1); day < today; day = addDays(day, 1)) {
-    if (waiting.includes(day)) continue;
-    between.push({ day, result: await resultAsItStands(db, you, day) });
-  }
-  return between;
-}
-
 // What's due now, inside the caller's transaction.
 // upTo: settle no day after it (Submit settles each day before answering the next). waitFor: how old the last tap on a
 // day all answered must be (rules/checkin.ts stepsAt).
@@ -263,13 +228,6 @@ export async function settleDueIn(
   return settled;
 }
 
-// The old streak and pips settle as before until the app stops reading them, and then the flame counts.
-async function settleAndCount(db: Db, person: Person, now: Date): Promise<DaySettled[]> {
-  const settled = await settleDueIn(db, person, now);
-  await countStreak(db, person.id, todayFor(person, now).date);
-  return settled;
-}
-
 // pretendDays: staging and the Mac read days_ahead (Next day); production never does.
 export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): CheckInStore {
   // Under the lock, your pretend days as they are now: the hourly job read them earlier, and a Start over or Next day
@@ -277,11 +235,11 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
   const settleDue = (person: Person, now: Date) =>
     inTransaction(pool, async (db) => {
       await lock(db, person.id);
-      if (!pretendDays) return settleAndCount(db, person, now);
+      if (!pretendDays) return settlePassedDays(db, person, now);
       const found = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1", [person.id]);
       const daysAhead = found.rows[0]?.days_ahead;
-      if (daysAhead === undefined) return [];
-      return settleAndCount(db, { ...person, daysAhead }, now);
+      if (daysAhead === undefined) return;
+      return settlePassedDays(db, { ...person, daysAhead }, now);
     });
   return {
     settleDue,
@@ -303,39 +261,9 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
     read(person, now) {
       return inTransaction(pool, async (db) => {
         await lock(db, person.id);
-        await settleDueIn(db, person, now);
+        await settlePassedDays(db, person, now);
         const today = todayFor(person, now).date;
-        const clock = clockFor(person, now);
-        const rows = await waitingRows(db, { id: person.id, timeZone: person.timeZone }, today);
-        const you = { id: person.id, timeZone: person.timeZone };
-        const settled = await settledDays(db, you);
-        const waiting = [...new Set(rows.map((r) => r.day))];
-        // Only a day with a row that must be answered can settle as missed; one with optional rows only (a late
-        // nudge) settles as it stands, like a day between (CodeRabbit on #373).
-        const required = [...new Set(rows.filter((r) => r.required).map((r) => r.day))];
-        const answered = await standingAnswers(db, you, await firstUnsettled(db, person, today));
-        // A day all answered by tap waits to settle with nothing open on it, and is listed with its answers.
-        const listed = [...new Set([...waiting, ...answered.map((r) => r.day)])].sort();
-        const between = await settlingBetween(db, you, settled, required, today, listed[0]);
-        const days: CheckInDay[] = [];
-        for (const day of listed) {
-          const shown = await db.query<{ closes_at: Date }>(
-            `insert into check_in_days (user_id, day, first_shown_at, closes_at) values ($1, $2, $3, $4)
-             on conflict (user_id, day) do update set first_shown_at = coalesce(check_in_days.first_shown_at, excluded.first_shown_at),
-               closes_at = coalesce(check_in_days.closes_at, excluded.closes_at)
-             returning closes_at`,
-            [person.id, day, clock, closesAt(person.timeZone, day, clock)],
-          );
-          days.push({
-            day,
-            streakAtRisk: atStake(settled, between, required, day),
-            standing: await standingOf(db, you, day, rows),
-            closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
-            rows: rows.filter((r) => r.day === day).map(checkInRowOf),
-            answered: answered.filter((r) => r.day === day),
-          });
-        }
-        return { days, streak: streakOf(settled).days, questions: await questionsFor(db, person.id, today) };
+        return { questions: await questionsFor(db, person.id, today), streak: (await flameNow(db, person.id, today)).days };
       });
     },
     submit(person, now, given) {

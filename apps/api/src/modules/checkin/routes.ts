@@ -6,9 +6,9 @@ import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import { PaidStars } from "../promises/answer-routes.js";
 import { countsAsKinds } from "../../rules/stars.js";
-import type { Reply } from "./answer-question.js";
+import { inOldWords, isOldWord, meantBy, oldDays } from "./old-check-in.js";
 import { QuestionShape, shownQuestion } from "./question-shape.js";
-import { checkInRowOf, type CheckInRow, type CheckInStore } from "./store.js";
+import type { CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
 // The new check-in's words beside the old: an answer to one of its questions.
@@ -137,18 +137,8 @@ const Tapped = z.object({
   // What its day comes to as it stands now (as on GET /v1/check-in).
   standing: Standing,
 });
-// The body as an answer to a question, or null for one of the old check-in's words. A Yes with nothing beside it means
-// the same in both.
-function replyOf({ answer, after, newDay, friendId, ...rest }: z.infer<typeof Tap>): Reply | null {
-  if (answer === "no" || answer === "move_to_today" || answer === "skip") return null;
-  if (after !== undefined || newDay !== undefined || friendId == null) return null;
-  if (answer === "yes" && rest.countsAs === undefined && rest.doneOn === undefined) return null;
-  return { ...rest, friendId, answer };
-}
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const NotWaiting = z.object({ error: z.literal("not_waiting") });
-
-const DAY_MS = 86_400_000;
 
 // The check-in (spec F7 "Settling a day"; specs/008-stars-streak "The API"). Needs your account (PUT /v1/me).
 export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: () => Date) {
@@ -160,11 +150,11 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "getCheckIn",
-          summary: "The days waiting for your answers, oldest first",
+          summary: "What the check-in asks, oldest day first",
           description:
-            "Every earlier day with something still open: its rows (one per friend on a bubble), each with its two " +
-            "answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); " +
-            "closesAt is when it settles as it stands. Days whose time is up are settled before this answers.",
+            "A row for each friend on a promise you didn't tick off, and for each friend whose due day passed, from the " +
+            "last 6 days; and the ones you answered today. Nothing closes it. days is the same in the words of builds " +
+            "that don't read questions, going once none is in use.",
           security: [{ bearerAuth: [] }],
           response: { 200: Waiting, 401: Unauthorized, 404: NotFound },
         },
@@ -172,42 +162,8 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { days, streak, questions } = await checkIns.read(account, clock());
-        const rowOf = (r: CheckInRow, day: string) => ({
-          bubbleId: r.bubbleId,
-          friendId: r.friend?.id ?? null,
-          shortName: r.friend?.shortName ?? null,
-          ...(r.friend?.contactId == null ? {} : { contactId: r.friend.contactId }),
-          title: r.title,
-          sentence: r.sentence,
-          shortSentence: r.shortSentence,
-          stillWant: r.stillWant,
-          kind: r.kind,
-          day,
-          required: r.required,
-          answers: r.answers,
-        });
-        return {
-          days: days.map((d) => ({
-            day: d.day,
-            streakAtRisk: d.streakAtRisk,
-            standing: d.standing,
-            streak,
-            // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
-            closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
-            rows: d.rows.map((r) => rowOf(r, d.day)),
-            answered: d.answered.map((a) => ({
-              ...rowOf(checkInRowOf(a), d.day),
-              answer: a.answer,
-              after: a.after,
-              doneOn: a.doneOn,
-              newDay: a.newDay,
-              changeId: a.changeId,
-              stars: a.stars,
-            })),
-          })),
-          questions: questions.map(shownQuestion),
-        };
+        const { streak, questions } = await checkIns.read(account, clock());
+        return { days: oldDays(questions, streak, account), questions: questions.map(shownQuestion) };
       },
     );
 
@@ -220,15 +176,11 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           description:
             "A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did " +
             "it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, " +
-            "which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days. The older " +
-            "words, going once no app in use sends them: Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
-            "today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or " +
-            "before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, " +
-            "new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for " +
-            "the same row replaces this one, taking away what it made first, until its day settles. The same actionId " +
-            "again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay " +
-            "with another date of its repeat; 409 " +
-            "not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
+            "which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days, and the " +
+            "same actionId again answers what stands. Older words, going once no app in use sends them: no and " +
+            "move_to_today are not_yet; no with after another_day and doneOn is yes on that day, with friend_cancelled " +
+            "is cancelled. 400 when the answer doesn't fit the row; 409 not_waiting when it isn't asked any more, and for " +
+            "skip, new_day and remind_me, which are no longer answers: read the check-in again.",
           security: [{ bearerAuth: [] }],
           body: Tap,
           response: { 200: Tapped, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
@@ -237,36 +189,23 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { answer, countsAs, ...tap } = request.body;
-        const answered = replyOf(request.body);
-        if (answered !== null) {
-          const replied = await checkIns.reply(account, clock(), answered);
-          if (replied.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
-          if (replied.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
-          return {
-            changeId: replied.changeId,
-            row: { ...replied.row, after: null, newDay: null },
-            stars: replied.stars,
-            starsNow: replied.starsNow,
-            closed: replied.closed,
-            dayAnswered: replied.dayAnswered,
-            standing: replied.dayAnswered ? ("quiet" as const) : ("open" as const),
-          };
-        }
-        if (answer === "not_yet" || answer === "cancelled" || answer === "let_go" || countsAs !== undefined) {
-          return reply.code(400).send({ error: "bad_request" });
-        }
-        const result = await checkIns.answer(account, clock(), { ...tap, answer, friendId: tap.friendId ?? null });
-        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
-        if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
+        const meant = meantBy(request.body);
+        if (meant === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (meant === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
+        const answered = await checkIns.reply(account, clock(), meant);
+        if (answered.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (answered.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
+        const { kind, ...row } = answered.row;
+        // In the words it was asked in.
+        const words = isOldWord(request.body.answer) ? inOldWords(kind, row.answer, row.doneOn) : { answer: row.answer, after: null };
         return {
-          changeId: result.changeId,
-          row: result.row,
-          stars: result.stars,
-          starsNow: result.starsNow,
-          closed: result.closed,
-          dayAnswered: result.dayAnswered,
-          standing: result.standing,
+          changeId: answered.changeId,
+          row: { ...row, ...words, newDay: null },
+          stars: answered.stars,
+          starsNow: answered.starsNow,
+          closed: answered.closed,
+          dayAnswered: answered.dayAnswered,
+          standing: answered.dayAnswered ? ("quiet" as const) : ("open" as const),
         };
       },
     );
@@ -276,16 +215,10 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "submitCheckIn",
-          summary: "Answer the waiting days and settle them (Submit; builds from before each tap counted)",
+          summary: "Going: Submit, from builds before each tap counted",
           description:
-            "Every row that's required needs one of its two answers; the others may be left out and settle as they " +
-            "stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move " +
-            "to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day " +
-            "with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. " +
-            "Then each day settles in date order, and the answer says what each did: its result for the streak, each " +
-            "pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't " +
-            "one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits " +
-            "any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.",
+            "Nothing waits for a Submit any more, so it always answers 409 not_waiting and changes nothing: read the " +
+            "check-in again, and answer each row with POST /v1/check-in/answers.",
           security: [{ bearerAuth: [] }],
           body: Submit,
           response: { 200: Settled, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
@@ -294,19 +227,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const given = request.body.answers.map((g) => ({ ...g, friendId: g.friendId ?? null }));
-        const result = await checkIns.submit(account, clock(), given);
-        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
-        if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
-        return {
-          days: result.days.map((d) => ({
-            day: d.day,
-            result: d.result,
-            pips: d.pips.map((p) => ({ friendId: p.friendId, from: p.from, to: p.to, reason: p.reason })),
-            stars: d.stars,
-          })),
-          streak: { days: result.streak.days, best: result.streak.best, atRisk: result.streak.atRisk },
-        };
+        return reply.code(409).send({ error: "not_waiting" });
       },
     );
   };

@@ -159,9 +159,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const after = changes.friendIds;
         const removed = after === undefined ? [] : bubble.rows.filter((r) => !after.includes(r.friend?.id ?? ""));
         const removesFriend = removed.length > 0;
+        const addsFriend = after !== undefined && after.some((friendId) => bubble.rows.every((r) => r.friend?.id !== friendId));
         // Only someone whose part is still open can be taken off: a part kept or called off stays, stars and all.
         if (removed.some((r) => r.state !== "open")) return { status: "not_open" };
-        if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend })) {
+        if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend, addsFriend })) {
           return { status: "locked_on_its_day" };
         }
         if (moves && changes.day !== undefined && changes.day < today) return { status: "past_day" };

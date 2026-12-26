@@ -123,6 +123,15 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "locked_on_its_day" });
   });
 
+  // Late is "from the promise's day" (specs/008-stars-streak). Break: Priya, added the day after, late for a day nobody
+  // promised her.
+  it("adds nobody once its day has passed", async () => {
+    const priya = await friend(a, "Priya");
+    accounts.clock.now = new Date(saturday.getTime() + 24 * 60 * 60 * 1000);
+    expect((await patch(a, basketball, { friendIds: [sam, priya] })).json()).toEqual({ error: "locked_on_its_day" });
+    expect((await patch(a, basketball, { friendIds: [sam], text: "Basketball at noon" })).statusCode).toBe(200);
+  });
+
   // "Kept your word is always 10." Promised a Text, made it Meet up, before its day or on it. Break: the bonus
   // following the kind.
   it("keeps Kept your word at 10 when the kind changes", async () => {
