@@ -147,6 +147,8 @@ public enum NudgeMotion {
         /// Overlapping bubbles push apart until their centres are this share of their radii apart (a slight overlap
         /// is allowed, so they nestle), in this many passes a frame.
         public static let pushTo: CGFloat = 0.94
+        /// Bubbles that end up closer than this, as a share of touching, don't fit together: they scroll sideways instead.
+        public static let fitsAt: CGFloat = 0.9
         public static let pushPasses = 3
         /// A new bubble grows in from this size, easing in at this rate a second.
         public static let growFrom: CGFloat = 0.2

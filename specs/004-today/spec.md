@@ -7,7 +7,8 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
 ## What you can do when F3 is done
 
 1. Open Nudge → Today shows today's bubbles from the server, most important biggest and first, the rest by what it
-   costs to leave them. Five or more scroll sideways, with the next one peeking in.
+   costs to leave them. More than fit (five or more, or fewer with long words) scroll sideways, with the next one
+   peeking in.
 2. The day strip shows today's card (its friends' photo circles and "done / total"; it never changes colour, even after 6 pm, Q23 c) and
    the next 6 days with who's on them (photo circles: their contact photo, or initials). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
 3. Tapping today's card opens "Today's people": each friend, their bubbles, open ones first.
