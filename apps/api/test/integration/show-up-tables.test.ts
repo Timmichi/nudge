@@ -92,6 +92,28 @@ describe("note_tags", () => {
     await pool.query("delete from note_lines where id = $1", [line]);
     expect((await pool.query("select 1 from note_tags where line_id = $1", [line])).rowCount).toBe(0);
   });
+
+  // Tim, 2026-12-26: a tag may have no friend only while it's a "Who?" waiting on a tap, or one answered Not a friend,
+  // and a line has at most one. Break: a tag of yours or Nudge's about nobody, or a line asking twice.
+  it("have no friend only on a line's one Who? without a guess", async () => {
+    const { userId, noah } = await you();
+    const noteId = (await note(userId)).rows[0]?.id ?? "";
+    const line = randomUUID();
+    await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, 'He got the job', '2026-12-15')", [
+      line,
+      noteId,
+      userId,
+    ]);
+    const tag = (state: string, friendId: string | null = null) =>
+      pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, $5)", [noteId, userId, line, friendId, state]);
+    await expect(tag("you")).rejects.toThrow(/note_tags_friend/);
+    await expect(tag("auto")).rejects.toThrow(/note_tags_friend/);
+    await tag("unsure");
+    await expect(tag("removed")).rejects.toThrow(/note_tags_line_id_user_id_no_friend_key/);
+    await pool.query("update note_tags set state = 'removed' where line_id = $1", [line]);
+    await expect(tag("unsure")).rejects.toThrow(/note_tags_line_id_user_id_no_friend_key/);
+    await tag("auto", noah);
+  });
 });
 
 describe("note_line_dates", () => {

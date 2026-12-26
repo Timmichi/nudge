@@ -318,13 +318,13 @@ async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Un
     if (same === undefined) merged.push(group);
     else same.friendIds.push(...group.friendIds);
   }
-  const onLine = await db.query<{ friend_id: string; said: string | null }>(
+  const onLine = await db.query<{ friend_id: string | null; said: string | null }>(
     "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2",
     [line.id, userId],
   );
   for (const group of merged) {
     const friendIds = [...new Set(group.friendIds)];
-    if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || friendIds.includes(row.friend_id))) continue;
+    if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || (row.friend_id !== null && friendIds.includes(row.friend_id)))) continue;
     for (const [n, friendId] of friendIds.entries()) {
       await db.query(
         `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
