@@ -101,9 +101,11 @@ import Testing
         }
     }
 
-    // Break: going offline emptying the list, or older ones that didn't come saying nothing.
+    // Break: going offline emptying the list, older ones that didn't come saying nothing, or that error still there the
+    // next time the page opens.
     @Test func aFailedReadKeepsTheList() async {
-        let history = store(FakeServer([Self.page(Self.called("b1"), next: "2026-12-16.1.b1"), .offline, .offline]))
+        let history = store(
+            FakeServer([Self.page(Self.called("b1"), next: "2026-12-16.1.b1"), .offline, .offline, .offline]))
         await history.load()
         await history.load()
         #expect(history.items.map(\.id) == ["b1"])
@@ -111,6 +113,8 @@ import Testing
         await history.more()
         #expect(history.items.map(\.id) == ["b1"])
         #expect(history.problem == "Couldn't reach Nudge. Check your connection, then try again.")
+        await history.load()
+        #expect(history.problem == nil)
     }
 
     // Break: coming back to Nudge folding the list you had opened back to its first page.

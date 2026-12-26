@@ -3,9 +3,9 @@ import SwiftUI
 
 /// A friend's page (spec "Screens" 2; board "Flame rules, every step · Leo's page"): their face, name and tag, how often
 /// and how late, what's on time and the stars with them, their Rhythm, what happened with them, and at the end Take a
-/// break. Between them, what repeats with them and "Nudges about Noah" (board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): what a
-/// nudge is, then Nudges a day and Birthday nudges. Under it all, What Nudge knows about them (spec 015; board
-/// "Friend/about · What Nudge knows").
+/// break. Between them, what repeats with them and "Nudges about Noah" (board "Exploring · F5 nudges about a friend",
+/// DECIDED 2026-12-12): what a nudge is, then Nudges a day and Birthday nudges. Under it all, What Nudge knows about
+/// them (spec 015; board "Friend/about · What Nudge knows").
 struct FriendPage: View {
     let id: String
     let store: FriendsStore
@@ -30,6 +30,8 @@ struct FriendPage: View {
     @State private var saving: Task<Void, Never>?
     @State private var knows: FriendKnowsStore
     @State private var history: FriendHistoryStore
+    /// What's under their history has waited long enough for it.
+    @State private var waitedForHistory = false
     /// The note a fact came from.
     @State private var opened: NotePageStore?
     /// The last note opened from here, once it's been left.
@@ -69,23 +71,17 @@ struct FriendPage: View {
                             subtitle: NudgesAbout.rhythmLine(friend, today: flame.today)
                         ) { sheet = .rhythm(friend) }
                     }
+                    .task {
+                        try? await Task.sleep(for: .seconds(2))
+                        waitedForHistory = true
+                    }
                     // Read again when Nudge comes back to the front, and when anything about them changed.
                     .task(id: HistoryRead(isActive: scenePhase == .active, friend: friend)) {
                         if scenePhase == .active { await history.load() }
                     }
                     FriendHistory(name: plainName(friend.name), history: history)
-                    // With Coming up not read yet, this comes in late, with no animation: fading in over what it pushes
-                    // down, the words of both showed on top of each other.
-                    RepeatingWithFriend(
-                        friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
-                        store: store, photos: photos)
-                    nudgesAbout(friend)
-                    takeABreak(friend)
-                    if let problem {
-                        Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
-                    }
-                    // Last, so it never pushes the settings down when it comes in after them.
-                    whatNudgeKnows(friend)
+                    // Not before their history is in, or it would push these down under your finger.
+                    if history.isAnswered || waitedForHistory { underHistory(friend) }
                 }
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
@@ -130,6 +126,21 @@ struct FriendPage: View {
         ) {
             if let sheet { sheetView(sheet) }
         }
+    }
+
+    @ViewBuilder private func underHistory(_ friend: FriendItem) -> some View {
+        // With Coming up not read yet, this comes in late, with no animation: fading in over what it pushes down, the
+        // words of both showed on top of each other.
+        RepeatingWithFriend(
+            friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
+            store: store, photos: photos)
+        nudgesAbout(friend)
+        takeABreak(friend)
+        if let problem {
+            Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+        }
+        // Last, so it never pushes the settings down when it comes in after them.
+        whatNudgeKnows(friend)
     }
 
     private func header(_ friend: FriendItem) -> some View {

@@ -78,6 +78,8 @@ extension FriendHistoryItem {
     /// Older ones asked for that didn't come.
     private(set) var problem: String?
     private(set) var readsMore = false
+    /// The first read came back, with something or not.
+    private(set) var isAnswered = false
 
     init(api: Client, friendId: String) {
         self.api = api
@@ -86,6 +88,8 @@ extension FriendHistoryItem {
 
     /// Reads it again, as far back as it shows. A failed read keeps what shows.
     func load() async {
+        // It was about the last "Show more", maybe on a visit before this one.
+        problem = nil
         do {
             var read = try await page(after: nil)
             while read.items.count < items.count, let after = read.next {
@@ -94,10 +98,10 @@ extension FriendHistoryItem {
             }
             guard !Task.isCancelled else { return }
             (items, next) = read
-            problem = nil
         } catch {
             log(error)
         }
+        if !Task.isCancelled { isAnswered = true }
     }
 
     /// The next page of older ones.
