@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { timedMessage } from "./speed.js";
 import { CONSENT_VERSION } from "../src/modules/me/users.js";
+import { repeatWords, type Repeat } from "../src/rules/repeats.js";
 import { addDays } from "../src/rules/today.js";
 
 export interface Card {
@@ -17,6 +18,7 @@ export interface Card {
   time?: string;
   happensOn?: string;
   countsAs?: string;
+  repeat?: { every: string; startsOn: string; endsOn?: string | null; interval?: number; weekdays?: number[]; monthDay?: number };
   friendIds: string[];
   unknownNames: string[];
   pings?: { day: string; time: string }[];
@@ -218,6 +220,7 @@ function openCard(card: Card & { kind: "promise" | "reminder" }) {
     day: card.day,
     time: card.time,
     happensOn: card.happensOn,
+    repeat: card.repeat,
     countsAs: card.countsAs,
     friendIds: card.friendIds,
     ...(card.unknownNames.length === 0 ? {} : { unknownNames: card.unknownNames }),
@@ -278,6 +281,7 @@ export function turnsAfter(said: string, reply: Reply, names: Map<string, string
     if (people.length > 0) words += `, with ${joined(people)}`;
     const day = card.kind === "reminder" ? card.happensOn : card.day;
     if (day !== undefined) words += card.kind === "reminder" ? `, happens ${day}` : `, on ${day}`;
+    if (card.repeat !== undefined) words += `, repeats ${repeatWords({ endsOn: null, ...card.repeat } as Repeat).toLowerCase()}`;
     if (card.time !== undefined) words += ` at ${card.time}`;
     if (card.kind === "promise") words += `, counts as ${card.countsAs ?? "meet_up"}`;
     if (card.pings !== undefined && card.pings.length > 0) words += `, pings ${card.pings.map((p) => `${p.day} ${p.time}`).join(", ")}`;

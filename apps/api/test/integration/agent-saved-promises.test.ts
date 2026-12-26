@@ -270,6 +270,15 @@ describe("a promise card repeating a saved promise", () => {
     expect((await tell(who, "call Noah about garden layout today")).json()).toMatchObject({ line: "Here's a plan for Noah.", answer: { kind: "cards" } });
   });
 
+  // Break: "gym with June every Tuesday" dropped as a copy of the one Tuesday already saved.
+  it("is shown when it repeats", async () => {
+    const { who } = await timWithIngrid();
+    next.cards = [promiseCard("Call Ingrid about garden layout", "every Tuesday")];
+    expect((await tell(who, "make that every Tuesday")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ day: TODAY, repeat: { weekdays: [2] } }] } });
+    next.cards = [promiseCard("Call Ingrid about garden layout", "every 3 weeks")];
+    expect((await tell(who, "make that every 3 weeks")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ needed: ["repeats"] }] } });
+  });
+
   // Break: counting a called-off or deleted promise as still there, so it can never be promised again.
   it("is shown once the saved promise is called off or deleted", async () => {
     const tomorrow = "2033-09-14";

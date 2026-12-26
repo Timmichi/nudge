@@ -724,6 +724,18 @@ describe("POST /v1/agent/messages", () => {
     expect((await tell(a, { text: "at 8 PM", cards: [noWeekdays] })).statusCode).toBe(400);
   });
 
+  // Said on Fri Aug 15 2031 about a reminder for Tue Aug 19. Break: with no day of its own, it starts from today.
+  it("makes an open reminder with only a ping repeat from its ping's day", async () => {
+    const a = await consented();
+    const pings = [{ day: "that day", time: "09:00", timeWords: "9 AM", dayAsDate: "" }];
+    fake.cards = [{ kind: "reminder", ref: "1", what: "Water the plants", details: "", friend: null, happensOn: "every week", happensOnAsDate: "", dayFromNote: 0, pings, needed: [] }];
+    const open = { ref: "card-1", kind: "reminder", what: "Water the plants", friendIds: [], pings: [{ day: "2031-08-19", time: "09:00" }] };
+    const response = await tell(a, { text: "make it weekly", cards: [open] });
+    fake.cards = null;
+    const weekly = { every: "week", interval: 1, weekdays: [2], startsOn: "2031-08-19" };
+    expect(response.json()).toMatchObject({ answer: { cards: [{ happensOn: "2031-08-19", repeat: weekly, pings: [{ day: "2031-08-19", time: "09:00" }] }] } });
+  });
+
   // Talk first: the model reads the chat's last 20 turns (was 10), so the app sends 20. Break: the old limit of 10
   // refusing a long conversation's next message.
   it("takes the chat's last 20 turns, and refuses 21", async () => {

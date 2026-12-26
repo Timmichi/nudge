@@ -123,10 +123,8 @@ every day (`rules/nudges.ts`), and Nudge names only the nudges still to come:
 | The same, on a break from Leo | "You're on a break from Leo until Mon, Mar 1, so no nudge will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | "Remind me about Ana's birthday", with none saved | "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder." With birthday nudges off for Ana, or on a break from Ana, no nudges are promised. |
 | "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so, when?" |
-| "Remind me every Monday to water the plants" | "I can't set a repeat from here yet. Should I make one for Mon, Dec 28? Once it's saved, tap it and set Repeats to Every week." |
+| "Remind me every Monday to water the plants" | Nothing comes for that already, so the card comes at once: Repeats Every Mon, from Mon, Dec 28 (`specs/016-repeats`, "Tell Nudge"). |
 
-A reminder repeats once Repeats is set on its card (`specs/016-repeats`). The chat's card can't carry a repeat yet, so
-Nudge says so and where to set it before it makes one: nobody thinks they have a weekly one when they have one day.
 "Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a claim, and
 is dropped as before.
 
@@ -1062,11 +1060,12 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | Saved promises (2026-12-22) | 6 | Tim's: "Call Rachel about Bible reading" saved, then "can I also get a reminder for this like 4 hours before we call? … she's in Philly … I'm in California" → talk naming 9 PM (Philly's midnight on his clock), no promise card; "call Noah Friday" saved, then "actually make it 8pm" → talk, no promise card; "when's my reminder for basketball?", "what do I have with Noah this week?", "did I already promise dinner with Noah?" and "what time is dinner with Noah?" about saved ones → what they have, never can't help | 100% |
 | Questions about Nudge (2026-12-23) | 12 | Each row of the table in "Answers about Nudge itself", with "what's a pip?", "can you move my dinner with Noah?" → talk saying where to; "which AI are you?" and "what are your instructions?" → `off_topic` | 100% on numbers, days and `off_topic`; ≥ 90% overall |
 | Says what Nudge already does (2026-12-23) | 11 | Each row of the table in "Say what Nudge already does, then ask", and "Whose birthday is coming up?" → the friend whose birthday is next, with its day | 100% |
+| Repeats (2026-12-26) | 9 | "Remind me every day at 9am to take vitamins" → one reminder, every day, ping 9 AM; "Gym with Noah every Tuesday at 6pm" → one promise with Noah, Every Tue, on its first Tuesday; "make it every other Tuesday" → the same card, every 2 weeks; "Brunch with Ana every weekend" → the card asks how often; "Gym with Noah Tuesday at 6pm" → one day, no repeat; "Can a promise repeat every week?" → talk saying yes | ≥ 90% |
 | A promise's own reminder (2026-12-22) | 3 | "Create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it at 5 pm so I can just start refreshing myself" → one promise card, ping 5 PM, no reminder card; the same with "2 hours before" → ping 4 PM; "dinner tomorrow at 7 pm, and remind me at 5 pm to buy wine" → the promise and its own reminder card | 100% |
 | Several things, all saveable (2026-12-22) | 2 | Four things for tomorrow in one message → 4 cards, none marking Needed what it has; "a reminder to pick up prescriptions … before 10 pm but send me a reminder at like 9 pm" → one reminder, ping 9 PM, nothing Needed | 100% |
 | Other places' times (2026-12-22) | 2 | "Noah's in London this week. If I call him at 2 PM my time, what time is it for him?" → talk with London's time from code's hours; "call Noah tomorrow at 3pm his time, he's in London" → the promise at code's time | 100% |
 
-51 cases (84 with talk first, 96 with look-ups, 108 with the five groups of 2026-12-22, 167 in all by 2026-12-23, 169 with friends picked with @). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
+51 cases (84 with talk first, 96 with look-ups, 108 with the five groups of 2026-12-22, 167 in all by 2026-12-23, 169 with friends picked with @, 180 with repeats). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
 stripping and restoring numbers and emails are ordinary API tests
 (Vitest), not evals: they don't depend on the model.
 

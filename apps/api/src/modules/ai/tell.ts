@@ -203,9 +203,12 @@ cards the user can save with a tap. You never save, send or change anything your
     when?"
     Once they say when ("yes, two weeks before"), or said it at the start ("remind me two weeks before Mia's birthday"),
     answer cards.
-  - Reminders can repeat, but a card you make can't carry a repeat yet. Asked for a repeating one ("remind me every Monday
-    to water the plants"), answer talk with no card: "I can't set a repeat from here yet. Should I make one for Mon, Dec
-    28? Once it's saved, tap it and set Repeats to Every week."
+  - A promise or a reminder can repeat: one card for all its dates, never a card each. Copy the user's words for how
+    often as its day, with any start or end they give ("every Tuesday", "every day until June 1", "every other Friday
+    starting Jan 8"), and put its first date beside it. "Gym with June every Tuesday at 6" is a promise with day "every
+    Tuesday". "Remind me every day at 9 to take vitamins" is a reminder with happensOn "every day" and a ping on "that
+    day". Copy words you can't place ("every weekend") too: the app asks how often. A change to how often an open card
+    repeats ("make it every other Tuesday") is its new day; any other change keeps its day as it is.
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend or
     about how Nudge works ("How does Nudge work?", "What's a star?"), a wish with no plan in it ("I should call Noah
     sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with Leo soon?", "what if I
@@ -1167,11 +1170,12 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
 // No second copy of a saved promise (spec 010; Tim's two "Call Ingrid about garden layout", staging 2026-12-22): a
 // promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
 // taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
-// saved promise yet, so it says where to. Any other cards stay, offered under that line.
+// saved promise yet, so it says where to. Any other cards stay, offered under that line. One that repeats is no copy of
+// its one saved day.
 function withoutCopies(told: Told, ask: TellAsk, torn: Map<string, string[]>): Told {
   if (told.outcome !== "answered" || (told.answer.kind !== "cards" && told.answer.kind !== "talk")) return told;
   const { answer } = told;
-  const twins = answer.cards.map((card) => (card.kind === "promise" ? savedTwin(card, ask.saved) : null));
+  const twins = answer.cards.map((card) => (card.kind === "promise" && card.repeat === undefined && !card.needed.includes("repeats") ? savedTwin(card, ask.saved) : null));
   const twin = twins.find((t) => t !== null);
   if (twin == null) return told;
   const rest = answer.cards.filter((_, i) => twins[i] === null);
@@ -1303,7 +1307,7 @@ function shownCards(
     const pairs = given.map((p, i): [PersonForm, PersonForm] => [p, grounded(people[i] ?? p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
     const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
-    const was = { openDay: open?.day ?? open?.happensOn ?? null, openRepeats: open?.repeat !== undefined };
+    const was = { openDay: open?.day ?? open?.happensOn ?? open?.pings[0]?.day ?? null, openRepeats: open?.repeat !== undefined };
     return "friends" in card
       ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after, ...was }
       : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null, ...was };
