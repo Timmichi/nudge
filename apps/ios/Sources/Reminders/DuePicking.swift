@@ -19,9 +19,10 @@ struct DuePicking {
 
     /// One whose day has gone by opens on today, so ✓ does what the tray shows.
     init(_ reminder: ReminderItem, today: String, now: Date = .now) {
+        let reminder = reminder.forEditing
         self.reminder = reminder
         self.today = today
-        plan = ReminderCardPlan(day: reminder.day, pings: reminder.pings)
+        plan = ReminderCardPlan(day: reminder.day, pings: reminder.pings, repeats: reminder.regularId != nil)
         guard let day = reminder.day else { return }
         if day < today { pick(today, now: now) } else { keepTile(day) }
     }
@@ -53,7 +54,9 @@ struct DuePicking {
     mutating func open(_ index: Int?, now: Date = .now) { ping = plan.edit(index, now: now) }
 
     /// ✓ on the due day: a ping picked here whose time has gone by since opens again and says so. Whether one did.
+    /// Not on one that repeats, whose next date still has it.
     mutating func reopensPassed(now: Date = .now) -> Bool {
+        guard reminder.regularId == nil else { return false }
         let index = plan.toCome.firstIndex { ping in
             !before.contains(ping) && ReminderWords.moment(ping).map { $0 <= now } ?? false
         }

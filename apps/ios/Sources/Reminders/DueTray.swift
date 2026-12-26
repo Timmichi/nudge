@@ -23,8 +23,9 @@ struct DueTray: View {
                     } set: {
                         // The wheel can still be turning as the page closes.
                         if due.ping != nil { due.ping = $0 }
-                    }, day: day, today: due.today, problem: due.refused ? PingEdit.passed : nil, height: Self.height,
-                    cancel: { due.ping = nil }, keep: { due.keepPing() }, remove: { due.removePing() }
+                    }, day: day, today: due.today, repeats: due.reminder.regularId != nil,
+                    problem: due.refused ? PingEdit.passed : nil, height: Self.height, cancel: { due.ping = nil },
+                    keep: { due.keepPing() }, remove: { due.removePing() }
                 )
                 // Drawn over the day as it fades away too; without this it drops behind it and is gone at once.
                 .transition(.opacity).zIndex(1)

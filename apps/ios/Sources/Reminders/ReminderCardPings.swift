@@ -126,12 +126,15 @@ struct ReminderCardPlan {
     /// Kept as they rang.
     let sent: [ReminderItem.Ping]
     private let openedOn: String?
+    /// One that repeats: its pings are every date's, so one whose time has passed today still counts.
+    private let repeats: Bool
     /// Changed by hand on another day, where the sent pings showed as new ones: what's left there is what you kept.
     private var sentTakenOver = false
     private var countedFrom: (day: String?, pings: [ReminderItem.Ping])
 
-    init(day: String?, pings: [ReminderItem.Ping]) {
+    init(day: String?, pings: [ReminderItem.Ping], repeats: Bool = false) {
         self.day = day
+        self.repeats = repeats
         toCome = pings.filter { !$0.sent }
         sent = pings.filter(\.sent)
         openedOn = day
@@ -143,7 +146,7 @@ struct ReminderCardPlan {
         day = picked
         toCome = []
         guard let picked, let from = countedFrom.day else { return }
-        toCome = ReminderCardPings.moved(countedFrom.pings, from: from, to: picked, now: now)
+        toCome = ReminderCardPings.moved(countedFrom.pings, from: from, to: picked, now: passed(now))
     }
 
     /// A ping added, changed or removed on the card.
@@ -178,10 +181,15 @@ struct ReminderCardPlan {
 
     /// ✓ on a ping: kept as picked. False when its time has passed, and then nothing changes.
     mutating func keep(_ edit: PingEdit, now: Date = .now) -> Bool {
-        guard let day, let moment = ReminderWords.moment(edit.ping(day: day)), moment > now else { return false }
+        guard let day, let moment = ReminderWords.moment(edit.ping(day: day)), moment > passed(now) else {
+            return false
+        }
         set(toCome(with: edit))
         return true
     }
+
+    /// A ping up to here has passed for good.
+    private func passed(_ now: Date) -> Date { repeats ? .distantPast : now }
 
     /// Remove this ping.
     mutating func remove(_ edit: PingEdit) {

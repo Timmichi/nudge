@@ -112,6 +112,7 @@ struct ReminderSheet: View {
         self.close = close
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         self.today = today
+        let reminder = reminder.forEditing
         editing = reminder
         opened = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
@@ -120,7 +121,9 @@ struct ReminderSheet: View {
         if let what { typed.what = what }
         _draft = State(initialValue: typed)
         _face = State(initialValue: ReminderFace(friendId: reminder.friendId, savedWords: reminder.what))
-        _plan = State(initialValue: ReminderCardPlan(day: reminder.day, pings: reminder.pings))
+        _plan = State(
+            initialValue: ReminderCardPlan(
+                day: reminder.day, pings: reminder.pings, repeats: reminder.regularId != nil))
         _page = State(initialValue: page)
         _showsDetails = State(initialValue: !reminder.details.isEmpty)
     }
@@ -142,7 +145,7 @@ struct ReminderSheet: View {
                         pingEdit
                     } set: {
                         self.pingEdit = $0
-                    }, day: day, today: today,
+                    }, day: day, today: today, repeats: editing?.regularId != nil,
                     problem: pingProblem, cancel: cancelPing, keep: keepPing, remove: removePing
                 )
                 .ignoresSafeArea(edges: .bottom)
