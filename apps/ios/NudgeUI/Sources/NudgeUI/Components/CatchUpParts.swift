@@ -3,15 +3,18 @@ import SwiftUI
 /// The parts of a due friend's sheet, "Catch up with Leo" (spec 008; board "Tap the due bubble" and "I did it
 /// earlier"): the friend at the top, the suggestion, what you did, and days in a grid.
 
-/// A friend's face beside the sheet's heading and the line under it.
+/// A friend's face beside the sheet's heading and the line under it. "Saved · Undo" takes that line's place for its
+/// moment, so nothing on the sheet moves.
 public struct FriendSheetTop: View {
     let title: String
     let detail: String
     let name: String
     let photo: Image?
+    let saveLine: SheetSaveLine?
 
     /// - Parameter name: first and last name, for the initials when there's no photo.
-    public init(_ title: String, detail: String, name: String, photo: Image?) {
+    public init(_ title: String, detail: String, name: String, photo: Image?, saveLine: SheetSaveLine? = nil) {
+        self.saveLine = saveLine
         self.title = title
         self.detail = detail
         self.name = name
@@ -25,8 +28,13 @@ public struct FriendSheetTop: View {
                 Text(title).font(NudgeFont.display(21, relativeTo: .title3)).foregroundStyle(NudgeColor.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                    .opacity(saveLine == nil ? 1 : 0).accessibilityHidden(saveLine != nil)
+                    .overlay(alignment: .leading) {
+                        if let saveLine { SaveLineView(line: saveLine).transition(.opacity) }
+                    }
             }
             .fixedSize(horizontal: false, vertical: true)
+            .animation(NudgeMotion.settle, value: saveLine)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
