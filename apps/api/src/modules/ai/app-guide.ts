@@ -26,7 +26,7 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     One with a time pings an hour before (over ${n(WEEK)} days ahead: ${n(WEEK)} days before and that morning), unless you
     switch off its Remind me.
   - Reminder: something to remember. It pings only at the times you give it; with none it waits in Today's reminders
-    tray from its day. It can't repeat yet, and never counts toward your streak.
+    tray from its day. To make one repeat, tap it and set Repeats: this chat can't. It never counts toward your streak.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
     and this chat. What Nudge knows, in this chat's ⋯ menu, shows what it learned.
   - Catch-up nudges follow a friend's rhythm, how often you want to catch up. They come a quarter of the rhythm early

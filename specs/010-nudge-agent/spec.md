@@ -122,12 +122,13 @@ every day (`rules/nudges.ts`), and Nudge names only the nudges still to come:
 | "Remind me about Leo's birthday", with birthday nudges off for Leo | "Birthday nudges are off for Leo, so nothing will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | The same, on a break from Leo | "You're on a break from Leo until Mon, Mar 1, so no nudge will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | "Remind me about Ana's birthday", with none saved | "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder." With birthday nudges off for Ana, or on a break from Ana, no nudges are promised. |
-| "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. A reminder can't repeat yet, so it would be for one day. Do you still want one? If so, when?" |
-| "Remind me every Monday to water the plants" | It can't repeat yet, so one day is offered before any card |
+| "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so, when?" |
+| "Remind me every Monday to water the plants" | "I can't set a repeat from here yet. Should I make one for Mon, Dec 28? Once it's saved, tap it and set Repeats to Every week." |
 
-A reminder can't repeat until F12 (`specs/016-repeats`): Nudge says so before it makes one, so nobody thinks they have a
-weekly one. "Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a
-claim, and is dropped as before.
+A reminder repeats once Repeats is set on its card (`specs/016-repeats`). The chat's card can't carry a repeat yet, so
+Nudge says so and where to set it before it makes one: nobody thinks they have a weekly one when they have one day.
+"Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a claim, and
+is dropped as before.
 
 **Answers about Nudge itself** (Tim, 2026-12-23: "Nudge should understand how the app works"). A question about how the
 app works is talk, answered from a short guide sent with the chat's rules (`modules/ai/app-guide.ts`):
