@@ -35,6 +35,26 @@ extension PromiseCalls.RepeatDates {
     private func monday(of day: String) -> String { LocalDay.adding(-((LocalDay.weekday(day) + 6) % 7), to: day) }
 }
 
+extension RepeatPick {
+    /// How it reads on a card, as the server says it (`rules/repeats.ts`): "Every day", "Weekdays", "Every Tue",
+    /// "Mon, Wed, Fri", "Every 2 weeks on Tue", "Every month on the 22nd".
+    var words: String {
+        if every == .day { return "Every day" }
+        if every == .month {
+            let date = monthDay ?? 1
+            let ending = (11...13).contains(date) ? "th" : [1: "st", 2: "nd", 3: "rd"][date % 10] ?? "th"
+            return "Every month on the \(date)\(ending)"
+        }
+        // Monday first, Sunday last.
+        let days = [1, 2, 3, 4, 5, 6, 0].filter(weekdays.contains)
+        let names = days.map { ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][$0] }.joined(separator: ", ")
+        if interval == 2 { return "Every 2 weeks on \(names)" }
+        if days.count == 7 { return "Every day" }
+        if days == [1, 2, 3, 4, 5] { return "Weekdays" }
+        return days.count == 1 ? "Every \(names)" : names
+    }
+}
+
 extension TodayStore {
     /// The days another date of what `reminder` repeats on is on, for its day pickers; nil when it doesn't repeat. None
     /// once it has been moved by itself: any of them could be the day it came from, which it can go back to. The server

@@ -636,6 +636,15 @@ import Observation
                 continue
             }
             claimed.insert(items[found].id)
+            if before.repeatsRow != nil, card.repeatsRow == nil {
+                if before.needsRepeat, parts(changedFrom: before, to: card) != [.repeats] {
+                    // "At 7" doesn't answer "Repeats?", so it still asks; "only once" changes nothing else, and does.
+                    card.needed.append("repeats")
+                } else {
+                    // No longer repeating: its row stays and says Never, so the card doesn't jump.
+                    card.repeats = .init(pick: nil)
+                }
+            }
             let changed = parts(changedFrom: before, to: card)
             // An unchanged card's earlier line goes with it (the new line says it again); a changed card's stays, so the
             // chat still shows how the card got here, and its turn still goes back (from /code-review).
@@ -844,14 +853,18 @@ import Observation
             await afterSave()
         case .refused("crisis"): crisisShown = true
         case .refused("in_recently_deleted"): problems[id] = ChatWords.todaysPageDeleted
+        case .refused("pings_out_of_reach"): problems[id] = InPlaceEdits.why("pings_out_of_reach")
         case .refused, .failed: problems[id] = ChatWords.couldntSave
         }
     }
 
     /// When a promise card's reminder pings, as its save makes it: its own pings still to come, else the server's usual
-    /// ones, and none with no time. nil while the usual ones aren't read, or once one of them has passed.
+    /// ones, and none with no time. nil while the usual ones aren't read, once one of them has passed, or for a repeat
+    /// whose usual ones have passed today: they still come on its later dates.
     func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
         if let saved = card.savedPings { return saved }
+        // Each date of a repeat has its own, so one passed today still pings on the next.
+        if card.repeats?.pick != nil, !card.pings.isEmpty { return card.pings }
         let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
         if !ahead.isEmpty { return ahead }
         guard let day = card.day, let time = card.time else { return [] }
@@ -859,7 +872,7 @@ import Observation
         guard let usual = usualPings["\(day) \(time)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
             return nil
         }
-        return usual
+        return usual.isEmpty && card.repeats?.pick != nil ? nil : usual
     }
 
     /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
@@ -888,7 +901,8 @@ import Observation
     }
 
     /// A promise is made as by hand, with the pings Nudge read from what was said ("remind me at 6") still to come, or
-    /// else the server's default; a reminder and a note line go to their own routes.
+    /// else the server's default; a reminder and a note line go to their own routes. One that repeats is made as a
+    /// repeat (specs/016-repeats), its pings counted from each of its dates.
     private nonisolated static func saveOnce(_ api: Client, _ card: ProposedCard, id: String) async
         -> Saving.Answer<Saving.Saved>
     {
@@ -896,12 +910,28 @@ import Observation
         case .note:
             return await ChatCalls.addLines(api, [(actionId: id, text: card.what, friendIds: card.friendIds)])
         case .reminder:
+            if let day = card.day, let pick = card.repeats?.pick {
+                let draft = ReminderDraft(
+                    what: card.what, details: card.details, friendId: card.friendIds.first, happensOn: day,
+                    pings: card.pings.map { .init(day: $0.day, time: $0.time) })
+                return await RegularCalls.makeReminder(
+                    api, actionId: id, draft, repeats: pick.sent(from: day), again: false
+                ).map { _ in Saving.Saved() }
+            }
             return await ChatCalls.makeReminder(api, actionId: id, card)
         case .promise:
             guard let day = card.day else { return .refused("no_day") }
             let fields = PromiseCalls.Fields(
                 text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
                 place: "", friendIds: card.friendIds)
+            if let pick = card.repeats?.pick {
+                let pings = card.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
+                return await RegularCalls.makeNew(
+                    api, actionId: id, fields, first: nil, repeats: pick.sent(from: day),
+                    // With no time there's no usual one, as on a new promise.
+                    reminder: pings.isEmpty ? (card.time == nil ? .off : .on) : .pings(pings)
+                ).map { _ in Saving.Saved() }
+            }
             // A ping passed since Nudge answered is left out: the server refuses a ping in the past.
             let pings = card.pings.filter { isAhead($0, of: .now) }
                 .map { ReminderItem.Ping(day: $0.day, time: $0.time) }
@@ -1047,6 +1077,7 @@ import Observation
         if before.friendIds != after.friendIds || before.unknownNames != after.unknownNames { parts.insert(.friends) }
         if before.day != after.day { parts.insert(.day) }
         if before.time != after.time { parts.insert(.time) }
+        if !before.repeatsAs(after) { parts.insert(.repeats) }
         if before.countsAs != after.countsAs { parts.insert(.countsAs) }
         if before.pings != after.pings { parts.insert(.reminder) }
         return parts
