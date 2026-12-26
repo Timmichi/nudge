@@ -16,8 +16,11 @@ struct DeleteQuestion: Equatable {
         message = "It repeats \(RepeatQuestion.every(reminder.repeats ?? ""))."
         let day = reminder.day ?? today
         justThis = day == today ? "Just today's" : "Just \(RepeatQuestion.day(day))"
-        // Before a later date there are others too.
-        stays = day == today ? Self.later(rule, today: today) : "The others still come"
+        // A later date's: the others are those before it too.
+        stays =
+            day == today
+            ? Self.later(rule, today: today)
+            : rule?.comes(after: day) == false ? "There are none after it" : "The others still come"
         goes =
             reminder.done
             ? "Every one not done yet goes"

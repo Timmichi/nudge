@@ -45,6 +45,8 @@ import Testing
         let tomorrows = question(Self.reminder(day: "2036-12-23"), next: "2036-12-23")
         #expect([tomorrows.justThis, tomorrows.stays] == ["Just Tue Dec 23", "The others still come"])
         #expect(tomorrows.goes == "Every one from today on goes")
+        let last = question(Self.reminder(day: "2036-12-23"), next: "2036-12-23", endsOn: "2036-12-23")
+        #expect(last.stays == "There are none after it")
     }
 
     // The next date is the one Coming up lists, also one of its dates moved by itself. Break: its reminders skipped, so
@@ -108,6 +110,21 @@ import Testing
         #expect(await store.delete(row))
         await store.tryAgain()
         #expect(server.changes.dropFirst(sent).map { String($0.prefix(24)) } == ["DELETE /v1/reminders/r1 "])
+    }
+
+    // The other way round: the Undo of a stop that couldn't be saved outlasts deleting a done one. Break: no Try again
+    // left, and the repeat stays stopped.
+    @Test func deletingADoneOneKeepsTheStopsUndo() async throws {
+        let (store, server) = await store(then: [ChangeRepeatingReminderTests.rule, StopRepeatingTests.today([])])
+        let row = try #require(store.board?.reminders.first)
+        await store.stopRepeating(row)
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.pill?.kind == .couldntSave)
+
+        server.answers = [.json(.noContent, ""), StopRepeatingTests.today([])]
+        #expect(await store.delete(row))
+        await store.tryAgain()
+        #expect(server.changes.last == "POST /v1/regulars/g1/undo {}")
     }
 
     private func store(then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {

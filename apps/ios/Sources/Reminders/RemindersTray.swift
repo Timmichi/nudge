@@ -451,7 +451,10 @@ private struct TrayRow: View {
 
     /// One that repeats asks which to delete, and its row stays until that's answered.
     private func asksToDelete() -> Bool {
-        guard store.asksToDelete(reminder) else { return false }
+        var asked = reminder
+        // Swiped away while still green: its tick goes now, so it's a done one the question is about.
+        asked.done = turning ?? reminder.done
+        guard store.asksToDelete(asked) else { return false }
         beforeCard()
         return true
     }
