@@ -8,7 +8,8 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // GET /v1/today's live star numbers (specs/008-stars-streak "The API": "each bubble's stars is now its live value for
 // its friend today (the week's limit left out)"). Expected from the spec's examples: a Text 10, a Meet up 40 and
 // Kept your word 10 (bonusStars is its value whether or not it's on offer, F4; keptYourWord says which); text Sam and
-// his meet-up shows ★30; already met up, his text shows no number; a bubble with two friends shows ★40 and pays +80; the week's limit never changes a bubble.
+// his meet-up shows ★30; already met up, his text shows no number; a bubble with two friends shows ★40 and pays +80;
+// the week's limit never changes a bubble.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -74,6 +75,18 @@ describe("Today's live star numbers", () => {
     expect(await shown(a, lunch)).toEqual({ stars: 30, bonusStars: 0 });
     expect(paid(await keep(a, lunch))).toMatchObject({ kind: 30, keptYourWord: 0 });
     expect(paid(await keep(a, soup))).toMatchObject({ kind: 40, keptYourWord: 10 });
+  });
+
+  // Lunch made today can't earn Kept your word. Sam was called (20), Priya's promised text was kept (10 + 10), so lunch
+  // adds 20 for Sam and 30 for Priya. Break: a 10 that Sam's part can't earn making his 20 look as big as Priya's 30.
+  it("show the friend it adds most for, without a Kept your word it can't earn", async () => {
+    const text = idOf(await make(a, { countsAs: "text", day: "2026-12-12", friendIds: [priya] }));
+    accounts.clock.now = new Date("2026-12-12T09:00:00Z");
+    const lunch = idOf(await make(a, { countsAs: "meet_up", day: "2026-12-12", friendIds: [sam, priya] }));
+    await keep(a, idOf(await make(a, { countsAs: "call", day: "2026-12-12", friendIds: [sam] })));
+    await keep(a, text);
+    expect(await shown(a, lunch)).toMatchObject({ stars: 30 });
+    expect(paid(await keep(a, lunch))).toMatchObject({ kind: 50, keptYourWord: 0 });
   });
 
   // "A bubble with two friends can show ★40 and pay +80 in all." Break: the number summed over friends, or taken

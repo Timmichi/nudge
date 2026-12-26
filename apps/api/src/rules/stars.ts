@@ -107,7 +107,9 @@ export function repay<T extends Part>(parts: T[], undone: number, stays?: (part:
     const earlier = earlierFor(part.friendId, part.day, kept);
     const held = earlierFor(part.friendId, part.day, later.slice(i + 1).filter((p) => stays?.(p) === true));
     const { paid } = award(part.worth, { ...earlier, weekSoFar: earlier.weekSoFar + held.weekSoFar });
-    kept.push({ ...part, paid });
+    // Taking something out only makes room, so it pays less only when it was paid under the older limits (800 a week
+    // until 0045): then it stays as earned.
+    kept.push(sum(paid) < sum(part.paid) ? part : { ...part, paid });
   });
   return kept;
 }

@@ -155,6 +155,14 @@ describe("Undo", () => {
     const sam = [part("sam", stars(10)), part("sam", stars(40)), part("priya", stars(10))];
     expect(repay(sam, 2)).toEqual(sam.slice(0, 2));
   });
+
+  // Stars earned before the change stay as they were: 460 this week when the limit was still 800, then Sam's text undone.
+  // Break: the meet-ups after it worked out against 400, so taking back 10 stars takes 60.
+  it("never lowers a later row paid before the limit was 400", () => {
+    const [before, text] = [part("noah", stars(290)), part("sam", stars(10))];
+    const meetUps = [part("priya", stars(80)), part("leo", stars(80))];
+    expect(repay([before, text, ...meetUps], 1)).toEqual([before, ...meetUps]);
+  });
 });
 
 // Properties (spec section 9): hundreds of generated days of dones and Undos.

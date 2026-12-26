@@ -13,7 +13,7 @@ const A_RULE =
   /\b(?:worth|per|each|every|if|can|earns|bars|keeps|a (?:day|week)|(?:meet(?:ing)? up|calls?|calling|texts?|texting|helping|giving|playing|thinking of them)(?: \w+)? (?:is|are|gets?|gives?))\b|(?:^\s*|\bfor |, )(?:an?|the) (?:text|call|promise|reminder|friend)\b/i;
 // After a number of the guide's: a thing it counts, or the rest of the rule ("20 for a call", "400 a week", "10 more"). So "5
 // promises" and "7 miles" are never the guide's.
-const ITS_OWN = /^(?:[-\s]+(?:(?:separate|small|little|missed|extra|full|different) )*(?:stars?|days?|nudges?|pips?|bars?)\b|\s+(?:an?|each|per|every|for|if|when|in|on|at|or|and|to|instead|rather|not|but|because|before|after|until|once|unless|is|are|counts?|became|becomes|full|early|as|by|with)\b|\s+more(?=\s+(?:stars?|if|when|for|once)\b|\s*(?:[^\w\s]|$))|\s*(?:[^\w\s%-]|$))/i;
+const ITS_OWN = /^(?:[-\s]+(?:(?:separate|small|little|missed|extra|bonus|full|different) )*(?:stars?|days?|nudges?|pips?|bars?)\b|\s+(?:an?|each|per|every|for|if|when|in|on|at|or|and|to|instead|rather|not|but|because|before|after|until|once|unless|is|are|counts?|became|becomes|full|early|as|by|with)\b|\s+(?:more|extra|bonus)(?=\s+(?:stars?|if|when|for|once)\b|\s*(?:[^\w\s]|$))|\s*(?:[^\w\s%-]|$))/i;
 
 // Between who it's about and their number: "is now at", "have dropped to", "adds up to".
 const HAS = "(?:is|are|was|were|has|have|had|got|lost|gained|turns?|turned|dropped|fell|went|earned|made|kept|adds?|comes?|stands?|reached|hit|been|lasted)";
