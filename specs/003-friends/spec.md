@@ -72,6 +72,7 @@ for every route).
 | `GET /friends` | | 200 `{ groups: [{ group, friends: [...] }] }` in "Who needs you" order. See question G. |
 | `POST /friends` | `{ firstName, middleName?, lastName?, contactId?, rhythmDays?, birthday?, pronouns? }` | 201 the friend. 400 for a bad name, rhythm, date or pronouns. |
 | `GET /friends/:id` | | 200 the friend, or 404. |
+| `GET /friends/:id/history` | `?after=` | 200 `{ items, next }`, newest first, 30 at a time, or 404. See "Friend history". |
 | `PATCH /friends/:id` | any of `firstName`, `middleName`, `lastName`, `contactId`, `rhythm: { days? }`, `birthday`, `removeBirthday: true`, `pronouns`, `remove: ["middleName" \| "lastName" \| "contactId" \| "pronouns"]` | 200 the friend. Only the fields sent change. |
 | `PUT /friends/:id/break` | `{ until? }` | 200 the friend, on a break. See "Taking a break". |
 | `DELETE /friends/:id/break` | | 200 the friend, back from a break today; not on a break, nothing changes. |
@@ -176,12 +177,22 @@ safe. Prisma: `pronouns String? @map("pronouns")` on `Friend`.
 
 ## Friend history
 
-A friend's page shows how the relationship moved, built from rows that already keep their dates, never copied: bubbles
-done, promises kept, broken or called off (F4), note lines tagged to the friend (F8), `pip_changes` (F7) and
-`friend_changes`. F2 builds only the tables; the history screen comes once there's something to show.
+A friend's page lists what happened between you, under Rhythm ("With Leo"; Tim, 2026-12-26: "definitely list everything
+in Leo's history"). It's built from rows that already keep their dates, never copied. The latest 5 show, then the rest a
+page at a time; with nothing yet, there's no section. Newest first, by Nudge day (3 AM). Each row has a day and, when it
+added any, its stars with this friend:
 
-Broken promises show; nudges you skipped or let pass don't, because they were only suggestions (decision 2026-12-06,
-as in `nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer
+- **What you did:** "Called", "Texted", "Met up". When a bigger thing that day took the stars, the row shows with no number.
+- **A promise you kept:** "Kept your word: lunch", its stars and the bonus in one number. Kept after its day: "Kept late:
+  lunch", on the day you did it.
+- **Late:** "Late catch-up", "Due Wed, Dec 30": every due day that passed. It stays after you catch up, and goes if you
+  log something for that day later. A missed promise made for that day says it instead, in one row.
+- **A promise you didn't keep:** "Missed: call Leo" until you answer it, "Let go: call Leo" once you let it go.
+- **A promise that cost nothing:** "Leo cancelled: dinner", "Called off: dinner", on the promise's day.
+
+A thing done with several friends is on each one's page, with that friend's stars. Undone, deleted and wiped things don't
+show, nor do nudges you skipped or let pass, because they were only suggestions (decision 2026-12-06, as in
+`nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer
 (`bubble_member`), not a skipped suggestion, so it shows.
 
 ## Taking a break from a friend
@@ -253,8 +264,8 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   (filled in with their name) if a tester runs into it.
 - A second phone: a contact link is the identifier on the phone that made it, so another phone would show initials.
 - Contact handle; "Goes by" (a nickname shown instead of the first name); the photo-or-initials switch on a
-  friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4); the
-  friend history screen.
+  friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4).
+- Friend history: note lines tagged to the friend, and changes made by hand (their rhythm, breaks).
 - The tag in the list order: Far away first, then Drifting, then soonest due (F7).
 - Pronouns: more choices (she/they, he/they, your own words) if a tester asks. The note reader using a friend's
   pronouns to tell who "she" is in a note is a new use, so it needs Tim's OK first.

@@ -21,7 +21,7 @@ import Testing
                         Drawer(name: "You", initials: nil, streak: 0, stars: 0, onSettings: {})
                     }
                     .navigationDestination(isPresented: $open) {
-                        FriendPage(id: "f1", store: friends, photos: ContactPhotos(), repeating: [])
+                        FriendPage(id: "f1", store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow())
                     }
             }
             .environment(\.notePages, notes)

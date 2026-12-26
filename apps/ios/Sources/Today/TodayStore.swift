@@ -934,6 +934,10 @@ enum TodaySheet {
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// Pick a day, on the question after a new reminder.
     case askedDay(PromiseQuestion)
+    /// "Also promise it?", after a new reminder that repeats.
+    case askedEvery(RepeatAsk)
+    /// "Did you catch up?", after a reminder about a friend is ticked.
+    case count(CountAsk)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
@@ -966,7 +970,7 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
-            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay:
+            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
             .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
@@ -995,6 +999,8 @@ enum TodaySheet {
         case .dayTaken(let promise, _): "day-taken-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .askedDay(let question): "asked-day-\(question.id)"
+        case .askedEvery(let asked): "asked-every-\(asked.id)"
+        case .count(let asked): "count-\(asked.id)"
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .streak: "streak"

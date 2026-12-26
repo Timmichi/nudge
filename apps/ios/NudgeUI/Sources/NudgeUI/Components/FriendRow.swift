@@ -99,7 +99,7 @@ public struct FriendRow: View {
     let photo: Image?
     let status: String
     let urgent: Bool
-    let pips: Int
+    let pips: Int?
     let tag: FriendTag.State?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -123,9 +123,10 @@ public struct FriendRow: View {
         self.action = action
     }
 
-    /// A row with their tag instead of pips; the screen gives the line ("1 day late", "Due Tue, Jan 5").
+    /// A row with their tag instead of pips; the screen gives the line ("1 day late", "Due Tue, Jan 5"). With no tag to
+    /// show, only the line.
     public init(
-        name: String, fullName: String? = nil, photo: Image? = nil, status: String, tag: FriendTag.State,
+        name: String, fullName: String? = nil, photo: Image? = nil, status: String, tag: FriendTag.State?,
         action: @escaping () -> Void = {}
     ) {
         self.name = name
@@ -133,7 +134,7 @@ public struct FriendRow: View {
         self.photo = photo
         self.status = status
         self.urgent = false
-        self.pips = 0
+        self.pips = nil
         self.tag = tag
         self.action = action
     }
@@ -155,7 +156,7 @@ public struct FriendRow: View {
                 Spacer(minLength: NudgeSpace.s)
                 if let tag {
                     if !typeSize.isAccessibilitySize { FriendTag(tag) }
-                } else {
+                } else if let pips {
                     Pips(pips)
                 }
                 Image(systemName: "chevron.right").font(NudgeFont.caption)
@@ -168,7 +169,8 @@ public struct FriendRow: View {
         .buttonStyle(.plain)
         // VoiceOver: "Noah" as the name, then "Rhythm 9 days overdue, 2 of 5 pips" as the value.
         .accessibilityLabel(name)
-        .accessibilityValue("\(status), \(tag?.words ?? "\(pips) of 5 pips")")
+        .accessibilityValue(
+            [status, tag?.words ?? pips.map { "\($0) of 5 pips" }].compactMap { $0 }.joined(separator: ", "))
     }
 }
 

@@ -30,6 +30,10 @@ struct TodaySheetView: View {
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
         case .askedDay(let question):
             AskedDaySheet(question: question, store: store)
+        case .askedEvery(let asked):
+            RepeatAskSheet(asked: asked, store: store, photos: photos)
+        case .count(let asked):
+            CountAskSheet(asked: asked, store: store, photos: photos, friends: friends)
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, photos: photos, friends: friends)
         case .promiseDay(let id):

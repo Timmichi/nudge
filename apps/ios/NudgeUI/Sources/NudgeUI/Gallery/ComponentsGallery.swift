@@ -197,6 +197,7 @@ public struct ComponentsGallery: View {
                 Text("Friends").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 friendParts
                 FriendTagStates()
+                FriendNumbersStates()
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
                 NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }

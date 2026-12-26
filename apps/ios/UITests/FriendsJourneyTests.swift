@@ -39,7 +39,10 @@ final class FriendsJourneyTests: XCTestCase {
         // the first name only (specs/003-friends, "Names and contact photo").
         let row = app.buttons["Noah"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The new friend should be in the list")
-        XCTAssertTrue((row.value as? String)?.hasPrefix("Rhythm due") == true, "The row should show their rhythm")
+        let value = row.value as? String
+        XCTAssertTrue(
+            value?.hasPrefix("Due ") == true && value?.hasSuffix(", Caught up") == true,
+            "The row should show their due day and their tag")
 
         // Today stays loaded under Friends (spec 009) and reads again after the change: no longer the empty Today.
         // Break: Today kept as it was when you left it, still asking for a first friend.
