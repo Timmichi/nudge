@@ -17,12 +17,16 @@ struct HeldNote<Preview: View>: UIViewRepresentable {
     let choices: [Choice]
     /// How far the card reaches past the row at each side: the note lifts as wide as its card.
     let cardEdge: CGFloat
+    /// A tap on the row in its place.
+    let tap: () -> Void
+    /// A tap on the lifted note.
     let open: () -> Void
     @ViewBuilder let preview: () -> Preview
 
     func makeUIView(context: Context) -> Cover { Cover() }
 
     func updateUIView(_ cover: Cover, context: Context) {
+        cover.tap = tap
         cover.open = open
         cover.cardEdge = cardEdge
         cover.menu = { [choices] in
@@ -43,6 +47,7 @@ struct HeldNote<Preview: View>: UIViewRepresentable {
     }
 
     final class Cover: UIView, UIContextMenuInteractionDelegate {
+        var tap: () -> Void = {}
         var open: () -> Void = {}
         var cardEdge: CGFloat = 0
         var menu: () -> UIMenu = { UIMenu() }
@@ -57,7 +62,7 @@ struct HeldNote<Preview: View>: UIViewRepresentable {
 
         required init?(coder: NSCoder) { fatalError("Only made in code") }
 
-        @objc private func tapped() { open() }
+        @objc private func tapped() { tap() }
 
         /// The row with its card's edges.
         private var card: CGRect { bounds.insetBy(dx: -cardEdge, dy: 0) }
