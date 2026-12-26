@@ -34,8 +34,8 @@ struct FriendsView: View {
 
     var body: some View {
         ListPage(tab: .friends, pinned: { donePill }) {
-            if search.isEmpty {
-                HStack(spacing: NudgeSpace.s) {
+            if chrome.showsFilters(on: .friends) {
+                ListFilters(tab: .friends) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
                     FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
                 }
@@ -81,12 +81,18 @@ struct FriendsView: View {
         }
     }
 
-    /// The done pill for the last "We caught up" (F7's pill, under the header).
+    /// The done pill for the last "We caught up" (F7's pill, under the filters).
     private var donePill: some View {
         ZStack(alignment: .top) {
             if let pill = store.pill {
-                pill.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                pill.onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    chrome.donePillHeight = $0
+                }
+                .padding(.horizontal, NudgeSpace.l).padding(.top, chrome.pillTop(on: .friends))
+                .animation(NudgeMotion.settle, value: chrome.pillTop(on: .friends))
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity)
