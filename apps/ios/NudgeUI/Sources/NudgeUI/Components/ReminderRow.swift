@@ -121,6 +121,7 @@ public struct ReminderRow: View {
     let open: ((Part) -> Void)?
     let changing: Changing?
     let swiping: Swiping
+    let lit: Bool
     /// New day was tapped: its four choices show in the row in place of the answers.
     @State private var choosingDay: Bool
     @FocusState private var typing: Bool
@@ -139,10 +140,11 @@ public struct ReminderRow: View {
     ///     pencil.
     ///   - changing: the words are being changed; the field gets the keyboard as it shows.
     ///   - swiping: how far a swipe to tick it has gone.
+    ///   - lit: its due day and pings are changing in the tray under it: pink with a maroon edge, the due part bold.
     public init(
         what: String, due: String, ping: String? = nil, who: String?, person: Bubble.Person?, late: Late? = nil,
         done: Bool = false, tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
-        changing: Changing? = nil, swiping: Swiping = .none
+        changing: Changing? = nil, swiping: Swiping = .none, lit: Bool = false
     ) {
         self.what = what
         self.due = due
@@ -156,6 +158,7 @@ public struct ReminderRow: View {
         self.open = open
         self.changing = changing
         self.swiping = swiping
+        self.lit = lit
         _choosingDay = State(initialValue: false)
     }
 
@@ -229,10 +232,13 @@ public struct ReminderRow: View {
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .background {
             RowFill(green: swiping.fill, plain: changing == nil ? NudgeColor.trayRow : NudgeColor.paper)
+            if lit { Self.shape.fill(NudgeColor.openRow) }
         }
         .overlay {
             if changing != nil {
                 Self.shape.strokeBorder(NudgeColor.quiet, lineWidth: 1)
+            } else if lit {
+                Self.shape.strokeBorder(NudgeColor.maroon, lineWidth: 1.5)
             }
         }
         .contentShape(Self.shape)
@@ -279,7 +285,8 @@ public struct ReminderRow: View {
         return HStack(spacing: 0) {
             tappable(.time) {
                 line {
-                    Text(due)
+                    Text(due).font(NudgeFont.body(12, lit ? .bold : .regular, relativeTo: .caption))
+                        .foregroundStyle(lit && !onGreen ? NudgeColor.ink : soft)
                     if let ping {
                         HStack(spacing: 0) {
                             if !stacked { Text(" · ") }
@@ -292,7 +299,7 @@ public struct ReminderRow: View {
                 .accessibilityLabel([due, ping, named ? nil : name].compactMap { $0 }.joined(separator: ", "))
             }
             .layoutPriority(1)
-            .accessibilityHint(open == nil ? "" : ping == nil ? "Add a ping" : "Change the time")
+            .accessibilityHint(open == nil ? "" : "Change the due day and pings")
             .accessibilityIdentifier("reminder-row-time")
             .accessibilityActions {
                 if !named, name != nil, let open {
@@ -694,6 +701,10 @@ public struct ReminderTrayStates: View {
             ReminderRow(
                 what: "Order the cake", due: "Due Dec 28", ping: "Pings Dec 21 11:30 PM", who: "Grandma Rosalind",
                 person: .mom, tick: {}, peek: {}, open: { _ in })
+            // Its due day and pings changing in the tray under it.
+            ReminderRow(
+                what: "Pick up Sam's jersey", due: "Due Thu", ping: "Pings Wed 6 PM", who: "Sam", person: .sam,
+                tick: {}, open: { _ in }, lit: true)
             // Swiped right: past the line, and filling with green, its marks white too.
             ReminderRow(
                 what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {}, peek: {},

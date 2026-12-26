@@ -6,8 +6,9 @@ import SwiftUI
 /// time or day, and a box to tick. Swipe right to tick, left to delete. "Still need it?" on a row 3 days late acts at
 /// once. The + opens the reminder card. A card opened from the tray opens over it, so the tray is still open when the
 /// card closes (Tim, 2026-12-21: it closed too easily). A row changes right where it is (spec 012, "Change it in the
-/// row"; Tim, 2026-12-22): its words with the keyboard, saved by Return or a tap outside the row; its time or who in a
-/// small tray in the keyboard's place; its details in their bubble. Its pencil opens its whole card over the tray.
+/// row"; Tim, 2026-12-22): its words with the keyboard, saved by Return or a tap outside the row; its due day and
+/// pings, or who, in a small tray in the keyboard's place; its details in their bubble. Its pencil opens its whole
+/// card over the tray.
 struct RemindersTray: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -21,8 +22,8 @@ struct RemindersTray: View {
     @State private var peeking: String?
     /// The reminder whose words are changing in its row, and the words so far.
     @State private var changing: (reminder: ReminderItem, words: String)?
-    /// The row whose time or who is changing in the small tray, and what's picked so far.
-    @State private var picking: TrayPicking?
+    /// The row whose due day and pings, or who, are changing in the small tray, and what's picked so far.
+    @State private var picking: RowPicking?
     /// The open bubble's details as they're changed, and whether they have the keyboard.
     @State private var details = ""
     @State private var detailsTyping = false
@@ -30,6 +31,8 @@ struct RemindersTray: View {
     @State private var sent: [String: String] = [:]
     /// Each row's changes still being saved, the latest last: whether they all were. The pencil waits for them.
     @State private var saves: [String: Task<Bool, Never>] = [:]
+    /// Reminders with the due day and pings saved from the tray, on their row until Today reads them back.
+    @State private var sentDue: [String: ReminderItem] = [:]
     /// The done ones show under "Done · N"; folded until it's tapped.
     @State private var showDone = false
 
@@ -37,7 +40,6 @@ struct RemindersTray: View {
         let reminders = store.board?.reminders ?? []
         let left = reminders.filter { !$0.done }
         let done = reminders.filter(\.done)
-        let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         ReminderTray(
             count: left.count, done: done.count, notificationsOff: push?.allowed == false,
             turnOn: { push?.openSettings() },
@@ -50,16 +52,17 @@ struct RemindersTray: View {
             // here five still hide half of Undo on an iPhone 18 Pro.
             rowsShown: 4
         ) {
-            ForEach(left) { row($0, today: today) }
+            ForEach(left) { row($0) }
             if !done.isEmpty {
                 ReminderDoneSection(count: done.count, open: $showDone) {
-                    ForEach(done) { row($0, today: today) }
+                    ForEach(done) { row($0) }
                 }
                 // The first one done brings the label in once the rows have closed up, so it never shows through one.
                 .transition(
                     .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.2)), removal: .opacity))
             }
         }
+        .modifier(PickingInView(row: picking?.shown))
         .overlay {
             if peeking != nil {
                 Color.clear.contentShape(Rectangle()).onTapGesture { closePeek() }
@@ -88,8 +91,11 @@ struct RemindersTray: View {
             // The row whose words were changing is done or deleted: nothing to save, and the bar comes back.
             if let id = changing?.reminder.id, !left.contains(where: { $0.id == id }) { changing = nil }
         }
-        .onChange(of: pickedIsUndone) { _, undone in
-            if undone { endPicking() }
+        // Undo was tapped: that reminder's row says what the server has again, and the small tray closes if it's open on
+        // the day the reminder is about to leave.
+        .onChange(of: Set(store.undosOnTheirWay.keys)) { _, undoing in
+            for id in undoing { sentDue[id] = nil }
+            if case .due(let due) = picking, undoing.contains(due.reminder.id) { endPicking() }
         }
         // Only for the details, whose Return adds a line. The words have no bar: Return or a tap outside the row saves
         // them (Tim, 2026-12-22: "too many bubbles on my screen").
@@ -105,7 +111,7 @@ struct RemindersTray: View {
                 }
             }
         }
-        // The time or who's small tray, drawn by the bottom in the keyboard's place.
+        // The due day's or who's small tray, drawn by the bottom in the keyboard's place.
         .preference(key: TrayPicker.Key.self, value: pickerTray)
         .onChange(of: changing == nil && !detailsTyping) { _, done in
             // On the keyboard's curve: the tray rises and falls with it.
@@ -118,8 +124,8 @@ struct RemindersTray: View {
             finishChanging()
             closePeek()
         }
-        // Closed with a tap outside, or another tab: the words typed are kept, as with Done; a time or who being
-        // picked is left as it was.
+        // Closed with a tap outside, or another tab: the words typed are kept, as with Done; a day, ping or who
+        // being picked is left as it was.
         .onDisappear {
             finishChanging()
             closePeek()
@@ -127,6 +133,8 @@ struct RemindersTray: View {
             chrome.trayTyping = false
         }
     }
+
+    private var today: String { store.board?.days.first?.date ?? NudgeDay.of(.now) }
 
     private var words: ReminderRow.Changing {
         ReminderRow.Changing(
@@ -144,15 +152,19 @@ struct RemindersTray: View {
         return old.first { $0.id == id }?.done != after.done
     }
 
-    private func row(_ reminder: ReminderItem, today: String) -> some View {
-        TrayRow(
-            reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
+    private func row(_ reminder: ReminderItem) -> some View {
+        var picked: DuePicking?
+        if case .due(let due) = picking, due.reminder.id == reminder.id { picked = due }
+        return TrayRow(
+            reminder: reminder, what: sent[reminder.id] ?? reminder.what,
+            due: picked?.shown ?? sentDue[reminder.id] ?? reminder, lit: picked != nil, today: today,
             friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
             peeking: peeking == reminder.id ? peekWords : nil,
             changing: changing?.reminder.id == reminder.id ? words : nil,
             beforeCard: finishChanging, peek: { peek(reminder) }, addDetails: { addDetails(reminder) },
-            makePromise: { makePromise(reminder) }, changeDay: { changeDay(reminder) }, open: { open(reminder, $0) }
+            makePromise: { makePromise(reminder) }, open: { open(reminder, $0) }
         )
+        .background(PickingInView.Room(row: reminder.id))
         .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 
@@ -197,29 +209,18 @@ struct RemindersTray: View {
 
     private var pickerTray: TrayPicker? {
         guard let picking else { return nil }
-        let id: String
-        switch picking.part {
-        case .time: id = "\(picking.reminder.id) time"
-        case .day: id = "\(picking.reminder.id) day"
-        case .who: id = "\(picking.reminder.id) who"
-        }
+        let id = picking.reminder.id
+        let part = if case .due = picking { "due" } else { "who" }
         return TrayPicker(
-            id: id,
+            id: "\(id) \(part)",
             view: AnyView(
-                TrayPickerView(
+                RowPickerView(
                     picking: Binding {
                         self.picking ?? picking
                     } set: {
                         self.picking = $0
-                    }, today: store.board?.days.first?.date ?? NudgeDay.of(.now), friends: friends, photos: photos,
-                    cancel: endPicking, keep: keepPicked)))
-    }
-
-    /// Undo was tapped for the reminder whose time or day is picked: the small tray is on the day it's about to leave.
-    private var pickedIsUndone: Bool {
-        guard let picking else { return false }
-        if case .who = picking.part { return false }
-        return store.undosOnTheirWay[picking.reminder.id] != nil
+                    }, what: sent[id] ?? picking.reminder.what, friends: friends, photos: photos, cancel: endPicking,
+                    keep: keepPicked)))
     }
 
     /// × on the small tray, or Undo while it's open: the row stays as it was.
@@ -228,43 +229,29 @@ struct RemindersTray: View {
         withAnimation(NudgeMotion.keyboard()) { picking = nil }
     }
 
-    /// ✓ on the small tray: the time, day or who picked is saved. A time already past isn't (the server refuses it):
-    /// the tray stays, and the pill says so. A new day takes the pings with it, each as early as before.
+    /// ✓ on the small tray: what's picked is saved. A ping whose time has gone by meanwhile isn't (the server refuses
+    /// it): it opens again and says so.
     private func keepPicked() {
         guard let picking else { return }
-        let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
-        switch picking.part {
-        case .time(let ping):
-            if ping != picking.was, ReminderWords.moment(ping).map({ $0 <= .now }) ?? false {
-                store.show(.note("That time has passed", detail: "Pick a later one", sentence: true))
+        switch picking {
+        case .due(var due):
+            if due.reopensPassed() {
+                self.picking = .due(due)
                 return
             }
             endPicking()
-            save(picking.reminder) {
-                await store.changeInRow(
-                    picking.reminder, movedTo: picking.movedTo(today: today),
-                    askPush: { await push?.askAfterSave() }
-                ) { fields in
-                    fields.pings = picking.pings(with: ping)
-                }
-            }
-        case .day(let day):
-            endPicking()
-            let reminder = picking.reminder
-            guard day != reminder.day else { return }
+            guard due.changed else { return }
+            let (picked, reminder, shown) = (due, due.reminder, due.shown)
+            sentDue[reminder.id] = shown
             save(reminder) {
-                await store.changeInRow(reminder, movedTo: picking.movedTo(today: today)) { fields in
-                    fields.happensOn = day
-                    // No day yet has no pings to move.
-                    if let from = reminder.day {
-                        fields.pings =
-                            reminder.pings.filter(\.sent) + ReminderCardPings.moved(reminder.pings, from: from, to: day)
-                    }
-                }
+                let saved = await store.changeDue(picked) { await push?.askAfterSave() }
+                // A newer change on its way keeps its own on the row.
+                if sentDue[reminder.id] == shown { sentDue[reminder.id] = nil }
+                return saved
             }
-        case .who(let friendId):
+        case .who(let reminder, let friendId):
             endPicking()
-            save(picking.reminder) { await store.changeInRow(picking.reminder) { $0.friendId = friendId } }
+            save(reminder) { await store.changeInRow(reminder) { $0.friendId = friendId } }
         }
     }
 
@@ -276,20 +263,13 @@ struct RemindersTray: View {
         store.makePromise(from: reminder, friend: reminder.friendId.flatMap(friend), busy: busy)
     }
 
-    /// Change the day, from the row's menu: the small tray with the week's days.
-    private func changeDay(_ reminder: ReminderItem) {
-        closePeek()
-        finishChanging()
-        openPicker(reminder, .day)
-    }
-
-    /// The small tray on the reminder's time or day, once an Undo on its way has its answer.
-    private func openPicker(_ reminder: ReminderItem, _ part: TrayPicking.Opening) {
+    /// The small tray on the reminder's due day and pings, once an Undo on its way has its answer.
+    private func openDue(_ reminder: ReminderItem) {
         // One open for something else goes at once, so it isn't what the wait finds open.
         endPicking()
         store.onceSaved(reminder, busy: busy) { reminder in
-            guard let opened = TrayPicking(opening: reminder, part: part) else { return }
-            withAnimation(NudgeMotion.keyboard()) { picking = opened }
+            let due = DuePicking(sentDue[reminder.id] ?? reminder, today: today)
+            withAnimation(NudgeMotion.keyboard()) { picking = .due(due) }
         }
     }
 
@@ -297,7 +277,7 @@ struct RemindersTray: View {
         withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = false }
     }
 
-    /// The words change in the row with the keyboard; the time, the name or the face in the small tray; the pencil
+    /// The words change in the row with the keyboard; the due day and pings, or who, in the small tray; the pencil
     /// opens the whole card over the tray.
     private func open(_ reminder: ReminderItem, _ part: ReminderRow.Part) {
         closePeek()
@@ -310,9 +290,9 @@ struct RemindersTray: View {
         case .words:
             endPicking()
             changing = (reminder, sent[reminder.id] ?? reminder.what)
-        case .time: openPicker(reminder, .time)
+        case .time: openDue(reminder)
         case .who:
-            withAnimation(NudgeMotion.keyboard()) { picking = TrayPicking(opening: reminder, part: .who) }
+            withAnimation(NudgeMotion.keyboard()) { picking = .who(reminder, friendId: reminder.friendId) }
         }
     }
 
@@ -360,6 +340,10 @@ private struct TrayRow: View {
     let reminder: ReminderItem
     /// Its words, or the ones just changed in the tray while they're sent.
     let what: String
+    /// The reminder with the due day and pings its line says: its own, or the ones being picked or sent.
+    let due: ReminderItem
+    /// Its due day and pings are changing in the small tray.
+    let lit: Bool
     let today: String
     let friend: FriendItem?
     let photos: ContactPhotos
@@ -377,9 +361,7 @@ private struct TrayRow: View {
     let addDetails: () -> Void
     /// Make it a promise in its menu.
     let makePromise: () -> Void
-    /// Change the day in its menu.
-    let changeDay: () -> Void
-    /// Its words, time, name or face, or pencil were tapped.
+    /// Its words, due day and pings, name or face, or pencil were tapped.
     let open: (ReminderRow.Part) -> Void
     /// Just ticked (true), or a done one swiped back (false): green for a moment, still in its place, before it moves.
     /// Another swipe meanwhile takes it back.
@@ -404,7 +386,7 @@ private struct TrayRow: View {
     private var shape: RoundedRectangle { ReminderRow.shape }
 
     var body: some View {
-        let line = ReminderWords.rowLine(reminder, today: today)
+        let line = ReminderWords.rowLine(due, today: today)
         return ReminderRow(
             what: what, due: line.due, ping: line.ping, who: who,
             person: friend.map {
@@ -417,7 +399,7 @@ private struct TrayRow: View {
             }, done: reminder.done || turning == true, tick: tick,
             peek: hasMark ? peek : nil,
             // A done one doesn't change; a swipe right brings it back first.
-            open: reminder.done ? nil : open, changing: changing, swiping: swiping
+            open: reminder.done ? nil : open, changing: changing, swiping: swiping, lit: lit
         )
         // One piece as it slides: without this its words and tick each spring home on their own path.
         .geometryGroup()
@@ -450,7 +432,7 @@ private struct TrayRow: View {
             // Not while its words are typed: a hold in the field is iOS's own, for Select and Paste.
             if !reminder.done && changing == nil {
                 ReminderRowMenu(
-                    makePromise: makePromise, done: tick, edit: edit, changeDay: changeDay,
+                    makePromise: makePromise, done: tick, edit: edit, changeDay: { open(.time) },
                     addDetails: reminder.details.isEmpty ? addDetails : nil,
                     delete: { Task { await store.delete(reminder) } })
             }
