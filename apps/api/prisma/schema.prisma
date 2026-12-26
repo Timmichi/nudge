@@ -56,6 +56,8 @@ model User {
   starEvents       StarEvent[]
   checkInDays      CheckInDay[]
   settledDays      SettledDay[]
+  misses              Miss[]
+  streakDays          StreakDay[]
   notes            Note[]
   noteTags         NoteTag[]
   noteLines        NoteLine[]
@@ -105,6 +107,8 @@ model Friend {
   breakUntil     DateTime?      @map("break_until") @db.Date
   // In Recently deleted since then (specs/003-friends, question H): hidden everywhere, wiped 30 days on.
   deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  // The Nudge day you deleted them (specs/008-stars-streak); empty on rows from before it was kept.
+  deletedOn      DateTime?       @map("deleted_on") @db.Date
   // Nudges a day for this friend, 1 to 3 (F5).
   nudgesADay     Int            @default(1) @map("nudges_a_day")
   // Whether their birthday makes nudges (F5b).
@@ -123,6 +127,8 @@ model Friend {
   noteTags       NoteTag[]
   reminders      Reminder[]
   regulars       RegularFriend[]
+  misses         Miss[]
+  streakDays     StreakDay[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -167,6 +173,8 @@ model FriendChange {
   // Text, so one column holds any kind; empty means None (a rhythm of None).
   fromValue String?  @map("from_value")
   toValue   String?  @map("to_value")
+  // The Nudge day it counted; empty on rows from before it was kept.
+  day       DateTime? @db.Date
   // When it counted; created_at is when the row was written.
   at        DateTime @default(now()) @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -244,6 +252,7 @@ model Bubble {
   madeUpBy           Bubble[]       @relation("MakesUp")
   reminder           Reminder?
   regular            Regular?       @relation(fields: [regularId], references: [id], onDelete: SetNull)
+  misses             Miss[]
 
   @@index([makesUpForBubbleId])
   @@index([draftFriendId])
@@ -436,6 +445,57 @@ model SettledDay {
   @@map("settled_days")
 }
 
+// A day that passed with a friend waiting: their due day, or a promise's (specs/008-stars-streak "Tables"). Worked out
+// from what happened (modules/streak/count.ts); a later catch-up for that day takes it away again.
+model Miss {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  friendId  String    @map("friend_id") @db.Uuid
+  day       DateTime  @db.Date
+  // due_day or promise.
+  reason    String
+  // The missed promise; empty for a due day.
+  bubbleId  String?   @map("bubble_id") @db.Uuid
+  // The day being late ended, and by what: caught_up, kept, cancelled, let_go, break or removed (None, or deleted).
+  endedOn   DateTime? @map("ended_on") @db.Date
+  endedBy   String?   @map("ended_by")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend    Friend    @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  bubble    Bubble?   @relation(fields: [bubbleId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, friendId, day])
+  @@index([friendId])
+  @@index([bubbleId])
+  @@map("misses")
+}
+
+// One day of the flame (specs/008-stars-streak "Tables"), from the first catch-up. The last 6 days can be written
+// again when you log an earlier day; older ones never change.
+model StreakDay {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  day       DateTime @db.Date
+  // grew, paused or out.
+  change    String
+  // The flame after the day; 0 while it's out.
+  count     Int
+  // For out: whose lateness put it out (emptied if they're wiped), and why: far_away, let_go, break or removed.
+  friendId  String?  @map("friend_id") @db.Uuid
+  why       String?
+  // A friend was wiped after this day, so it can't be counted again.
+  fixed     Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend    Friend?  @relation(fields: [friendId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, day])
+  @@index([friendId])
+  @@map("streak_days")
+}
+
 // A note: something you wrote, on the day you wrote it, as many a day as you like (spec 015, "One running list").
 // Its lines are in note_lines.
 model Note {
@@ -455,8 +515,8 @@ model Note {
   tags      NoteTag[]
   lines     NoteLine[]
 
-  @@index([userId, day])
   @@unique([id, userId])
+  @@index([userId, day])
   @@map("notes")
 }
 
