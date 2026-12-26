@@ -44,12 +44,6 @@ export function daysLateOf(bubble: Pick<BoardBubble, "kind" | "nudgeType" | "day
   return missed !== null && missed < today ? dayNumber(today) - dayNumber(missed) : null;
 }
 
-// Going with the old check-in, which still settles by it: a rhythm nudge from an earlier day that was already late on that day: "once overdue, it is the same bubble every
-// day until something is done for that friend … the streak is hit once, on the due day" (F5). It stays on Today and
-// never waits in the old check-in. One shown before or on its due day still does (F7: Yes or Move to today).
-export const stillOverdue = (bubble: { nudgeType: NudgeType | null; day: string | null; dueOn?: string | null }, today: string): boolean =>
-  bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.day < today && bubble.dueOn != null && bubble.dueOn < bubble.day;
-
 // What it costs to leave it, soonest first: 1 your promises, 2 birthdays (and, in v1.1, what a person sent you),
 // 3 rhythm nudges, 4 Nudge's other nudges, 5 what costs nothing (none in v1).
 export function rankOf(bubble: BoardBubble, date: string): number {

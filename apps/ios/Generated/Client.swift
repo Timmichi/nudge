@@ -3460,9 +3460,9 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
+    /// Undo a move, call-off, done, Skip or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.

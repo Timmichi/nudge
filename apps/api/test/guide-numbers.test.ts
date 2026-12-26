@@ -68,6 +68,16 @@ describe("the guide's numbers", () => {
     "The most stars in a week is 400.",
     "The most stars a call gets is 30.",
     "The total is 50 stars when you keep it on that day.",
+    "Your streak grows by 1 every day nobody is late.",
+    "Your streak pauses while a friend is 1 or 2 days late, and goes out on the third day.",
+    "After it goes out, your streak starts again at 1 once nobody is late.",
+    "The check-in stops asking after 6 days.",
+    "Your streak pauses while anyone is 1 or 2 days late.",
+    "Your streak pauses while Noah is 1 or 2 days late.",
+    "The 5 small bars drop to 2 when a friend is late, and down to 1 from the third day.",
+    "The 5 small bars go down to 2 while a friend is late.",
+    "The flame goes out when a friend is 3 days late, and starts again at 1.",
+    "The 5 small bars under a friend's name drop to 2 when they're 1 or 2 days late.",
   ])("explain Nudge: %s", (words) => {
     expect(left(words)).toEqual([]);
   });
@@ -101,6 +111,10 @@ describe("the guide's numbers", () => {
     "Your streak: 7 days.",
     "7 days straight. Your streak is growing.",
     "The streak stands at 20 days.",
+    "The flame is at 20.",
+    "Your flame is 5 days.",
+    "That's a 7 day flame.",
+    "Your flame is paused while Noah is 2 days late.",
     "Your best streak was 30 days.",
     "You now have 30 stars.",
     "You have 20 stars.",
@@ -163,6 +177,7 @@ describe("the guide's numbers", () => {
     ["What's my star count?", "20."],
     ["How many days is my streak?", "5."],
     ["How long has my streak been?", "7 days."],
+    ["How many days is my flame?", "5 days."],
   ])("back up no count you asked for: %s %s", (asked, words) => {
     expect(left(words, asked)).not.toEqual([]);
   });
