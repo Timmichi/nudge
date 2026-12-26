@@ -41,7 +41,8 @@ interface Shown {
 }
 const shown = async (who: Signed): Promise<Shown[]> =>
   (await call(who, "GET", "/v1/today")).json<{ days: { bubbles: Shown[] }[] }>().days.flatMap((day) => day.bubbles);
-const days = async (who: Signed) => (await shown(who)).map((bubble) => Number(bubble.day.slice(8)));
+// Gym's days: a Gym called off on its day also leaves "Catch up with June" on Today (specs/008-stars-streak).
+const days = async (who: Signed) => (await shown(who)).filter((bubble) => bubble.text === "Gym").map((bubble) => Number(bubble.day.slice(8)));
 const idOn = async (who: Signed, day: number) => (await shown(who)).find((bubble) => bubble.day === dec(day))?.id ?? "";
 const move = (who: Signed, id: string, day: number, more: object = {}) =>
   call(who, "PATCH", `/v1/bubbles/${id}`, { day: dec(day), actionId: randomUUID(), ...more });

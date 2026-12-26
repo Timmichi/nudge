@@ -267,10 +267,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
         let dueBubble: string | null = null;
         let ideas: string[] = [];
-        if (bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.dueOn != null && friendId !== undefined) {
+        if (bubble.nudgeType === "rhythm" && bubble.day !== null && friendId !== undefined) {
           await db.query("update bubble_members set nudge_key = null where bubble_id = $1 and user_id = $2", [bubble.id, userId]);
           ideas = await endIdeas(db, userId, friendId, today);
-          dueBubble = await dueBubbleAgain(db, userId, friendId, { day: bubble.day, dueOn: bubble.dueOn });
+          dueBubble = await dueBubbleAgain(db, userId, friendId, { day: bubble.day, dueOn: bubble.dueOn ?? null });
         }
         // Kept for Undo (specs/011-one-tap-promise): the nudge as it was, and each friend's rhythm as it stood, so a
         // catch-up since (which renews it) ends Undo; after it, the promise's fingerprint and last-changed time, so
