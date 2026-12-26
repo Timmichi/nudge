@@ -79,7 +79,7 @@ type Noted = {
   date?: { startsOn: string; endsOn?: string; span: string; state: string };
 };
 const noted = async (who: Signed, lines: Noted[], day = "2031-08-01") => {
-  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, 'Notes') returning id", [who.id, day]);
+  const note = await pool.query<{ id: string }>("insert into notes (user_id, day) values ($1, $2) returning id", [who.id, day]);
   const noteId = note.rows[0]?.id;
   for (const [position, { text, share, writtenOn, tagged, known, knownText, me, date }] of lines.entries()) {
     const line = randomUUID();
@@ -308,7 +308,7 @@ describe("POST /v1/agent/messages", () => {
     for (const name of ["Noah", "Leo", "Priya", "Sam", "Ana", "Ana"]) ids.set(name, await friend(a, name));
     // One note a friend, with this many lines tagged to them (state you), written on the note's day.
     const noted = async (name: string, lines: number, day: string) => {
-      const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, 'Notes') returning id", [a.id, day]);
+      const note = await pool.query<{ id: string }>("insert into notes (user_id, day) values ($1, $2) returning id", [a.id, day]);
       for (let position = 0; position < lines; position++) {
         const line = randomUUID();
         await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, $6)", [
@@ -355,7 +355,7 @@ describe("POST /v1/agent/messages", () => {
   it("leaves crisis lines out of a friend's notes and still sends 40 other lines", async () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
-    const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-10', 'Notes') returning id", [a.id]);
+    const note = await pool.query<{ id: string }>("insert into notes (user_id, day) values ($1, '2031-08-10') returning id", [a.id]);
     const lines = [
       ...Array.from({ length: 42 }, (_, i) => `Noah plain line ${String(i + 1)}`),
       "Noah said he wants to die",

@@ -3,7 +3,6 @@
 // the line and saves nothing twice. Lines live in note_lines (spec 015, "Tables"); F8 adds the Notes page on top.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { onDay } from "../../rules/words.js";
 import { allYourFriends } from "../promises/store.js";
 import { dateByCode } from "./dates.js";
 
@@ -47,15 +46,12 @@ async function savedLine(db: Db, userId: string, lineId: string): Promise<NoteLi
 }
 
 // A new note for `day`. Every writer holds the note lock, so nothing here leans on the database allowing one note a day.
-export async function newNote(db: Db, userId: string, day: string, title: string): Promise<string> {
-  const note = await db.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, $3) returning id::text as id", [userId, day, title]);
+export async function newNote(db: Db, userId: string, day: string): Promise<string> {
+  const note = await db.query<{ id: string }>("insert into notes (user_id, day) values ($1, $2) returning id::text as id", [userId, day]);
   const noteId = note.rows[0]?.id;
   if (noteId === undefined) throw new Error("making a note returned no note");
   return noteId;
 }
-
-// A new note for today, titled with the day ("Tue, Dec 15").
-const todaysNewNote = (db: Db, userId: string, today: string) => newNote(db, userId, today, onDay(today, { weekday: "short", month: "short", day: "numeric" }));
 
 // Puts the lines in a new note, in order, written today, each with the dates its words name.
 async function addLines(db: Db, userId: string, noteId: string, today: string, lines: { id: string; text: string }[]): Promise<void> {
@@ -93,7 +89,7 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
           return { status: "bad_request" };
         }
         if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return { status: "note_full" };
-        const noteId = await todaysNewNote(db, userId, today);
+        const noteId = await newNote(db, userId, today);
         await addLines(db, userId, noteId, today, lines);
         for (const line of lines) await tag(db, userId, noteId, line.id, line.friendIds);
         return { status: "saved", lines: lines.map((l) => ({ ...l, day: today })) };
@@ -108,7 +104,7 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
         const known = await savedLine(db, userId, lineId);
         if (known !== null) return { status: "resent", line: known };
         if (!(await allYourFriends(db, userId, friends))) return { status: "bad_request" };
-        const noteId = await todaysNewNote(db, userId, today);
+        const noteId = await newNote(db, userId, today);
         await addLines(db, userId, noteId, today, [{ id: lineId, text }]);
         await tag(db, userId, noteId, lineId, friends);
         return { status: "saved", line: { id: lineId, text, day: today, friendIds: friends } };

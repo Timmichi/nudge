@@ -21,7 +21,7 @@ it("marks no note, and only removed lines lose their numbers", async () => {
     }
     await client.query("alter table notes drop column wont_use");
     const [you, note, removed, kept, plain] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-    const addNote = (id: string) => client.query("insert into notes (id, user_id, day, title) values ($1, $2, '2026-12-14', 'Mon')", [id, you]);
+    const addNote = (id: string) => client.query("insert into notes (id, user_id, day) values ($1, $2, '2026-12-14')", [id, you]);
     await addNote(note);
     for (const [at, [id, known]] of ([[removed, "removed"], [kept, "you"], [plain, null]] as const).entries()) {
       await client.query("insert into note_lines (id, note_id, user_id, position, text, written_on, known) values ($1, $2, $3, $4, 'Tea', '2026-12-14', $5)", [id, note, you, at, known]);
