@@ -32,7 +32,7 @@ struct HoldActionTests {
     }
 
     /// Tim, 2026-12-15: on a later day a promise has only Already showed up and Call it off (Show up now is about
-    /// today), and calling it off there is before its day, so the top doesn't say "counts as broken"; a nudge there has
+    /// today), and calling it off there is before its day, so the top doesn't say "counts as a miss"; a nudge there has
     /// nothing to drop on. Breaks if Show up now shows on a later day, a nudge lifts there, or the words go wrong.
     @Test func aLaterDayHasOnlyShowedUpAndCallItOff() {
         let promise = Bubble(
@@ -43,7 +43,7 @@ struct HoldActionTests {
         #expect(HoldAction.actions(for: promise) == [.showedUp, .showUpNow, .callOff])
         #expect(HoldAction.actions(for: rhythm, laterDay: true).isEmpty)
         #expect(HoldAction.callOff.letGo(laterDay: true) == "Let go: call it off")
-        #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as broken")
+        #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as a miss")
         // Tim, 2026-12-16: done early, the bonus ends, said while it's on offer; on its day it's earned. Break: the
         // words missing early, or showing on its day.
         #expect(

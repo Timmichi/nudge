@@ -482,14 +482,17 @@ import SwiftUI
         showRenewed(kept.renewed, stillWant: kept.stillWant, flame: kept.flame)
     }
 
-    /// Call it off: free before its day, broken on it (the sheet asked first). Answers whether it was saved, so the
+    /// Call it off: free before its day, let go of from then on (the sheet asked first). Answers whether it was saved, so the
     /// screen can ask "Still want to…?".
     @discardableResult
     func callOff(_ promise: PromiseItem, onItsDay: Bool, stillWant: Bool = true) async -> Bool {
+        let late = isLate(promise)
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         return await save("Call off", hiding: promise.id) { [api] in
-            await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
+            late
+                ? await PromiseCalls.letGo(api, id: promise.id, actionId: actionId)
+                : await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
         } then: { [weak self] calledOff in
             guard let self else { return }
             self.show(
@@ -503,10 +506,10 @@ import SwiftUI
         }
     }
 
-    /// Call it off, from the card or a drop: before its day it's free and goes at once; on its day it would count as
-    /// broken, so it asks first.
+    /// Call it off, from the card or a drop: before its day it's free and goes at once; on its day or late it lets
+    /// go of it, so it asks first.
     func startCallOff(_ promise: PromiseItem, today: String, stillWant: Bool = true) {
-        if promise.day == today {
+        if promise.day <= today {
             sheet = .cantMakeIt(promise)
         } else {
             // A repeating date's changes go with it, for this date only.
@@ -599,15 +602,23 @@ import SwiftUI
             ? Undo(bubbleId: bubbleId, changeId: changeId, stars: stars) : nil
     }
 
-    /// "Sam cancelled", on its day: no cost. Answers whether it was saved, so the screen can offer another day.
+    /// Its day has gone by, so the server takes it as a missed promise.
+    func isLate(_ promise: PromiseItem) -> Bool { (board?.days.first?.date).map { promise.day < $0 } ?? false }
+
+    /// "Sam cancelled", from its day on: no cost. Answers whether it was saved, so the screen can offer another day.
     @discardableResult
     func friendCancelled(_ promise: PromiseItem, friend: PromiseItem.Friend) async -> Bool {
         // The bubble leaves Today only when Sam was the last one still on it.
         let last = promise.openFriends.map(\.id) == [friend.id]
+        let late = isLate(promise)
+        let actionId = UUID().uuidString
         // Each friend's part is its own save: Priya's going through doesn't drop Sam's waiting for Try again.
         return await save("Friend cancelled", hiding: last ? promise.id : nil, bubble: "\(promise.id)/\(friend.id)") {
             [api] in
-            await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
+            late
+                ? await PromiseCalls.cancelledLate(
+                    api, id: promise.id, day: promise.day, friendId: friend.id, actionId: actionId)
+                : await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
         } then: { [weak self] _ in
             // Saved, even on a later Try again: "Sam can't make it. Another day?".
             if let self, self.sheet == nil { self.sheet = .newDay(promise, cancelled: friend) }
@@ -905,7 +916,7 @@ import SwiftUI
 /// The sheets HomeView shows for Today's store, one at a time; setting another swaps it in place.
 enum TodaySheet {
     case card(PromiseSheet.Mode)
-    /// On its day: calling it off counts as broken, so it asks first.
+    /// From its day on, calling it off counts as a miss, so it asks first.
     case cantMakeIt(PromiseItem)
     /// Right after a call-off: Pick a new day, Remind me or Skip.
     case stillWant(PromiseItem)

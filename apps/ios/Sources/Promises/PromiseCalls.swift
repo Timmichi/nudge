@@ -95,6 +95,38 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// POST /bubbles/:id/let-go: calling off a promise once its day has passed.
+    static func letGo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<CalledOff> {
+        do {
+            switch try await api.letGoPromise(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok): return .saved(CalledOff(changeId: try ok.body.json.changeId, askToEnd: false))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// "Sam cancelled" once its day has passed is the check-in's answer (POST /check-in/answers), for 6 days.
+    static func cancelledLate(
+        _ api: Client, id: String, day: String, friendId: String, actionId: String
+    ) async -> Saving.Answer<Saving.Saved> {
+        do {
+            let body = Operations.answerCheckIn.Input.Body.jsonPayload(
+                actionId: actionId, bubbleId: id, friendId: friendId, day: day, answer: .cancelled)
+            switch try await api.answerCheckIn(body: .json(body)) {
+            case .ok: return .saved(.init())
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// POST /bubbles/:id/friend-cancelled, on its day: Sam's part costs nothing.
     static func friendCancelled(_ api: Client, id: String, friendId: String) async -> Saving.Answer<Saving.Saved> {
         do {

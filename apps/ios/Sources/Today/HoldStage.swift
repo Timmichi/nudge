@@ -127,7 +127,7 @@ struct LetGoBanner: View {
                     Text(over.letGo(laterDay: laterDay, endsBonus: endsBonus)).font(NudgeFont.textStrong)
                 }
                 .foregroundStyle(NudgeColor.onFill)
-                // Its words never cut short: "· counts as broken" has to show, so a long line wraps, as many lines as
+                // Its words never cut short: "· counts as a miss" has to show, so a long line wraps, as many lines as
                 // it takes.
                 .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
                 .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.xs)
