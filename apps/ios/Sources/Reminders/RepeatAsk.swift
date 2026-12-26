@@ -106,7 +106,8 @@ extension TodayStore {
     /// save" and its Try again are only about this.
     private func endPromised(_ regularId: String) async {
         let row = board?.reminders.first { $0.regularId == regularId }?.id
-        await save("End a promised reminder", hiding: row, bubble: Self.repeating(regularId)) { [api] in
+        await save("End a promised reminder", hiding: row, bubble: Self.repeating(regularId)) {
+            [api] () -> Saving.Answer<Saving.Saved> in
             let ended = await RegularCalls.end(api, id: regularId)
             // Deleted on another phone meanwhile: gone either way.
             if case .refused("not_found") = ended { return .saved(.init()) }
