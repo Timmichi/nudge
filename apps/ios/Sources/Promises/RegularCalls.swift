@@ -134,6 +134,19 @@ enum RegularCalls {
 }
 
 extension RepeatPick {
+    /// How a saved repeat comes back, as the tray shows it.
+    init(_ saved: Components.Schemas.Repeat) {
+        let every: Every =
+            switch saved.every {
+            case .day: .day
+            case .week: .week
+            case .month: .month
+            }
+        self.init(
+            every: every, interval: saved.interval ?? 1, weekdays: saved.weekdays ?? [], monthDay: saved.monthDay,
+            endsOn: saved.endsOn)
+    }
+
     /// As the server takes it, counted from `startsOn`.
     func sent(from startsOn: String) -> Components.Schemas.RepeatInput {
         let every: Components.Schemas.RepeatInput.everyPayload =
