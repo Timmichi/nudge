@@ -138,40 +138,56 @@ extension TodayStore {
         }
     }
 
-    /// The time, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from the tray):
-    /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent.
-    /// `movedTo`: the day it moves to ("Thu · 9 AM"). Once it's saved, the pill says so and has Undo (Tim, 2026-12-23);
-    /// one that isn't saved shows why instead.
-    /// `askPush` runs once it has saved with a ping, as on the card: a first ping can be added from the row.
+    /// The due day and pings, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from
+    /// the tray): only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is
+    /// sent.
+    /// `pill`: what the pill says once it's saved ("Moved to Thu, Nov 26"), over `detail` or the reminder's words, with
+    /// Undo (Tim, 2026-12-23); one that isn't saved shows why instead.
+    /// `askPush` runs once it has saved with a ping, as on the card: a first ping can be added from the row. `turn`: its
+    /// place in line, when it already has one.
     @discardableResult
     func changeInRow(
-        _ reminder: ReminderItem, movedTo: String? = nil, askPush: () async -> Void = {},
-        _ change: (inout ReminderDraft) -> Void
+        _ reminder: ReminderItem, pill: (title: String, detail: String?)? = nil, in turn: ReminderTurn? = nil,
+        askPush: () async -> Void = {}, _ change: (inout ReminderDraft) -> Void
     ) async -> Bool {
         let before = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
             happensOn: reminder.happensOn, pings: reminder.pings)
         var changed = before
         change(&changed)
-        guard changed != before else { return true }
+        guard changed != before else {
+            turn?.end()
+            return true
+        }
         dropBeforeChange(of: reminder.id)
         let fields = changed
-        let actionId = movedTo == nil ? nil : UUID().uuidString
+        let actionId = pill == nil ? nil : UUID().uuidString
         var pings = false
-        let turn = takeTurn(reminder.id)
+        let turn = turn ?? takeTurn(reminder.id)
         let done = await save("Change reminder", hiding: nil, turn: turn) { [api] in
             await ReminderCalls.change(api, reminder, to: fields, actionId: actionId)
         } then: { [weak self] reminder in
             pings = !reminder.pings.isEmpty
             self?.savedReminder(reminder)
             // A tick or a delete made since has the pill.
-            guard let self, let movedTo, let actionId, !self.overtaken(reminder.id) else { return }
+            guard let self, let pill, let actionId, !self.overtaken(reminder.id) else { return }
             self.show(
-                .note("Moved to \(movedTo)", detail: reminder.what),
+                .note(pill.title, detail: pill.detail ?? reminder.what, sentence: pill.detail != nil),
                 undo: self.undo(.moved, reminder.id, actionId, since: turn.began, in: turn))
         }
         if done, pings { await askPush() }
         return done
+    }
+
+    /// ✓ on "Due day and pings". It can open on a change still being saved, so once its turn comes it's compared with the
+    /// reminder as the server has it: if that change wasn't saved, this one sends it too, and the pill says so (from
+    /// /code-review).
+    func changeDue(_ due: DuePicking, askPush: () async -> Void) async -> Bool {
+        let turn = takeTurn(due.reminder.id)
+        await turn.comes()
+        var due = due
+        if let now = board?.reminders.first(where: { $0.id == due.reminder.id }) { due.reminder = now }
+        return await changeInRow(due.reminder, pill: due.pill, in: turn, askPush: askPush, due.save)
     }
 
     /// Before a change to it is sent: what the change would undo, or make the server refuse, goes. Remind me's Undo
@@ -190,10 +206,7 @@ extension TodayStore {
     /// Made, or changed (`changed`, with its words): the pill says so, and Today and Coming up read again so the tray
     /// has it.
     func reminderSaved(_ reminder: ReminderItem, changed: Bool = false) async {
-        if changed {
-            dropStale(of: reminder.id)
-            savedReminder(reminder)
-        }
+        if changed { dropStale(of: reminder.id) }
         show(changed ? .note("Reminder changed", detail: reminder.what) : .note("Reminder saved", detail: nil))
         await load()
         if let afterSave { Task { await afterSave() } }
@@ -306,9 +319,11 @@ extension TodayStore {
         let turn = takeTurn(reminder.id)
         await turn.comes()
         defer { turn.end() }
-        return await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
+        let answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
         }
+        if case .saved(let reminder) = answer { savedReminder(reminder) }
+        return answer
     }
 
     /// Undo for what was sent in `turn` at `started`: none once something newer waits, which would end it on the server.

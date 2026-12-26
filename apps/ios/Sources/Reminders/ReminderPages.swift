@@ -85,7 +85,7 @@ struct ReminderPingPage: View {
     }
 }
 
-/// The day a reminder is for, on a page slid in over the card: "Which day is it for?" and the month. Nothing changes on
+/// The day a reminder is for, on a page slid in over the card: "When is it due?" and the month. Nothing changes on
 /// the card until "Choose Sat"; "No day yet" takes the day off, and its pings with it.
 struct ReminderDayPage: View {
     let today: String
@@ -104,7 +104,7 @@ struct ReminderDayPage: View {
     }
 
     var body: some View {
-        NudgeSheet(title: "Which day is it for?", back: SheetBack(back, go: close)) {
+        NudgeSheet(title: "When is it due?", back: SheetBack(back, go: close)) {
             DayPicker(
                 selection: Binding {
                     day
@@ -128,15 +128,16 @@ struct ReminderPingTray: View {
     let today: String
     /// ✓ refused: "That time has passed."
     let problem: String?
+    var height = PickerTray<EmptyView>.keyboardHeight
     let cancel: () -> Void
     let keep: () -> Void
     let remove: () -> Void
 
     var body: some View {
-        let ping = ReminderSheet.ping(edit, day: day)
+        let ping = edit.ping(day: day)
         PickerTray(
             title: edit.was == nil ? "Adding a ping" : "Changing a ping", detail: detail(ping), systemImage: "bell",
-            height: PickerTray<EmptyView>.keyboardHeight, cancel: cancel, keep: keep
+            height: height, cancel: cancel, keep: keep
         ) {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 ReminderPingChoices(
@@ -153,9 +154,10 @@ struct ReminderPingTray: View {
                             if let picked = $0 { edit.picked = picked }
                         }, days: ReminderCardPings.pickable(day: day, today: today, picked: edit.picked))
                 }
+                // Clipped, a wheel takes taps over all of its 216 pt. Behind the rest, it leaves them the choices.
                 DatePicker("Time", selection: wheel, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
-                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: 216).clipped()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 120, maxHeight: 216).clipped().zIndex(-1)
                 if let problem {
                     Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.danger)
                         .frame(maxWidth: .infinity)
@@ -167,13 +169,15 @@ struct ReminderPingTray: View {
         }
     }
 
-    /// "Sat, Mar 27 at 6 PM · was 9 AM": what it is now, and what it was when that differs.
+    /// "Sat, Mar 27 at 6 PM · was 9 AM", or on another day "· was Thu at 6 PM": what it is now, and what it was when
+    /// that differs.
     private func detail(_ ping: ReminderItem.Ping) -> String {
         let now = "\(ReminderWords.happens(ping.day)) at \(PromiseItem.clock(ping.time))"
         guard let was = edit.was, was != ping else { return now }
         let wasWords =
             was.day == ping.day
-            ? PromiseItem.clock(was.time) : "\(ReminderWords.happens(was.day)) at \(PromiseItem.clock(was.time))"
+            ? PromiseItem.clock(was.time)
+            : "\(ReminderWords.dayWord(was.day, today: today)) at \(PromiseItem.clock(was.time))"
         return "\(now) · was \(wasWords)"
     }
 
