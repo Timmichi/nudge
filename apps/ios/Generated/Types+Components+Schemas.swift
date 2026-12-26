@@ -1440,6 +1440,138 @@ extension Components {
                 case answer
             }
         }
+        /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput`.
+        internal struct CheckInQuestionInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/bubbleId`.
+            internal var bubbleId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/friendId`.
+            internal var friendId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/contactId`.
+            internal var contactId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/kind`.
+            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case promise = "promise"
+                case due_day = "due_day"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/kind`.
+            internal var kind: Components.Schemas.CheckInQuestionInput.kindPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/day`.
+            internal var day: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/title`.
+            internal var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/sentence`.
+            internal var sentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/shortSentence`.
+            internal var shortSentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/countsAs`.
+            internal var countsAs: Components.Schemas.CheckInQuestionInput.countsAsPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/regularId`.
+            internal var regularId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answersPayload`.
+            internal enum answersPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answers`.
+            internal typealias answersPayload = [Components.Schemas.CheckInQuestionInput.answersPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answers`.
+            internal var answers: Components.Schemas.CheckInQuestionInput.answersPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answer`.
+            internal enum answerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answer`.
+            internal var answer: Components.Schemas.CheckInQuestionInput.answerPayload?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/doneOn`.
+            internal var doneOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/changeId`.
+            internal var changeId: Swift.String?
+            /// Creates a new `CheckInQuestionInput`.
+            ///
+            /// - Parameters:
+            ///   - bubbleId:
+            ///   - friendId:
+            ///   - shortName:
+            ///   - contactId:
+            ///   - kind:
+            ///   - day:
+            ///   - title:
+            ///   - sentence:
+            ///   - shortSentence:
+            ///   - countsAs:
+            ///   - regularId:
+            ///   - answers:
+            ///   - answer:
+            ///   - doneOn:
+            ///   - changeId:
+            internal init(
+                bubbleId: Swift.String,
+                friendId: Swift.String,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
+                kind: Components.Schemas.CheckInQuestionInput.kindPayload,
+                day: Swift.String,
+                title: Swift.String,
+                sentence: Swift.String,
+                shortSentence: Swift.String,
+                countsAs: Components.Schemas.CheckInQuestionInput.countsAsPayload,
+                regularId: Swift.String? = nil,
+                answers: Components.Schemas.CheckInQuestionInput.answersPayload,
+                answer: Components.Schemas.CheckInQuestionInput.answerPayload? = nil,
+                doneOn: Swift.String? = nil,
+                changeId: Swift.String? = nil
+            ) {
+                self.bubbleId = bubbleId
+                self.friendId = friendId
+                self.shortName = shortName
+                self.contactId = contactId
+                self.kind = kind
+                self.day = day
+                self.title = title
+                self.sentence = sentence
+                self.shortSentence = shortSentence
+                self.countsAs = countsAs
+                self.regularId = regularId
+                self.answers = answers
+                self.answer = answer
+                self.doneOn = doneOn
+                self.changeId = changeId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case bubbleId
+                case friendId
+                case shortName
+                case contactId
+                case kind
+                case day
+                case title
+                case sentence
+                case shortSentence
+                case countsAs
+                case regularId
+                case answers
+                case answer
+                case doneOn
+                case changeId
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Friend`.
         internal struct Friend: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Friend/id`.
@@ -2874,6 +3006,138 @@ extension Components {
                 case line
                 case looked
                 case answer
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CheckInQuestion`.
+        internal struct CheckInQuestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/bubbleId`.
+            internal var bubbleId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/friendId`.
+            internal var friendId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/contactId`.
+            internal var contactId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/kind`.
+            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case promise = "promise"
+                case due_day = "due_day"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/kind`.
+            internal var kind: Components.Schemas.CheckInQuestion.kindPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/day`.
+            internal var day: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/title`.
+            internal var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/sentence`.
+            internal var sentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/shortSentence`.
+            internal var shortSentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/countsAs`.
+            internal var countsAs: Components.Schemas.CheckInQuestion.countsAsPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/regularId`.
+            internal var regularId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answersPayload`.
+            internal enum answersPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answers`.
+            internal typealias answersPayload = [Components.Schemas.CheckInQuestion.answersPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answers`.
+            internal var answers: Components.Schemas.CheckInQuestion.answersPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answer`.
+            internal enum answerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answer`.
+            internal var answer: Components.Schemas.CheckInQuestion.answerPayload?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/doneOn`.
+            internal var doneOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/changeId`.
+            internal var changeId: Swift.String?
+            /// Creates a new `CheckInQuestion`.
+            ///
+            /// - Parameters:
+            ///   - bubbleId:
+            ///   - friendId:
+            ///   - shortName:
+            ///   - contactId:
+            ///   - kind:
+            ///   - day:
+            ///   - title:
+            ///   - sentence:
+            ///   - shortSentence:
+            ///   - countsAs:
+            ///   - regularId:
+            ///   - answers:
+            ///   - answer:
+            ///   - doneOn:
+            ///   - changeId:
+            internal init(
+                bubbleId: Swift.String,
+                friendId: Swift.String,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
+                kind: Components.Schemas.CheckInQuestion.kindPayload,
+                day: Swift.String,
+                title: Swift.String,
+                sentence: Swift.String,
+                shortSentence: Swift.String,
+                countsAs: Components.Schemas.CheckInQuestion.countsAsPayload,
+                regularId: Swift.String? = nil,
+                answers: Components.Schemas.CheckInQuestion.answersPayload,
+                answer: Components.Schemas.CheckInQuestion.answerPayload? = nil,
+                doneOn: Swift.String? = nil,
+                changeId: Swift.String? = nil
+            ) {
+                self.bubbleId = bubbleId
+                self.friendId = friendId
+                self.shortName = shortName
+                self.contactId = contactId
+                self.kind = kind
+                self.day = day
+                self.title = title
+                self.sentence = sentence
+                self.shortSentence = shortSentence
+                self.countsAs = countsAs
+                self.regularId = regularId
+                self.answers = answers
+                self.answer = answer
+                self.doneOn = doneOn
+                self.changeId = changeId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case bubbleId
+                case friendId
+                case shortName
+                case contactId
+                case kind
+                case day
+                case title
+                case sentence
+                case shortSentence
+                case countsAs
+                case regularId
+                case answers
+                case answer
+                case doneOn
+                case changeId
             }
         }
     }
