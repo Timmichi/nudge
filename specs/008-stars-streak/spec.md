@@ -2,8 +2,7 @@
 
 Status: REWRITTEN 2026-12-26 from Tim's decisions of 2026-12-25 and 26. The rules that were here before (five pips, never
 miss twice, cleared and quiet days, a check-in that closes after 12 hours, 800 stars a week) are in git and
-`docs/history.md`. A line marked **(waiting 1)** to **(waiting 6)** is a suggestion Tim hasn't answered; "Questions for
-the founder" lists them. Where another spec disagrees with this file, this file wins.
+`docs/history.md`. Where another spec disagrees with this file, this file wins.
 
 **In one line:** every friend has a due day. Do anything for them by then and you're caught up.
 
@@ -31,7 +30,7 @@ One word per friend, worked out from the rules above and never stored:
 |---|---|
 | Caught up | Not late, and not due today |
 | Due | Due today |
-| Drifting | 1 or 2 days late, or a missed promise you let go of, until you catch up **(waiting 3)** |
+| Drifting | 1 or 2 days late, or a missed promise you let go of, until you catch up |
 | Far away | 3 days late or more |
 | On a break | Taking a break |
 
@@ -48,8 +47,8 @@ The flame counts days in a row that nobody was late. "Three strikes and you're o
 - **Paused** while anyone is 1 or 2 days late. The number stays.
 - **Out** on the third day anyone is late. It stays out until nobody is late, then starts again at 1 that day.
 - **Letting go of a missed promise puts it out.** So does taking a break from a friend who is due or late, setting their
-  rhythm to None, or deleting them. It starts again the next day nobody is late. (None and deleting are the builder's
-  reading of Tim's rule for breaks: otherwise either one dodges it.)
+  rhythm to None, or deleting them. It starts again the next day nobody is late. (Tim, 2026-12-26: otherwise None or
+  deleting would dodge it.) Calling off a promise on its own day puts it out too.
 - It starts with your first catch-up, and grows only while at least one friend has a rhythm.
 - Several late friends pause it once. The friend who has waited longest decides when it goes out.
 - **Worked example.** The flame is at 22 and Leo is due Wed, Dec 30. Thu 31: 22, paused, Leo 1 day late. Fri, Jan 1: 22,
@@ -78,7 +77,7 @@ you catch up. The name "On time" isn't confirmed by Tim.
 - **100 to start,** once, when you add your first friend. It counts toward no week and no friend.
 - **Being late never takes stars.** Finishing a day's reminders earns none, and nor does a long streak.
 - **A bubble with several friends** pays each friend's page in full, and your own total once: the most any one of them
-  earned **(waiting 4)**.
+  earned.
 - A bubble shows live what it would still add, never ★ 0, and the weekly limit never rewrites it. The done pill says why
   when nothing was added ("Already got stars for Noah today", "Full week of stars").
 - Wave costs 200, other moves 400 and $0.99. Not built here.
@@ -88,14 +87,14 @@ you catch up. The name "On time" isn't confirmed by Tim.
 | | Promise | Just-in-time or birthday nudge | "Catch up with Leo" |
 |---|---|---|---|
 | Popped | Kept, caught up | Caught up | Caught up |
-| Left | Late from tomorrow | Floats off at 3 AM, at no cost **(waiting 1)** | Late from tomorrow |
+| Left | Late from tomorrow | Floats off at 3 AM, at no cost | Late from tomorrow |
 | Next morning | Nudge asks | Gone | Nudge asks; the bubble stays |
 
-- **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble **(waiting 1)**: "Ask
-  about the new job", with Another idea (the reroll) and your own words. Popping the bubble with anything counts.
+- **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble: "Ask
+  about the new job", with Another nudge (the reroll) and your own words. Popping the bubble with anything counts.
 - **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
   Skip and no Not today.
-- **Notifications (waiting 2),** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
+- **Notifications,** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
   the due day if you haven't caught up; 6 PM on the second day late, before the flame goes out. Several friends share one.
 
 ## The morning check-in
@@ -119,7 +118,7 @@ It asks about two things only, and never closes (Tim, 2026-12-26):
 
 "I did it earlier" (on a late bubble, and in the message when the flame goes out) and "We caught up" on a friend's page
 both let you pick today or one of the 6 days before. Nudge then counts those days again as if it had been told at the
-time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the builder's reading, for Tim to check). What that touches **(waiting 6)**:
+time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the builder's reading, for Tim to check). What that touches:
 
 1. The streak goes to the number it would have been, also when it was out.
 2. The miss goes if the day picked was on time. A day late, and the miss stays.
@@ -137,7 +136,7 @@ Wednesday and it reads 25 on Saturday, with no miss.
 ## Groups
 
 - One bubble, and popping it catches you up with everyone on it. Missed, everyone on it is late and the flame pauses once.
-- **Someone didn't come (waiting 5):** you kept your promise. Nothing changes for Sam: no miss, no stars, the same due day. If
+- **Someone didn't come:** you kept your promise. Nothing changes for Sam: no miss, no stars, the same due day. If
   that day has passed, Sam is due the day after the plan.
 - Nobody came: they cancelled, and it costs nothing.
 
@@ -179,19 +178,15 @@ Old fields stay until the TestFlight build that stops reading them is in use. Ev
 
 Board "How Nudge works now" in `nudge-explore-social.pen` (2026-12-26), waiting for Tim's OK. What stays from before: one glass
 pill for the flame and the stars at the top of Today, one page with a tile for each, the flame's five colours (7, 30, 100,
-365), and the number rolling up. The flame is grey while paused. The month shows a flame on each day it grew, a small
+365), and the number rolling up. While paused the flame shrinks, pales and flickers, and is never grey (Tim,
+2026-12-26). The month shows a flame on each day it grew, a small
 pause mark on a paused day, and the date alone on a day it was out.
 
 ## Questions for the founder
 
-1. A just-in-time nudge costs nothing and floats off at night, or is a small suggestion when the friend is due?
-2. At most the three notifications above, and none for a just-in-time nudge?
-3. After letting go, the friend stays Drifting until you catch up?
-4. A group dinner counts once in your own stars, and in full on each friend's page?
-5. A friend who didn't come keeps the same due day, and it never counts against you?
-6. Logging an earlier day counts everything again in the eight ways above?
+1. Can a promise be kept on a day before you made it, when you log an earlier day? Built as no.
 
-Also open: the name "On time", and whether setting None or deleting a late friend puts the flame out.
+Tim agreed to the rest on 2026-12-26 (`docs/decisions/2026-12-26-the-flames-open-questions.md`).
 
 ## Later
 
