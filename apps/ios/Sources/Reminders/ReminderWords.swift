@@ -44,21 +44,29 @@ enum ReminderWords {
         let due = due(reminder, today: today)
         let next = reminder.pingToCome(now: now)
         guard !reminder.done, reminder.day != nil, let ping = next ?? reminder.pings.last else { return (due, nil) }
-        let pingDay = NudgeDay.of(ping: ping)
-        let clock = PromiseItem.clock(ping.time)
-        let at = pingDay == today ? clock : "\(shortDay(pingDay, today: today)) \(clock)"
-        return (due, "\(next == nil ? "Pinged" : "Pings") \(at)")
+        return (due, "\(next == nil ? "Pinged" : "Pings") \(time(ping, today: today))")
+    }
+
+    /// "6 PM" for a ping today, "Wed 6 PM" on another day.
+    static func time(_ ping: ReminderItem.Ping, today: String) -> String {
+        let day = NudgeDay.of(ping: ping)
+        return (day == today ? "" : "\(dayWord(day, today: today)) ") + PromiseItem.clock(ping.time)
     }
 
     /// "Due today", "Due Sun", "Due Dec 28", or "No day yet"; "Was due Mon" for one not ticked whose day has gone by.
     private static func due(_ reminder: ReminderItem, today: String) -> String {
         guard let day = reminder.day else { return "No day yet" }
-        let words = day == today ? "today" : shortDay(day, today: today)
-        return day < today && !reminder.done ? "Was due \(words)" : "Due \(words)"
+        return "\(dueWord(day, today: today, done: reminder.done)) \(dayWord(day, today: today))"
     }
 
-    /// "Sun" within a week of today, else "Dec 28".
-    private static func shortDay(_ day: String, today: String) -> String {
+    /// "Due", or "Was due" for one not ticked whose day has gone by: the tray's row and the card both start with it.
+    static func dueWord(_ day: String, today: String, done: Bool) -> String {
+        day < today && !done ? "Was due" : "Due"
+    }
+
+    /// "today", "Sun" within a week of it, else "Dec 28".
+    static func dayWord(_ day: String, today: String) -> String {
+        if day == today { return "today" }
         let near = day >= LocalDay.adding(-6, to: today) && day <= LocalDay.adding(6, to: today)
         return LocalDay.words(day, near ? .dateTime.weekday(.abbreviated) : .dateTime.month(.abbreviated).day())
     }

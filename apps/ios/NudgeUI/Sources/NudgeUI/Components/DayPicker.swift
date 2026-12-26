@@ -374,8 +374,8 @@ public struct DayPicker: View {
 /// saying "due day", and More… as the last tile when `more` is given. A tap picks it at once; nothing is picked before.
 public struct DayTiles: View {
     public enum Style: Sendable {
-        /// The weekday over the date, the one picked in ink.
-        case week
+        /// The weekday over the date, the one picked in ink. `today`'s says "Today" over its date.
+        case week(today: String? = nil)
         /// Days to promise a rhythm nudge for, counted from `today`, with its `due` day marked.
         case promise(today: String, due: String?)
     }
@@ -388,7 +388,7 @@ public struct DayTiles: View {
     /// - Parameters:
     ///   - days: the days to offer, in order ("2026-12-09").
     ///   - more: a last tile, More…, for days not shown (the calendar); nil for none.
-    public init(selection: Binding<String?>, days: [String], style: Style = .week, more: (() -> Void)? = nil) {
+    public init(selection: Binding<String?>, days: [String], style: Style = .week(), more: (() -> Void)? = nil) {
         _selection = selection
         self.days = days
         self.style = style
@@ -426,8 +426,9 @@ public struct DayTiles: View {
         let spoken = LocalDay.words(day, .dateTime.weekday(.wide).month(.wide).day())
         let weekday = LocalDay.words(day, .dateTime.weekday(.abbreviated))
         switch style {
-        case .week:
-            return (weekday, LocalDay.words(day, .dateTime.day()), spoken)
+        case .week(let today):
+            let date = LocalDay.words(day, .dateTime.day())
+            return day == today ? ("Today", date, "Today, \(spoken)") : (weekday, date, spoken)
         case .promise(let today, let due):
             let top =
                 day == today ? "Today" : day == LocalDay.adding(1, to: today) ? "Tomorrow" : weekday
@@ -451,8 +452,10 @@ public struct DayTiles: View {
                         .foregroundStyle(picked ? Color.white : NudgeColor.ink)
                 } else {
                     Text(top).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                        .padding(.horizontal, NudgeSpace.xs)
                 }
             }
+            .lineLimit(1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(picked ? NudgeColor.night : NudgeColor.paper, in: shape)
             .overlay(shape.strokeBorder(picked ? .clear : NudgeColor.line))

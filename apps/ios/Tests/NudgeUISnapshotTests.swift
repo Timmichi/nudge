@@ -544,6 +544,16 @@ struct NudgeUISnapshotTests {
             EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
+    /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
+    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none])
+    func reminderDueFields(_ scheme: ColorScheme, _ part: ReminderDueFieldsStates.Part) async throws {
+        try await assertSnapshot(
+            ReminderDueFieldsStates(part), named: "reminder-due-fields-\(part)-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +
