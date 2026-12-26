@@ -144,6 +144,19 @@ describe("who is due", () => {
     expect(got()).toEqual([{ title: "Leo is due today", body: "A call or a text is enough.", open: "today" }]);
   });
 
+  // From /code-review: Leo and Mom are both due today, and Leo is already late because of a promise for Saturday. Break:
+  // "a call is enough" for Leo, which doesn't end the promise.
+  it("isn't about a friend who is already late because of a promise", async () => {
+    const { who, got } = await person();
+    const [leo, mom] = [await friend(who, "Leo"), await friend(who, "Mom")];
+    for (const friendId of [leo, mom]) await dueBubble(pool, who.id, friendId, "2026-12-07", "2026-12-14");
+    accounts.clock.now = new Date("2026-12-10T15:00:00Z");
+    await make(who, { friendIds: [leo], day: "2026-12-12" });
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    await notes(at("2026-12-14T23:00:20Z"));
+    expect(got()).toEqual([{ title: "Mom is due today", body: "A call or a text is enough.", open: "today" }]);
+  });
+
   // Spec 9 changed what 6 PM is about. Break: a promise of today's, or an empty day, still sending one.
   it("says nothing at 6 PM with nobody due", async () => {
     const { who, got } = await person();

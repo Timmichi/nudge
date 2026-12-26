@@ -15,6 +15,8 @@ import { openToday } from "../nudges/due-bubble.js";
 import { rhythmFriends } from "../nudges/renew.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { bubbleSentences } from "../promises/shape.js";
+import { countFriends } from "../streak/count.js";
+import { lateOn } from "../streak/flame-now.js";
 import type { Apns } from "./apns.js";
 import { toPhones } from "./pings.js";
 
@@ -82,13 +84,15 @@ async function review(db: Db, person: Person, today: string): Promise<OwnNote | 
   return reviewNote(nonEmpty(listed.map((b) => bubbleSentences(b).shortSentence)), nonEmpty(due));
 }
 
-// Whose "Catch up with Leo" is on Today on its due day. A late friend isn't named.
+// Whose "Catch up with Leo" is on Today on its due day. Not a friend who is already late, from a missed promise: a call
+// isn't enough for them.
 async function dueToday(db: Db, person: Person, today: string): Promise<OwnNote | null> {
   const open = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day <= $2", [
     today,
   ]);
   const due = openToday(open, today).filter((b) => b.kind === "nudge" && b.nudgeType === "rhythm" && b.dueOn === today);
-  const names = nonEmpty(due.flatMap((b) => friendsOf(b).map((f) => plainName(f.shortName))));
+  const late = new Set(lateOn(await countFriends(db, person.id, today), today).map((l) => l.friendId));
+  const names = nonEmpty(due.flatMap((b) => friendsOf(b).flatMap((f) => (late.has(f.id) ? [] : [plainName(f.shortName)]))));
   return names === null ? null : dueTodayNote(names);
 }
 
