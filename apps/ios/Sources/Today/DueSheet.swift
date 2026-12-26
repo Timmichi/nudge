@@ -74,7 +74,7 @@ struct DueSheet: View {
         .onKeyboard { edits?.typing = $0 }
     }
 
-    /// The suggestion with Another idea; a tap on its words types over them.
+    /// The suggestion with Another nudge; a tap on its words types over them.
     private var suggestion: some View {
         SuggestedWords(typing: typing) {
             if typing {
