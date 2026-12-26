@@ -85,6 +85,14 @@ import Testing
         #expect(custom.pick == RepeatPick(every: .week, weekdays: [1]))
     }
 
+    // "Call Mom, every day at 8 AM", made at 6 PM: today's ping has passed, and every later date still has one. Break:
+    // Remind me goes off for all of them.
+    @Test func pingsPassedTodayStillComeOnLaterDates() {
+        #expect(NewReminder.shownOn(on: true, picked: nil, defaults: [], repeats: true))
+        #expect(NewReminder.from(on: true, picked: nil, defaults: [], repeats: true) == .on)
+        #expect(NewReminder.from(on: false, picked: nil, defaults: [], repeats: true) == .off)
+    }
+
     // A repeat reminds you from 7 days before to its day. Break: a ping dropped without a word.
     @Test func aPingARepeatCantHoldIsRefused() {
         #expect(NewReminder.pings([.init(day: "2036-12-20", time: "09:00")]).forEveryDate(Self.sunday) == nil)
