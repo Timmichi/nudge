@@ -796,6 +796,20 @@ struct NudgeUISnapshotTests {
             ToastOwnWordsStates(), named: "toast-own-words-largest-text", .light, typeSize: .accessibility5)
     }
 
+    /// Pills too narrow for one line, as in a page title's place: a done, Kept your word and Full week. Break: a line
+    /// ending on the star with its "+80" alone on the next, or "Full week" losing its star to a line of its own.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func toastStarKeepsItsNumber(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            VStack(spacing: NudgeSpace.m) {
+                Toast("Met up with Sam", systemImage: CountsAs.meetUp.systemImage, stars: 80).frame(width: 190)
+                Toast("Kept your word", stars: 40, style: .gold).frame(width: 160)
+                Toast("Full week", star: true, style: .gold).frame(width: 100)
+            }
+            .frame(maxWidth: .infinity),
+            named: "toast-star-keeps-its-number-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 

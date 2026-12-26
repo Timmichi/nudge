@@ -58,6 +58,22 @@ import Testing
         #expect(made?.earlier == true)
     }
 
+    // Break: Undo taken back from whatever shows by then, so a tap as the next catch-up comes in undoes the wrong one, or
+    // a second tap asking again and saying the undo failed.
+    @Test func undoTakesBackTheCatchUpItsPillShowed() async throws {
+        let transport = StubTransport(json: #"{"ok":true}"#)
+        let friends = store(transport)
+        friends.show(.init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80), with: "Sam")
+        let sam = try #require(friends.done)
+        friends.show(.init(bubbleId: "b2", changeId: "c2", kind: .call, stars: 40), with: "Ava")
+        friends.undo(sam)
+        friends.undo(sam)
+        for _ in 0..<100 where transport.requests.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(
+            transport.requests.filter { $0.path?.hasSuffix("/undo") == true }.map(\.path) == ["/v1/bubbles/b1/undo"])
+        #expect(friends.done?.name == "Ava")
+    }
+
     // Break: an off-by-one offering a seventh day back (the server answers 400), or a day before the friend was added.
     @Test func offersTodayAndTheSixDaysBefore() throws {
         var gregorian = Calendar(identifier: .gregorian)
