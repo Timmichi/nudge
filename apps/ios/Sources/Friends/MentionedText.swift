@@ -25,6 +25,9 @@ struct MentionedText: Equatable, Codable {
     /// In the order they stand in the words, never overlapping.
     private(set) var marks: [Mark] = []
 
+    /// After the last word.
+    var end: NSRange { NSRange(location: (text as NSString).length, length: 0) }
+
     /// The friends picked, in the order they stand in the words, each one once.
     var friendIds: [String] {
         marks.map(\.friendId).reduce(into: []) { ids, id in if !ids.contains(id) { ids.append(id) } }
