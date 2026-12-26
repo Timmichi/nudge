@@ -85,7 +85,6 @@ describe("the repeat some words mean", () => {
     expect(read(said)).toBeNull();
   });
 
-  // Break: the app's own words for a repeat, on a card or a row, mean another repeat to the chat.
   // Break: "starting Monday" is dropped, or read as part of the days, so the repeat starts on the wrong date.
   it.each([
     ["every day starting Monday", { ...daily, startsOn: "2026-12-28" }],
@@ -108,6 +107,12 @@ describe("the repeat some words mean", () => {
     expect(saysRepeat(said)).toBe(false);
   });
 
+  // Said at 3 PM: today's 9 AM has gone by. Break: "for 2 weeks" ends a day early, counted from today.
+  it("counts two weeks from the first date made", () => {
+    expect(repeatFor("every day starting today for 2 weeks", TODAY, null, "2026-12-25")).toEqual({ ...daily, startsOn: "2026-12-25", endsOn: "2027-01-07" });
+  });
+
+  // Break: the app's own words for a repeat, on a card or a row, mean another repeat to the chat.
   it("reads back the words the app shows", () => {
     const start = { startsOn: TODAY, endsOn: null };
     const week = fc.record({

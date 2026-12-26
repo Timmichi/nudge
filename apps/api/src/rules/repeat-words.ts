@@ -99,8 +99,8 @@ export function repeatSaid(repeat: Repeat, today: string): string {
 const START = / (?:starting|beginning|from|as of)(?: on| from)? (.+?)(?= (?:until|till|til|through|thru|for) |$)/;
 
 // `cardDay`: the first date asked for, the card's own day; today when it has none. A start in the words wins over it.
-// "For 2 weeks" counts from the first date.
-export function repeatFor(said: string, today: string, cardDay: string | null): Repeat | null {
+// "For 2 weeks" counts from the first date: `made`, once the one in the words has gone by.
+export function repeatFor(said: string, today: string, cardDay: string | null, made: string | null = null): Repeat | null {
   const whole = plain(said).replace(/ from now on\b/, "");
   const start = START.exec(whole)?.[1];
   const startDay = start === undefined || dayGuessed(start) ? null : dayFor(start, today);
@@ -108,7 +108,7 @@ export function repeatFor(said: string, today: string, cardDay: string | null): 
   const all = whole.replace(START, "");
   const ending = /^(.+?) (until|till|til|through|thru|for)(?: the next)? (.+)$/.exec(all);
   const words = spoken(ending?.[1] ?? all);
-  const startsOn = startDay ?? cardDay ?? today;
+  const startsOn = made ?? startDay ?? cardDay ?? today;
   const rule = ruleFor(words, startsOn);
   if (rule === null) return null;
   const repeat: Repeat = { ...rule, startsOn, endsOn: null };
