@@ -29,4 +29,30 @@ extension NudgeUISnapshotTests {
     @Test func bubbleLabelLongName() async throws {
         try await assertSnapshot(BubbleLabelStates(.long), named: "bubble-label-long", .light)
     }
+
+    /// Break: a paused flame still orange, its number gone or back in ink, or no grey flame and 0 once it's out. The
+    /// glass isn't drawn here (the system's), so only the flames, the stars and the numbers are.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flamePills(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameStates(.pills), named: "flame-pills-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: "days, paused" gone, the pause marks missing or their ring, dates on days it grew, or nobody named.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flamePaused(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameStates(.paused), named: "flame-paused-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a day it was out drawn with a mark, or a long name cut short.
+    @Test func flameOut() async throws {
+        try await assertSnapshot(FlameStates(.out), named: "flame-out", .light)
+    }
+
+    /// Break: the month's name and its key running into each other, or a tile's words cut.
+    @Test func flamePausedLargeText() async throws {
+        try await assertSnapshot(
+            FlameStates(.paused), named: "flame-paused-large-text", .light, typeSize: .accessibility2)
+    }
 }
