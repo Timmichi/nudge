@@ -135,14 +135,14 @@ describe("a promise covers the rhythm nudge", () => {
     expect((await today()).bubbles.find((b) => b.id === samsNudge)).toMatchObject({ backLine: "Back: basketball called off" });
   });
 
-  // Review of #229: a promise from an earlier day, open until its check-in, still covers. Dinner Wed Dec 9, not yet
-  // checked in; Sam due Fri. Break: the nudge back on Today asking for a catch-up the dinner may already be.
-  it("stays hidden behind yesterday's promise waiting for its check-in", async () => {
+  // Review of #229: a late promise still covers. Dinner Wed Dec 9, not answered; Sam due Fri. Break: the nudge back on
+  // Today asking for a catch-up the dinner may already be.
+  it("stays hidden behind yesterday's promise, which is on Today, late", async () => {
     await rhythmNudge("2026-12-10", "2026-12-11");
     accounts.clock.now = la("2026-12-09T10:00:00");
-    await promiseOn("2026-12-09");
+    const dinner = await promiseOn("2026-12-09");
     accounts.clock.now = la("2026-12-10T10:00:00");
-    expect(await ids()).toEqual([]);
+    expect((await today()).bubbles).toMatchObject([{ id: dinner, daysLate: 1 }]);
   });
 });
 

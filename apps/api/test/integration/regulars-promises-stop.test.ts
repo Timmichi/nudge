@@ -44,7 +44,8 @@ interface Shown {
 }
 const shown = async (who: Signed): Promise<Shown[]> =>
   (await call(who, "GET", "/v1/today")).json<{ days: { bubbles: Shown[] }[] }>().days.flatMap((day) => day.bubbles);
-const days = async (who: Signed) => (await shown(who)).map((bubble) => Number(bubble.day.slice(8)));
+// Monday's, never ticked off, stays on Today as late (specs/008-stars-streak), and stopping never touches it.
+const days = async (who: Signed) => (await shown(who)).map((bubble) => Number(bubble.day.slice(8))).sort((x, y) => x - y);
 const idOn = async (who: Signed, day: number) => (await shown(who)).find((b) => b.day.endsWith(String(day)))?.id ?? "";
 // The job's run at 2:05 AM that day of December, an hour before the day starts.
 const job = async (day: number): Promise<void> => {
@@ -62,8 +63,8 @@ describe("POST /v1/regulars/:id/end, for a promise", () => {
     const ended = await end(a, id);
     expect(ended.statusCode).toBe(200);
     expect(ended.json()).toMatchObject({ regular: { next: null, endedAt: "2026-12-15T15:00:00.000Z" }, dates: ["2026-12-15"] });
-    expect(await days(a)).toEqual([15, 16]);
-    const [today] = await shown(a);
+    expect(await days(a)).toEqual([14, 15, 16]);
+    const today = (await shown(a)).find((bubble) => bubble.day === "2026-12-15");
     expect(today).not.toHaveProperty("repeat");
     // They aren't deleted promises you'd look for, a week of them at once.
     expect((await call(a, "GET", "/v1/recently-deleted")).json()).toMatchObject({ promises: [] });
@@ -121,10 +122,10 @@ describe("POST /v1/regulars/:id/end, for a promise", () => {
     const onlyLeo = { actionId: randomUUID(), friendIds: [leo] };
     expect((await call(a, "PATCH", `/v1/bubbles/${await idOn(a, 17)}`, onlyLeo)).statusCode).toBe(200);
     expect((await call(a, "DELETE", `/v1/friends/${leo}`)).statusCode).toBe(204);
-    expect(await days(a)).toEqual([15, 16, 21]);
+    expect(await days(a)).toEqual([14, 15, 16, 21]);
     expect((await end(a, id)).statusCode).toBe(200);
     expect((await call(a, "POST", `/v1/friends/${leo}/restore`)).statusCode).toBe(200);
-    expect(await days(a)).toEqual([15]);
+    expect(await days(a)).toEqual([14, 15]);
   });
 
   // As changing it: June still on it is enough, and with everyone in Recently deleted it isn't found. Break: a repeat you
@@ -140,7 +141,7 @@ describe("POST /v1/regulars/:id/end, for a promise", () => {
     expect((await end(a, id)).statusCode).toBe(404);
     expect((await undo(a, id)).statusCode).toBe(404);
     await call(a, "POST", `/v1/friends/${june}/restore`);
-    expect(await days(a)).toEqual([15, 16, 17, 21]);
+    expect(await days(a)).toEqual([14, 15, 16, 17, 21]);
   });
 });
 
@@ -164,10 +165,10 @@ describe("POST /v1/regulars/:id/undo, for a promise", () => {
     const tuesday = await pool.query<{ id: string }>("select id from bubbles where regular_id = $1 and day = '2026-12-22'", [id]);
     expect((await call(a, "DELETE", `/v1/bubbles/${tuesday.rows[0]?.id ?? ""}`)).statusCode).toBe(204);
     const before = await shown(a);
-    expect(before.map((bubble) => bubble.day.slice(8))).toEqual(["15", "16", "18", "21"]);
+    expect(before.map((bubble) => bubble.day.slice(8)).sort()).toEqual(["14", "15", "16", "18", "21"]);
     at("2026-12-15T15:00:01Z");
     await end(a, id);
-    expect(await days(a)).toEqual([15]);
+    expect(await days(a)).toEqual([14, 15]);
     at("2026-12-15T15:00:11Z");
     const undone = await undo(a, id);
     expect(undone.statusCode).toBe(200);
@@ -180,7 +181,7 @@ describe("POST /v1/regulars/:id/undo, for a promise", () => {
     at("2026-12-15T15:00:22Z");
     const late = await undo(a, id);
     expect([late.statusCode, late.json()]).toEqual([409, { error: "too_late" }]);
-    expect(await days(a)).toEqual([15]);
+    expect(await days(a)).toEqual([14, 15]);
   });
 
   // Two accounts. Break: B stopping A's promises, or bringing them back.
@@ -188,9 +189,9 @@ describe("POST /v1/regulars/:id/undo, for a promise", () => {
     const [a, b] = [await signedUp("America/New_York"), await signedUp("America/New_York")];
     const id = await gym(a, [await friend(a, "June")]);
     expect((await end(b, id)).statusCode).toBe(404);
-    expect(await days(a)).toEqual([15, 16, 17, 21]);
+    expect(await days(a)).toEqual([14, 15, 16, 17, 21]);
     expect((await end(a, id)).statusCode).toBe(200);
     expect((await undo(b, id)).statusCode).toBe(404);
-    expect(await days(a)).toEqual([15]);
+    expect(await days(a)).toEqual([14, 15]);
   });
 });

@@ -62,7 +62,7 @@ describe("a repeating promise's reminders", () => {
     await topUpDates(pool, new Date("2026-12-15T07:05:00Z"), { pretendDays: false, onError: (_, userId) => failed.push(userId) });
     expect(failed).not.toContain(a.id);
     at(16, "10:00");
-    expect(await reminders(a)).toEqual(["17 on: 17 17:00", "22 on: 22 17:00"]);
+    expect(await reminders(a)).toEqual(["15 on: 15 17:00", "17 on: 17 17:00", "22 on: 22 17:00"]);
     // With no time it starts off, keeping 9 AM for when it's switched on.
     at(14, "10:00");
     await gym(b, { repeat: weekly(2) });

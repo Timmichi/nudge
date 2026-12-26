@@ -39,14 +39,11 @@ export interface BubbleStore
     NudgeAnswerStore,
     RerollStore,
     DraftStore {
-  // What a board from `today` to `last` can hold: your open nudges, your open promises for those days, and what you
-  // did on `today`, none of them deleted. Dates are your local dates.
+  // What a board from `today` to `last` can hold: your open nudges, your open promises for those days and from earlier
+  // ones, and what you did on `today`, none of them deleted. Dates are your local dates.
   forBoards(userId: string, today: string, last: string): Promise<YourBubble[]>;
   // Your open promises after `today`, none deleted, for Coming up.
   ahead(userId: string, today: string): Promise<YourBubble[]>;
-  // Your open promises from before `today`, none deleted: waiting for their day's check-in (F7), they still cover a
-  // friend's rhythm until they're settled (specs/006-nudges "Covering").
-  waiting(userId: string, today: string): Promise<YourBubble[]>;
   // These friends of yours with what the rhythm rules need, by id: for "↻ Renews rhythm" and a promise's due days.
   rhythms(userId: string, friendIds: string[]): Promise<Map<string, RhythmFriend>>;
   // Your moves and call-offs made on `today` (none undone) of promises with friends, newest first, for each friend on
@@ -115,9 +112,6 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     async starsToday(userId, today) {
       return (await weekParts(pool, userId, today)).filter((p) => p.day === today);
     },
-    waiting(userId, today) {
-      return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day < $2", [today]);
-    },
     ahead(userId, today) {
       return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day > $2", [today]);
     },
@@ -127,10 +121,10 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       // undone) is read for tomorrow's board; one that waits for a later day after a break isn't read before it.
       const sent =
         "exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.kind = 'not_today' and c.undone_at is null)";
-      // An overdue rhythm nudge from an earlier day stays on Today (rules/today.ts stillOverdue).
-      const overdue = "(b.nudge_type = 'rhythm' and b.day < $2 and b.due_on < b.day)";
-      const nudge = `b.kind = 'nudge' and (b.day is null or b.day = $2 or ${overdue} or (b.nudge_type = 'rhythm' and b.day = $2::date + 1 and ${sent}))`;
-      const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day between $2 and $3))) or p.done_on = $2`;
+      // A late rhythm nudge or promise from an earlier day stays on Today (rules/today.ts staysOnToday).
+      const late = "(b.nudge_type = 'rhythm' and b.day < $2)";
+      const nudge = `b.kind = 'nudge' and (b.day is null or b.day = $2 or ${late} or (b.nudge_type = 'rhythm' and b.day = $2::date + 1 and ${sent}))`;
+      const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day <= $3))) or p.done_on = $2`;
       return readBubbles(pool, userId, `b.deleted_at is null and (${onBoards})`, [today, last]);
     },
     async replaceSamples(userId, today) {
