@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inTheHourAfter, reviewNote, stillOpenNote } from "../src/rules/notifications.js";
+import { dueTodayNote, inTheHourAfter, reviewNote } from "../src/rules/notifications.js";
 
 // Nudge's own notifications (specs/012-reminders, spec 9): when they're due and what they say.
 describe("inTheHourAfter", () => {
@@ -17,28 +17,37 @@ describe("inTheHourAfter", () => {
 });
 
 describe("the words", () => {
-  // Spec 9 and docs/copy.md: "Tomorrow: Dinner with Noah, and 2 more plans", and the reason to look tonight. Break: the
-  // count counting the first one too, or "and 1 more" next to a name, which reads as another person.
-  it("lists tomorrow's promises in the review", () => {
-    const dinner = "Dinner with Noah";
-    const gym = "Gym";
-    expect(reviewNote([dinner, gym, gym])).toEqual({
-      title: "Tomorrow: Dinner with Noah, and 2 more plans",
-      body: "Moving or calling one off tonight won't count against you.",
+  // Spec 9's words: "Tomorrow: Basketball with Sam, and Leo is due", and with nobody promised "Leo is due tomorrow".
+  // Break: the count taking in the first promise, "and 1 more" next to a name, which reads as another person, or an
+  // empty "Tomorrow:".
+  it("lists tomorrow's promises and who is due in the review", () => {
+    const [basketball, gym] = ["Basketball with Sam", "Gym with Priya"];
+    expect(reviewNote([basketball], ["Leo"])).toEqual({
+      title: "Tomorrow: Basketball with Sam, and Leo is due",
+      body: "Moving or calling off a promise tonight won't count against you.",
       open: "tomorrow",
     });
-    expect([reviewNote([gym]).title, reviewNote(["Hotpot with Ingrid", gym]).title]).toEqual([
-      "Tomorrow: Gym",
-      "Tomorrow: Hotpot with Ingrid, and 1 more plan",
+    expect(reviewNote(null, ["Leo"])).toEqual({ title: "Leo is due tomorrow", body: "Anything you do for Leo counts.", open: "tomorrow" });
+    expect([
+      reviewNote([basketball], null)?.title,
+      reviewNote([basketball, gym], null)?.title,
+      reviewNote([basketball, gym, gym], ["Leo", "Mom"])?.title,
+      reviewNote(null, ["Leo", "Mom", "Noah"]),
+      reviewNote(null, null),
+    ]).toEqual([
+      "Tomorrow: Basketball with Sam",
+      "Tomorrow: Basketball with Sam, and 1 more plan",
+      "Tomorrow: Basketball with Sam, 2 more plans, and Leo & Mom are due",
+      { title: "Leo +2 are due tomorrow", body: "Anything you do for Leo, Mom & Noah counts.", open: "tomorrow" },
+      null,
     ]);
   });
 
-  // Spec 9: "Basketball with Sam is still open", and how many more, by 3 AM when the day ends. Break: "and 0 more".
-  it("names what's still open", () => {
-    const basketball = "Basketball with Sam";
-    expect([stillOpenNote([basketball]), stillOpenNote([basketball, basketball]).body]).toEqual([
-      { title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" },
-      "And 1 more · answer by 3 AM",
+  // Spec 9: several friends share one. Break: "Leo & Mom is due".
+  it("says who is due today, one friend or several", () => {
+    expect([dueTodayNote(["Leo"]), dueTodayNote(["Leo", "Mom"]).title]).toEqual([
+      { title: "Leo is due today", body: "A call or a text is enough.", open: "today" },
+      "Leo & Mom are due today",
     ]);
   });
 });

@@ -63,7 +63,7 @@ describe("the evening review", () => {
     await notes(at("2026-12-15T01:00:20Z"));
     await notes(at("2026-12-15T01:01:20Z"));
     expect(got()).toEqual([
-      { title: "Tomorrow: Gym with Sam, and 1 more plan", body: "Moving or calling one off tonight won't count against you.", open: "tomorrow" },
+      { title: "Tomorrow: Gym with Sam, and 1 more plan", body: "Moving or calling off a promise tonight won't count against you.", open: "tomorrow" },
     ]);
   });
 
@@ -107,36 +107,54 @@ describe("a review after midnight", () => {
   });
 });
 
-describe("still open at 6 PM", () => {
-  // Spec 9: at 6 PM, one if something on Today is still open; acceptance: only then. Basketball with Sam today. Break:
-  // sent with nothing open, or what's open not named.
-  it("comes only with something open", async () => {
-    const open = await person();
-    const sam = await friend(open.who, "Sam");
-    await make(open.who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
-    const kept = await person();
-    const gym = (await make(kept.who, { text: "Gym", day: "2026-12-14" })).json<{ id: string }>();
-    await call(kept.who, "POST", `/v1/bubbles/${gym.id}/done`, { actionId: randomUUID() });
-    await notes(at("2026-12-14T23:00:20Z"));
-    expect([open.got(), kept.got()]).toEqual([
-      [{ title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" }],
-      [],
+describe("who is due", () => {
+  // Spec 9: the evening before, who is due tomorrow. Leo is due Tuesday; Mom on Wednesday; Sam on Tuesday with a promise
+  // tonight, which stands in for his due day; Priya on Tuesday with the promise that's listed. Break: someone due another
+  // day named, or a friend with a promise named as due beside it.
+  it("is in the review, without friends you've promised something", async () => {
+    const { who, got } = await person();
+    const [leo, mom, sam, priya] = [await friend(who, "Leo"), await friend(who, "Mom"), await friend(who, "Sam"), await friend(who, "Priya")];
+    const due = (friendId: string, on: string) => dueBubble(pool, who.id, friendId, "2026-12-08", on);
+    for (const friendId of [leo, sam, priya]) await due(friendId, "2026-12-15");
+    await due(mom, "2026-12-16");
+    await make(who, { text: "Dinner", friendIds: [sam], day: "2026-12-14" });
+    await make(who, { text: "Basketball", friendIds: [priya], day: "2026-12-15" });
+    await notes(at("2026-12-15T01:00:20Z"));
+    expect(got()).toEqual([
+      {
+        title: "Tomorrow: Basketball with Priya, and Leo is due",
+        body: "Moving or calling off a promise tonight won't count against you.",
+        open: "tomorrow",
+      },
     ]);
   });
 
-  // specs/008-stars-streak "The bubbles". Break: naming "Catch up with Sam" while his promise is what Today shows.
-  it("leaves out a rhythm nudge that isn't on Today", async () => {
-    const a = await person();
-    const sam = await friend(a.who, "Sam");
-    await dueBubble(pool, a.who.id, sam, "2026-12-07", "2026-12-14");
-    await make(a.who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
+  // Spec 9: at 6 PM on the due day, if you haven't caught up. Leo due today; Mom due today and called; Sam due today with
+  // a promise for today, which is what Today shows; Noah late since Sunday. Break: sent for a friend you've caught up
+  // with, for a late one, or for one whose bubble isn't on Today.
+  it("comes at 6 PM on the day, only for those you haven't caught up with", async () => {
+    const { who, got } = await person();
+    const [leo, mom, sam, noah] = [await friend(who, "Leo"), await friend(who, "Mom"), await friend(who, "Sam"), await friend(who, "Noah")];
+    for (const friendId of [leo, mom, sam]) await dueBubble(pool, who.id, friendId, "2026-12-07", "2026-12-14");
+    await dueBubble(pool, who.id, noah, "2026-12-07", "2026-12-13");
+    await call(who, "POST", `/v1/friends/${mom}/caught-up`, { id: randomUUID(), countsAs: "call" });
+    await make(who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
     await notes(at("2026-12-14T23:00:20Z"));
-    expect(a.got()).toEqual([{ title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" }]);
+    await notes(at("2026-12-14T23:01:20Z"));
+    expect(got()).toEqual([{ title: "Leo is due today", body: "A call or a text is enough.", open: "today" }]);
+  });
+
+  // Spec 9 changed what 6 PM is about. Break: a promise of today's, or an empty day, still sending one.
+  it("says nothing at 6 PM with nobody due", async () => {
+    const { who, got } = await person();
+    await make(who, { text: "Basketball", friendIds: [await friend(who, "Sam")], day: "2026-12-14" });
+    await notes(at("2026-12-14T23:00:20Z"));
+    expect(got()).toEqual([]);
   });
 });
 
 describe("going quiet", () => {
-  // Spec 9 and acceptance: after 3 days without opening Nudge, the review and the 6 PM one go quiet, and both come back
+  // Spec 9 and acceptance: after 3 days without opening Nudge, the review and the due-today one go quiet, and both come back
   // on the next open. Opened Monday 10 AM; Thursday 8 PM is over 72 hours on. Break: the quiet rule missing, or kept
   // after an open (PUT /v1/me on launch).
   it("stops after 3 days without an open, and comes back on the next", async () => {
@@ -163,7 +181,7 @@ describe("after an error", () => {
     const blipped: string[] = [];
     const blipping = (query: (text: string, params?: unknown[]) => unknown) => (text: string, params?: unknown[]) => {
       const userId = String(params?.[0]);
-      if (blipped.length === 0 && text.includes("b.kind = 'promise' and b.day = $2") && ids.includes(userId)) {
+      if (blipped.length === 0 && text.includes("b.kind = 'promise' and b.day in ($2, $3)") && ids.includes(userId)) {
         blipped.push(userId);
         throw new Error("the database went away");
       }
