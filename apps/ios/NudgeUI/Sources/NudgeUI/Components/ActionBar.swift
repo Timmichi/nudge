@@ -129,8 +129,8 @@ public struct ActionBox: View {
     let onStop: (() -> Void)?
     let names: [NSRange]
     let cursor: Binding<NSRange>?
-    /// The same place, as SwiftUI's field has it.
-    @State private var selection: TextSelection?
+    /// The same place, as SwiftUI's field has it: a new one moves the field's cursor there.
+    @State private var place = Place()
     /// Where the field last said the cursor is.
     @State private var reported: NSRange?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -263,9 +263,9 @@ public struct ActionBox: View {
         TextField(
             editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? yourWords,
             selection: Binding {
-                selection
+                place.selection
             } set: {
-                selection = $0
+                place.selection = $0
                 tellCursor()
             },
             // iOS's own grey is too faint on the clear box.
@@ -279,14 +279,14 @@ public struct ActionBox: View {
         .background { MarkedNames(text: text, names: editing == nil ? names : []) }
         // Opened with words in it, the field would put the cursor after their first letter.
         .onAppear {
-            let place = cursor.flatMap { Range($0.wrappedValue, in: text) } ?? text.endIndex..<text.endIndex
-            selection = TextSelection(range: place)
+            let range = cursor.flatMap { Range($0.wrappedValue, in: text) } ?? text.endIndex..<text.endIndex
+            place = Place(TextSelection(range: range))
         }
         .onChange(of: text) {
             // Other words than you typed, as when a card's open: you go on after them. With a `cursor`, whoever wrote them
             // says where.
             guard cursor == nil, text != typed else { return }
-            Task { selection = TextSelection(insertionPoint: text.endIndex) }
+            Task { place = Place(TextSelection(insertionPoint: text.endIndex)) }
         }
         .onChange(of: cursor?.wrappedValue) { before, _ in
             // Where it is now, and only if the field didn't say so itself: you may have typed on, and the next letters would go
@@ -294,8 +294,8 @@ public struct ActionBox: View {
             guard let range = cursor?.wrappedValue, before == nil || range != reported else { return }
             // Once the field has the words: in the same moment as other words, it stays where it was.
             Task {
-                guard let place = Range(range, in: text) else { return }
-                selection = TextSelection(range: place)
+                guard let there = Range(range, in: text) else { return }
+                place = Place(TextSelection(range: there))
                 report(range)
             }
         }
@@ -341,9 +341,10 @@ public struct ActionBox: View {
         if cursor?.wrappedValue != range { cursor?.wrappedValue = range }
     }
 
-    /// `selection`, counted as `cursor` is.
+    /// `place`, counted as `cursor` is.
     private var selected: NSRange? {
-        guard case .selection(let range) = selection?.indices, range.upperBound <= text.endIndex else { return nil }
+        guard case .selection(let range) = place.selection?.indices, range.upperBound <= text.endIndex
+        else { return nil }
         return NSRange(range, in: text)
     }
 
@@ -420,6 +421,13 @@ public struct ActionBox: View {
         .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: talks)
         .accessibilityLabel(listening ? "Stop" : talks ? "Talk instead" : "Send")
     }
+}
+
+/// Where the field has the cursor. A class, so that keeping what the field says doesn't redraw the box: it says so before
+/// it hands over the letter, and a redraw between the two put the cursor back a letter ("Dinner wih Leo t").
+private final class Place {
+    var selection: TextSelection?
+    init(_ selection: TextSelection? = nil) { self.selection = selection }
 }
 
 /// The box's words, on their way through the field that has the keyboard.
