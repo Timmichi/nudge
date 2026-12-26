@@ -90,9 +90,10 @@ reminders tray and Nudge's own notifications.
    check-in, after a call-off and after a rhythm renewal makes one for today. Their "Soon" tags go. A reminder's menu
    in the tray offers "Make it a promise".
 9. **Nudge's own notifications** (Tim, 2026-12-26). At 8 PM, tomorrow's promises, and who is due tomorrow. At 6 PM, who
-   is due today, if you haven't caught up, but nobody already late: a call may not be enough for them. Two are about the flame (`specs/008-stars-streak`): at 6 PM on the second day
-   someone is late, and at 10 AM on the third while this month's save is unused. Several friends share one. A friend you
-   have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
+   is due today, if you haven't caught up, but nobody already late: a call may not be enough for them. Two are about the
+   flame (`specs/008-stars-streak`): at 6 PM on the second day someone is late, naming everyone late by two days or more,
+   and at 10 AM on the third while this month's save is unused, naming those on their third. Several friends share one.
+   A friend you have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
    opening Nudge, the first two go quiet until the next open. The flame's still come, since those 3 days are when it
    goes out, and your reminders keep pinging. The check-in never closes, so it has none.
 10. **Choose them in Settings › Notifications.** Three switches: Evening review, Due today, and Last day for your flame,

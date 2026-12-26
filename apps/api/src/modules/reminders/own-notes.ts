@@ -113,16 +113,17 @@ async function dueToday(db: Db, person: Person, today: string): Promise<OwnNote 
   return names === null ? null : dueTodayNote(names);
 }
 
-// A flame note about the friends who are `daysLate` days late, the longest anyone is, while the flame is still there to
-// keep: on the second day it goes out tomorrow, and it's only still there on the third while it can be saved. Counted
+// A flame note for the day someone is `daysLate` days late, about everyone late by that or more, while the flame is still
+// there to keep: on the second day it goes out tomorrow, and it's only still there on the third while it can be saved, so
+// anyone on their third needs catching up with too. Counted
 // for Today's day, Next day's pretend days (staging) included, as every other count of the flame is.
 const flameNote =
   (daysLate: number, write: (late: WaitingFor, days: number) => OwnNote): Own["note"] =>
   async (db, person, day) => {
     const flame = await flameNow(db, person.id, addDays(day, person.daysAhead));
-    if (flame.flame !== "paused" || flame.days === 0 || flame.late[0]?.daysLate !== daysLate) return null;
+    if (flame.flame !== "paused" || flame.days === 0 || !flame.late.some((l) => l.daysLate === daysLate)) return null;
     const named = (promise: boolean) =>
-      namesOf(db, person.id, flame.late.filter((l) => l.daysLate === daysLate && l.promise === promise).map((l) => l.friendId));
+      namesOf(db, person.id, flame.late.filter((l) => l.daysLate >= daysLate && l.promise === promise).map((l) => l.friendId));
     return write({ catchUp: await named(false), promised: await named(true) }, flame.days);
   };
 

@@ -249,6 +249,19 @@ describe("the flame's two", () => {
     expect(streak).toMatchObject({ days: 5, flame: "paused", save: { savedToday: true } });
   });
 
+  // From /code-review: Monday is Leo's third day late, with the save unused, and Mom's second. Leaving Mom out would put
+  // the flame out on Tuesday. Break: nothing about Mom on Monday, or Leo, who is still needed today, left out at 6 PM.
+  it("names a friend on the second day though another is on the third", async () => {
+    const { who, got } = await withLeoLate();
+    await dueBubble(pool, who.id, await friend(who, "Mom"), "2026-12-07", "2026-12-12");
+    await notes(at("2026-12-14T15:00:20Z"));
+    await notes(at("2026-12-14T23:00:20Z"));
+    expect(got()).toEqual([
+      save("Leo", 5),
+      { title: "Today is the last day to save your 5-day flame", body: "A call or a text each to Leo & Mom is enough.", open: "today" },
+    ]);
+  });
+
   // Both 6 PM ones on one day, about different friends. Break: one marking the other's day as sent.
   it("comes beside who is due the same evening", async () => {
     const { who, got } = await withLeoLate();
