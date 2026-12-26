@@ -32,7 +32,7 @@ import Testing
         + #"{"id":"r3","friendId":"f1","what":"Book Sam's train","details":"","happensOn":null,"#
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
         + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"#
-        + #""notes":[{"id":"n1","day":"2026-12-07","title":"Camping plan","firstWords":"Big Basin","#
+        + #""notes":[{"id":"n1","day":"2026-12-07","firstWords":"Big Basin","#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
         + #"{"id":"n2","day":"2026-12-06","firstWords":"Noah has a cold","#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
@@ -53,7 +53,7 @@ import Testing
         #expect(friends.map(\.title) == ["Sam Lee"])
         #expect(friends.first?.line.hasSuffix("gone for good Jan 7") == true)
         #expect(reminders.map(\.title) == ["Call the dentist", "Book Sam's train"])
-        // A deleted note (spec 015, item 9) by its day, whether or not the server still sends a title.
+        // A deleted note (spec 015, item 9) by its day.
         #expect(notes.map(\.title) == ["Monday, Dec 7", "Sunday, Dec 6"])
     }
 

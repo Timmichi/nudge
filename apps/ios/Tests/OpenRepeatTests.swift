@@ -9,7 +9,8 @@ import Testing
 @MainActor struct OpenRepeatTests {
     private let clock = ManualClock()
     private static let gym =
-        #"{"id":"r1","friendIds":["priya"],"text":"Gym","details":"Bring a towel","countsAs":"meet_up","#
+        #"{"id":"r1","friendIds":["priya"],"text":"Gym","shortSentence":"Gym with Priya","details":"Bring a towel","#
+        + #""countsAs":"meet_up","#
         + #""place":"Fifth Street","time":"18:00","#
         + #""repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"words":"Every Tue","#
         + #""next":"2027-01-05","remind":{"on":false,"pings":[{"daysBefore":1,"time":"09:00"}]},"#
@@ -81,6 +82,7 @@ import Testing
         #expect(card.place == "Fifth Street")
         #expect(card.countsAs == .meetUp)
         #expect(card.friends.map(\.id) == ["priya"])
+        #expect(card.line == "Gym with Priya")
         #expect(card.repeats?.words == "Every Tue")
         #expect(card.reminder?.on == false)
         #expect(card.reminder?.pings == [.init(day: "2027-01-04", time: "09:00")])
@@ -185,7 +187,7 @@ import Testing
         let (store, server) = await store(
             then: [StopRepeatingTests.stopped, Self.today, Self.skipped, Self.today, Self.undone, Self.today])
         try await edit(store, { $0.time = "19:00" }, close: { await store.skipNotMade($0) })
-        #expect(store.pill?.kind == .note("Called off", detail: "Gym"))
+        #expect(store.pill?.kind == .note("Called off", detail: "Gym with Priya"))
         #expect(store.sheet == nil)
         await store.undo(try #require(store.pill?.undo))
         #expect(

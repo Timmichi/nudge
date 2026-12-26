@@ -50,7 +50,7 @@ describe("moving note lines into their own table", () => {
       const [job, vegetarian, away] = [randomUUID(), randomUUID(), randomUUID()];
       const page = async (day: string, lines: { id: string; text: string }[]) =>
         (
-          await client.query<{ id: string }>("insert into notes (user_id, day, title, body) values ($1, $2, 'Note', $3::jsonb) returning id", [
+          await client.query<{ id: string }>("insert into notes (user_id, day, body) values ($1, $2, $3::jsonb) returning id", [
             you,
             day,
             JSON.stringify(lines),
@@ -105,7 +105,7 @@ describe("moving note lines into their own table", () => {
       const you = randomUUID();
       await client.query("insert into users (id, time_zone) values ($1, 'America/Los_Angeles')", [you]);
       const noah = (await client.query<{ id: string }>("insert into friends (user_id, name) values ($1, 'Noah') returning id", [you])).rows[0]?.id;
-      const note = (await client.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2026-12-14', 'Note') returning id", [you]))
+      const note = (await client.query<{ id: string }>("insert into notes (user_id, day) values ($1, '2026-12-14') returning id", [you]))
         .rows[0]?.id;
       await client.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'confirmed')", [
         note,
@@ -125,7 +125,7 @@ describe("moving note lines into their own table", () => {
       await client.query("insert into users (id, time_zone) values ($1, 'America/Los_Angeles')", [you]);
       const [kept, late] = [randomUUID(), randomUUID()];
       const note = (
-        await client.query<{ id: string }>("insert into notes (user_id, day, title, body) values ($1, '2026-12-14', 'Note', $2::jsonb) returning id", [
+        await client.query<{ id: string }>("insert into notes (user_id, day, body) values ($1, '2026-12-14', $2::jsonb) returning id", [
           you,
           JSON.stringify([{ id: kept, text: "Already moved" }]),
         ])
