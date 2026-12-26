@@ -86,6 +86,31 @@ struct ChromeStateTests {
         #expect(!both.contains(CGPoint(x: 300, y: 197), eoFill: true), "Undo should get the tap mid-handover")
     }
 
+    /// With search open and nothing typed on Friends, Undo on "Met up with Sam" only closed search. Break: Friends' pill
+    /// left out of `toasts`, so the area over the page covers its Undo again.
+    @Test func undoOnFriendsPillIsNotOutside() async throws {
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: FailingTransport(),
+            accessToken: { realToken })
+        let friends = FriendsStore(api: api)
+        let chrome = ChromeState()
+        chrome.select(.friends)
+        chrome.searchOpen = true
+        let page = FriendsView(store: friends, photos: ContactPhotos(), repeating: []).environment(chrome)
+        try await VoiceOver.onScreen(page) { view in
+            friends.show(.init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80), with: "Sam")
+            let undo = try await VoiceOver.find("Undo", in: view)
+            @MainActor func isOutside(_ x: CGFloat, _ y: CGFloat) -> Bool {
+                TapOutsideArea(toasts: Array(chrome.toasts.values), origin: .zero).path(in: view.bounds)
+                    .contains(CGPoint(x: x, y: y), eoFill: true)
+            }
+            #expect(
+                await eventually { !isOutside(undo.accessibilityFrame.midX, undo.accessibilityFrame.midY) },
+                "Undo should get the tap")
+            #expect(isOutside(view.bounds.midX, view.bounds.midY), "The list should still close search")
+        }
+    }
+
     /// Tim, 2026-12-22: Undo still closed the tray when tapped quickly. The pill slides down into place, and while it
     /// does it is higher than where it comes to rest. Until it has settled, the pill's part of the page reaches up as
     /// far as it slides (its own height and the room above it), so a tap on it mid-slide is a tap on the pill; the

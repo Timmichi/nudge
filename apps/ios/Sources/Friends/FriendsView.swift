@@ -85,7 +85,9 @@ struct FriendsView: View {
     private var donePill: some View {
         ZStack(alignment: .top) {
             if let pill = store.pill {
-                pill.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+                // A tap on its Undo reaches it with empty search open.
+                pill.toastFrame(in: chrome, shown: shown, above: NudgeSpace.s, overTray: false)
+                    .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
