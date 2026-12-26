@@ -3,7 +3,7 @@ import SwiftUI
 /// The buttons from the final screens' sheets: one main action, outlined actions beside it, and quiet links.
 public struct NudgeButton: View {
     public enum Kind: Sendable {
-        /// The one main action on a sheet ("Already showed up"): maroon, filled.
+        /// The one main action on a sheet ("Did it"): maroon, filled.
         case main
         /// Other actions that do something for the friend ("Promise", "Show up now"): white with a maroon edge (decided
         /// 2026-12-13).
@@ -188,7 +188,7 @@ struct NudgeSheetActions: View {
 
 #Preview("Buttons") {
     VStack(spacing: NudgeSpace.m) {
-        NudgeButton("Already showed up", systemImage: "checkmark") {}
+        NudgeButton("Did it", systemImage: "checkmark") {}
         NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
         HStack(spacing: NudgeSpace.s) {
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
@@ -198,7 +198,7 @@ struct NudgeSheetActions: View {
         NudgeButton("Make it a reminder instead", kind: .quiet) {}
         NudgeSheetActions()
         NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
-        NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
+        NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
         NudgeButton("Just Tue Nov 24", detail: "Dec 1 and later stay at 6 PM", kind: .choice) {}
         NudgeButton("Stop repeating", kind: .stop) {}
         NudgeButton("Saving", kind: .main, isLoading: true) {}

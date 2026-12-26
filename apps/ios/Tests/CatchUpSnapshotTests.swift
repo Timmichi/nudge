@@ -5,7 +5,7 @@ import Testing
 /// The parts of a due friend's sheet, the last day's card, and the flame's own milestone (spec 008; board "Flame
 /// rules, every step": Tap the due bubble, I did it earlier, The last day, Next morning).
 extension NudgeUISnapshotTests {
-    /// Break: a kind missing or worth its old stars, Another idea gone, or a day without its date.
+    /// Break: a kind missing or worth its old stars, Another nudge gone, or a day without its date.
     @Test(arguments: [ColorScheme.light, .dark])
     func catchUpDue(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(

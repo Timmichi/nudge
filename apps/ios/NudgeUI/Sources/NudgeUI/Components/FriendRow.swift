@@ -208,7 +208,7 @@ public struct ListHeader: View {
         ListHeader("This week", count: 1)
         FriendRow(name: "Leo", status: "Rhythm due Fri", pips: 4)
         ListHeader("Everyone else")
-        FriendRow(name: "Ben Kim", status: "No rhythm", pips: 5)
+        FriendRow(name: "Ben Kim", status: "No due day", pips: 5)
     }
     .padding(.horizontal, NudgeSpace.page)
     .background(NudgeColor.background)

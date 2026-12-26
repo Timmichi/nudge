@@ -116,7 +116,7 @@ public struct ReminderDueFieldsStates: View {
         isTaken: ((String) -> Bool)? = nil
     ) -> some View {
         PickerTray(
-            title: "Due day and pings", detail: detail, systemImage: "calendar", height: 0, cancel: {}, keep: {},
+            title: "Day and pings", detail: detail, systemImage: "calendar", height: 0, cancel: {}, keep: {},
             picker: {
                 ReminderDueFields(
                     day: .constant(day), days: days, today: "2026-11-24", pings: pings,
@@ -125,10 +125,10 @@ public struct ReminderDueFieldsStates: View {
     }
 }
 
-#Preview("Due day and pings") {
+#Preview("Day and pings") {
     ScrollView { ReminderDueFieldsStates() }.nudgeSoftPage()
 }
 
-#Preview("Due day and pings, dark") {
+#Preview("Day and pings, dark") {
     ScrollView { ReminderDueFieldsStates() }.nudgeSoftPage().preferredColorScheme(.dark)
 }

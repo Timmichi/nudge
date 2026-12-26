@@ -83,7 +83,7 @@ public struct FriendTagStates: View {
     }
 
     private var mom: FriendRow {
-        FriendRow(name: "Mom", photo: SampleFace.named("mom"), status: "Every week, due today", tag: .due)
+        FriendRow(name: "Mom", photo: SampleFace.named("mom"), status: "Every week", tag: .due)
     }
 
     private var long: FriendRow {
