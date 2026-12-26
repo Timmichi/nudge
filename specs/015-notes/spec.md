@@ -689,7 +689,7 @@ line breaks, a 2,500-character paragraph at its last sentence end before 2,000);
 
 | Group | Example | Pass bar |
 |---|---|---|
-| Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none | ≥ 90%, 100% on "none" for recipes and reflections |
+| Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none; "He got the job!" → "Who?" about "he"; "My dentist says she's retiring" → no "Who?" (run with `pnpm evals --set read`) | ≥ 90%, 100% on "none" for recipes and reflections |
 | Worth a nudge | "Noah is sick", written yesterday → one nudge like "Bring Noah some soup", quoting "Noah is sick" | ≥ 90% |
 | Not worth one | "Priya is allergic to nuts" → no nudge; "Noah was sick", 3 weeks old → none | 100% |
 | Lasting or not | "Priya is vegetarian" → lasting; "Noah is sick" → lasting, them; "Noah seemed down" → never added, its share not graded | ≥ 90%, 100% on feelings |
