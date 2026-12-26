@@ -9,7 +9,7 @@ struct StopRepeatingSheet: View {
 
     var body: some View {
         NudgeSheet(
-            title: "Stop repeating \(promise.sentence ?? promise.text)?",
+            title: "Stop repeating \(promise.sentence ?? promise.line)?",
             message: Self.message(promise.repeats?.words ?? "", todayStays: store.todayStays(promise))
         ) {
             VStack(spacing: NudgeSheetSpace.buttonGap) {

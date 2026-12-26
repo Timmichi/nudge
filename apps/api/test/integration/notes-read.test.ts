@@ -64,7 +64,7 @@ interface Line {
 const line = (text: string) => ({ id: randomUUID(), text });
 const page = async (who: Signed) => (await call(who, "GET", `/v1/notes/${DAY}`)).json<{ version: string | null; lines: Line[] }>();
 const save = async (who: Signed, lines: { id: string; text: string }[]) =>
-  call(who, "PUT", `/v1/notes/${DAY}`, { title: null, version: (await page(who)).version, lines });
+  call(who, "PUT", `/v1/notes/${DAY}`, { version: (await page(who)).version, lines });
 const read = (who: Signed) => readLines(ai, pool, who.id, NOW, true);
 const allow = (who: Signed, version = CONSENT_VERSION) => call(who, "POST", "/v1/agent/consent", { allow: true, version });
 // What the AI may get about a friend for that audience: each fact's source line and words.
@@ -526,7 +526,7 @@ describe("asking for the reading call", () => {
     const noah = await friend(b, "Noah");
     accounts.readAsked.length = 0;
     await save(b, [line("Priya got the job")]);
-    const stale = await call(b, "PUT", `/v1/notes/${DAY}`, { title: null, version: null, lines: [line("From the other phone")] });
+    const stale = await call(b, "PUT", `/v1/notes/${DAY}`, { version: null, lines: [line("From the other phone")] });
     await call(b, "POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [noah], text: "Noah is moving" });
     await call(b, "POST", "/v1/agent/consent", { allow: false });
     await allow(b);
