@@ -79,6 +79,10 @@ export function pretendDays(pool: pg.Pool, goOn: typeof makeDates): PretendDays 
         // F7's: settled days, check-in clocks, every pip change but the first (each friend back to it), the streak.
         await db.query("delete from settled_days where user_id = $1", [userId]);
         await db.query("delete from check_in_days where user_id = $1", [userId]);
+        // The flame's days and the misses, and the rhythm and break changes they're counted from.
+        await db.query("delete from streak_days where user_id = $1", [userId]);
+        await db.query("delete from misses where user_id = $1", [userId]);
+        await db.query("delete from friend_changes where user_id = $1", [userId]);
         await db.query("delete from pip_changes where user_id = $1 and reason <> 'new_friend'", [userId]);
         await db.query(
           `update friends f set pips = coalesce((select c.to_pips from pip_changes c where c.friend_id = f.id
