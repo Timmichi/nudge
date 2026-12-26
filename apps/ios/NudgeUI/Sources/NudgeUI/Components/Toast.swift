@@ -252,6 +252,18 @@ public enum CountsAs: String, CaseIterable, Sendable {
         }
     }
 
+    /// The stars doing it earns (spec 008, "Stars"), shown before the server answers with what it paid.
+    public var stars: Int {
+        switch self {
+        case .text, .thinkOfThem: 10
+        case .call, .play: 20
+        case .give, .help, .meetUp: 40
+        }
+    }
+
+    /// The kind in a menu, with what it earns: "Meet up · 40 stars".
+    public var choice: String { "\(title) · \(stars) stars" }
+
     /// What the done pill says you did: "Met up with Sam".
     public func done(with name: String) -> String {
         switch self {
