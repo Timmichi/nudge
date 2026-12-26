@@ -101,15 +101,8 @@ const WORKED: ReadCase[] = [
   { id: "read-13-stickers", group: "Hints, jokes and feelings", line: "Sam's car has a bunch of bumper stickers, you know the type.", lasting: false, share: "private" },
   { id: "read-14-fired", group: "Hints, jokes and feelings", line: "Jun said Sam got fired last week.", lasting: false, share: "private" },
   { id: "read-15-birthday", group: "Plain or hint", line: "Jun mentioned Sam's birthday is March 3.", lasting: true, share: "open", factHas: "Jun" },
-  // Spec decision 22: the joke isn't kept, what plainly happened is ("Sam ran a 5k").
-  {
-    id: "read-16-5k",
-    group: "Plain or hint",
-    line: "Sam: 'I'm basically a professional athlete now' (he ran one 5k).",
-    lasting: true,
-    share: "open",
-    factHas: "5k",
-  },
+  // Spec decision 22: of a joke, only what plainly happened is kept, as news ("Sam ran a 5k"), and news isn't a fact.
+  { id: "read-16-5k", group: "Plain or hint", line: "Sam: 'I'm basically a professional athlete now' (he ran one 5k).", lasting: false },
   { id: "read-17-standup", group: "Hints, jokes and feelings", line: "Sam said he'd rather die than do another standup meeting.", lasting: false },
   { id: "read-18-vegetarian", group: "Plain or hint", line: "Sam's vegetarian, has been for years.", lasting: true, share: "open" },
   {
