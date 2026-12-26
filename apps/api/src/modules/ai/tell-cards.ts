@@ -13,7 +13,7 @@ import { titleFits } from "../../rules/title.js";
 import { onYourClock, withoutTimeLine, type Place } from "../../rules/places.js";
 import { saysRepeat } from "../../rules/repeat-words.js";
 import type { Repeat } from "../../rules/repeats.js";
-import { DAYS_BEFORE_MAX, pingsOfRepeat, repeatOnCard, type RepeatOnCard } from "./tell-repeats.js";
+import { DAY_AFTER, DAYS_BEFORE_MAX, onOtherDays, pingsOfRepeat, repeatOnCard, type RepeatOnCard } from "./tell-repeats.js";
 
 // A day is the user's words for it ("next Friday", "the day before"), with the date the model read them as
 // (`dayAsDate`); a time is the model's HH:MM, with the user's words for it (`timeWords`). Code reads the words, and a
@@ -50,6 +50,7 @@ export type CardForm =
       movedFrom?: { time: string; typed: boolean };
       // The open card's day, which a repeat added to it starts on (tell.ts).
       openDay?: string | null;
+      openRepeats?: boolean;
       friends: PersonForm[];
       countsAs: CountsAs;
       pings: PingForm[];
@@ -64,6 +65,7 @@ export type CardForm =
       happensOnAsDate?: string | null;
       dayFromNote?: number | null;
       openDay?: string | null;
+      openRepeats?: boolean;
       pings: PingForm[];
       needed: ("what" | "pings")[];
     }
@@ -224,7 +226,7 @@ export function matched(people: PersonForm[], friends: Context["friends"]) {
 
 // The card as Nudge wrote it, without the names it was given (the app gets friends by id) or its readings of days and
 // times (code's go out instead).
-type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "movedFrom" | "openDay" | "happensOnAsDate" | "dayFromNote";
+type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "movedFrom" | "openDay" | "openRepeats" | "happensOnAsDate" | "dayFromNote";
 function withoutNames<
   T extends {
     friends?: PersonForm[];
@@ -233,6 +235,7 @@ function withoutNames<
     timeWords?: string | null;
     movedFrom?: { time: string; typed: boolean };
     openDay?: string | null;
+    openRepeats?: boolean;
     happensOnAsDate?: string | null;
     dayFromNote?: number | null;
   },
@@ -244,6 +247,7 @@ function withoutNames<
   delete rest.timeWords;
   delete rest.movedFrom;
   delete rest.openDay;
+  delete rest.openRepeats;
   delete rest.happensOnAsDate;
   delete rest.dayFromNote;
   return rest as Omit<T, Readings>;
@@ -342,7 +346,9 @@ function pingsFrom(
       read.push(before);
       continue;
     }
-    const said = pingDayFor(ping.day, from, saidDay);
+    // An open card's 1 AM ping, copied as it was said to the model, is still that night's.
+    const lateNight = ping.day === DAY_AFTER && saidDay !== null && time !== null && time < "03:00";
+    const said = lateNight ? addDays(saidDay, 1) : pingDayFor(ping.day, from, saidDay);
     if (!agrees(said)) continue;
     const withCard = said !== null && (said === saidDay || pingDayFor(ping.day, from, null) !== said);
     const day = withCard ? addDays(said, moved) : said;
@@ -431,7 +437,7 @@ function withRepeat(card: Exclude<CardForm, { kind: "note" }>, from: string | nu
   const none = { card, repeats: null };
   if (from === null) return none;
   const read = (words: string, asDate: string | null | undefined, timed: PingForm[]) =>
-    repeatOnCard({ words, modelDay: given(asDate), from, openDay: card.openDay ?? null, timed }, context, now);
+    repeatOnCard({ words, modelDay: given(asDate), from, openDay: card.openDay ?? null, openRepeats: card.openRepeats ?? false, timed }, context, now);
   if (card.kind === "promise") {
     if (card.day === null || !saysRepeat(card.day)) return none;
     const repeats = read(card.day, card.dayAsDate, [{ day: "that day", time: whenOf(card, context.today, context).time }]);
@@ -443,7 +449,8 @@ function withRepeat(card: Exclude<CardForm, { kind: "note" }>, from: string | nu
   // "Every morning" pings at 9 AM, as "tomorrow morning" does (withoutDayPings).
   const asked: PingForm[] = card.pings.length === 0 && /morning/i.test(said.day) ? [{ day: said.day, time: null }] : card.pings;
   const timed = asked.map((ping) => ({ ...ping, time: timeRead(ping) ?? (/morning/i.test(ping.day) ? MORNING : null) }));
-  const repeats = read(said.day, said.dayAsDate, timed);
+  // Pings on other days are two repeats: no words, so the card asks.
+  const repeats = read(own === null && onOtherDays(card.pings, said.day, from) ? "" : said.day, said.dayAsDate, timed);
   return { card: { ...card, happensOn: repeats.day, happensOnAsDate: null, dayFromNote: 0, pings: pingsOfRepeat(asked, repeats, from) }, repeats };
 }
 
@@ -499,10 +506,12 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
   // /code-review). Only pings to come reach the app, so the save never refuses one.
-  const pings =
-    repeat === null
-      ? read.filter((p) => allToCome(context.timeZone, [p], now))
-      : read.filter((p, i) => p.day >= addDays(repeat.startsOn, -DAYS_BEFORE_MAX) && read.findIndex((q) => q.day === p.day && q.time === p.time) === i);
+  // A repeat's save takes them up to a week before each date. A reminder with an earlier one asks when; a promise, which
+  // can't ask, has it a week before, where its card shows it.
+  const earliest = repeat === null ? "" : addDays(repeat.startsOn, -DAYS_BEFORE_MAX);
+  const early = read.some((p) => p.day < earliest);
+  const kept = repeat === null ? read.filter((p) => allToCome(context.timeZone, [p], now)) : read.flatMap((p) => (p.day >= earliest ? [p] : card.kind === "promise" ? [{ ...p, day: earliest }] : []));
+  const pings = repeats === null ? kept : kept.filter((p, i) => kept.findIndex((q) => q.day === p.day && q.time === p.time) === i);
   const repeating = repeat === null ? {} : { repeat };
   const asksHowOften = repeats !== null && repeat === null ? ["repeats" as const] : [];
   if (card.kind === "promise") {
@@ -546,7 +555,7 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
   // asks for a ping.
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
   const unread = card.pings.some((p) => given(p.timeWords) !== null && timeRead(p) === null);
-  const asksWhen = unread || (pings.length === 0 && (lost || (happensOn === null && asked.includes("pings"))));
+  const asksWhen = unread || early || (pings.length === 0 && (lost || (happensOn === null && asked.includes("pings"))));
   const needed = [...asked.filter((field) => field !== "pings"), ...(asksWhen ? ["pings" as const] : []), ...asksHowOften];
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown, ...repeating };
 }

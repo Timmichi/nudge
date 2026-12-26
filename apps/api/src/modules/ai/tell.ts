@@ -39,6 +39,7 @@ import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
 import { sentSoFar, type SentNote } from "./sent-so-far.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
+import { DAY_AFTER } from "./tell-repeats.js";
 
 export interface TellAsk {
   // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
@@ -968,7 +969,7 @@ function pingSaid(card: OpenCard, day: string): string {
   const date = card.day ?? card.happensOn;
   if (card.repeat === undefined || date === undefined) return day;
   const back = dayNumber(date) - dayNumber(day);
-  return back === 0 ? "that day" : back === 1 ? "the day before" : back > 1 ? `${String(back)} days before` : day;
+  return back === 0 ? "that day" : back === 1 ? "the day before" : back > 1 ? `${String(back)} days before` : back === -1 ? DAY_AFTER : day;
 }
 
 // `texts`: your words, then the rest in tell()'s order, all as sent.
@@ -1302,9 +1303,10 @@ function shownCards(
     const pairs = given.map((p, i): [PersonForm, PersonForm] => [p, grounded(people[i] ?? p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
     const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
+    const was = { openDay: open?.day ?? open?.happensOn ?? null, openRepeats: open?.repeat !== undefined };
     return "friends" in card
-      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after, openDay: open?.day ?? open?.happensOn ?? null }
-      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null, openDay: open?.day ?? open?.happensOn ?? null };
+      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after, ...was }
+      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null, ...was };
   });
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);

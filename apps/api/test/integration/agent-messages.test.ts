@@ -703,15 +703,16 @@ describe("POST /v1/agent/messages", () => {
     expect(first.card).toMatchObject({ day: "2031-08-19", pings: [{ day: "2031-08-18", time: "18:00" }], needed: [], friendIds: [noah] });
     expect(first.card?.repeat).toEqual(tuesdays);
 
-    const open = { ref: "card-1", kind: "promise", what: "Gym with Noah", day: "2031-08-19", repeat: tuesdays, countsAs: "meet_up", friendIds: [noah], pings: [{ day: "2031-08-18", time: "18:00" }] };
-    const moved = await answered({ ref: "1", day: "every Thursday", dayAsDate: "2031-08-21" }, { text: "make it Thursdays", cards: [open] });
+    const open = { ref: "card-1", kind: "promise", what: "Gym with Noah", day: "2031-08-19", repeat: tuesdays, countsAs: "meet_up", friendIds: [noah], pings: [{ day: "2031-08-18", time: "18:00" }, { day: "2031-08-20", time: "01:00" }] };
+    const late = { day: "the day after", time: "01:00", timeWords: "1 AM", dayAsDate: "" };
+    const moved = await answered({ ref: "1", day: "every Thursday", dayAsDate: "2031-08-21", pings: [...gym.pings, late] }, { text: "make it Thursdays", cards: [open] });
     const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
     const read = JSON.parse((request?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: unknown[] };
-    expect(read.cards).toMatchObject([{ day: "every tue from 2031-08-19", pings: [{ day: "the day before", time: "18:00" }] }]);
+    expect(read.cards).toMatchObject([{ day: "every tue from 2031-08-19", pings: [{ day: "the day before", time: "18:00" }, { day: "the day after", time: "01:00" }] }]);
     expect(moved.line).toBe("Here's the updated plan.");
-    expect(moved.card).toMatchObject({ ref: "card-1", day: "2031-08-21", repeat: { weekdays: [4] }, pings: [{ day: "2031-08-20", time: "18:00" }] });
+    expect(moved.card).toMatchObject({ ref: "card-1", day: "2031-08-21", repeat: { weekdays: [4] }, pings: [{ day: "2031-08-20", time: "18:00" }, { day: "2031-08-22", time: "01:00" }] });
 
-    const longer = await answered({ ref: "1", day: "every tue from 2031-08-19", dayAsDate: "", time: "19:00", timeWords: "7 PM" }, { text: "at 7 PM", cards: [open] });
+    const longer = await answered({ ref: "1", day: "every tue from 2031-08-19", dayAsDate: "", time: "19:00", timeWords: "7 PM", pings: [...gym.pings, late] }, { text: "at 7 PM", cards: [open] });
     expect(longer.line).toBe("Here's the plan at 7 PM.");
     expect(longer.card?.repeat).toEqual(tuesdays);
 
