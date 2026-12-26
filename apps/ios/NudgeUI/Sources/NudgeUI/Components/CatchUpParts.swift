@@ -56,29 +56,38 @@ public struct SheetGroup<Content: View>: View {
 public struct SuggestedWords<Words: View, Another: View>: View {
     let words: Words
     let another: Another
+    let typing: Bool
 
     /// - Parameters:
     ///   - words: the suggestion, or the field while it's being typed over.
     ///   - another: the dice's menu, drawn as `AnotherIdeaLabel`; nothing to show leaves the row to the words.
-    public init(@ViewBuilder words: () -> Words, @ViewBuilder another: () -> Another) {
+    ///   - typing: the words have the keyboard: they get the whole row, which never changes shape under them.
+    public init(typing: Bool = false, @ViewBuilder words: () -> Words, @ViewBuilder another: () -> Another) {
+        self.typing = typing
         self.words = words()
         self.another = another()
     }
 
     public var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: NudgeSpace.s) {
-                line.lineLimit(1)
-                Spacer(minLength: 0)
-                another
+        Group {
+            if typing {
+                line.fixedSize(horizontal: false, vertical: true).padding(.trailing, NudgeSpace.s)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NudgeSpace.s) {
+                        line.lineLimit(1)
+                        Spacer(minLength: 0)
+                        another
+                    }
+                    VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                        line.fixedSize(horizontal: false, vertical: true)
+                        another
+                    }
+                    .padding(.vertical, NudgeSpace.xs)
+                }
             }
-            VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                line.fixedSize(horizontal: false, vertical: true)
-                another
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, NudgeSpace.xs)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, NudgeSpace.l).padding(.trailing, 6).padding(.vertical, 6)
         .frame(minHeight: 50)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
@@ -116,7 +125,7 @@ public struct AnotherIdeaLabel: View {
     }
 }
 
-/// The seven things you can do for a friend, each with the stars it would add now: tap the one you did. With a pick
+/// The seven things you can do for a friend, each with its stars: tap the one you did. With a pick
 /// (logging an earlier day) the picked one fills in maroon.
 public struct WhatYouDid: View {
     let stars: [CountsAs: Int]
@@ -236,14 +245,14 @@ public struct DayGrid: View {
             VStack(spacing: 1) {
                 Text(LocalDay.words(day, .dateTime.weekday(.abbreviated)))
                     .font(NudgeFont.body(15, .bold, relativeTo: .body))
-                    .foregroundStyle(isPicked ? .white : NudgeColor.ink)
+                    .foregroundStyle(isPicked ? NudgeColor.paper : NudgeColor.ink)
                 Text(LocalDay.words(day, .dateTime.month(.abbreviated).day()))
                     .font(NudgeFont.pillDetail)
-                    .foregroundStyle(isPicked ? .white.opacity(0.8) : NudgeColor.inkSoft)
+                    .foregroundStyle(isPicked ? NudgeColor.paper.opacity(0.8) : NudgeColor.inkSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(isPicked ? NudgeColor.night : NudgeColor.paper, in: shape)
+            .background(isPicked ? NudgeColor.ink : NudgeColor.paper, in: shape)
             .overlay(shape.strokeBorder(isPicked ? .clear : NudgeColor.line))
             .contentShape(shape)
         }
@@ -253,8 +262,8 @@ public struct DayGrid: View {
     }
 }
 
-/// Both sheets' insides, for the gallery and the pictures: the due friend, an earlier day, and a long name with a week
-/// that has room for only 5 more stars. Taps change nothing here.
+/// Both sheets' insides, for the gallery and the pictures: the due friend, an earlier day, and a long name with a long
+/// suggestion. Taps change nothing here.
 public struct CatchUpStates: View {
     public enum Part: Sendable { case due, earlier, long }
     let part: Part
@@ -298,9 +307,9 @@ public struct CatchUpStates: View {
                 SuggestedWords {
                     Text("Ask how the move to the new flat by the river is going")
                 } another: {
-                    AnotherIdeaLabel(rolling: true)
+                    AnotherIdeaLabel()
                 }
-                SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars.mapValues { min($0, 5) }) { _ in } }
+                SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars) { _ in } }
             }
         }
     }
