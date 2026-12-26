@@ -153,7 +153,7 @@ const CLOCK_WORDS: { timeZone: string; pattern: RegExp }[] = [
 const AROUND = /^(?:(?:(?:some|any)\s?time|after|before|by|until|till|past|from|no later than|not before|like|maybe|probably|about|around|roughly)\s+)+/iu;
 const timesAround = (clock: string): string[] => timesIn(clock.replace(AROUND, ""));
 
-// Time words ending in a place ("9pm Philly time", "midnight in Philly", "8 PM ET", "8pm eastern"): the words before
+// Time words ending in a place ("9pm Miami time", "midnight in Miami", "8 PM ET", "8pm eastern"): the words before
 // it and the place's zone; null when they don't end in one. "7 at Grand Central" doesn't: only a time goes before
 // "central" the clock.
 function placeAtEnd(words: string, people: Set<string>): { before: string; timeZone: string } | null {
@@ -168,7 +168,7 @@ function placeAtEnd(words: string, people: Set<string>): { before: string; timeZ
   return null;
 }
 
-// The clock words left once whose clock it is has been taken off either end ("10 PM for her in Philly", "3pm London time
+// The clock words left once whose clock it is has been taken off either end ("10 PM for her in Miami", "3pm London time
 // for him", "her 10 PM", "10 PM James' time"), with the zone named, and whether they say it's someone else's. "7 there"
 // and "8pm for Sam" may only be where the plan is, or who it's for: "maybe".
 function clockOf(said: string, names: string[]): { clock: string; timeZone: string | null; theirs: "yes" | "maybe" | null } {
@@ -211,7 +211,7 @@ export interface OnYourClock {
   guessed: boolean;
 }
 
-// A time said on another place's clock ("12 AM her time", "9pm Philly time", "8 PM ET"), on yours: each reading of the
+// A time said on another place's clock ("12 AM her time", "9pm Miami time", "8 PM ET"), on yours: each reading of the
 // clock words on `day` there, as your day and time (HH:MM), which can be the day before or after. `nearest`: the places
 // in your message, then the turns, then the friend's notes; `names`: your friends'. "unknown" when code can't place the
 // clock ("her time" with no other place named, or two; no day to work it out on); null when the words are on your own.

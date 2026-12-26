@@ -19,7 +19,7 @@ public struct PromiseSheetSample: View {
             titlePrompt: "What will you do?",
             saveLine: time == Self.sixPM ? nil : .saved(undo: { time = Self.sixPM })
         ) {
-            FaceRow(faces: [.init(id: "sam", person: .sam, renews: true)], add: {})
+            FaceRow(faces: [.init(id: "sam", person: .sam)], add: {})
             FieldGroup {
                 FieldRow(systemImage: "calendar", value: "Today", trailing: .locked)
                 Button {

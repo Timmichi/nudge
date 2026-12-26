@@ -26,9 +26,9 @@ interface Sent {
 }
 
 export interface PageSaver {
-  // Saves your note as typed, if `version` is still the note's. A null version makes it, with the id the app gave it,
-  // on `today`; bad_request when that id is taken.
-  saveNote(userId: string, noteId: string, today: string, sent: Sent): Promise<Saved>;
+  // Saves your note as typed, if `version` is still the note's. A null version makes it, with the id the app gave it;
+  // bad_request when that id is taken. A new note and new lines are written `writtenOn`.
+  saveNote(userId: string, noteId: string, writtenOn: string, sent: Sent): Promise<Saved>;
   // Saves the page as typed, written `today`, if `version` is still the page's.
   savePage(
     userId: string,
@@ -86,7 +86,7 @@ async function tagByCode(db: Db, userId: string, noteId: string, lineId: string,
 async function saveLines(
   pool: pg.Pool,
   userId: string,
-  today: string,
+  writtenOn: string,
   sent: Sent,
   find: (db: Db) => Promise<FoundNote | null>,
   place: (db: Db, note: FoundNote | null) => Promise<string | null>,
@@ -143,7 +143,7 @@ async function saveLines(
       if (was === undefined) {
         await db.query(
           "insert into note_lines (id, note_id, user_id, position, text, written_on, known) values ($1, $2, $3, $4, $5, $6, $7)",
-          [line.id, noteId, userId, position, line.text, today, factRemoved(line) ? "removed" : null],
+          [line.id, noteId, userId, position, line.text, writtenOn, factRemoved(line) ? "removed" : null],
         );
       } else {
         // New words are tagged as a new line's would be: Nudge's own tags and Me go with the old words, and code
@@ -180,7 +180,7 @@ async function saveLines(
       crisis ||= soundsLikeCrisis(line.text);
       await tagByCode(db, userId, noteId, line.id, line.text, friends);
       // Dates count from the day the line was written, never the day of the edit.
-      await dateByCode(db, userId, line.id, line.text, was?.written_on ?? today);
+      await dateByCode(db, userId, line.id, line.text, was?.written_on ?? writtenOn);
     }
     const page = await readNote(db, userId, noteId);
     if (page === null) throw new Error("a saved note couldn't be read back");
@@ -190,11 +190,11 @@ async function saveLines(
 
 export function createPageSaver(pool: pg.Pool): PageSaver {
   return {
-    saveNote(userId, noteId, today, sent) {
+    saveNote(userId, noteId, writtenOn, sent) {
       return saveLines(
         pool,
         userId,
-        today,
+        writtenOn,
         sent,
         (db) => yourNote(db, userId, noteId),
         async (db, note) => {
@@ -202,7 +202,7 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
             // Nothing is made when the id is someone else's note, so the answer is a 400 and never an error.
             const made = await db.query<{ id: string }>(
               "insert into notes (id, user_id, day, title) values ($1, $2, $3, $4) on conflict do nothing returning id::text as id",
-              [noteId, userId, today, titleFor(today)],
+              [noteId, userId, writtenOn, titleFor(writtenOn)],
             );
             return made.rows[0]?.id ?? null;
           }

@@ -3,13 +3,20 @@ import SwiftUI
 
 /// A friend's page (spec "Screens" 2, board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): for now their
 /// face, name, pips and status line, then "Nudges about Noah": what a nudge is, then Rhythm, Nudges a day, Birthday
-/// nudges and Take a break, each with one plain sentence. The rest of the board's page (the avatar, stars together,
-/// the Now and About tabs) comes with the features that fill it.
+/// nudges and Take a break, each with one plain sentence. Under them, What Nudge knows about them (spec 015; board
+/// "Friend/about · What Nudge knows"). The rest of the board's page (the avatar, stars together, the Now and About tabs)
+/// comes with the features that fill it.
 struct FriendPage: View {
     let id: String
     let store: FriendsStore
     let photos: ContactPhotos
+    /// Everything that repeats, with anyone, as Coming up last read it: the page opens on this friend's, so nothing
+    /// moves when their own is read.
+    let repeating: [RepeatItem]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    /// What repeats with this friend, once their own is read.
+    @State private var theirs: [RepeatItem]?
     @State private var sheet: FriendSheet?
     /// A change that didn't go through, said under the section.
     @State private var problem: String?
@@ -20,26 +27,74 @@ struct FriendPage: View {
     @State private var taps = 0
     /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
     @State private var saving: Task<Void, Never>?
+    @State private var knows: FriendKnowsStore
+    /// The note a fact came from.
+    @State private var opened: NotePageStore?
+    /// The last note opened from here, once it's been left.
+    @State private var left: String?
+    /// Finding the note of the fact tapped last.
+    @State private var finding: Task<Void, Never>?
+    @Environment(\.notePages) private var notePages
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(id: String, store: FriendsStore, photos: ContactPhotos, repeating: [RepeatItem]) {
+        self.id = id
+        self.store = store
+        self.photos = photos
+        self.repeating = repeating
+        _knows = State(initialValue: store.knows(id))
+    }
 
     var body: some View {
         ScrollView {
             if let friend = store.all.first(where: { $0.id == id }) {
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    header(friend)
+                    // Read again when Nudge comes back to the front: "Next: today" is only true for a day.
+                    header(friend).task(id: scenePhase) {
+                        if scenePhase == .active, let read = await store.repeats(with: id) { theirs = read }
+                    }
+                    // With Coming up not read yet, this comes in late, with no animation: fading in over what it pushes
+                    // down, the words of both showed on top of each other.
+                    RepeatingWithFriend(
+                        friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
+                        store: store, photos: photos)
                     nudgesAbout(friend)
+                    // Last, so it never pushes the settings down when it comes in after them.
+                    whatNudgeKnows(friend)
                 }
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
         }
+        // Too tall for the bar with larger text, so there it covers the top of the page.
+        .wontUsePill(knows.wontUse, inPlace: false, shown: !WontUse.fitsBar(typeSize))
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
             if let friend = store.all.first(where: { $0.id == id }) {
                 Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
-                Spacer()
-                Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
+                HStack {
+                    Spacer()
+                    Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
+                }
+                .wontUsePill(knows.wontUse, inPlace: true, shown: WontUse.fitsBar(typeSize))
             }
         }
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
+        // Read again whenever your notes change: back from one, its last words are saved a moment later.
+        .task(id: opened == nil ? notePages?.list.state : nil) { if opened == nil { await knows.load() } }
+        .onChange(of: opened) { old, now in left = now == nil ? old?.id : nil }
+        .onChange(of: left.map { notePages?.speaks(of: $0) ?? false } ?? false) { _, speaks in
+            guard speaks else { return }
+            notePages?.chrome.select(.notes)
+            dismiss()
+        }
+        .onDisappear {
+            finding?.cancel()
+            notePages?.chrome.boxWaits = false
+        }
+        .navigationDestination(item: $opened) { note in
+            notePages?.page(note, friends: store, photos: photos)
+        }
         // Gone from the list (removed here or elsewhere): back to Friends.
         .onChange(of: store.all.contains { $0.id == id }) { _, here in if !here { dismiss() } }
         .nudgeSheet(
@@ -116,6 +171,54 @@ struct FriendPage: View {
                 }
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
+        }
+    }
+
+    /// Nothing shows until it's read.
+    private func whatNudgeKnows(_ friend: FriendItem) -> some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            if knows.hasLoaded {
+                // The lines about them get their row once there's a page to open.
+                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: 0) { act($0, on: friend) }
+            }
+            if let problem = knows.problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+                if !knows.hasLoaded {
+                    Button("Try again") { Task { await knows.load() } }.font(NudgeFont.button)
+                        .foregroundStyle(NudgeColor.ink).frame(minHeight: 44)
+                }
+            }
+        }
+        .padding(.top, NudgeSpace.s)
+        .animation(NudgeMotion.settle, value: knows.items.map(\.id))
+    }
+
+    private func act(_ action: NudgeKnowsAction, on friend: FriendItem) {
+        switch action {
+        case .openLine(let id):
+            finding?.cancel()
+            finding = Task {
+                guard let note = await knows.note(of: id), !Task.isCancelled else { return }
+                opened = notePages?.list.page(note)
+            }
+        case .remove(let id): Task { await knows.remove(id) }
+        case .tellMore:
+            openBox(for: plainName(friend.name))
+            dismiss()
+        case .openLines: break
+        }
+    }
+
+    /// The box on the tabs opens with their name typed, as this page slides away over it. Its keyboard comes once the
+    /// page has gone.
+    private func openBox(for name: String) {
+        guard let chrome = notePages?.chrome else { return }
+        // Words typed there and not sent yet stay.
+        if chrome.draft.isEmpty { chrome.draft = "\(name) " }
+        chrome.boxWaits = true
+        withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
+            chrome.trayOpen = false
+            chrome.boxOpen = true
         }
     }
 

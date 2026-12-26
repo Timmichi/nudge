@@ -13,12 +13,25 @@ import SwiftUI
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
     var boxOpen = false
+    /// The open box waits for its keyboard while a friend's page slides away: a keyboard that comes up before the page
+    /// has gone doesn't lift the box, which stays behind it.
+    var boxWaits = false
     /// Where the chat grows from and shrinks back into (spec 010, "Opening and closing"), in global coordinates: the
     /// action bar's pill or orb, and the open box with its chips.
     var barFrame = CGRect.zero
     var boxFrame = CGRect.zero
     /// What's typed in the box; kept while it's closed.
-    var draft = ""
+    var words = MentionedText()
+    /// The words alone. Set, it keeps the friends whose names are still in it.
+    var draft: String {
+        get { words.text }
+        set {
+            words.rewrite(newValue)
+            cursor = words.end
+        }
+    }
+    /// Where the cursor is in them.
+    var cursor = NSRange()
     /// New notes written here so far: with each, Notes goes back to its top, where the new one is.
     var notesAdded = 0
     var searchOpen = false

@@ -38,6 +38,12 @@ enum PromiseCalls {
         let text: String
     }
 
+    /// The change Undo takes back, and whether to ask about stopping the repeat: the second date in a row called off.
+    struct CalledOff: Sendable {
+        let changeId: String
+        let askToEnd: Bool
+    }
+
     /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's).
     static func keep(_ api: Client, id: String, actionId: String, friendIds: [String]?) async -> Saving.Answer<Kept> {
         do {
@@ -68,13 +74,16 @@ enum PromiseCalls {
     }
 
     /// POST /bubbles/:id/call-off: free before its day; on its day only with `countsAsBroken` (the midnight guard).
-    /// Answers the change Undo takes back.
-    static func callOff(_ api: Client, id: String, actionId: String, onItsDay: Bool) async -> Saving.Answer<String> {
+    static func callOff(
+        _ api: Client, id: String, actionId: String, onItsDay: Bool
+    ) async -> Saving.Answer<CalledOff> {
         do {
             switch try await api.callOffPromise(
                 path: .init(id: id), body: .json(.init(actionId: actionId, countsAsBroken: onItsDay ? true : nil)))
             {
-            case .ok(let ok): return .saved(try ok.body.json.changeId)
+            case .ok(let ok):
+                let body = try ok.body.json
+                return .saved(CalledOff(changeId: body.changeId, askToEnd: body.askToEnd == true))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -154,6 +163,8 @@ enum PromiseCalls {
         /// Only kept for Help and Meet up; empty is none.
         var place: String
         var friendIds: [String]
+        /// Remind me, held here only on a date of a promise that repeats: `changed` doesn't send it.
+        var remind = RemindChange()
 
         /// The place to send: only for Help and Meet up, and only when there is one.
         var sentPlace: String? {
@@ -256,18 +267,45 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// Every promise after today from GET /coming-up, by day, for the day picker and "Already on Tue". Empty when it
-    /// can't be read: the picker then shows only what Today knows.
-    static func comingUp(_ api: Client) async -> [String: [PromiseItem]] {
-        guard let body = try? await api.getComingUp().ok.body.json else { return [:] }
-        var plans: [String: [PromiseItem]] = [:]
-        // The next 14 days, then the months after them: the same items in two shapes. Only the promises: reminders
-        // and types this build doesn't know are skipped.
+    /// What GET /coming-up says of the days after today.
+    struct Plans: Sendable {
+        /// Every promise, by day.
+        var days: [String: [PromiseItem]] = [:]
+        /// What repeats, by its id.
+        var repeats: [String: RepeatDates] = [:]
+
+        fileprivate mutating func add(
+            _ items: [(promise: Components.Schemas.Bubble?, notMade: Components.Schemas.Regular?)], on day: String
+        ) {
+            let promises = items.compactMap { $0.promise.flatMap { PromiseItem($0) } }
+            days[day, default: []] += promises
+            // One moved by itself counts on the day it was made for, which is the day its repeat names.
+            for promise in promises {
+                if let id = promise.repeats?.regularId { repeats[id]?.days.append(promise.firstDay ?? promise.day) }
+            }
+            for repeating in items.compactMap(\.notMade) { repeats[repeating.id]?.days.append(day) }
+        }
+    }
+
+    /// A repeat's own time, and the days Coming up lists of it.
+    struct RepeatDates: Equatable, Sendable {
+        let time: String?
+        var days: [String] = []
+    }
+
+    /// Every promise after today from GET /coming-up, for the day picker, "Already on Tue" and a repeat's question.
+    /// Empty when it can't be read: the picker then shows only what Today knows.
+    static func comingUp(_ api: Client) async -> Plans {
+        guard let body = try? await api.getComingUp().ok.body.json else { return Plans() }
+        var plans = Plans()
+        for repeating in body.repeating ?? [] { plans.repeats[repeating.id] = RepeatDates(time: repeating.time) }
+        // The next 14 days, then the months after them: the same items in two shapes. Reminders and types this build
+        // doesn't know are skipped.
         for day in body.days {
-            plans[day.date, default: []] += day.items.compactMap { $0.promise.flatMap { PromiseItem($0.value1) } }
+            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
         }
         for day in body.months.flatMap(\.days) {
-            plans[day.date, default: []] += day.items.compactMap { $0.promise.flatMap { PromiseItem($0.value1) } }
+            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
         }
         return plans
     }
@@ -289,7 +327,7 @@ extension PromiseCalls.Fields {
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
         return trim(text) == trim(other.text) && trim(details) == trim(other.details) && countsAs == other.countsAs
             && day == other.day && time == other.time && sentPlace == other.sentPlace
-            && Set(friendIds) == Set(other.friendIds)
+            && Set(friendIds) == Set(other.friendIds) && remind == other.remind
     }
 }
 

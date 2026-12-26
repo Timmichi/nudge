@@ -66,6 +66,8 @@ struct ChatSheet: View {
     @State private var knowsShown = false
     /// The cards from days before that were tapped open, from their one line.
     @State private var opened: Set<UUID> = []
+    /// The height of the box you write in, on its own.
+    @State private var writingHeight: CGFloat = 0
     /// The chat's visible height between the header and the box.
     @State private var height: CGFloat = 0
     /// The height the newest exchange fills: `height`, but smaller only once the chat has made room for the keyboard.
@@ -75,6 +77,7 @@ struct ChatSheet: View {
     @State private var following = false
     @State private var drag = DragRule()
     @Environment(\.nudgePageClosing) private var closing
+    @Environment(\.nudgeOnGlass) private var onGlass
 
     var body: some View {
         Group {
@@ -84,6 +87,7 @@ struct ChatSheet: View {
                 .opacity(wiped ? 0 : 1)
                 .safeAreaBar(edge: .top) { header.background { barTaps } }
                 .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
+                .overlay(alignment: .bottom) { mentionList }
         }
         // While a tray is in the keyboard's place the chat keeps its space itself (`bottom`): with the keyboard's own
         // still there as it went down, the box leapt up by its height and came back.
@@ -97,8 +101,6 @@ struct ChatSheet: View {
             }
         }
         .background { readBottom { homeBar = $0 }.ignoresSafeArea(.keyboard, edges: .bottom) }
-        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
-        .nudgeChatPage()
         // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
         .onDisappear {
             Task { await speaking.cancel(in: .chat) }
@@ -358,6 +360,7 @@ struct ChatSheet: View {
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
         let typed = store.edit?.typed == true
+        let covered = typed || listed != nil
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
@@ -366,13 +369,13 @@ struct ChatSheet: View {
                     latest: LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 },
                     onPromise: onPromise, onReminder: onReminder, onNote: onNote
                 )
-                .opacity(typed ? 0 : 1)
-                .allowsHitTesting(!typed)
+                .opacity(covered ? 0 : 1)
+                .allowsHitTesting(!covered)
                 // Under a tray their glass lit up as a finger took its ×.
                 .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(typed)
+                .accessibilityHidden(covered)
                 // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
+                .animation(covered ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: covered)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
@@ -380,7 +383,14 @@ struct ChatSheet: View {
                 } else {
                     ActionBox(
                         text: boxWords, listening: false, onSoftPage: true, typing: $typing, onSpeak: speak,
-                        onSend: send, tallest: 160, editing: editor, onStop: store.cooking ? { store.stop() } : nil)
+                        onSend: send, tallest: 160, editing: editor, onStop: store.cooking ? { store.stop() } : nil,
+                        names: store.words.marks.map(\.range), cursor: editor == nil ? $store.cursor : nil
+                    )
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        writingHeight = $0
+                    }
                 }
             }
             .padding(NudgeChrome.keyboardInset)
@@ -403,9 +413,29 @@ struct ChatSheet: View {
         }
     }
 
+    /// Who's listed over the chips as you type @ (specs/015-notes, "Picking a friend with @").
+    private var listed: MentionedText.Listed? {
+        guard typing, store.edit == nil else { return nil }
+        return store.words.listed(at: store.cursor, among: friends.all, atMost: ChatCalls.friendsPicked)
+    }
+
+    /// The list on @, right over the box. Laid over the whole chat, as the tray is: what reaches out of the bar the box is
+    /// in gets no taps.
+    @ViewBuilder private var mentionList: some View {
+        if let listed {
+            MentionPicker(
+                words: $store.words, cursor: $store.cursor, listed: listed, friends: friends.all, photos: photos,
+                onSoftPage: true, tallest: height
+            )
+            .padding(.horizontal, NudgeChrome.keyboardInset)
+            .padding(.bottom, writingHeight + 2 * NudgeChrome.keyboardInset)
+            .offset(y: toRise)
+        }
+    }
+
     /// What the box types: your message, or the open words or Details of a card.
     private var boxWords: Binding<String> {
-        guard store.edit?.typed == true else { return $store.draft }
+        guard store.edit?.typed == true else { return $store.words.typed(cursor: $store.cursor) }
         return Binding {
             store.editWords
         } set: {
@@ -443,6 +473,9 @@ struct ChatSheet: View {
         }
     }
 
+    /// The height of ⋯'s and Done's glass; a tap takes 44 pt.
+    private static let headerGlass: CGFloat = 36
+
     private var header: some View {
         HStack(spacing: NudgeSpace.s) {
             NudgeMark(size: 18)
@@ -452,17 +485,24 @@ struct ChatSheet: View {
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
             // Unseen rather than gone, so what it opened stays put.
             let waiting = store.waitingOnConsent != nil
-            menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
-            // The title shrinks first.
-            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink).fixedSize()
-                .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
+            HStack(spacing: NudgeSpace.xs) {
+                menu(shown: !waiting).opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
+                Button(action: close) {
+                    // The title shrinks first.
+                    Text("Done").font(NudgeFont.button).foregroundStyle(NudgeColor.ink).fixedSize()
+                        .padding(.horizontal, NudgeSpace.m).frame(minHeight: Self.headerGlass)
+                        .nudgeChromeGlass(in: Capsule(), onSoftPage: true, shown: onGlass)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
     }
 
     /// ⋯ beside Done (spec 010, "The menu"): What Nudge knows, and Clear chat after iOS's confirm. No New chat: each
     /// day starts fresh.
-    private var menu: some View {
+    private func menu(shown: Bool) -> some View {
         Menu {
             Button("What Nudge knows", systemImage: "person.text.rectangle") {
                 typing = false
@@ -473,8 +513,11 @@ struct ChatSheet: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                // Larger, it wouldn't fit its circle.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: Self.headerGlass, height: Self.headerGlass)
+                .nudgeChromeGlass(in: Circle(), onSoftPage: true, shown: onGlass && shown)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("More")
         .nudgeSheet(isPresented: $knowsShown, height: .full) {
@@ -848,8 +891,9 @@ struct ChatSheet: View {
             store.say(ChatWords.tooLong(ChatCalls.length(text)))
             return
         }
+        let words = store.words
         store.draft = ""
-        Task { await store.send(text) }
+        Task { await store.send(words) }
     }
 
     /// Before Allow, the consent sheet's words and buttons as a card at the end of the chat, under your message: the
@@ -886,8 +930,8 @@ struct ChatCardWords {
     let eyebrow: String
     let who: String
     let day: String?
-    /// A reminder's day as on its card: "Today, Tue Dec 22", "Thu, Dec 24"; with none, its last ping's day, as once
-    /// it's saved; nil for No day yet.
+    /// A reminder's day as on its card: "Due today, Tue Dec 22", "Due Thu, Dec 24"; with none, its last ping's day,
+    /// as once it's saved; nil for No day yet.
     let reminderDay: String?
     /// A reminder's pings as on its card: "Pings you that day at 6 PM", "Pings you the day before · Sat, Mar 27 at 6
     /// PM".
@@ -904,7 +948,7 @@ struct ChatCardWords {
         who = people.isEmpty ? "Who's it for?" : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
         let reminderDay = card.day ?? card.pings.map(\.day).max()
-        self.reminderDay = reminderDay.map { ReminderCardPings.dayRow($0, today: today) }
+        self.reminderDay = reminderDay.map { ReminderCardPings.dayRow($0, today: today, done: false) }
         pings = card.pings.map { ping in
             let line = ReminderCardPings.line(
                 .init(day: ping.day, time: ping.time), day: reminderDay ?? ping.day, today: today)

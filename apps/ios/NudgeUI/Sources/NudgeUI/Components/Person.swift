@@ -73,6 +73,7 @@ public struct PersonChip: View {
                 label(lead.calledBy)
                     .font(size == .bubble ? NudgeFont.personChip : NudgeFont.personChipCard)
                     .foregroundStyle(NudgeColor.ink)
+                    .nudgeFadesUnderGlass()
             }
             .padding(inset)
             .padding(.trailing, (size == .bubble ? 8 : 12) - inset)

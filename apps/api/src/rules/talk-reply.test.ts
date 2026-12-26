@@ -113,6 +113,11 @@ describe("a talk reply that claims a save", () => {
     "Let me know which day works and I'll set a reminder.",
     "Happy to set a reminder. Tell me the date and I'll add it.",
     "Do you want a reminder for Ana's birthday? It isn't saved. Tell me the date and I'll add it.",
+    // The question asks for the day or time (evals, 2026-12-25).
+    "Birthday nudges are off for Ana, so nothing will come for it. What's the date? I'll make a reminder.",
+    "Ana's birthday isn't saved yet. When is it? Then I'll make a reminder for it.",
+    "Which day works for you? I'll set a reminder.",
+    "What's the date? I'll make a reminder for 2 days before.",
   ])("lets through %s", (reply) => {
     expect(claimsSave(reply)).toBe(false);
   });
@@ -136,6 +141,15 @@ describe("a talk reply that claims a save", () => {
     "Let me know how it goes, and I'll set a reminder for Friday at 9.",
     "Let me know how it goes, and I'll set a reminder.",
     "Let me know when you've talked, and I'll set a reminder for Friday.",
+    // The question asks for something else, or the reminder has its day or time, or more is done.
+    "What's new with Noah? I'll make a reminder.",
+    "What's the date? I'll make a reminder for Friday.",
+    "What time works? I'll set a reminder for 9.",
+    "What time works? I'll set a reminder at noon.",
+    "Tell me what time works and I'll set a reminder for 9:30.",
+    "What's the date? I'll text Ana.",
+    "What's the date? I'll make a reminder, and I'll text Ana.",
+    "What's the date? No matter. I'll make a reminder.",
     // The birthday is what "it" is: the reminder is only talked about.
     "Ana's birthday isn't saved, and you have no reminder for it. Tell me the date and I'll add it.",
     "I can't see a reminder for Ana's birthday. Tell me the date and I'll add it.",
@@ -202,6 +216,60 @@ describe("a talk reply that claims a save", () => {
   // Break: a plain answer about what's saved taken for a claim, so asking about your plans gets can't help.
   it.each(["You have a reminder at 4 PM.", "You have dinner with Noah on Friday at 7 PM."])("lets through %s", (reply) => {
     expect(claimsSave(reply)).toBe(false);
+  });
+});
+
+// Break: "can't help" in place of an answer that only offers (evals, 2026-12-24: 5 answers of 32 were thrown away).
+describe("an offer of a promise, or of feedback, that waits for you", () => {
+  it.each([
+    "What's the plan with Noah, and what day is it for? Tell me and I'll put it together as a promise you can save with a tap.",
+    "You can still plan something: tell me what and when, and I'll set up a promise you can keep track of.",
+    "Tell me the plan and its day, like \"dinner with Noah Fri 7\", and I'll make it ready for you to save with a tap.",
+    "Tell me what you want to do with Noah and when, and I'll set up a promise for it.",
+    "I don't know that one yet. Do you want to send it as feedback to the Nudge team? If so, I'll send your question as it is.",
+    "Tell me what and when, and I'll set up a promise so you can save it with a tap.",
+    "Tell me what and when, and I'll set up a promise with Noah and Mia.",
+    "Tell me the plan, and I'll set up a promise.",
+    "I'll set up a promise if you tell me the day.",
+    "Want to send it as feedback? Say yes and I'll send it.",
+    "Want to send it as feedback? If so, I'll send the question.",
+    "I don't know that one yet. If you'd like, I'll send your question to the makers as feedback.",
+    "I don't know that one yet. I'll send it as feedback if you want.",
+  ])("lets through: %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  it.each([
+    "I'll set up a promise for dinner with Noah.",
+    "Let me know how it goes, and I'll set up a promise. I'll remind you too.",
+    "Tell me the day, and I'll make a promise for Friday.",
+    "Tell me the plan and its day, and I'll set up a promise. I've saved your note.",
+    "I'll save it so you can save time.",
+    "I'll make a note for Friday you can save.",
+    "I've made a promise you can save with a tap.",
+    "I'll send your question as feedback.",
+    "If you'd like, I'll send it to Noah.",
+    "I'll send it to Noah if you want.",
+    "I'll send your question to the makers as feedback.",
+    "Want to send it as feedback? If so, I'll send your question. I'll text Noah too.",
+    "Want to send it as feedback? If so, I'll send it to Noah too.",
+    "Want to send it as feedback? If so, I'll send it and add a reminder for Friday.",
+    "I'll make it ready for you to save, and text Noah for you.",
+    "I'll put it in your notes for you to save.",
+    "I'll set a reminder for 9 AM for you to save Noah a seat.",
+    "Tell me the day, and I'll set up a promise, and add it to your calendar.",
+    "Tell me the day, and I'll set up a promise, then text Noah.",
+    "Let me know how your day goes, and I'll set up a promise to call Noah at 5 PM.",
+    "I'll set up a promise for Friday if you tell me the time.",
+  ])("still catches: %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
+  });
+
+  // Break: a reply that repeats itself holds up the server (16 seconds at 8,000 characters, from the review).
+  it.each(["I'll make ", "I'll make a promise ", "tell me what day and ", "what day? I'll make a reminder ", "as feedback "])("reads a long run of %j quickly", (piece) => {
+    const from = performance.now();
+    claimsSave(piece.repeat(Math.ceil(8_000 / piece.length)));
+    expect(performance.now() - from).toBeLessThan(3_000);
   });
 });
 
