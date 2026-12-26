@@ -22,6 +22,7 @@ public struct CheckInCard: View {
     let photo: Image?
     let answers: [[Answer]]
     let warning: String?
+    let tryAgain: (() -> Void)?
 
     /// - Parameters:
     ///   - question: "Did you call Mom yesterday?"
@@ -30,8 +31,10 @@ public struct CheckInCard: View {
     ///   - answers: in rows, as they show. Under a picked Yes the screen adds a row with what you did.
     ///   - warning: what the picked answer costs, before you save: "This puts out your 22-day flame, and Mom shows
     ///     Drifting."
+    ///   - tryAgain: the answer didn't save: "Couldn't save · Try again" shows under the answers, and a tap sends it.
     public init(
-        _ question: String, detail: String, name: String, photo: Image?, answers: [[Answer]], warning: String? = nil
+        _ question: String, detail: String, name: String, photo: Image?, answers: [[Answer]], warning: String? = nil,
+        tryAgain: (() -> Void)? = nil
     ) {
         self.question = question
         self.detail = detail
@@ -39,6 +42,7 @@ public struct CheckInCard: View {
         self.photo = photo
         self.answers = answers
         self.warning = warning
+        self.tryAgain = tryAgain
     }
 
     public var body: some View {
@@ -63,7 +67,8 @@ public struct CheckInCard: View {
                 }
             }
             .padding(.vertical, -3)
-            if let warning { FlameWarning(words: warning) }
+            if let warning { FlameNote(warning) }
+            if let tryAgain { TryAgainRow(action: tryAgain) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -71,27 +76,29 @@ public struct CheckInCard: View {
         .accessibilityElement(children: .contain)
         // It shows up below the answer, where VoiceOver isn't yet.
         .onChange(of: warning) { if let warning { AccessibilityNotification.Announcement(warning).post() } }
+        .onChange(of: tryAgain == nil) { _, saved in
+            if !saved { AccessibilityNotification.Announcement("Couldn’t save \(question)").post() }
+        }
     }
 }
 
-/// What an answer costs, beside a small grey flame.
-private struct FlameWarning: View {
-    let words: String
-    @Environment(\.colorScheme) private var scheme
+/// An answer that didn't save, with the way to send it again. The pick stays as it was.
+private struct TryAgainRow: View {
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: NudgeSpace.m) {
-            StreakFlame(days: 0, size: 22, grey: true)
-            Text(words).font(NudgeFont.body(15, .semibold, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-                .fixedSize(horizontal: false, vertical: true)
+        Button(action: action) {
+            HStack(spacing: NudgeSpace.s) {
+                Image(systemName: "exclamationmark.circle").foregroundStyle(NudgeColor.danger).accessibilityHidden(true)
+                (Text("Couldn’t save · ").foregroundStyle(NudgeColor.inkSoft)
+                    + Text("Try again").foregroundStyle(NudgeColor.ink).bold())
+            }
+            .font(NudgeFont.body(15, .medium, relativeTo: .body))
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(
-            scheme == .dark ? NudgeColor.field : NudgeColor.maroon.opacity(0.1),
-            in: RoundedRectangle(cornerRadius: NudgeRadius.field)
-        )
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .padding(.vertical, -6)
     }
 }
 
@@ -126,9 +133,9 @@ public struct ToAnswerPill: View {
 }
 
 /// The check-in's questions as on the board: nothing picked, Yes with what you did, Let it go with what it costs, and a
-/// long name. Taps change nothing here.
+/// long name; and one that didn't save. Taps change nothing here.
 public struct CheckInCardStates: View {
-    public enum Part: Sendable { case yes, letGo, long }
+    public enum Part: Sendable { case yes, letGo, long, failed }
     let part: Part
 
     public init(_ part: Part) { self.part = part }
@@ -144,6 +151,9 @@ public struct CheckInCardStates: View {
                 ToAnswerPill(1) {}
                 Self.mom(picked: "Let it go")
                 Self.leo(picked: "Not yet")
+            case .failed:
+                Self.mom(picked: "Yes, I did", failed: true)
+                Self.leo(picked: "Not yet")
             case .long:
                 CheckInCard(
                     "Did you help Christopher-James move the piano yesterday?", detail: "You promised to.",
@@ -156,11 +166,12 @@ public struct CheckInCardStates: View {
         }
     }
 
-    private static func mom(picked: String?) -> CheckInCard {
+    private static func mom(picked: String?, failed: Bool = false) -> CheckInCard {
         CheckInCard(
             "Did you call Mom yesterday?", detail: "You promised to.", name: "Mom", photo: SampleFace.named("mom"),
             answers: rows([["Yes, I did", "Not yet"], ["Mom cancelled", "Let it go"]], picked: [picked]),
-            warning: picked == "Let it go" ? "This puts out your 22-day flame, and Mom shows Drifting." : nil)
+            warning: picked == "Let it go" ? "This puts out your 22-day flame, and Mom shows Drifting." : nil,
+            tryAgain: failed ? {} : nil)
     }
 
     private static func leo(picked: String) -> CheckInCard {
@@ -180,6 +191,7 @@ public struct CheckInCardStates: View {
 #Preview("Check-in, dark") { CheckInCardStates(.yes).padding().nudgeSoftPage().preferredColorScheme(.dark) }
 #Preview("Let it go") { CheckInCardStates(.letGo).padding().nudgeSoftPage() }
 #Preview("Let it go, dark") { CheckInCardStates(.letGo).padding().nudgeSoftPage().preferredColorScheme(.dark) }
+#Preview("Couldn’t save") { CheckInCardStates(.failed).padding().nudgeSoftPage() }
 #Preview("A long name") { CheckInCardStates(.long).padding().nudgeSoftPage() }
 #Preview("Check-in, large text") {
     ScrollView { CheckInCardStates(.letGo).padding() }.nudgeSoftPage().dynamicTypeSize(.accessibility2)
