@@ -40,6 +40,20 @@ import Testing
         #expect(up.flame?.wentUp == .init(from: 28, to: 31, milestone: 30))
     }
 
+    // Agreed 2026-12-26: a flame that's out says since when. Break: the day lost on its way from the server, or said
+    // while the flame burns.
+    @Test func aFlameThatsOutSaysSinceWhen() async throws {
+        let read = { (state: String) in
+            try await board(
+                streak: #"{"days":0,"flame":"\#(state)","outOn":"2026-12-22","late":[],"state":"going","#
+                    + #""monthRing":false,"wentUp":null,"lost":null}"#
+            ).flame?.outSince
+        }
+        #expect(try await read("out") == "Tue, Dec 22")
+        #expect(try await read("going") == nil)
+        #expect(flame(.out).outSince == nil)
+    }
+
     // Today's staging server doesn't send `flame`: the header shows the number as it did. Break: Today failing to open,
     // or a paused look for someone whose server knows no pause.
     @Test func aServerWithoutTheFlameShowsTheNumberAlone() async throws {

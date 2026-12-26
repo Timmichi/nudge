@@ -68,7 +68,7 @@ final class StarsJourneyTests: XCTestCase {
         addFriend("Noah", app)
         tab(app, "Today")
 
-        // Found by what VoiceOver reads: one button, with no "0 day streak" in it.
+        // Found by what VoiceOver reads: one button, with no "0 day flame" in it.
         let pill = app.buttons["100 stars"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 10), "The pill should show the stars alone")
         attachScreenshot(named: "3-no-flame")
@@ -85,7 +85,7 @@ final class StarsJourneyTests: XCTestCase {
         // Today's own pill, still there behind the drawer, is a button; the drawer's stars aren't.
         XCTAssertTrue(
             app.otherElements["100 stars"].waitForExistence(timeout: 5), "The drawer should show the stars")
-        XCTAssertFalse(app.descendants(matching: .any)["0 day streak"].exists, "The drawer should show no flame")
+        XCTAssertFalse(app.descendants(matching: .any)["0 day flame"].exists, "The drawer should show no flame")
         attachScreenshot(named: "4-no-flame-drawer")
     }
 

@@ -9,12 +9,12 @@ public enum FlameState: Sendable {
     /// Someone is 3 days late or more: grey, over a 0.
     case out
 
-    /// What VoiceOver says ("22 day flame, paused").
-    func spoken(days: Int) -> String {
+    /// What VoiceOver says ("22 day flame, paused", "Your flame is out since Tue, Dec 22").
+    func spoken(days: Int, outSince: String? = nil) -> String {
         switch self {
         case .going: "\(days) day flame"
         case .paused: "\(days) day flame, paused"
-        case .out: "Your flame is out"
+        case .out: outSince.map { "Your flame is out since \($0)" } ?? "Your flame is out"
         }
     }
 }
@@ -66,7 +66,9 @@ public struct FlameStates: View {
         streak: Int, flame: FlameState, today: Int, late: String, words: String,
         result: @escaping (Int) -> StreakDay.Result
     ) -> some View {
-        StreakStarsPage(streak: streak, stars: 370, flame: flame) {
+        StreakStarsPage(
+            streak: streak, stars: 370, flame: flame, outSince: flame == .out ? "Tue, Dec 22" : nil
+        ) {
             StreakMonth(
                 name: "December", legend: true, weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
                 days: (1...31).map {

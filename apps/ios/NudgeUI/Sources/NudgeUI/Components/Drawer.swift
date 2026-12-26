@@ -46,7 +46,7 @@ public struct Drawer: View {
                 HStack(spacing: NudgeSpace.s) {
                     // With no streak there's no chip, as on Today (Tim, 2026-12-23).
                     if streak > 0 {
-                        Chip(text: "\(streak)", label: "\(streak) day streak") { StreakFlame(days: streak) }
+                        Chip(text: "\(streak)", label: "\(streak) day flame") { StreakFlame(days: streak) }
                     }
                     Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar() }
                 }

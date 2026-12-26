@@ -20,7 +20,7 @@ import UIKit
 
     // Break: with no streak the pill opening nothing, as before; or an empty Today saying 0 stars to someone whose last
     // friend is gone.
-    @Test(arguments: [(false, 0, "12400 stars"), (true, 0, "12400 stars"), (true, 41, "41 day streak, 12400 stars")])
+    @Test(arguments: [(false, 0, "12400 stars"), (true, 0, "12400 stars"), (true, 41, "41 day flame, 12400 stars")])
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
@@ -41,14 +41,24 @@ import UIKit
     @Test func aTapOnATileSwapsWhatsUnderThem() async throws {
         try await VoiceOver.onScreen(page(streakSide: 100, starsSide: 100)) { view in
             let stars = try await VoiceOver.find("12400 stars", in: view)
-            let streak = try await VoiceOver.find("41 day streak", in: view)
+            let streak = try await VoiceOver.find("41 day flame", in: view)
             #expect(streak.accessibilityTraits.isSuperset(of: [.button, .selected]))
             #expect(stars.accessibilityTraits.contains(.button) && !stars.accessibilityTraits.contains(.selected))
-            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Streak side"])
+            #expect(VoiceOver.read(in: view) == ["41 day flame", "12400 stars", "Streak side"])
             #expect(stars.accessibilityActivate())
             _ = try await VoiceOver.find("Stars side", in: view)
-            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Stars side"])
+            #expect(VoiceOver.read(in: view) == ["41 day flame", "12400 stars", "Stars side"])
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
+        }
+    }
+
+    // Agreed 2026-12-26. Break: "0 day flame", or VoiceOver not saying since when.
+    @Test func aFlameThatsOutSaysSinceWhen() async throws {
+        let page = StreakStarsPage(streak: 0, stars: 5, flame: .out, outSince: "Tue, Dec 22") {
+        } starsSide: {
+        }
+        try await VoiceOver.onScreen(page) { view in
+            _ = try await VoiceOver.find("Your flame is out since Tue, Dec 22", in: view)
         }
     }
 
@@ -106,7 +116,7 @@ import UIKit
     // Break: the page opening on the stars, or a side with the other's numbers.
     @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
         try await VoiceOver.onScreen(sheet(Self.streakAndStars)) { view in
-            #expect(try await VoiceOver.find("41 day streak", in: view).accessibilityTraits.contains(.selected))
+            #expect(try await VoiceOver.find("41 day flame", in: view).accessibilityTraits.contains(.selected))
             #expect(VoiceOver.read(in: view).contains("Best flame, 41 days"))
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityActivate())
             _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)

@@ -102,7 +102,9 @@ struct StreakAndStarsSheet: View {
     var body: some View {
         NudgeSheet {
             if let read {
-                StreakStarsPage(streak: read.streak.days, stars: read.stars.total, flame: flame?.state) {
+                StreakStarsPage(
+                    streak: read.streak.days, stars: read.stars.total, flame: flame?.state, outSince: flame?.outSince
+                ) {
                     month(read.streak)
                     let card = (flame ?? Flame(state: .going)).card(today: today, promised: promised, name: name)
                     RuleCard(card.title, words: card.words, systemImage: "flame", tint: NudgeColor.maroon)

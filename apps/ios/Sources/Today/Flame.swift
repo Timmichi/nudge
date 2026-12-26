@@ -19,6 +19,8 @@ struct Flame: Equatable, Sendable {
     /// Longest first.
     var late: [Late] = []
     var wentUp: WentUp? = nil
+    /// The day it went out ("2026-12-22"); nil while it burns, and from a server that doesn't send it.
+    var outOn: String? = nil
 
     /// It pauses for 2 late days and goes out on the third.
     static let pausedDays = 2
@@ -55,6 +57,12 @@ struct Flame: Equatable, Sendable {
         case (0, _): return "Keep \(promise) today."
         default: return "Call or text \(Self.joined(catchUp)), and keep \(promise)."
         }
+    }
+
+    /// The day it went out, for under its 0 ("Tue, Dec 22").
+    var outSince: String? {
+        state == .out
+            ? outOn.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) } : nil
     }
 
     /// The flame page's card: who is late, over the rule and the day to catch up by while the flame can still be kept.

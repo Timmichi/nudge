@@ -6,29 +6,33 @@ public enum StreakStarsSide: Sendable {
 }
 
 /// The streak and stars page (specs/008-stars-streak, item 6; Tim, 2026-12-23: "the stars are not obvious at all"): two
-/// equal tiles, the flame with "41 day streak" and the star with "12.4k stars", and under them what's behind the picked
+/// equal tiles, the flame with "41 day flame" and the star with "12.4k stars", and under them what's behind the picked
 /// one. Both sides are always laid out, one of them unseen, so the page is as tall as the taller one and a tap on a
 /// tile moves nothing. The screen gives the numbers and the two sides.
 public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     let streak: Int
     let stars: Int
     let flame: FlameState?
+    let outSince: String?
     let streakSide: StreakSide
     let starsSide: StarsSide
     @State private var side: StreakStarsSide
     @State private var cardRoom: CGFloat = 0
 
     /// - Parameters:
-    ///   - flame: how the flame is doing (spec 008): "22 day flame", or grey over "22 days, paused". Nil is the streak
-    ///     before those rules ("41 day streak").
+    ///   - flame: how the flame is doing (spec 008): "22 day flame", or grey over "22 days, paused". Nil from a
+    ///     server before those rules.
+    ///   - outSince: the day a flame that's out went out ("Tue, Dec 22"), said under its 0.
     ///   - opensOn: the tile that's picked when the page opens.
     public init(
-        streak: Int, stars: Int, flame: FlameState? = nil, opensOn: StreakStarsSide = .streak,
-        @ViewBuilder streakSide: () -> StreakSide, @ViewBuilder starsSide: () -> StarsSide
+        streak: Int, stars: Int, flame: FlameState? = nil, outSince: String? = nil,
+        opensOn: StreakStarsSide = .streak, @ViewBuilder streakSide: () -> StreakSide,
+        @ViewBuilder starsSide: () -> StarsSide
     ) {
         self.streak = streak
         self.stars = stars
         self.flame = flame
+        self.outSince = outSince
         self.streakSide = streakSide()
         self.starsSide = starsSide()
         _side = State(initialValue: opensOn)
@@ -39,7 +43,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
             HStack(spacing: 10) {
                 CountTile(
                     "\(streak)", words,
-                    spoken: flame?.spoken(days: streak) ?? "\(streak) day streak", picked: side == .streak
+                    spoken: (flame ?? .going).spoken(days: streak, outSince: outSince), picked: side == .streak
                 ) {
                     side = .streak
                 } art: {
@@ -68,9 +72,9 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     /// The words under the flame's number.
     private var words: String {
         switch flame {
-        case nil: "day streak"
         case .paused: streak == 1 ? "day, paused" : "days, paused"
-        case .going, .out: "day flame"
+        case .out: outSince.map { "Out since \($0)" } ?? "day flame"
+        case .going, nil: "day flame"
         }
     }
 
@@ -93,7 +97,7 @@ private struct CountTile<Art: View>: View {
     let action: () -> Void
     let art: Art
 
-    /// - Parameter spoken: what VoiceOver says ("41 day streak").
+    /// - Parameter spoken: what VoiceOver says ("41 day flame").
     init(
         _ number: String, _ caption: String, spoken: String, picked: Bool, action: @escaping () -> Void,
         @ViewBuilder art: () -> Art
@@ -116,6 +120,7 @@ private struct CountTile<Art: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(caption).font(NudgeFont.body(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(picked ? Color.white.opacity(0.72) : NudgeColor.inkSoft)
+                    .multilineTextAlignment(.center)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 152, maxHeight: .infinity)
@@ -125,7 +130,7 @@ private struct CountTile<Art: View>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(picked ? .isSelected : [])
-        // Past this size "day streak" no longer fits half the phone.
+        // Past this size "days, paused" no longer fits half the phone.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

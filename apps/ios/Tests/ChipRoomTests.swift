@@ -13,7 +13,7 @@ struct ChipRoomTests {
         UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: proposed, height: 1000)).width
     }
 
-    private var streak: some View { Chip(text: "41", label: "41 day streak") { StreakFlame(days: 41) } }
+    private var streak: some View { Chip(text: "41", label: "41 day flame") { StreakFlame(days: 41) } }
 
     @Test func aChipHasItsPaddingAndGap() {
         let art = width(StreakFlame(days: 41))

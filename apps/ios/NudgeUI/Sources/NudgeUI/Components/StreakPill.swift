@@ -92,7 +92,7 @@ public struct StreakPill: View {
     private var label: String {
         let stars = week.map { "\($0.stars) of \($0.limit) stars this week" } ?? "\(stars) stars"
         if let flame, flameShown { return "\(flame.spoken(days: streak)), \(stars)" }
-        return streak > 0 ? "\(streak) day streak, \(stars)" : stars
+        return streak > 0 ? "\(streak) day flame, \(stars)" : stars
     }
 }
 

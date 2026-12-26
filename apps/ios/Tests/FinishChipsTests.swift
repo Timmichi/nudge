@@ -6,7 +6,7 @@ import Testing
 @MainActor struct FinishChipsTests {
     // Break: the streak dropped from what's read, so a VoiceOver user hears "Monday cleared" with no number.
     @Test func theDarkChipSaysTheStreak() {
-        #expect(Toast("Monday cleared", streak: 42).spoken == "Monday cleared, 42 day streak")
+        #expect(Toast("Monday cleared", streak: 42).spoken == "Monday cleared, 42 day flame")
     }
 
     // Break: the rows kept in the order given, so a friend who went down is read (and drawn) before one who went up.
