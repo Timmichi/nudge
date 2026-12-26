@@ -24,7 +24,7 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
         let regularId: String
     }
 
-    let id: String
+    var id: String
     let text: String
     let details: String
     let countsAs: CountsAs

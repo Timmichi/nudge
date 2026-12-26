@@ -73,7 +73,7 @@ characters; empty for a first draft), written in the same update as `draft_text`
 (true when Undo gave that change back; the draft count skips those calls).
 
 **`note`** and **`note_tag`**, exactly as `nudge-rebuild-spec.md` section 5 has them: a `note` per user per day
-(title the date, body a list of lines with stable ids, `deleted_at`), and a `note_tag` (note, line id, friend,
+(body a list of lines with stable ids, `deleted_at`), and a `note_tag` (note, line id, friend,
 confirmed or suggested). A remembered line is appended to today's note (made if there's none) with the request's
 `actionId` as its line id, and tagged to the friend as confirmed; a resent `actionId` finds that line and saves
 nothing twice. F8 adds the Notes page, typed lines and suggested tags on top. Nudge reading these lines overnight to make a

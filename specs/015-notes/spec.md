@@ -493,7 +493,7 @@ until it's checked with real answers, once there's a key (tasks, M5).
 
 **Which lines get numbers.** Only a line tagged to a friend (`you` or `auto`; not a friend in Recently deleted), on a
 page not in Recently deleted, not marked "Nudge won't use this" (the line or its whole note). A line about nobody, or
-only about you, never goes. A note with crisis words in its title, on a line or running over two lines sends none of its
+only about you, never goes. A note with crisis words on a line or running over two lines sends none of its
 lines. A search with crisis words never goes. Phone numbers and emails are masked first in both
 (`contact-details.ts`). The same rules pick which lines a search compares, so a line whose tag you took off is no
 longer found by meaning. Only crisis words differ: a line that had its numbers before you wrote them in its note keeps
@@ -658,9 +658,9 @@ and search couldn't use an index, and tags would stay unlinked to their lines.
 
 | Route | What it does |
 |---|---|
-| `GET /v1/notes?before=` | The Notes list: each day's title, first words and tagged faces, 30 days at a time |
+| `GET /v1/notes?before=` | The Notes list: each day's first words and tagged faces, 30 days at a time |
 | `GET /v1/notes/:day` | One page with its lines, each with tags, date and whether it's in What Nudge knows |
-| `PUT /v1/notes/:day` | Saves the whole page as typed (title and lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
+| `PUT /v1/notes/:day` | Saves the whole page as typed (its lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
 | `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to What Nudge knows, mark it "Nudge won't use this" or let Nudge use it again (or its whole note), Me |
 | `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted, listed in `GET /v1/recently-deleted` with Delete now; wiped 30 days on |
 | `GET /v1/friends/:id/notes?before=` | What Nudge knows about them, then their lines newest first, 50 at a time |

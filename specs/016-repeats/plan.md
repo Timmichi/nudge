@@ -48,7 +48,8 @@ added NOT VALID then validated)
 - `GET /regulars?friendId=` → `{ regulars }` for the friend's page. A `regular` is `{ id, friendIds, text, details,
   countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
   a reminder rule's last 7 dates, null for a promise or before its first date has passed. The list leaves out one
-  that has stopped or has no date to come, soonest first.
+  that has stopped or has no date to come, soonest first. It also has `shortSentence`, its line with its friends as
+  its dates have it ("Gym with Priya"; Tim, 2026-12-25), so a date not made yet reads the same as one that is.
 - `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove` empties the `time` or the `place`) → `{ regular,
   dates }`. It takes no `actionId`: the same change sent twice changes nothing more.
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
