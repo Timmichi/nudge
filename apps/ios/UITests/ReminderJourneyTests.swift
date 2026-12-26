@@ -738,8 +738,8 @@ final class ReminderJourneyTests: XCTestCase {
         return day.formatted(.dateTime.weekday(.wide))
     }
 
-    /// Spec 8: Remind me instead on a just-in-time nudge opens the reminder card with its words and friend, and saving
-    /// it answers the nudge, which leaves Today; Make it a reminder instead on a later day's promise takes it off the
+    /// Spec 8: Remind me instead on a birthday nudge opens the reminder card with its words and friend, and saving it
+    /// answers the nudge, which leaves Today; Make it a reminder instead on a later day's promise takes it off the
     /// strip and says it's a reminder now. Break: the card opening empty, the nudge staying on Today after the save, or
     /// the promise only called off.
     @MainActor
@@ -751,25 +751,26 @@ final class ReminderJourneyTests: XCTestCase {
         addFriend("Noah", app)
         fillTodayWithSamples(app)
 
-        let offer = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS %@", "how the offer went")
+        // Noah is late, so Nudge's idea for him is on his own bubble; his birthday keeps one of its own.
+        let birthday = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Wish a happy birthday")
         )
         .firstMatch
-        XCTAssertTrue(offer.waitForExistence(timeout: 10), "Today should show the sample just-in-time nudge")
+        XCTAssertTrue(birthday.waitForExistence(timeout: 10), "Today should show the sample birthday nudge")
         sleep(2)
-        offer.tap()
+        birthday.tap()
         let instead = app.buttons["Remind me instead"]
         XCTAssertTrue(
-            instead.waitForExistence(timeout: 5), "A just-in-time nudge's sheet should offer Remind me instead")
+            instead.waitForExistence(timeout: 5), "A birthday nudge's sheet should offer Remind me instead")
         instead.tap()
         // The words are the card's title, drawn as words until tapped (Tim, 2026-12-22).
         XCTAssertTrue(
             app.descendants(matching: .any)["title-words"].firstMatch.waitForExistence(timeout: 5)
-                && app.descendants(matching: .any)["title-words"].firstMatch.label == "Ask how the offer went",
+                && app.descendants(matching: .any)["title-words"].firstMatch.label == "Wish a happy birthday",
             "The card should have the nudge's words")
         attachScreenshot(named: "12-remind-me-instead")
         app.buttons["Save reminder"].tap()
-        XCTAssertTrue(offer.waitForNonExistence(timeout: 10), "Saving should answer the nudge, so it leaves Today")
+        XCTAssertTrue(birthday.waitForNonExistence(timeout: 10), "Saving should answer the nudge, so it leaves Today")
         attachScreenshot(named: "13-nudge-answered")
 
         // "Bring some soup" is two days ahead: its pill on the strip, then its card.
