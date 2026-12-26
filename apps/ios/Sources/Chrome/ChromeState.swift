@@ -82,11 +82,16 @@ import SwiftUI
 
     /// Where a pill comes to rest on Coming up and Friends, from the bottom of the header: under the filters, where they
     /// are at the top of the list. Scrolling the list doesn't move it.
+    /// With words typed in Friends' search the filters are away, so it rests right under the header.
     /// `underDone`: Friends' "Met up with ..." is there already, so this one rests under it and both can be tapped.
     func pillTop(on tab: TabBar.Tab, underDone: Bool = false) -> CGFloat {
-        let top = (filtersHeight[tab] ?? 0) + NudgeChrome.underFilters
+        let filters = showsFilters(on: tab) ? filtersHeight[tab] ?? 0 : 0
+        let top = filters + NudgeChrome.underFilters
         return underDone ? top + donePillHeight + NudgeSpace.s : top
     }
+
+    /// Friends puts its filters away while search has words in it; Coming up keeps its own.
+    func showsFilters(on list: TabBar.Tab) -> Bool { list != .friends || tab != .friends || searchText.isEmpty }
 
     func select(_ next: TabBar.Tab) {
         guard next != tab else { return }

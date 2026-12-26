@@ -34,7 +34,7 @@ struct FriendsView: View {
 
     var body: some View {
         ListPage(tab: .friends, pinned: { donePill }) {
-            if search.isEmpty {
+            if chrome.showsFilters(on: .friends) {
                 ListFilters(tab: .friends) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
                     FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
@@ -91,6 +91,7 @@ struct FriendsView: View {
                     chrome.donePillHeight = $0
                 }
                 .padding(.horizontal, NudgeSpace.l).padding(.top, chrome.pillTop(on: .friends))
+                .animation(NudgeMotion.settle, value: chrome.pillTop(on: .friends))
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }

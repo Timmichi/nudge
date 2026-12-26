@@ -73,6 +73,25 @@ struct ChromeStateTests {
         #expect(chrome.pillTop(on: .friends) == 175)
     }
 
+    /// From the review on #1293: with words in Friends' search the filters go, and the pill stayed a row too low. Break:
+    /// the pill keeping their room, not getting it back once search closes, or moving on Coming up, which keeps its own.
+    @Test func aPillOnFriendsMovesUpWhileSearchHidesTheFilters() {
+        let chrome = ChromeState()
+        chrome.filtersHeight = [.comingUp: 33, .friends: 33]
+        chrome.select(.friends)
+        chrome.searchOpen = true
+        #expect(chrome.pillTop(on: .friends) == 59)
+        chrome.searchText = "Sam"
+        #expect(chrome.pillTop(on: .friends) == 26)
+        #expect(chrome.pillTop(on: .comingUp) == 59)
+        chrome.closeSearch()
+        #expect(chrome.pillTop(on: .friends) == 59)
+        chrome.select(.comingUp)
+        chrome.searchText = "Sam"
+        #expect(chrome.pillTop(on: .comingUp) == 59)
+        #expect(chrome.pillTop(on: .friends) == 59)
+    }
+
     /// From /code-review: "Met up with ..." and another message can show on Friends together. Break: both at the same
     /// place, one over the other's Undo.
     @Test func aSecondPillOnFriendsRestsUnderTheDoneOne() {
