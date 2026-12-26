@@ -251,7 +251,7 @@ struct TodayView: View {
                         .nudgeFadesUnderGlass()
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
-                    // Centred under the strip, over the bubbles (the final frames' toast).
+                    // Centred under the strip, over the bubbles (the final frames' toast); "2 to answer" at the left.
                     .overlay(alignment: .top) {
                         ZStack {
                             if let pill {
@@ -260,6 +260,7 @@ struct TodayView: View {
                                     in: chrome, shown: !holding && chrome?.tab == .today, above: NudgeSpace.xs,
                                     overTray: pill.kind == "message"
                                 )
+                                .frame(maxWidth: .infinity, alignment: pill.kind == "to answer" ? .leading : .center)
                                 .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                                 .id(pill.kind)
                                 // Only the gap under the strip: further up, the board's top edge cuts it off.

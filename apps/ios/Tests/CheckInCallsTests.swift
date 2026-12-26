@@ -1,9 +1,10 @@
 import Foundation
+import NudgeUI
 import Testing
 
 @testable import Nudge
 
-/// The server's answers to POST /v1/check-in (specs/008-stars-streak, "The API"), read from the network.
+/// GET /v1/check-in and POST /v1/check-in/answers (specs/008-stars-streak, "The API"), read from the network.
 @MainActor struct CheckInCallsTests {
     private func calls(_ transport: StubTransport) -> CheckInCalls {
         CheckInCalls(
@@ -12,82 +13,69 @@ import Testing
                 accessToken: { realToken }))
     }
 
-    private static let callPriya = CheckInRow(
-        day: "2026-12-13", bubbleId: "b1", friendId: "priya", title: "Call Priya", kind: .promise,
-        answers: [.yes, .no],
-        needsAnswer: true)
-
-    // Break: a 409 not_waiting on a tap (its day settled or closed meanwhile) read as a tap that couldn't save, so the
-    // row offers Try again for an answer that can never go in.
-    @Test func aTapNoLongerWaitingMeansReadItAgain() async {
-        let conflict = StubTransport(status: .conflict, json: #"{"error":"not_waiting"}"#)
-        let tap = CheckInTap(actionId: UUID().uuidString, row: Self.callPriya, answer: .yes, then: nil)
-        #expect(await calls(conflict).answer(tap) == .notWaiting)
+    private static func send(_ answer: CheckInAnswer, _ countsAs: CountsAs? = nil, to row: CheckInRow) -> CheckInSend {
+        CheckInSend(
+            actionId: UUID().uuidString, row: row, given: CheckInGiven(answer: answer, countsAs: countsAs))
     }
 
-    // A 400 (a day picked under a No that is out of range by now, after 3 AM): sending it again can't help. Break: the
-    // row offering Try again, which gets the same 400 every time (/code-review).
-    @Test func aRefusedTapMeansReadItAgain() async {
-        let refused = StubTransport(status: .badRequest, json: #"{"error":"bad_request"}"#)
-        let tap = CheckInTap(actionId: UUID().uuidString, row: Self.callPriya, answer: .yes, then: nil)
-        #expect(await calls(refused).answer(tap) == .notWaiting)
+    // A 409 (answered on another phone meanwhile) or a 400 (its 6 days have passed): sending it again can't help.
+    // Break: the card offering Try again for an answer that can never go in.
+    @Test(arguments: [(409, "not_waiting"), (400, "bad_request")])
+    func aRefusedAnswerMeansReadItAgain(_ status: Int, _ error: String) async {
+        let refused = StubTransport(status: .init(code: status), json: #"{"error":"\#(error)"}"#)
+        #expect(await calls(refused).answer(Self.send(.yes, to: CheckInTests.mom)) == .notWaiting)
     }
 
-    // specs/008-stars-streak, "The API": POST /check-in/answers. Break: Did it another day sent without its day, the
-    // stars line missing Kept your word, or the stars chip given the wrong total.
-    @Test func aPickUnderANoGoesWithItsDayAndComesBackSaved() async throws {
+    // specs/008-stars-streak, "The API": POST /check-in/answers. Break: what you did left out, so the server refuses a
+    // Yes on a due day; the wrong day answered; or the due day it covered not taken off the sheet.
+    @Test func aYesOnADueDayGoesWithWhatYouDid() async throws {
         let ok = StubTransport(
             json: #"""
-                {"changeId":"c1","row":{"bubbleId":"b1","friendId":"priya","day":"2026-12-13","answer":"no",
-                 "after":"another_day","doneOn":"2026-12-12","newDay":null},
-                 "stars":{"kind":30,"keptYourWord":10,"noneBecause":null,"weekFull":false},
-                 "starsNow":{"total":125,"week":85},"closed":[],"dayAnswered":true,
-                 "standing":"showed_up"}
+                {"changeId":"c1","row":{"bubbleId":"due","friendId":"leo","day":"2026-12-30","answer":"yes",
+                 "after":null,"doneOn":null,"newDay":null},
+                 "stars":{"kind":20,"keptYourWord":0,"noneBecause":null,"weekFull":false},
+                 "starsNow":{"total":360,"week":260},
+                 "closed":[{"bubbleId":"OLD","friendId":"leo","day":"2026-12-29"}],"dayAnswered":true,
+                 "standing":"open"}
                 """#)
-        let tap = CheckInTap(
-            actionId: UUID().uuidString, row: Self.callPriya, answer: .no, then: .didItAnotherDay("2026-12-12"))
         #expect(
-            await calls(ok).answer(tap)
-                == .saved(
-                    CheckInGiven(answer: .no, then: .didItAnotherDay("2026-12-12"), stars: 40),
-                    stars: StarsNow(total: 125, week: 85), closed: [], standing: .showedUp))
+            await calls(ok).answer(Self.send(.yes, .call, to: CheckInTests.leo))
+                == .saved(stars: StarsNow(total: 360, week: 260), closed: ["2026-12-29/old/leo"]))
         let body = try #require(ok.bodies.first.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) })
-        let sent = try #require(body as? [String: Any])
-        #expect(sent["after"] as? String == "another_day")
-        #expect(sent["doneOn"] as? String == "2026-12-12")
-        #expect(sent["day"] as? String == "2026-12-13")
+        let sent = try #require(body as? [String: String])
+        #expect(sent["answer"] == "yes")
+        #expect(sent["countsAs"] == "call")
+        #expect(sent["day"] == "2026-12-30")
+        #expect(sent["friendId"] == "leo")
     }
 
-    // "Settle opens the sheet with the answers already given" (GET /check-in's answered). Break: an answered row read
-    // as waiting, or dropped.
-    @Test func answeredRowsComeWithTheirAnswer() async {
+    // Break: an answer given earlier today shown as waiting, or a title that isn't a verb asked as "Did you hotpot?".
+    @Test func theQuestionsComeWithTheirAnswersAndWords() async throws {
+        let old =
+            #"{"bubbleId":"hotpot","friendId":"ingrid","shortName":"Ingrid","title":"Hotpot","#
+            + #""sentence":"Hotpot with Ingrid","shortSentence":"Hotpot with Ingrid","#
+            + #""stillWant":"Still want hotpot with Ingrid?","kind":"promise","day":"2026-12-30","required":true,"#
+            + #""answers":["yes","no"]}"#
+        let questions =
+            #"[{"bubbleId":"hotpot","friendId":"ingrid","shortName":"Ingrid","kind":"promise","day":"2026-12-30","#
+            + #""title":"Hotpot","sentence":"Hotpot with Ingrid","shortSentence":"Hotpot with Ingrid","#
+            + #""countsAs":"meet_up","answers":["yes","not_yet","cancelled","let_go"],"answer":null,"doneOn":null,"#
+            + #""changeId":null},"#
+            + #"{"bubbleId":"due","friendId":"leo","shortName":"Leo","kind":"due_day","day":"2026-12-30","#
+            + #""title":"Text Leo","sentence":"Text Leo","shortSentence":"Text Leo","countsAs":"call","#
+            + #""answers":["yes","not_yet"],"answer":"yes","doneOn":"2026-12-30","changeId":"c1"}]"#
         let ok = StubTransport(
-            json: #"""
-                {"days":[{"day":"2026-12-13","closesAt":"2026-12-14T04:40:00.000Z","streakAtRisk":false,"streak":3,
-                 "standing":"showed_up","rows":[],"answered":[{"bubbleId":"b1","friendId":"priya","shortName":"Priya","title":"Call Priya",
-                 "kind":"promise","day":"2026-12-13","required":true,"answers":["yes","no"],"answer":"yes","after":null,
-                 "doneOn":null,"newDay":null,"changeId":"c1",
-                 "stars":{"kind":80,"keptYourWord":0,"noneBecause":null,"weekFull":false}}]}]}
-                """#)
-        let days = await calls(ok).waiting()
-        #expect(days?.first?.rows.map(\.given) == [CheckInGiven(answer: .yes, then: nil, stars: 80)])
-        // What the day comes to, for the sheet's header. Break: the server's standing dropped, so it reads open.
-        #expect(days?.first?.standing == .showedUp)
+            json: #"{"days":[{"day":"2026-12-30","closesAt":"2026-12-31T04:40:00.000Z","streakAtRisk":false,"#
+                + #""streak":3,"standing":"open","answered":[],"rows":[\#(old)]}],"questions":\#(questions)}"#)
+        let rows = try #require(await calls(ok).waiting())
+        #expect(rows.map(\.promised).first == .happened("hotpot with Ingrid"))
+        #expect(rows.map(\.given) == [nil, CheckInGiven(answer: .yes, countsAs: .call)])
+        #expect(CheckInCalls.promised("Still want to call Mom?") == .did("call Mom"))
     }
 
-    // The question under a No is the server's (docs/copy.md, "Names in sentences"). Break: "Still want to hotpot?",
-    // made from the title on the phone.
-    @Test func aRowComesWithItsStillWantQuestion() async {
-        let ok = StubTransport(
-            json: #"""
-                {"days":[{"day":"2026-12-13","closesAt":"2026-12-14T04:40:00.000Z","streakAtRisk":false,"streak":3,
-                 "standing":"open","answered":[],"rows":[{"bubbleId":"b1","friendId":"ingrid","shortName":"Ingrid",
-                 "title":"Hotpot","sentence":"Hotpot with Ingrid","shortSentence":"Hotpot with Ingrid",
-                 "stillWant":"Still want hotpot with Ingrid?","kind":"promise","day":"2026-12-13","required":true,
-                 "answers":["yes","no"]}]}]}
-                """#)
-        let rows = await calls(ok).waiting()?.first?.rows
-        #expect(rows?.map(StillWantPicks.question) == ["Still want hotpot with Ingrid?"])
+    // Today's staging server doesn't send the questions yet. Break: the check-in failing to read, so it never settles.
+    @Test func aServerWithoutQuestionsHasNothingToAsk() async {
+        #expect(await calls(StubTransport(json: #"{"days":[]}"#)).waiting() == [])
     }
 
     // Break: the friends left out of the call, so the server makes up every missed part again; or sent as

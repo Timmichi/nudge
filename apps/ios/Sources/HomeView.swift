@@ -282,7 +282,9 @@ struct HomeView: View {
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
-                    today.afterSave = { [comingUp, friends] in
+                    // And the check-in: a catch-up or a promise answered on Today may answer a question there.
+                    today.afterSave = { [comingUp, friends, checkIn] in
+                        await checkIn.read()
                         await comingUp.load()
                         await friends.load()
                     }
@@ -297,14 +299,8 @@ struct HomeView: View {
                     }, height: .fit
                 ) {
                     CheckInSheet(
-                        store: checkIn,
-                        today: today.board?.days.first?.date ?? phoneToday,
-                        friend: { id in friends.all.first { $0.id == id } }, photos: photos,
-                        onLater: { checkIn.shown = false }, onBackToToday: { checkIn.shown = false },
-                        onTellNudge: {
-                            checkIn.shown = false
-                            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.boxOpen = true }
-                        })
+                        store: checkIn, today: today.board?.days.first?.date ?? phoneToday,
+                        flameDays: today.board?.flameToLose ?? 0, photos: photos, close: { checkIn.shown = false })
                 }
                 // The chat grows out of the box it was sent from, or the action bar's pill or orb, and shrinks back into
                 // the pill or orb (spec 010, "Opening and closing").
@@ -574,18 +570,11 @@ struct HomeView: View {
         }
     }
 
-    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again, which settles the days
-    /// all answered (specs/008-stars-streak, "When a day settles"). The server settles none within 10 seconds of its
-    /// last answer, so a sheet closed sooner reads Today again once they've passed.
+    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again: an answer can move the
+    /// flame, the stars and the bubbles. A tapped notification closes the sheet even while it saves.
     private func leftCheckIn() {
-        refresh += 1
         Task {
-            // A tapped notification closes the sheet even while it saves.
             await checkIn.finishSaving()
-            guard let saved = checkIn.lastSaved else { return }
-            let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
-            guard wait > 0 else { return }
-            try? await Task.sleep(for: .seconds(wait))
             refresh += 1
         }
     }
