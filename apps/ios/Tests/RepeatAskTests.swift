@@ -79,7 +79,8 @@ import Testing
     // Break: one Sunday promised, the promise without the reminder's ping or details, or both left to nag about one call.
     @Test func aYesPromisesEveryDateInPlaceOfTheReminder() async throws {
         let (store, server) = await StopRepeatingTests.store(
-            Self.today, then: [Self.made, StopRepeatingTests.stopped, Self.today])
+            Self.today, then: [Self.made, StopRepeatingTests.stopped])
+        server.today = Self.today
         await store.promiseEvery(try #require(Self.asked("Call Mom", for: "Mom")))
         #expect(
             server.changes == [
@@ -101,17 +102,15 @@ import Testing
         #expect(store.board?.reminders.map(\.id) == ["r1"])
     }
 
-    // The promise is made and the connection drops before the reminder has gone: both are sent again. Break: a second
-    // promise for every Sunday, or the reminder left beside it.
-    @Test func aDroppedConnectionNeverMakesTwo() async throws {
+    // The promise is made and the connection drops before the reminder has gone. Break: "Couldn't save" about a promise
+    // that was made, or a second promise for every Sunday.
+    @Test func aDroppedConnectionSendsOnlyTheEndingAgain() async throws {
         let (store, server) = await StopRepeatingTests.store(
-            Self.today, then: [Self.made, .offline, Self.made, StopRepeatingTests.stopped, Self.today])
-        let asked = try #require(Self.asked("Call Mom", for: "Mom"))
-        await store.promiseEvery(asked)
-        let promises = zip(server.requests, server.bodies).filter { $0.0.path == "/v1/regulars" }.map(\.1)
-        #expect(promises.count == 2)
-        #expect(promises.allSatisfy { $0.contains(asked.id) })
-        #expect(server.changes.last == "POST /v1/regulars/g1/end {}")
+            Self.today, then: [Self.made, .offline, StopRepeatingTests.stopped])
+        server.today = Self.today
+        await store.promiseEvery(try #require(Self.asked("Call Mom", for: "Mom")))
+        #expect(server.requests.filter { $0.path == "/v1/regulars" }.count == 1)
+        #expect(server.changes.suffix(2) == ["POST /v1/regulars/g1/end {}", "POST /v1/regulars/g1/end {}"])
         #expect(store.pill?.kind == .note("Promised", detail: "Call Mom, every Sunday", sentence: true))
     }
 }

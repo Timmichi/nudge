@@ -91,19 +91,27 @@ extension TodayStore {
         let pings = asked.reminder.pings
         // It pings as the reminder did; one that stays does that itself.
         let remind = (instead && !pings.isEmpty ? NewReminder.pings(pings) : .off).forEveryDate(day)
-        await save(
-            "Promise every date",
-            hiding: instead ? board?.reminders.first { $0.regularId == asked.regularId }?.id : nil, bubble: asked.id
-        ) { [api] in
-            let made = await RegularCalls.make(
+        var ending: Task<Void, Never>?
+        await save("Promise every date", hiding: nil, bubble: asked.id) { [api] in
+            await RegularCalls.make(
                 api, actionId: asked.id, fields, repeats: asked.repeats, remind: remind, fromBubbleId: nil)
-            guard instead, case .saved = made else { return made.map { _ in Saving.Saved() } }
-            let ended = await RegularCalls.end(api, id: asked.regularId)
+        } then: { [weak self] _ in
+            self?.show(.note("Promised", detail: asked.promised, sentence: true))
+            if instead { ending = Task { await self?.endPromised(asked.regularId) } }
+        }
+        await ending?.value
+    }
+
+    /// The reminder the promise takes the place of goes. A save of its own: by now the promise is made, so "Couldn't
+    /// save" and its Try again are only about this.
+    private func endPromised(_ regularId: String) async {
+        let row = board?.reminders.first { $0.regularId == regularId }?.id
+        await save("End a promised reminder", hiding: row, bubble: Self.repeating(regularId)) { [api] in
+            let ended = await RegularCalls.end(api, id: regularId)
             // Deleted on another phone meanwhile: gone either way.
             if case .refused("not_found") = ended { return .saved(.init()) }
             return ended
-        } then: { [weak self] _ in
-            self?.show(.note("Promised", detail: asked.promised, sentence: true))
+        } then: { _ in
         }
     }
 }
