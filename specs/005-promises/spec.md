@@ -80,7 +80,7 @@ A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` wh
 | `first_day` | date, or empty | A promise's day as first set; never changes. Set exactly when `kind` is `promise`. |
 | `moved_at` | timestamptz(3), or empty | When it was first moved. Empty = never moved, or moved back to `first_day` (2026-12-16). Pick a new day sets it at once, and moving a make-up back never empties it. |
 | `promised_counts_as` | a kind, or empty | What it counted as when promised: follows every change before its day, stays put on its day. Set exactly for a promise. |
-| `makes_up_for_bubble_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. Kept within 7 days, the pip comes back (F7). One per friend: Sam's and later Priya's make-ups both point at it. |
+| `makes_up_for_bubble_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. One per friend: Sam's and later Priya's make-ups both point at it. |
 | `visibility` | `private`, the default and only value in v1 | v1.1 adds `shared` (linked friends see it), which needs linking. |
 | `deleted_at` | timestamptz(3), or empty | In Recently deleted since then. |
 
@@ -123,17 +123,16 @@ reads hide a deleted friend's rows. **`users.stars_from_wiped`** (integer, 0): s
 | `open` | Kept, on its day or early | `done`, `done_on` = today |
 | `open` | Call it off, before its day | `cancelled` (no cost) |
 | `open` | Call it off, on its day | `missed` (broken) |
-| `open` | "Sam cancelled", on its day (Sam's row only) | `friend_cancelled` (no pip; answered, so the streak is safe) |
+| `open` | "Sam cancelled", on its day (Sam's row only) | `friend_cancelled` (no miss; the streak is safe) |
 | `friend_cancelled` | "I went anyway" | stays, `done_on` = today |
 
 Undo puts a row back as it was. Done and call-off change all your open rows, or only `friendIds` when sent.
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
   `first_day`, `moved_at` is empty and `done_on` is `first_day` (Tim, 2026-12-16: done early earns no bonus). `moved_at` is empty while the promise
-  is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is half the stars of
-  the smaller of `promised_counts_as` and what it counts as when done, which earns the kind's stars (promised Meet
-  up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
-- **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80; the bonus always whole). They show on the bubble and in the done pill only, never while
+  is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is 10 whatever the kind (F7, 2026-12-26), on top of
+  the stars for what you did (promised Meet up, did a Text: 10 + 10). A person added on its day earns no bonus for their part.
+- **Stars** are per friend: each of your rows earns its kind's stars (Text and think of them 10, call and play 20, give, help and meet up 40; F7). They show on the bubble and in the done pill only, never while
   choosing (counts as, "We caught up", sheets, menus; F7), apart from the Day page's bonus line (2026-12-16, OK'd
   by Tim) and the sheet's line before its day. "I went
   anyway" earns as if for Sam, bonus included. Until F7 there are no limits and no star records: the total is the sum of your rows'
@@ -141,25 +140,25 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
 - **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction; Undo
   works it out again from the done rows left, so it never erases a later catch-up. "I went
-  anyway" doesn't (no catch-up with Sam: rhythm and pips unchanged). "Sam cancelled" keeps Sam's rhythm as if caught
-  up, with no stars and no pip progress, once in a row; a second in a row lets it run out (F5 reads the rows).
+  anyway" doesn't (no catch-up with Sam: the due day is unchanged). "Sam cancelled" keeps Sam's rhythm as if caught
+  up, with no stars, once in a row; a second in a row lets it run out (F5 reads the rows).
 - **Editing**: before its day, anything, as often as you like. On its day: what, details, time, place and counts as;
   the day is locked (to change it, call it off, which counts as broken, then Pick a new day). Who: on its day you can
   add a person (promised that day); swapping is "Sam cancelled" plus a new promise.
 - **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows are
-  `missed`, `friend_cancelled` or `cancelled` and not yet made up (a free call-off gets no pip back), copying what, details, kind and place; it counts as moved.
+  `missed`, `friend_cancelled` or `cancelled` and not yet made up (a miss stays a miss, F7), copying what, details, kind and place; it counts as moved.
   With `friendIds` it makes up only those friends' parts, so friends can be made up on different days (the check-in
   sends, for each promise, the friends who picked the same day; F7).
 - **Deleting**: only an open promise, only before its day (on its day: "I can't make it" or call it off). It's hidden
   everywhere, restored from Recently deleted, or wiped by "Delete now" or by a pg-boss job 30 days on (it runs
   hourly, so day 31 is day 31 in every time zone).
-  Deleting never takes back stars, pips or streak days. A friend's delete hides only their rows, notes and history (a
+  Deleting never takes back stars or streak days. A friend's delete hides only their rows, notes and history (a
   promise also with Leo stays for Leo). A row restored after its day passed, open when hidden, comes back `cancelled`,
   so restoring never breaks a promise.
 - **"We caught up"**: a bubble of kind `caught_up`, already `done`, on the date picked (today unless changed; at
   most six days back, never ahead): its `day` and `done_on` are that date, and it counts there (rhythm: the later of
-  `last_caught_up_on` and that date; pip progress; its stars count on that day, under F7's limits once they exist). A
-  day already settled keeps its streak: a backdated catch-up never repairs a missed day; title "Caught up" unless typed; counts as is
+  `last_caught_up_on` and that date; its stars count on that day, under F7's limits). The days since are counted again, so it can
+  take a miss away and bring the streak back (F7, "Logging an earlier day", 2026-12-26); title "Caught up" unless typed; counts as is
   required and sets the stars; the "Anything to remember" line goes in `details` until notes exist (F8).
 - **Day and time** follow F3: local dates from the time zone on `users`; a time is clock time.
 - **Checks** (the database refuses what the API would): place only with Help or Meet up; `first_day` and
@@ -222,7 +221,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 ## Later
 
 - F5: a promise covering a rhythm, the move-past-due-day warning, what a rhythm nudge allows. F6: Show up now
-  instead, the drop onto Promise. F7: the check-in, pips, star records with limits (which must land within 30 days of
+  instead, the drop onto Promise. F7: the check-in, misses, star records with limits (which must land within 30 days of
   F4, before the first wipe could lower the worked-out total). F11: reminders. F12: repeating promises, in Coming up
   and the day picker.
 - v1.1: shared promises (`visibility` `shared`, `plan_state`, `made_by`), several days in a row.
