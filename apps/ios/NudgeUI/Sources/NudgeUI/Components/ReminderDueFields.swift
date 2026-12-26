@@ -2,12 +2,14 @@ import SwiftUI
 
 /// What the tray's "Due day and pings" holds (spec 012, "The due day tray"; board "Due day and pings", Tim 2026-12-23):
 /// DUE, a day with no time, with No day yet beside the label; under it PINGS, the same rows as on the reminder card.
-/// With No day yet there are no pings. The screen puts it in a `PickerTray`, and scrolls it when there are many pings.
+/// With No day yet there are no pings. One date of a repeat always has a day, never one that `isTaken`. The screen puts
+/// it in a `PickerTray`, and scrolls it when there are many pings.
 public struct ReminderDueFields: View {
     @Binding var day: String?
     let days: [String]
     let today: String
     let pings: [ReminderPingLine]
+    let isTaken: ((String) -> Bool)?
     let more: () -> Void
     let changePing: (Int) -> Void
     let addPing: () -> Void
@@ -15,15 +17,18 @@ public struct ReminderDueFields: View {
     /// - Parameters:
     ///   - day: the due day ("2026-11-26"); nil for No day yet.
     ///   - days: the days to offer as tiles, in order.
+    ///   - isTaken: on one date of a repeat, the days another of its dates is on; nil for one that doesn't repeat.
     ///   - more: More…: any later day, on the month.
     public init(
-        day: Binding<String?>, days: [String], today: String, pings: [ReminderPingLine], more: @escaping () -> Void,
-        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void
+        day: Binding<String?>, days: [String], today: String, pings: [ReminderPingLine],
+        isTaken: ((String) -> Bool)? = nil, more: @escaping () -> Void, changePing: @escaping (Int) -> Void,
+        addPing: @escaping () -> Void
     ) {
         _day = day
         self.days = days
         self.today = today
         self.pings = pings
+        self.isTaken = isTaken
         self.more = more
         self.changePing = changePing
         self.addPing = addPing
@@ -34,9 +39,10 @@ public struct ReminderDueFields: View {
             HStack {
                 label("Due")
                 Spacer()
-                noDay
+                if isTaken == nil { noDay }
             }
-            DayTiles(selection: $day, days: days, style: .week(today: today), more: more)
+            DayTiles(
+                selection: $day, days: days, style: .week(today: today), isTaken: isTaken ?? { _ in false }, more: more)
             if day != nil {
                 label("Pings").padding(.top, NudgeSpace.m)
                 FieldGroup { ReminderPingRows(pings: pings, change: changePing, add: addPing) }
@@ -68,11 +74,11 @@ public struct ReminderDueFields: View {
 }
 
 /// Every state, for previews, the gallery and the snapshot tests: due today with its ping, a later day in the last tile
-/// with two pings, a day with no ping, and No day yet.
+/// with two pings, a day with no ping, No day yet, and one date of a repeat (every Tuesday and Friday, and every day).
 public struct ReminderDueFieldsStates: View {
-    /// The snapshots take them in two parts, so each picture stays under the 200 KB image limit: `pings`, the two with
-    /// pings; `none`, the two without.
-    public enum Part: Sendable { case all, pings, none }
+    /// The snapshots take them in parts, so each picture stays under the 200 KB image limit: `pings`, the two with
+    /// pings; `none`, the two without; `repeating`, the two that repeat.
+    public enum Part: Sendable { case all, pings, none, repeating }
 
     let part: Part
 
@@ -82,7 +88,7 @@ public struct ReminderDueFieldsStates: View {
 
     public var body: some View {
         VStack(spacing: NudgeSpace.xl) {
-            if part != .none {
+            if part == .all || part == .pings {
                 tray("Pick up Sam's jersey", "2026-11-24", [.init(sentence: "Pings you today at 6 PM")])
                 tray(
                     "Mon, Dec 28 · was today", "2026-12-28",
@@ -91,7 +97,13 @@ public struct ReminderDueFieldsStates: View {
                         .init(sentence: "Pings you that day at 6 PM"),
                     ], days: Self.week.dropLast() + ["2026-12-28"])
             }
-            if part != .pings {
+            if part == .all || part == .repeating {
+                tray("Take out the bins", "2026-11-24", [.init(sentence: "Pings you today at 6 PM")]) {
+                    ["2026-11-27", "2026-12-01"].contains($0)
+                }
+                tray("Take vitamins", "2026-11-24", [.init(sentence: "Pings you today at 9 AM")]) { $0 != "2026-11-24" }
+            }
+            if part == .all || part == .none {
                 tray("Thu, Nov 26 · was today", "2026-11-26", [])
                 tray("No day yet · was today", nil, [])
             }
@@ -100,14 +112,15 @@ public struct ReminderDueFieldsStates: View {
     }
 
     private func tray(
-        _ detail: String, _ day: String?, _ pings: [ReminderPingLine], days: [String] = Self.week
+        _ detail: String, _ day: String?, _ pings: [ReminderPingLine], days: [String] = Self.week,
+        isTaken: ((String) -> Bool)? = nil
     ) -> some View {
         PickerTray(
             title: "Due day and pings", detail: detail, systemImage: "calendar", height: 0, cancel: {}, keep: {},
             picker: {
                 ReminderDueFields(
-                    day: .constant(day), days: days, today: "2026-11-24", pings: pings, more: {},
-                    changePing: { _ in }, addPing: {})
+                    day: .constant(day), days: days, today: "2026-11-24", pings: pings,
+                    isTaken: isTaken, more: {}, changePing: { _ in }, addPing: {})
             })
     }
 }

@@ -219,8 +219,8 @@ struct RemindersTray: View {
                         self.picking ?? picking
                     } set: {
                         self.picking = $0
-                    }, what: sent[id] ?? picking.reminder.what, friends: friends, photos: photos, cancel: endPicking,
-                    keep: keepPicked)))
+                    }, what: sent[id] ?? picking.reminder.what, friends: friends, photos: photos,
+                    isTaken: store.daysTaken(for: picking.reminder), cancel: endPicking, keep: keepPicked)))
     }
 
     /// × on the small tray, or Undo while it's open: the row stays as it was.
@@ -270,6 +270,8 @@ struct RemindersTray: View {
         store.onceSaved(reminder, busy: busy) { reminder in
             let due = DuePicking(sentDue[reminder.id] ?? reminder, today: today)
             withAnimation(NudgeMotion.keyboard()) { picking = .due(due) }
+            // Its days fade the days of what it repeats on.
+            if reminder.regularId != nil { Task { await store.readRepeats() } }
         }
     }
 

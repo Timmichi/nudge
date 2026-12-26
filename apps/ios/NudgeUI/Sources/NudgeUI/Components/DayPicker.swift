@@ -41,7 +41,7 @@ public enum LocalDay {
     }
 
     /// The day of the week `day` is, counted as the API counts it: 0 is Sunday, 6 Saturday.
-    static func weekday(_ day: String) -> Int {
+    public static func weekday(_ day: String) -> Int {
         date(day).map { calendar.component(.weekday, from: $0) - 1 } ?? 0
     }
 
@@ -49,7 +49,7 @@ public enum LocalDay {
     static func weekdayName(_ weekday: Int) -> String { calendar.weekdaySymbols[weekday] }
 
     /// The day's number in its month: 22 for "2026-12-22".
-    static func dayOfMonth(_ day: String) -> Int { Int(day.suffix(2)) ?? 1 }
+    public static func dayOfMonth(_ day: String) -> Int { Int(day.suffix(2)) ?? 1 }
 
     /// The first day of the month `day` is in.
     static func startOfMonth(_ day: String) -> String { String(day.prefix(8)) + "01" }
@@ -89,7 +89,8 @@ struct WeekdayLetters: View {
 /// c, round 2: faces option 1 and maroon option 4, picked 2026-12-07): each day shows two faces, then "+3"; the day
 /// picked is maroon. Under it, what's on that day, three at first, or "Nothing on Sun 20 yet." so the list never
 /// vanishes (only when plans are given at all); "Show all 5" lists them all and folds the month to that week ("Show month" opens it again). Any day from
-/// today on can be picked, busy or not; earlier days are faded, and so are those outside `days` when given.
+/// today on can be picked, busy or not; earlier days are faded, and so are those outside `days` and those `isTaken`,
+/// when given.
 ///
 /// Folded to a week, the days are taller (60 pt) and a sideways swipe shows the week before or after. A chat card's day
 /// tray starts there (spec 010, "Changing a card by hand"; board "Exploring · editing a chat card in place", the day
@@ -113,6 +114,7 @@ public struct DayPicker: View {
     let plans: [String: [Plan]]
     let startsOnWeek: Bool
     let days: ClosedRange<String>?
+    let isTaken: (String) -> Bool
     @State private var month: String
     /// A day in the week shown while folded: the picked day's, until a swipe shows another.
     @State private var week: String
@@ -136,15 +138,17 @@ public struct DayPicker: View {
     ///   - plans: what's on each day, by day.
     ///   - startsOnWeek: opens folded to the picked day's week, with "Show month" (a chat card's day tray).
     ///   - days: the only days that can be picked; nil for every day from today on.
+    ///   - isTaken: a day that can't be picked, such as one another date of a repeat is on.
     public init(
         selection: Binding<String>, today: String, plans: [String: [Plan]], startsOnWeek: Bool = false,
-        days: ClosedRange<String>? = nil
+        days: ClosedRange<String>? = nil, isTaken: @escaping (String) -> Bool = { _ in false }
     ) {
         _selection = selection
         self.today = today
         self.plans = plans
         self.startsOnWeek = startsOnWeek
         self.days = days
+        self.isTaken = isTaken
         _month = State(initialValue: LocalDay.startOfMonth(selection.wrappedValue))
         _week = State(initialValue: selection.wrappedValue)
         _folded = State(initialValue: startsOnWeek)
@@ -266,7 +270,7 @@ public struct DayPicker: View {
 
     private func cell(_ day: String, height: CGFloat = 52) -> some View {
         let picked = day == selection
-        let faded = !Self.canPick(day, today: today, days: days)
+        let faded = !Self.canPick(day, today: today, days: days) || isTaken(day)
         let onDay = plans[day] ?? []
         return Button {
             selection = day
@@ -383,15 +387,21 @@ public struct DayTiles: View {
     @Binding var selection: String?
     let days: [String]
     let style: Style
+    let isTaken: (String) -> Bool
     let more: (() -> Void)?
 
     /// - Parameters:
     ///   - days: the days to offer, in order ("2026-12-09").
+    ///   - isTaken: a day that can't be picked, faded in `.week`.
     ///   - more: a last tile, More…, for days not shown (the calendar); nil for none.
-    public init(selection: Binding<String?>, days: [String], style: Style = .week(), more: (() -> Void)? = nil) {
+    public init(
+        selection: Binding<String?>, days: [String], style: Style = .week(),
+        isTaken: @escaping (String) -> Bool = { _ in false }, more: (() -> Void)? = nil
+    ) {
         _selection = selection
         self.days = days
         self.style = style
+        self.isTaken = isTaken
         self.more = more
     }
 
@@ -402,13 +412,15 @@ public struct DayTiles: View {
         HStack(spacing: 6) {
             ForEach(days, id: \.self) { day in
                 let picked = day == selection
+                let taken = isTaken(day)
                 let words = words(day)
                 Button {
                     selection = day
                 } label: {
-                    tile(top: words.top, under: words.under, picked: picked)
+                    tile(top: words.top, under: words.under, picked: picked, taken: taken)
                 }
                 .buttonStyle(.plain)
+                .disabled(taken)
                 .accessibilityLabel(words.under == "due day" ? "\(words.spoken), due day" : words.spoken)
                 .accessibilityAddTraits(picked ? .isSelected : [])
             }
@@ -440,16 +452,17 @@ public struct DayTiles: View {
         }
     }
 
-    @ViewBuilder private func tile(top: String, under: String?, picked: Bool) -> some View {
+    @ViewBuilder private func tile(top: String, under: String?, picked: Bool, taken: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: NudgeRadius.small)
         switch style {
         case .week:
             VStack(spacing: 2) {
                 if let under {
                     Text(top).font(NudgeFont.caption)
-                        .foregroundStyle(picked ? Color.white.opacity(0.8) : NudgeColor.inkSoft)
+                        .foregroundStyle(
+                            picked ? Color.white.opacity(0.8) : taken ? NudgeColor.quiet : NudgeColor.inkSoft)
                     Text(under).font(NudgeFont.display(20, relativeTo: .title3))
-                        .foregroundStyle(picked ? Color.white : NudgeColor.ink)
+                        .foregroundStyle(picked ? Color.white : taken ? NudgeColor.quiet : NudgeColor.ink)
                 } else {
                     Text(top).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                         .padding(.horizontal, NudgeSpace.xs)
