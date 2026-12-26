@@ -54,6 +54,15 @@ struct FriendItem: Identifiable, Equatable {
     let status: String
     /// Their tag, days late and due day; nil from a server that doesn't send them yet.
     var standing: FriendStanding? = nil
+    /// "On time, last 90 days: 13 of 16"; nil when nothing has come due yet, and from a server that doesn't send it.
+    var onTime: OnTime? = nil
+    /// Stars earned with them; nil from a server that doesn't send them yet.
+    var stars: Int? = nil
+
+    struct OnTime: Equatable {
+        let good: Int
+        let of: Int
+    }
 
     struct Break: Equatable {
         let until: String?
@@ -433,7 +442,8 @@ struct FriendGroup: Identifiable, Equatable {
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status,
-            standing: friend.standing.map(FriendStanding.init))
+            standing: friend.standing.map(FriendStanding.init),
+            onTime: friend.onTime.flatMap { $0.of > 0 ? .init(good: $0.good, of: $0.of) : nil }, stars: friend.stars)
     }
 }
 
@@ -455,6 +465,20 @@ enum Rhythm {
         case 365: "Once a year"
         case 1: "Every day"
         case let days?: "Every \(days) days"
+        }
+    }
+
+    /// What a catch-up starts, in a sentence: "a new week", "a new 2 weeks", "a new half year".
+    static func stretch(_ days: Int) -> String {
+        switch days {
+        case 1: "a new day"
+        case 7: "a new week"
+        case 14: "a new 2 weeks"
+        case 30: "a new month"
+        case 90: "a new 3 months"
+        case 182: "a new half year"
+        case 365: "a new year"
+        default: "a new \(days) days"
         }
     }
 

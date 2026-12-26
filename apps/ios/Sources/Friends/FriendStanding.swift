@@ -41,10 +41,24 @@ extension FriendItem {
         guard let standing else { return status }
         // Someone on a break can still be waiting on a promise you missed, and that pauses the flame.
         if let late = standing.late { return late }
-        if standing.tag == .onBreak { return onBreak?.until.map { "Back \(Self.day($0))" } ?? "Until you're ready" }
+        if standing.tag == .onBreak { return breakLine }
         if standing.tag == .due { return "\(Rhythm.words(rhythmDays)), due today" }
         return standing.dueOn.map { "Due \(Self.day($0))" } ?? status
     }
+
+    /// The line under their name on their page (board "Leo's page"): "Every 2 weeks · 1 day late", "Every week · due
+    /// Tue, Jan 5".
+    var pageLine: String {
+        guard let standing else { return status }
+        let rhythm = Rhythm.words(rhythmDays)
+        if let late = standing.late { return "\(rhythm) · \(late)" }
+        if standing.tag == .onBreak { return breakLine }
+        if standing.tag == .due { return "\(rhythm) · due today" }
+        return standing.dueOn.map { "\(rhythm) · due \(Self.day($0))" } ?? rhythm
+    }
+
+    /// When their break ends, also while they're waiting on you: "Back Mon, Jan 11".
+    var breakLine: String { onBreak?.until.map { "Back \(Self.day($0))" } ?? "Until you're ready" }
 
     /// "Tue, Jan 5".
     static func day(_ day: String) -> String {
