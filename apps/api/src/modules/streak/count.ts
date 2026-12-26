@@ -30,7 +30,8 @@ interface StreakRow {
 function flameDayOf({ day, change, count, friend_id, why, saved }: StreakRow): FlameDay {
   // A wiped friend's id is gone; the day stays out all the same.
   if (change === "out") return { day, change, count, cause: { friendId: friend_id ?? "", why: why ?? "removed" } };
-  if (saved) return { day, change: "paused", count, cause: null, save: "used" };
+  // Only on a paused day: a server from before the save may have counted the day again and left this as it was.
+  if (saved && change === "paused") return { day, change, count, cause: null, save: "used" };
   return { day, change, count, cause: null };
 }
 
@@ -39,7 +40,7 @@ function flameDayOf({ day, change, count, friend_id, why, saved }: StreakRow): F
 async function fixedBefore(db: Db, userId: string, oldest: string): Promise<FlameBefore> {
   const rows = await db.query<StreakRow & { last_save: string | null }>(
     `select day::text as day, change, count, friend_id, why, saved,
-       (select max(s.day)::text from streak_days s where s.user_id = $1 and s.saved and s.day <= d.day) as last_save
+       (select max(s.day)::text from streak_days s where s.user_id = $1 and s.saved and s.change = 'paused' and s.day <= d.day) as last_save
      from streak_days d
      where user_id = $1 and (day < $2 or fixed) order by day desc limit 1`,
     [userId, oldest],

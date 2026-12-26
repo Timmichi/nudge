@@ -147,6 +147,27 @@ describe("saving the flame", () => {
     expect(await days(FRI)).toEqual([`${FRI} grew 9`, `${SAT} grew 10`]);
     expect(await saved()).toEqual([]);
   });
+
+  // From /code-review: a server from before the save, during a deploy or after going back to it, counts Saturday again as
+  // out and doesn't know `saved`. The flame starts again on Sunday, so it's 21 on the 23rd, the next due day here. Break:
+  // the database refusing that write, or January's save gone though the flame went out.
+  it("isn't used by a day an older server counted again as out", async () => {
+    onDay(SAT);
+    await settle(SAT);
+    await caughtUp(SAT);
+    await pool.query("update streak_days set change = 'out', count = 0, friend_id = $2, why = 'far_away' where user_id = $1 and day = $3", [
+      a.id,
+      leo,
+      SAT,
+    ]);
+    for (const day of ["2027-01-09", "2027-01-16"]) {
+      onDay(day);
+      await caughtUp(day);
+      await settle(day);
+    }
+    await settle("2027-01-26");
+    expect((await days("2027-01-26"))[0]).toBe("2027-01-26 paused 21");
+  });
 });
 
 describe("what puts it out at once", () => {
