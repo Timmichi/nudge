@@ -121,18 +121,21 @@ struct NoteListView: View {
 
 /// The list's days: only labels over the notes written on them.
 enum NoteDays {
-    struct Day: Identifiable, Equatable {
+    struct Day<Item: Equatable>: Identifiable, Equatable {
         /// YYYY-MM-DD.
         let id: String
-        var notes: [Note]
+        /// The notes, or search's lines.
+        var notes: [Item]
     }
 
-    static func days(_ notes: [Note]) -> [Day] {
-        notes.reduce(into: []) { days, note in
-            if days.last?.id == note.day {
-                days[days.count - 1].notes.append(note)
+    static func days(_ notes: [Note]) -> [Day<Note>] { days(notes, on: \.day) }
+
+    static func days<Item: Equatable>(_ items: [Item], on day: KeyPath<Item, String>) -> [Day<Item>] {
+        items.reduce(into: []) { days, item in
+            if days.last?.id == item[keyPath: day] {
+                days[days.count - 1].notes.append(item)
             } else {
-                days.append(Day(id: note.day, notes: [note]))
+                days.append(Day(id: item[keyPath: day], notes: [item]))
             }
         }
     }
