@@ -39,10 +39,12 @@ describe("friend_numbers", () => {
     const priya = await friend(a, "Priya");
     await promised(pool, a, "2026-12-01", "Lunch", [[noah, "done"], [priya, "friend_cancelled"]]);
     await promised(pool, a, "2026-12-05", "Text Noah", [[noah, "done"]], { kind: "nudge", countsAs: "text", nudgeType: "rhythm" });
+    // The database stamps them with its own clock, not the test's. Noah was due Dec 19: three days late is Far away, 1 pip.
+    await pool.query("update friends set created_at = '2026-12-01T18:00:00Z' where user_id = $1", [a.id]);
     const found = await numbers(a, {}, sentWith(["Priya", priya]));
     expect(found).toMatchObject({ since: "2026-09-24", of: 2 });
     expect(found.friends).toMatchObject([
-      { friend: "f2", name: "Noah", rhythm: "every 2 weeks", lastDid: "2026-12-05", lastDidDaysAgo: 17, lastMetUp: "2026-12-01", lastMetUpDaysAgo: 21, done: 2, metUp: 1, promises: { made: 1, kept: 1 }, pips: 3, onBreak: false },
+      { friend: "f2", name: "Noah", rhythm: "every 2 weeks", lastDid: "2026-12-05", lastDidDaysAgo: 17, lastMetUp: "2026-12-01", lastMetUpDaysAgo: 21, done: 2, metUp: 1, promises: { made: 1, kept: 1 }, pips: 1, onBreak: false },
       { friend: "f1", name: "Priya", lastDid: null, lastDidDaysAgo: null, done: 0, promises: { made: 1, theyCancelled: 1 } },
     ]);
     expect((await numbers(a, { friends: ["f1"] }, sentWith(["Priya", priya]))).friends.map((f) => f.name)).toEqual(["Priya"]);
