@@ -25,10 +25,15 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(CatchUpStates(.long), named: "catch-up-long", .light)
     }
 
-    /// Break: "Thought of them" or a kind's stars cut short at a large text size.
+    /// Break: "Thought of them" or a kind's stars cut short at a large text size. Only that part of the sheet, so the picture stays
+    /// under the 200 KB limit.
     @Test func catchUpLargeText() async throws {
         try await assertSnapshot(
-            CatchUpStates(.due), named: "catch-up-large-text", .light, typeSize: .accessibility2)
+            SheetGroup("What did you do?") {
+                WhatYouDid(stars: [
+                    .text: 10, .thinkOfThem: 10, .call: 20, .play: 20, .give: 40, .help: 40, .meetUp: 40,
+                ]) { _ in }
+            }, named: "catch-up-large-text", .light, typeSize: .accessibility2)
     }
 
     /// Break: the last day's card without who to catch up with, a long name cut short, or good news beside a grey flame.
