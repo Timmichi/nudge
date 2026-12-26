@@ -287,9 +287,11 @@ enum PromiseCalls {
         }
     }
 
-    /// A repeat's own time, and the days Coming up lists of it.
+    /// A repeat's own time, how it comes back and from which day, and the days Coming up lists of it.
     struct RepeatDates: Equatable, Sendable {
         let time: String?
+        let pick: RepeatPick
+        let startsOn: String
         var days: [String] = []
     }
 
@@ -298,7 +300,10 @@ enum PromiseCalls {
     static func comingUp(_ api: Client) async -> Plans {
         guard let body = try? await api.getComingUp().ok.body.json else { return Plans() }
         var plans = Plans()
-        for repeating in body.repeating ?? [] { plans.repeats[repeating.id] = RepeatDates(time: repeating.time) }
+        for repeating in body.repeating ?? [] {
+            plans.repeats[repeating.id] = RepeatDates(
+                time: repeating.time, pick: .init(repeating._repeat), startsOn: repeating._repeat.startsOn)
+        }
         // The next 14 days, then the months after them: the same items in two shapes. Reminders and types this build
         // doesn't know are skipped.
         for day in body.days {

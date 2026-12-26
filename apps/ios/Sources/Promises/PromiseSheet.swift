@@ -44,7 +44,9 @@ struct PromiseSheet: View {
     @State private var adding = false
     /// Its More: the whole friend list, slid in over the card.
     @State private var pickingFriends = false
-    /// The card was short when the friend list opened, and goes back to short.
+    /// The "How it repeats" tray, over the card.
+    @State private var repeatEdit: RepeatEdit?
+    /// The card was short when the friend list or the repeats tray opened, and goes back to short.
     @State private var wasShort = false
     /// The most height the bonus line has had.
     @State private var bonusHeight: CGFloat = 0
@@ -173,8 +175,9 @@ struct PromiseSheet: View {
     private var friends: [PromiseItem.Friend] {
         draft.friendIds.compactMap { id in known.first { $0.id == id } }
     }
-    /// The promise as the server now has it: Today's copy, read again after each save, else the one it opened with.
-    private var current: PromiseItem? { onToday ?? promise }
+    /// The promise as the server now has it: Today's copy, read again after each save, else as its repeat last left it,
+    /// else the one it opened with.
+    private var current: PromiseItem? { onToday ?? edits?.repeating ?? promise }
     /// Its day as saved: a move saved in place counts at once, even past Today's 7 days.
     private var day: String? { edits?.saved.day ?? current?.day }
     private var onItsDay: Bool { day == today }
@@ -238,6 +241,21 @@ struct PromiseSheet: View {
                 card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
             }
         }
+        // Under the tray the card only shows what's picked.
+        .allowsHitTesting(repeatEdit == nil).accessibilityHidden(repeatEdit != nil)
+        .overlay(alignment: .bottom) {
+            if let repeatEdit {
+                PromiseRepeatTray(
+                    edit: Binding {
+                        self.repeatEdit ?? repeatEdit
+                    } set: {
+                        self.repeatEdit = $0
+                    }, api: store.api, cancel: closeRepeats, keep: { Task { await keepRepeat() } }
+                )
+                .ignoresSafeArea(edges: .bottom)
+                .transition(.move(edge: .bottom))
+            }
+        }
         // Read again after each saved move too, so a promise past Today's 7 days has a fresh copy: back on its first
         // day, the copy says the bonus is on offer again, and the next move away warns.
         .task(id: edits?.saved.day) {
@@ -292,8 +310,8 @@ struct PromiseSheet: View {
         .opensReadyToType(promise == nil && (whoPick.choosing || !hasWords), typing: $titleTyping)
         .onChange(of: dayTyping) { _, now in if !now, step == .day { step = nil } }
         .onChange(of: timeTyping) { _, now in if !now, step == .time { step = nil } }
-        // The friend list needs the full height: dragged down, it goes back up.
-        .onChange(of: pickingFriends && expanded?.wrappedValue == false) { _, low in
+        // The friend list and the repeats tray need the full height: dragged down, it goes back up.
+        .onChange(of: (pickingFriends || repeatEdit != nil) && expanded?.wrappedValue == false) { _, low in
             if low { expanded?.wrappedValue = true }
         }
         // Swiped back down, the short card's faces take no taps: the menu goes too.
@@ -346,7 +364,7 @@ struct PromiseSheet: View {
                 } else {
                     time
                 }
-                if let repeats = current?.repeats { RepeatsRow(RepeatsLine(value: repeats.words)) }
+                if promise != nil { repeatsRow }
                 if !friends.isEmpty { countsAs }
             }
             .allowsHitTesting(!adding).accessibilityHidden(true, isEnabled: adding)
@@ -471,8 +489,48 @@ struct PromiseSheet: View {
             draft.friendIds.removeAll { $0 == id }
         }
         .disabled(saving)
-        // A promise's changes are already saving; a new one's words would be lost.
-        .nudgeSheetStaysOpen(promise == nil && (saving || changed))
+        // A promise's changes are already saving; a new one's words would be lost, or what the tray has picked.
+        .nudgeSheetStaysOpen(repeatEdit != nil || (promise == nil && (saving || changed)))
+    }
+
+    private var repeatsRow: some View {
+        Button(action: openRepeats) {
+            RepeatsRow(
+                RepeatsLine(
+                    value: repeatEdit?.words ?? current?.repeats?.words ?? "Never", lit: repeatEdit != nil))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func openRepeats() {
+        guard let promise = current else { return }
+        SheetKeyboard.putAway()
+        problem = nil
+        Task {
+            guard let edit = await store.repeatEdit(promise, day: draft.day, reminder: reminder) else {
+                problem = "Couldn't load how it repeats. Try again."
+                return
+            }
+            if repeatEdit == nil { atFullHeight(true) { repeatEdit = edit } }
+        }
+    }
+
+    private func closeRepeats() { atFullHeight(false) { repeatEdit = nil } }
+
+    /// ✓: the pick is saved, and the tray waits until it is. Never on one that repeats is Stop repeating, which asks.
+    private func keepRepeat() async {
+        guard let promise = current, let edit = repeatEdit, edit.changed else { return closeRepeats() }
+        guard let pick = edit.pick else {
+            store.sheet = .stopRepeating(promise)
+            return
+        }
+        repeatEdit?.saving = true
+        let problem = await store.saveRepeat(pick, startsOn: edit.startsOn, of: promise, actionId: newId)
+        repeatEdit?.saving = false
+        repeatEdit?.problem = problem
+        guard problem == nil else { return }
+        movedFrom = nil
+        closeRepeats()
     }
 
     /// The day: tap to open the Day page; on its day, locked.
@@ -543,12 +601,14 @@ struct PromiseSheet: View {
         known.append(.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open"))
     }
 
-    /// The friend list, sliding in as the sheet grows to full height, or back out to the card as it was.
-    private func showFriendList(_ shown: Bool) {
-        if shown { wasShort = expanded?.wrappedValue == false }
+    private func showFriendList(_ shown: Bool) { atFullHeight(shown) { pickingFriends = shown } }
+
+    /// Runs `change` as the sheet grows to full height in the same motion, or as it goes back to how it was.
+    private func atFullHeight(_ full: Bool, _ change: () -> Void) {
+        if full { wasShort = expanded?.wrappedValue == false }
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
-            if shown || wasShort { expanded?.wrappedValue = shown }
-            pickingFriends = shown
+            if full || wasShort { expanded?.wrappedValue = full }
+            change()
         }
     }
 
@@ -821,7 +881,8 @@ struct PromiseSheet: View {
     /// past Today's 7 days, the last save's answer, else the card's own copy.
     private var savedReminder: ReminderItem? {
         PromiseRemindMe.shown(
-            onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] }, opened: promise)
+            onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] },
+            opened: edits?.repeating ?? promise)
     }
     /// That reminder as the row shows it: on a repeating date, as it'll be with what the card holds until it closes.
     private var reminder: ReminderItem? {

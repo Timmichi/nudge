@@ -76,6 +76,8 @@ App
   - [x] **A2c.** The same question for the card's Remind me.
   - [x] **A2d.** A tap in Coming up opens its next date; one not made yet opens the repeat's own card, with Skip this one
     and Stop repeating. Every skip has Undo.
+  - [x] **A2e.** The Repeats row on a saved promise opens the tray: Never becomes a repeat with this promise as its first
+    date, a changed repeat is for every date with nothing asked, and Never on a repeating one asks to stop.
   - Every day is taken on an "Every day" promise, so a missed one has no new day to pick: hide Pick a new day there (for
     Tim to confirm).
   - Turning Remind me off sends the repeat's pings along; without them the server goes back to the default.

@@ -49,6 +49,23 @@ enum RegularCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// GET /repeats/preview: how a repeat reads on a card ("Every Tue"), its first date, and the tray's last line.
+    typealias Preview = Operations.previewRepeat.Output.Ok.Body.jsonPayload
+
+    /// - Parameter times: the clock times it pings at on each date; none when Remind me is off.
+    /// - Returns: nil when it can't be read.
+    static func preview(_ api: Client, _ pick: RepeatPick, startsOn: String, times: [String]) async -> Preview? {
+        let sent = pick.sent(from: startsOn)
+        guard let every = Operations.previewRepeat.Input.Query.everyPayload(rawValue: sent.every.rawValue) else {
+            return nil
+        }
+        return try? await api.previewRepeat(
+            query: .init(
+                every: every, interval: sent.interval, weekdays: sent.weekdays, monthDay: sent.monthDay,
+                startsOn: startsOn, times: times.isEmpty ? nil : times)
+        ).ok.body.json
+    }
+
     typealias New = Operations.makeRegular.Input.Body.jsonPayload
 
     /// POST /regulars, a promise that repeats. A resend with the same `actionId` answers the repeat already made.
@@ -134,6 +151,19 @@ enum RegularCalls {
 }
 
 extension RepeatPick {
+    /// How a saved repeat comes back, as the tray shows it.
+    init(_ saved: Components.Schemas.Repeat) {
+        let every: Every =
+            switch saved.every {
+            case .day: .day
+            case .week: .week
+            case .month: .month
+            }
+        self.init(
+            every: every, interval: saved.interval ?? 1, weekdays: saved.weekdays ?? [], monthDay: saved.monthDay,
+            endsOn: saved.endsOn)
+    }
+
     /// As the server takes it, counted from `startsOn`.
     func sent(from startsOn: String) -> Components.Schemas.RepeatInput {
         let every: Components.Schemas.RepeatInput.everyPayload =

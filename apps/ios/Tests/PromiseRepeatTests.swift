@@ -102,4 +102,30 @@ import Testing
         #expect(store.sheet != nil)
         #expect(store.inPlace["p1"]?.shown.time == "19:00")
     }
+
+    // The tray's words are the server's ("Every day · was Never", frame 2), with the clock times asked for; without
+    // them, the pill's. Break: a repeat reminding you said not to, or a blank row with no signal.
+    @Test func theTraySaysWhatThePreviewAnswers() async throws {
+        let line = "Pings at 5 PM every day, starting Sun, Dec 28."
+        let (store, server) = await StopRepeatingTests.store(
+            Self.board([Self.once]),
+            then: [.json(.ok, #"{"words":"Every day","firstDay":"2036-12-28","line":"\#(line)"}"#), .offline])
+        let promise = try #require(store.board?.days.last?.open.first?.promise)
+        var edit = try #require(await store.repeatEdit(promise, day: Self.day, reminder: promise.reminder))
+        #expect(edit.detail == "Never")
+        for (pick, words) in [(RepeatPick(every: .day), "Every day"), (Self.tuesdayAndThursday, "Custom")] {
+            edit.choose(pick)
+            edit.answered(await RegularCalls.preview(store.api, pick, startsOn: edit.startsOn, times: edit.times))
+            #expect(edit.detail == "\(words) · was Never")
+            #expect(edit.line == (words == "Every day" ? line : nil))
+        }
+        #expect(
+            server.requests.suffix(2).map(\.path) == [
+                "/v1/repeats/preview?every=day&startsOn=2036-12-28&times=17%3A00",
+                "/v1/repeats/preview?every=week&weekdays=2&weekdays=4&startsOn=2036-12-28&times=17%3A00",
+            ])
+        edit.choose(nil)
+        #expect(edit.detail == "Never")
+        #expect(!edit.changed)
+    }
 }
