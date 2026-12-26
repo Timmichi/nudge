@@ -484,6 +484,8 @@ model StreakDay {
   // For out: whose lateness put it out (emptied if they're wiped), and why: far_away, let_go, break or removed.
   friendId  String?  @map("friend_id") @db.Uuid
   why       String?
+  // The third day late, caught up on before it ended: the once-a-month save. Its change is paused.
+  saved     Boolean  @default(false)
   // A friend was wiped after this day, so it can't be counted again.
   fixed     Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

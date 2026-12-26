@@ -85,11 +85,17 @@ const Today = z.object({
   streak: z.object({
     // Days in a row nobody was late, today counted as soon as nobody is.
     days: z.int(),
-    // paused while someone is 1 or 2 days late; out from the third day, or a let go, until nobody is; none before your
-    // first catch-up. Always sent (optional so the app's fixtures keep building), like outOn and late.
+    // paused while someone is 1 or 2 days late, or 3 and it can be or was saved; out from the third day, or a let go, until
+    // nobody is; none before your first catch-up. Always sent (optional so the app's fixtures keep building), like outOn
+    // and late.
     flame: z.enum(["going", "paused", "out", "none"]).optional(),
     // The day it went out, while it's out.
     outOn: z.string().nullable().optional(),
+    // The number it got to before it went out, while it's out ("It got to 22 days"). Always sent, like save.
+    gotTo: z.int().nullable().optional(),
+    // Once a calendar month you can save it. open: today's the last day, and catching up with everyone in late who is 3
+    // days late keeps it. nextOn: this month's is used, so the first of next month.
+    save: z.object({ open: z.boolean(), savedToday: z.boolean(), nextOn: z.string().nullable() }).optional(),
     // Who is late, longest first.
     late: z.array(z.object({ friendId: z.string(), daysLate: z.int() })).optional(),
     // Going: flame in the TestFlight app's words. at_risk is paused, none is out; on_hold is no longer sent.

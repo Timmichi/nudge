@@ -4148,6 +4148,32 @@
                           "nullable": true,
                           "type": "string"
                         },
+                        "gotTo": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "save": {
+                          "type": "object",
+                          "properties": {
+                            "open": {
+                              "type": "boolean"
+                            },
+                            "savedToday": {
+                              "type": "boolean"
+                            },
+                            "nextOn": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "open",
+                            "savedToday",
+                            "nextOn"
+                          ]
+                        },
                         "late": {
                           "type": "array",
                           "items": {
