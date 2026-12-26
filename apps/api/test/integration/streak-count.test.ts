@@ -148,6 +148,20 @@ describe("saving the flame", () => {
     expect(await saved()).toEqual([]);
   });
 
+  // From /code-review: Leo is deleted for good on the day he saved the flame. Break: Saturday counted again without him, so
+  // it grows and January's save comes back.
+  it("stays used when the friend is wiped the same day", async () => {
+    await addFriend("Mia", 30);
+    onDay(SAT);
+    await settle(SAT);
+    await caughtUp(SAT);
+    await call(a, "DELETE", `/v1/friends/${leo}`);
+    await call(a, "DELETE", `/v1/recently-deleted/friends/${leo}`);
+    await settle(SUN);
+    expect(await days(SAT)).toEqual([`${SAT} paused 8`, `${SUN} grew 9`]);
+    expect(await saved()).toEqual([SAT]);
+  });
+
   // From /code-review: a server from before the save, during a deploy or after going back to it, counts Saturday again as
   // out and doesn't know `saved`. The flame starts again on Sunday, so it's 21 on the 23rd, the next due day here. Break:
   // the database refusing that write, or January's save gone though the flame went out.
