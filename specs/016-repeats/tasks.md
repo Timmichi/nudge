@@ -69,13 +69,17 @@ NudgeUI (each needs Tim's OK on previews and screenshots)
 
 App
 - [ ] **A1. The reminder card and tray** with repeats (after S3, U1 to U3).
-- [ ] **A2. The promise card** with repeats, change and stop (after S4, S5, U5).
+- [x] **A2. The promise card** with repeats, change and stop (after S4, S5, U5).
   - [x] **A2a.** The card shows Repeats and Stop repeating, with Undo; the second skip in a row asks to stop.
   - [x] **A2b.** A change asks "Just Tue Dec 22" or "Every Tuesday from now"; a date moved onto another of its repeat
     offers "Skip this one".
   - [x] **A2c.** The same question for the card's Remind me.
   - [x] **A2d.** A tap in Coming up opens its next date; one not made yet opens the repeat's own card, with Skip this one
     and Stop repeating. Every skip has Undo.
+  - [x] **A2e.** The Repeats row on a saved promise opens the tray: Never becomes a repeat with this promise as its first
+    date, a changed repeat is for every date with nothing asked, and Never on a repeating one asks to stop.
+  - [x] **A2f.** The same row and tray on a new promise; Promise it makes the repeat with everything on the card. Every
+    week and Every month go with the card's day when it moves.
   - Every day is taken on an "Every day" promise, so a missed one has no new day to pick: hide Pick a new day there (for
     Tim to confirm).
   - Turning Remind me off sends the repeat's pings along; without them the server goes back to the default.
