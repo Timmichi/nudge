@@ -57,7 +57,7 @@ public struct WontUseMarkStates: View {
     }
 
     private func line(_ words: String, ink: Color = NudgeColor.ink) -> some View {
-        Text(words).font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing).foregroundStyle(ink)
+        Text(words).font(NoteLineFont.words).lineSpacing(NoteLineFont.pageSpacing).foregroundStyle(ink)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
