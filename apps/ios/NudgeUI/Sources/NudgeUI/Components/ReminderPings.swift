@@ -101,7 +101,7 @@ struct ReminderPingRow: View {
 }
 
 /// A reminder's pings as rows of a `FieldGroup`: each ping, or "No ping", then "+ Another ping" or "+ Add a ping". The
-/// same on the reminder card and in the tray's "Due day and pings".
+/// same on the reminder card and in the tray's "Day and pings".
 struct ReminderPingRows: View {
     let pings: [ReminderPingLine]
     /// The one being changed in the picker tray.

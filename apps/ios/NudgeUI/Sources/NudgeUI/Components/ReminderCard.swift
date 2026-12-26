@@ -83,7 +83,7 @@ public struct ReminderFields<Details: View>: View {
             FieldGroup {
                 if let changeDay {
                     Button(action: changeDay) { dayRow(.link("Change")) }.buttonStyle(.plain)
-                        .accessibilityHint("Change the due day")
+                        .accessibilityHint("Change the day")
                 } else {
                     dayRow(.none)
                 }
