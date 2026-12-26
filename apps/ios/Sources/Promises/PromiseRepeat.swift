@@ -54,6 +54,15 @@ struct RepeatEdit: Equatable {
         return now == before ? now : "\(now) · was \(before)"
     }
 
+    /// A new promise's repeat once its card's day changes. It can't end before it starts.
+    func moved(to day: String) -> RepeatEdit {
+        var moved = RepeatEdit(nil, day: day, startsOn: day, times: times)
+        moved.pick = RepeatPicker.pick(pick, day: self.day, movedTo: day)
+        moved.words = moved.pick == pick ? words : RepeatPicker.words(moved.pick, day: day)
+        if let ends = moved.pick?.endsOn, ends < day { moved.pick?.endsOn = nil }
+        return moved
+    }
+
     mutating func choose(_ pick: RepeatPick?) {
         self.pick = pick
         problem = nil
@@ -68,6 +77,14 @@ struct RepeatEdit: Equatable {
         // On its last date the next one is past its end, which the picker would take off: not before you change it.
         if !changed, let ends = pick?.endsOn { first = min(first, ends) }
         line = preview?.line
+        // It can't end before it starts: then Ends is Never again, as in the picker.
+        if let ends = pick?.endsOn, ends < first { pick?.endsOn = nil }
+    }
+
+    /// The server's words for what's picked; nil when they can't be read.
+    func read(_ api: Client) async -> RegularCalls.Preview? {
+        guard let asked else { return nil }
+        return await RegularCalls.preview(api, asked, startsOn: startsOn, times: times)
     }
 }
 
@@ -97,8 +114,8 @@ struct PromiseRepeatTray: View {
         // One piece as it slides: without this a last line that arrives on the way up is drawn where it'll end up.
         .geometryGroup()
         .task(id: edit.asked) {
-            guard let asked = edit.asked else { return }
-            let preview = await RegularCalls.preview(api, asked, startsOn: edit.startsOn, times: edit.times)
+            guard edit.pick != nil else { return }
+            let preview = await edit.read(api)
             if !Task.isCancelled { edit.answered(preview) }
         }
     }
@@ -198,5 +215,19 @@ extension TodayStore {
         guard !stays else { return }
         sheet = nil
         show(.note("Repeat changed", detail: regular.words))
+    }
+}
+
+extension NewReminder {
+    /// Remind me as a repeat takes it, its times counted from the date on `day`; nil when a repeat can't hold one.
+    func forEveryDate(_ day: String) -> RegularCalls.New.remindPayload? {
+        switch self {
+        case .on: .init(on: true)
+        case .off: .init(on: false)
+        case .pings(let pings):
+            RemindChange(pings: pings).forEveryDate(day).map { every in
+                .init(on: true, pings: every.map { .init(daysBefore: $0.daysBefore, time: $0.time) })
+            }
+        }
     }
 }

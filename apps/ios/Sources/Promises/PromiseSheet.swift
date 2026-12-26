@@ -46,6 +46,8 @@ struct PromiseSheet: View {
     @State private var pickingFriends = false
     /// The "How it repeats" tray, over the card.
     @State private var repeatEdit: RepeatEdit?
+    /// A new promise's repeat, once ✓ kept one.
+    @State private var newRepeat: RepeatEdit?
     /// The card was short when the friend list or the repeats tray opened, and goes back to short.
     @State private var wasShort = false
     /// The most height the bonus line has had.
@@ -199,7 +201,7 @@ struct PromiseSheet: View {
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)
     }
-    private var changed: Bool { draft != original }
+    private var changed: Bool { draft != original || newRepeat != nil }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -266,6 +268,11 @@ struct PromiseSheet: View {
             guard promise == nil else { return }
             let read = await ReminderCalls.promiseDefaults(store.api, day: draft.day, time: draft.time)
             if !Task.isCancelled, let read { defaultPings = read }
+        }
+        // So does its repeat ("Every Tue" on a card moved to Wednesday), and the row's words with it.
+        .onChange(of: draft.day) { _, day in newRepeat = newRepeat?.moved(to: day) }
+        .task(id: newRepeat?.asked?.sent(from: draft.day)) {
+            if let read = await newRepeat?.read(store.api), !Task.isCancelled { newRepeat?.answered(read) }
         }
         // Adding a time turns a new promise's Remind me on, removing it turns it off, unless a time was picked by hand.
         // Once sent, the row stays as it was sent.
@@ -358,7 +365,8 @@ struct PromiseSheet: View {
                 } else {
                     time
                 }
-                if promise != nil { repeatsRow }
+                // Stays as sent, like Remind me.
+                repeatsRow.disabled(sent != nil)
                 if !friends.isEmpty { countsAs }
             }
             .allowsHitTesting(!adding).accessibilityHidden(true, isEnabled: adding)
@@ -378,8 +386,9 @@ struct PromiseSheet: View {
                         isOn: Binding {
                             newShownOn
                         } set: { on in
-                            // Every default time has passed: a time is picked first, as on a made promise.
-                            if on, newToCome.isEmpty { return openPingPage(.init(turnsOn: true)) }
+                            // Every default time has passed: a time is picked first, as on a made promise. A repeat's
+                            // later dates have theirs.
+                            if on, newToCome.isEmpty, newRepeat == nil { return openPingPage(.init(turnsOn: true)) }
                             newRemindOn = on
                         },
                         pings: newToCome.map { ReminderWords.onPromise($0, day: draft.day, today: today) },
@@ -491,15 +500,21 @@ struct PromiseSheet: View {
         Button(action: openRepeats) {
             RepeatsRow(
                 RepeatsLine(
-                    value: repeatEdit?.words ?? current?.repeats?.words ?? "Never", lit: repeatEdit != nil))
+                    value: (repeatEdit ?? newRepeat)?.words ?? current?.repeats?.words ?? "Never",
+                    lit: repeatEdit != nil))
         }
         .buttonStyle(.plain)
     }
 
     private func openRepeats() {
-        guard let promise = current else { return }
         SheetKeyboard.putAway()
         problem = nil
+        guard let promise = current else {
+            let edit = RepeatEdit(
+                newRepeat?.pick, words: newRepeat?.words ?? "Never", day: draft.day, startsOn: draft.day,
+                times: newShownOn ? Set(newToCome.map(\.time)).sorted() : [])
+            return atFullHeight(true) { repeatEdit = edit }
+        }
         Task {
             guard let edit = await store.repeatEdit(promise, day: draft.day, reminder: reminder) else {
                 problem = "Couldn't load how it repeats. Try again."
@@ -511,9 +526,14 @@ struct PromiseSheet: View {
 
     private func closeRepeats() { atFullHeight(false) { repeatEdit = nil } }
 
-    /// ✓: the pick is saved, and the tray waits until it is. Never on one that repeats is Stop repeating, which asks.
+    /// ✓: the pick is saved, and the tray waits until it is. Never on one that repeats is Stop repeating, which asks. A
+    /// new promise keeps it for Promise it.
     private func keepRepeat() async {
-        guard let promise = current, let edit = repeatEdit, edit.changed else { return closeRepeats() }
+        guard let edit = repeatEdit, edit.changed else { return closeRepeats() }
+        guard let promise = current else {
+            newRepeat = edit.pick == nil ? nil : edit
+            return closeRepeats()
+        }
         guard let pick = edit.pick else {
             store.sheet = .stopRepeating(promise)
             return
@@ -687,7 +707,7 @@ struct PromiseSheet: View {
         if promise == nil {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
                 // Nobody picked is the Who step again: it waits for a friend, even with words kept for What.
-                .disabled(!hasWords || whoPick.choosing)
+                .disabled(!hasWords || whoPick.choosing || repeatEdit != nil)
                 // A hardware keyboard: Command-Return (spec 014, point 6).
                 .keyboardShortcut(.return, modifiers: .command)
             NudgeButton("Cancel", kind: .quiet, action: close)
@@ -896,8 +916,12 @@ struct PromiseSheet: View {
     }
 
     /// What a new promise's Remind me row sends, and its switch as shown.
-    private var newReminder: NewReminder { .from(on: newOn, picked: newPicked, defaults: defaultPings) }
-    private var newShownOn: Bool { NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings) }
+    private var newReminder: NewReminder {
+        .from(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+    }
+    private var newShownOn: Bool {
+        NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+    }
     private var newOn: Bool { newRemindOn ?? NewReminder.startsOn(time: draft.time, picked: newPings) }
 
     /// A new promise's pings as its row shows them: picked by hand (with the default ones when they join), or the
@@ -1026,8 +1050,10 @@ struct PromiseSheet: View {
     /// Makes the new promise. Once made the card closes and Today reads again. If it can't be made the card stays as
     /// you left it, with "Couldn't save · Try again".
     private func make() async {
-        saving = true
         problem = nil
+        let repeats = newRepeat?.pick?.sent(from: draft.day)
+        saving = true
+        let first = sent
         if let sent, sent != draft { actionId = UUID().uuidString }
         if sent == nil {
             sent = draft
@@ -1038,7 +1064,11 @@ struct PromiseSheet: View {
         }
         let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, newId, draft, reminder = newReminder] in
-            await PromiseCalls.make(api, id: newId, draft, reminder: reminder)
+            if let repeats {
+                return await RegularCalls.makeNew(
+                    api, actionId: newId, draft, first: first, repeats: repeats, reminder: reminder)
+            }
+            return await PromiseCalls.make(api, id: newId, draft, reminder: reminder)
         }
         let answer: Saving.Answer<String?>
         if case .saved(false) = made, let first = sent, first != draft {
@@ -1061,7 +1091,9 @@ struct PromiseSheet: View {
                 await store.reminderBecamePromise(reminder)
             }
         case .refused(let reason):
-            // This try made nothing, but an earlier unanswered one still may have: keep what it sent.
+            // This try made nothing, so its rows can change again. An earlier unanswered one still may have: keep what it
+            // sent.
+            sent = first
             problem = InPlaceEdits.why(reason)
             await store.load()
         case .failed:

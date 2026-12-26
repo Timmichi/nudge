@@ -93,15 +93,39 @@ enum RegularCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// Promise it, on a new promise that repeats.
+    /// - Parameter first: what an earlier try with no answer sent. It may have made the repeat, which this then changes
+    ///   to what the card says now.
+    static func makeNew(
+        _ api: Client, actionId: String, _ fields: PromiseCalls.Fields, first: PromiseCalls.Fields?,
+        repeats: Components.Schemas.RepeatInput, reminder: NewReminder
+    ) async -> Saving.Answer<Bool> {
+        // Remind me stays as it was first sent, so its times are counted from the day it had then.
+        guard let remind = reminder.forEveryDate((first ?? fields).day) else {
+            return .refused("pings_out_of_reach")
+        }
+        let made = await make(
+            api, actionId: actionId, fields, repeats: repeats, remind: remind, fromBubbleId: nil)
+        guard case .saved(let regular) = made, let first, !first.sameAsSent(fields) else {
+            return made.map { _ in true }
+        }
+        return await change(
+            api, id: regular.id, from: first, to: fields, remind: nil,
+            repeats: first.day == fields.day ? nil : repeats
+        ).map { _ in true }
+    }
+
     /// One of a repeat's pings: "a day before at 9 AM".
     typealias Ping = Change.remindPayload.pingsPayloadPayload
     typealias Change = Operations.changeRegular.Input.Body.jsonPayload
 
     /// PATCH /regulars/:id, every date from today on: only what changed from `before`. A day isn't the repeat's.
-    /// - Parameter remind: Remind me, when one of its pings was picked by hand.
+    /// - Parameters:
+    ///   - remind: Remind me, when one of its pings was picked by hand.
+    ///   - repeats: how it repeats, when that changes with them.
     static func change(
         _ api: Client, id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields,
-        remind: Change.remindPayload?
+        remind: Change.remindPayload?, repeats: Components.Schemas.RepeatInput? = nil
     ) async -> Saving.Answer<Components.Schemas.Regular> {
         var body = Change()
         var remove: [Change.removePayloadPayload] = []
@@ -123,6 +147,7 @@ enum RegularCalls {
         if !remove.isEmpty { body.remove = remove }
         if after.friendIds != before.friendIds { body.friendIds = after.friendIds }
         body.remind = remind
+        body._repeat = repeats.map { .init(value1: $0) }
         let answer = await send(api, id: id, body)
         guard case .saved(let regular) = answer, remind == nil, let on = after.remind.on, on != before.remind.on else {
             return answer
