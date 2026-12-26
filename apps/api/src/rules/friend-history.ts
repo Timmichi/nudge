@@ -83,8 +83,10 @@ export function friendHistory({ shortName, rows, promises, misses }: WithFriend,
       },
     ];
   });
-  // A missed promise on the due day is one missed day, and its own row says it.
-  const late = misses.filter((m) => m.reason === "due_day").map(({ day }): HistoryItem => ({ id: `due-${day}`, kind: "late", day, at: 0 }));
+  // A missed promise on the due day is one missed day, and its own row says it. Kept late, that row is on another day.
+  const told = new Set(happened.filter((h) => h.kind === "missed" || h.kind === "let_go").map((h) => h.day));
+  const wasDue = (m: Miss) => m.reason === "due_day" || m.dueDayEndedOn !== undefined;
+  const late = misses.filter((m) => wasDue(m) && !told.has(m.day)).map(({ day }): HistoryItem => ({ id: `due-${day}`, kind: "late", day, at: 0 }));
   return [...happened, ...late].sort(newestFirst);
 }
 

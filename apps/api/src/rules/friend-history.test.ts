@@ -36,6 +36,12 @@ describe("a promise's words on their own page", () => {
       words("Leo's birthday dinner"),
     ]).toEqual(["lunch", "call Leo", "text Leo", "birthday cake", "bring Leo the book", "dinner with Noah", "Noah's party", "BBQ!", "Leo's birthday dinner"]);
   });
+
+  // Break: "Kept your word: christmas dinner", "jean-Luc's party", or "🍕 with Leo" on Leo's page.
+  it("keeps the capitals of a holiday and a name with a hyphen, and a title that's only a picture", () => {
+    const words = (title: string) => onTheirPage(title, "Leo", "meet_up", ["Leo", "Jean-Luc"]);
+    expect([words("Christmas dinner"), words("Jean-Luc's party"), words("🍕")]).toEqual(["Christmas dinner", "Jean-Luc's party", "🍕"]);
+  });
 });
 
 describe("what the list says", () => {
@@ -79,6 +85,15 @@ describe("what the list says", () => {
     ];
     const promises = [{ bubbleId: "b1", day: "2026-12-10", state: "open" as const }];
     expect(said(list([row({ state: "missed", day: "2026-12-10" })], { promises, misses }))).toEqual(["late 2026-12-30", "missed 2026-12-10 lunch"]);
+  });
+
+  // Break: the missed due day gone from the list because the promise made for it was kept later.
+  it("still shows the due day when the promise on it was kept late", () => {
+    const misses = [
+      { day: "2026-12-28", reason: "promise" as const, bubbleId: "b1", ended: { on: "2026-12-30", by: "kept" as const }, dueDayEndedOn: "2026-12-30" },
+    ];
+    const promises = [{ bubbleId: "b1", day: "2026-12-28", state: "kept" as const, on: "2026-12-30" }];
+    expect(said(list([row({ day: "2026-12-28", stars: 40 })], { promises, misses }))).toEqual(["kept_late 2026-12-30 lunch 40", "late 2026-12-28"]);
   });
 });
 

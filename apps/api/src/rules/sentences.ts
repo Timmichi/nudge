@@ -159,18 +159,26 @@ export function sentenceOf(title: string, names: string[], countsAs: CountsAs | 
 export function onTheirPage(title: string, name: string, countsAs: CountsAs | null, names: string[]): string {
   const words = capitalised(title.trim());
   const line = lineFor(words, [name], countsAs, joined);
-  const body = words.replace(ENDING, "");
+  const body = words.replace(ENDING, "") || words;
   const added = line.startsWith(body) && /^(?:,? with| for| &) /u.test(line.slice(body.length));
   return midSentence(added && line !== words ? words : line, names);
 }
 
-// A line as it reads after other words: its first letter in lower case, unless it starts a friend's name, is "I", or
-// its word has capitals of its own ("BBQ").
+// Words that keep their capital anywhere. "May" is left out: it starts "May need a lift" too.
+const ALWAYS_CAPITAL = new Set(
+  (
+    "Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February April June July August September October " +
+    "November December Christmas Easter Halloween Thanksgiving Hanukkah Diwali Eid Ramadan Passover"
+  ).split(" "),
+);
+
+// A line as it reads after other words: its first letter in lower case, unless it starts a friend's name, always has a
+// capital ("Christmas dinner"), is "I", or its word has capitals of its own ("BBQ").
 function midSentence(line: string, names: string[]): string {
   const first = line.match(/\p{L}[\p{L}\p{M}]*/u);
   const word = first?.[0] ?? "";
-  const isName = names.some((name) => plainName(name).split(" ")[0] === word);
-  if (first?.index === undefined || isName || word === "I" || word.slice(1) !== word.slice(1).toLowerCase()) return line;
+  const isName = names.some((name) => /^\p{L}[\p{L}\p{M}]*/u.exec(plainName(name))?.[0] === word);
+  if (first?.index === undefined || isName || ALWAYS_CAPITAL.has(word) || word === "I" || word.slice(1) !== word.slice(1).toLowerCase()) return line;
   return `${line.slice(0, first.index)}${line.charAt(first.index).toLowerCase()}${line.slice(first.index + 1)}`;
 }
 

@@ -186,7 +186,7 @@ added any, its stars with this friend:
 - **A promise you kept:** "Kept your word: lunch", its stars and the bonus in one number. Kept after its day: "Kept late:
   lunch", on the day you did it.
 - **Late:** "Late catch-up", "Due Wed, Dec 30": every due day that passed. It stays after you catch up, and goes if you
-  log something for that day later.
+  log something for that day later. A missed promise made for that day says it instead, in one row.
 - **A promise you didn't keep:** "Missed: call Leo" until you answer it, "Let go: call Leo" once you let it go.
 - **A promise that cost nothing:** "Leo cancelled: dinner", "Called off: dinner", on the promise's day.
 

@@ -132,6 +132,15 @@ describe("late, missed and called off", () => {
     expect(await said()).toEqual(["did 2026-12-31 call 20", "did 2026-12-30 text 10"]);
   });
 
+  // Break: Wednesday gone from the list because lunch was promised for it too.
+  it("keeps the due day when the promise made for it was kept late", async () => {
+    at("2026-12-28");
+    const lunch = await promise("2026-12-30", "Lunch");
+    at("2027-01-01");
+    await answer(lunch, "done");
+    expect(await said()).toEqual(["kept_late 2027-01-01 lunch 40", "late 2026-12-30"]);
+  });
+
   // Break: a let-go promise missing, or still "let go" after Undo.
   it("shows a promise you let go, until Undo", async () => {
     at("2026-12-02");
