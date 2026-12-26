@@ -28,6 +28,7 @@ public struct FieldRow: View {
     let oneLine: Bool
     let empty: Bool
     let guess: Guess
+    let labelStays: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
@@ -38,9 +39,10 @@ public struct FieldRow: View {
     ///     both don't fit side by side.
     ///   - empty: nothing is set and `value` says what to add ("Add a time"): quiet ink, not strong.
     ///   - guess: the value is Nudge's guess, shown in its chip with a "?".
+    ///   - labelStays: the label is never cut ("Repeats"): a long value beside it ends in "…" sooner.
     public init(
         systemImage: String, label: String? = nil, value: String, trailing: Trailing = .link("Change"),
-        oneLine: Bool = false, empty: Bool = false, guess: Guess = .none
+        oneLine: Bool = false, empty: Bool = false, guess: Guess = .none, labelStays: Bool = false
     ) {
         self.systemImage = systemImage
         self.label = label
@@ -49,6 +51,7 @@ public struct FieldRow: View {
         self.oneLine = oneLine
         self.empty = empty
         self.guess = guess
+        self.labelStays = labelStays
     }
 
     /// What the right side says, for VoiceOver too.
@@ -101,9 +104,9 @@ public struct FieldRow: View {
     private var sideBySide: some View {
         HStack(spacing: NudgeSpace.s) {
             icon
-            if let label { labelWords(label).lineLimit(1) }
+            if let label { labelWords(label).lineLimit(1).layoutPriority(labelStays ? 2 : 0) }
             // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
-            // value wraps onto a second line instead. The quiet label before the value gives way first.
+            // value wraps onto a second line instead. The quiet label before the value gives way first, unless it stays.
             if guess == .none {
                 valueWords.lineLimit(oneLine ? 1 : nil)
                     .fixedSize(horizontal: false, vertical: !oneLine).layoutPriority(1)
