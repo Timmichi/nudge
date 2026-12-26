@@ -47,6 +47,8 @@ The flame counts days in a row that nobody was late. "Three strikes and you're o
   friend. It grows on days you did nothing, because nobody was waiting.
 - **Paused** while anyone is 1 or 2 days late. The number stays.
 - **Out** on the third day anyone is late. It stays out until nobody is late, then starts again at 1 that day.
+- **One save a month** (Tim, 2026-12-26). On that third day, catching up before it ends at 3 AM keeps the flame and its
+  number, and it grows again the next day. The next third day in the same calendar month puts it out at once.
 - **Letting go of a missed promise puts it out.** So does taking a break from a friend who is due or late, setting their
   rhythm to None, or deleting them. It starts again the next day nobody is late. (None and deleting are the builder's
   reading of Tim's rule for breaks: otherwise either one dodges it.)
