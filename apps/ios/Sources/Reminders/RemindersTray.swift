@@ -388,7 +388,7 @@ private struct TrayRow: View {
     var body: some View {
         let line = ReminderWords.rowLine(due, today: today)
         return ReminderRow(
-            what: what, due: line.due, ping: line.ping, who: who,
+            what: what, due: line.due, ping: line.ping, who: who, repeats: due.repeats,
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
             },

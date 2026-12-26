@@ -564,6 +564,23 @@ struct NudgeUISnapshotTests {
             ReminderTrayStates(part), named: "reminder-tray-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Rows that repeat (specs/016-repeats, rule 1; the board's picture 5): how often, after the repeat icon, last on
+    /// the quiet line. Break: how often lost, or pushing out the pencil or the note mark on a long line, a name cut
+    /// before it, or the ping staying light while its tray is open.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func reminderRowsThatRepeat(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ReminderTrayStates(.repeating), named: "reminder-rows-repeating-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
+    /// Each part on a line of its own when they don't fit beside each other. Break: how often cut to nothing.
+    @Test func reminderRowsThatRepeatLargestText() async throws {
+        try await assertSnapshot(
+            ReminderTrayStates(.repeating), named: "reminder-rows-repeating-largest-text", .light,
+            typeSize: .accessibility3)
+    }
+
     /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink
     /// soft). Break: Delete turning red or maroon, or New day and Done losing their ink soft.
     @Test func reminderRowStillNeedIt() async throws {

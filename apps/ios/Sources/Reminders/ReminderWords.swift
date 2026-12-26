@@ -39,12 +39,31 @@ enum ReminderWords {
 
     /// A tray row's quiet line, before who it's for (spec 012, item 4, Tim 2026-12-23): when it's due, then its next
     /// ping still to come, "Pings 6 PM", or else its last, "Pinged 9 AM", with "Sat" before the time on another day than
-    /// today; no ping, nil. Ticked, only when it was due; No day yet names no ping, not even one that rang.
-    static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (due: String, ping: String?) {
+    /// today; no ping, nil. Ticked, only when it was due; No day yet names no ping, not even one that rang. One that
+    /// repeats doesn't say "Due today" beside its ping (specs/016-repeats, picture 5): it's due every time it shows.
+    static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (due: String?, ping: String?) {
         let due = due(reminder, today: today)
         let next = reminder.pingToCome(now: now)
         guard !reminder.done, reminder.day != nil, let ping = next ?? reminder.pings.last else { return (due, nil) }
-        return (due, "\(next == nil ? "Pinged" : "Pings") \(time(ping, today: today))")
+        let words = "\(next == nil ? "Pinged" : "Pings") \(time(ping, today: today))"
+        return (reminder.repeats != nil && reminder.day == today ? nil : due, words)
+    }
+
+    /// Under "Done" for one that repeats (specs/016-repeats, rule 3): "Next one tomorrow at 9 AM", "Next one Tuesday at
+    /// 9 AM" up to a week ahead, then "Next one Tue, Jan 5 at 9 AM"; no time without a ping on its day. nil when it has
+    /// ended. `done` is the server's answer to Done.
+    static func nextOne(_ done: ReminderItem, today: String) -> String? {
+        guard let next = done.next else { return nil }
+        let day =
+            if next == LocalDay.adding(1, to: today) {
+                "tomorrow"
+            } else if next > today, next <= LocalDay.adding(7, to: today) {
+                LocalDay.words(next, .dateTime.weekday(.wide))
+            } else {
+                happens(next)
+            }
+        let ping = done.pings.first { NudgeDay.of(ping: $0) == done.day }
+        return "Next one \(day)" + (ping.map { " at \(PromiseItem.clock($0.time))" } ?? "")
     }
 
     /// "6 PM" for a ping today, "Wed 6 PM" on another day.

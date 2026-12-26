@@ -270,15 +270,20 @@ extension TodayStore {
                     ? await ReminderCalls.done(api, id: id, actionId: actionId)
                     : await ReminderCalls.notDone(api, id: id, actionId: actionId)
             },
-            then: { [weak self] _ in
+            then: { [weak self] saved in
                 guard let self else { return }
                 self.savedDone(id, done)
                 guard last, done, !self.saving.contains(id) else { return }
                 let undo = self.undo(.done, id, actionId, since: started, in: turn)
-                self.show(.note("Done", detail: reminder.what), undo: undo)
+                guard saved.repeats != nil else { return self.show(.note("Done", detail: reminder.what), undo: undo) }
+                let next = ReminderWords.nextOne(saved, today: self.reminderToday)
+                self.show(.note("Done", detail: next, sentence: true), undo: undo)
             }
         )
     }
+
+    /// The day today's reminders are for: the server's, or this phone's before Today is read.
+    private var reminderToday: String { board?.days.first?.date ?? NudgeDay.of(.now) }
 
     /// `done` was sent, and its answer is in or never came. Settled when it's still what the last swipe asked for: from
     /// then on the row shows what the server has. If not, that's sent next, in the same turn or in the later swipe's own.
@@ -339,7 +344,7 @@ extension TodayStore {
 
     /// New day on "Still need it?" (spec 5): its pings move to that day; No day yet keeps it in the tray.
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
-        let today = board?.days.first?.date ?? NudgeDay.of(.now)
+        let today = reminderToday
         let day = choice.day(from: today)
         let actionId = UUID().uuidString
         dropStale(of: reminder.id)

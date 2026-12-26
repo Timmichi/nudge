@@ -46,6 +46,9 @@ private struct RowFill: View, Animatable {
 /// adds the swipes, the details bubble (`ReminderDetailsPeek`) and the menu
 /// (`ReminderRowMenu`). Ticking acts at once; the screen shows the Undo toast.
 ///
+/// One that repeats says how often at the end of the quiet line, after the repeat icon ("Pings 9 AM · Just me · Every
+/// day"; specs/016-repeats, rule 1). It's the first to be cut on a long line, and its tap opens the card.
+///
 /// As it's swiped right, the row fills with green, its words and icons turn white, and past the line it reads as done
 /// (struck through, a filled check), as in the motion prototype (Tim, 2026-12-22); `Swiping` says how far.
 ///
@@ -110,9 +113,10 @@ public struct ReminderRow: View {
     }
 
     let what: String
-    let due: String
+    let due: String?
     let ping: String?
     let who: String?
+    let repeats: String?
     let person: Bubble.Person?
     let late: Late?
     let done: Bool
@@ -127,11 +131,15 @@ public struct ReminderRow: View {
     @FocusState private var typing: Bool
     /// The least of a cut name that's worth showing (" · Gra…").
     @ScaledMetric(relativeTo: .caption) private var nameRoom: CGFloat = 44
+    /// The least of how often it repeats that's worth showing ("Every…").
+    @ScaledMetric(relativeTo: .caption) private var repeatsRoom: CGFloat = 40
 
     /// - Parameters:
-    ///   - due: when it's due, first on the quiet line under it ("Due today", "Was due Mon", "No day yet").
+    ///   - due: when it's due, first on the quiet line under it ("Due today", "Was due Mon", "No day yet"); nil when its
+    ///     ping says enough (one that repeats, on its day).
     ///   - ping: its ping, after a small bell ("Pings 6 PM", "Pinged Sat 9 AM"); nil for none.
     ///   - who: who it's for, after the time ("Sam", "Just me"); nil while its friend isn't known.
+    ///   - repeats: how often it comes back, last on the line ("Every day"); nil when it doesn't.
     ///   - person: the friend whose face shows; nil for Just me.
     ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
     ///   - done: ticked, for the moment before it leaves the tray.
@@ -142,14 +150,16 @@ public struct ReminderRow: View {
     ///   - swiping: how far a swipe to tick it has gone.
     ///   - lit: its due day and pings are changing in the tray under it: pink with a maroon edge, the due part bold.
     public init(
-        what: String, due: String, ping: String? = nil, who: String?, person: Bubble.Person?, late: Late? = nil,
-        done: Bool = false, tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
+        what: String, due: String?, ping: String? = nil, who: String?, repeats: String? = nil,
+        person: Bubble.Person?, late: Late? = nil, done: Bool = false, tick: @escaping () -> Void,
+        peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
         changing: Changing? = nil, swiping: Swiping = .none, lit: Bool = false
     ) {
         self.what = what
         self.due = due
         self.ping = ping
         self.who = who
+        self.repeats = repeats
         self.person = person
         self.late = late
         self.done = done
@@ -204,9 +214,10 @@ public struct ReminderRow: View {
                     // there is the words'.
                     .zIndex(1)
                     HStack(spacing: 5) {
-                        // Too long for the line, the name is cut and goes when only a letter of it would show, then the
-                        // ping gets a line of its own.
+                        // Too long for the line, how often it repeats is cut first, then the name, which goes when only
+                        // a letter of it would show, then the ping gets a line of its own.
                         ViewThatFits(in: .horizontal) {
+                            if repeats != nil { quietWords(cutRepeats: false) }
                             quietWords()
                             quietWords(room: nameRoom)
                             quietWords(named: false)
@@ -276,50 +287,75 @@ public struct ReminderRow: View {
             }
     }
 
-    /// When it's due, its ping and who it's for. `room`: the least width a name too long for the line is cut to. Not
-    /// `named`, only VoiceOver says the name. `stacked`: the ping under the due day.
-    private func quietWords(named: Bool = true, room: CGFloat? = nil, stacked: Bool = false) -> some View {
+    /// When it's due, its ping, who it's for and how often it repeats. `room`: the least width a name too long for the
+    /// line is cut to. Not `named`, only VoiceOver says the name. `stacked`: each on a line of its own.
+    private func quietWords(
+        named: Bool = true, room: CGFloat? = nil, stacked: Bool = false, cutRepeats: Bool = true
+    ) -> some View {
         let name = who.flatMap { $0.isEmpty ? nil : $0 }
         let line =
             stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 0))
-        return HStack(spacing: 0) {
-            tappable(.time) {
-                line {
-                    Text(due).font(NudgeFont.body(12, lit ? .bold : .regular, relativeTo: .caption))
-                        .foregroundStyle(lit && !onGreen ? NudgeColor.ink : soft)
-                    if let ping {
-                        HStack(spacing: 0) {
-                            if !stacked { Text(" · ") }
-                            Image(systemName: "bell").padding(.trailing, 3)
-                            Text(ping)
+        return line {
+            HStack(spacing: 0) {
+                tappable(.time) {
+                    line {
+                        if let due { Text(due).font(timeFont).foregroundStyle(timeInk) }
+                        if let ping {
+                            HStack(spacing: 0) {
+                                if due != nil, !stacked { Text(" · ") }
+                                Image(systemName: "bell").padding(.trailing, 3)
+                                Text(ping)
+                            }
+                            .font(due == nil ? timeFont : nil).foregroundStyle(due == nil ? timeInk : soft)
                         }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel([due, ping, named ? nil : name].compactMap { $0 }.joined(separator: ", "))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel([due, ping, named ? nil : name].compactMap { $0 }.joined(separator: ", "))
+                .layoutPriority(1)
+                .accessibilityHint(open == nil ? "" : "Change the due day and pings")
+                .accessibilityIdentifier("reminder-row-time")
+                .accessibilityActions {
+                    if !named, name != nil, let open {
+                        Button("Change who it's for") { open(.who) }
+                    }
+                }
+                if named, let name {
+                    tappable(.who) {
+                        Text(" · \(name)").frame(minWidth: room, idealWidth: room, alignment: .leading)
+                    }
+                    .accessibilityLabel(name)
+                }
             }
             .layoutPriority(1)
-            .accessibilityHint(open == nil ? "" : "Change the due day and pings")
-            .accessibilityIdentifier("reminder-row-time")
-            .accessibilityActions {
-                if !named, name != nil, let open {
-                    Button("Change who it's for") { open(.who) }
+            if let repeats {
+                tappable(.card) {
+                    HStack(spacing: 0) {
+                        if !stacked { Text(" · ") }
+                        Image(systemName: "repeat").padding(.trailing, 3)
+                        Text(repeats).frame(
+                            minWidth: cutRepeats && !stacked ? repeatsRoom : nil,
+                            idealWidth: cutRepeats && !stacked ? repeatsRoom : nil, alignment: .leading)
+                    }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Repeats, \(repeats)")
                 }
-            }
-            if named, let name {
-                tappable(.who) {
-                    Text(" · \(name)").frame(minWidth: room, idealWidth: room, alignment: .leading)
-                }
-                .accessibilityLabel(name)
+                .accessibilityHint(open == nil ? "" : "Opens the reminder")
             }
         }
         // At the largest text a ping can need more than its line.
         .lineLimit(stacked ? 2 : 1)
         // Without this the row keeps the height for both lines, yet cuts the ping to one ("Pinged Nov 13…").
         .fixedSize(horizontal: false, vertical: true)
-        // On two lines, what follows sits beside the second, the ping's.
-        .alignmentGuide(VerticalAlignment.center) { stacked ? $0.height * 0.75 : $0.height / 2 }
+        // On more than one line, what follows sits beside the last.
+        .alignmentGuide(VerticalAlignment.center) { size in
+            let lines = stacked ? Double([due, ping, repeats].compactMap { $0 }.count) : 1
+            return size.height * (lines - 0.5) / lines
+        }
     }
+
+    /// The first words on the quiet line, what a change of day or ping is about: bold while the tray under it is open.
+    private var timeFont: Font { NudgeFont.body(12, lit ? .bold : .regular, relativeTo: .caption) }
+    private var timeInk: Color { lit && !onGreen ? NudgeColor.ink : soft }
 
     /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words. What
     /// it is doesn't reach down over the quiet line, whose own taps are there (from /code-review).
@@ -646,8 +682,8 @@ public struct ReminderRowMenu: View {
 /// word's colour.
 public struct ReminderTrayStates: View {
     /// The snapshots take the tray in two parts, so each picture stays under the 200 KB image limit: `rows`, the tray
-    /// with its rows; `others`, a details bubble and the empty tray.
-    public enum Part: Sendable { case all, rows, others, lateRow }
+    /// with its rows; `others`, a details bubble and the empty tray. `repeating`: rows of ones that repeat.
+    public enum Part: Sendable { case all, rows, others, lateRow, repeating }
 
     let part: Part
 
@@ -659,11 +695,13 @@ public struct ReminderTrayStates: View {
             VStack(spacing: NudgeSpace.xl) {
                 rows
                 others
+                repeating
             }
         case .rows: rows
         case .others: others
         case .lateRow:
             lateRow.padding(NudgeSpace.m)
+        case .repeating: repeating
         }
     }
 
@@ -715,6 +753,32 @@ public struct ReminderTrayStates: View {
             ReminderTray(count: 0, done: 2, add: {}, onClose: {}) {
                 ReminderDoneSection(count: 2, open: .constant(false)) { EmptyView() }
             }
+        }
+    }
+
+    /// Ones that repeat (specs/016-repeats, picture 5): short, for a friend on another day with a note mark, too long
+    /// for the line, with no ping, its day and pings changing in the tray, and ticked.
+    private var repeating: some View {
+        VStack(spacing: NudgeSpace.s) {
+            ReminderRow(
+                what: "Take vitamins", due: nil, ping: "Pings 9 AM", who: "Just me", repeats: "Every day", person: nil,
+                tick: {}, open: { _ in })
+            ReminderRow(
+                what: "Check in on Mom", due: "Due Sun", ping: "Pings 6 PM", who: "Mom", repeats: "Every Sun",
+                person: .mom, tick: {}, peek: {}, open: { _ in })
+            ReminderRow(
+                what: "Ask Grandma how the physio went, and if she needs a lift there next week", due: nil,
+                ping: "Pings 11:30 AM", who: "Grandma Rosalind", repeats: "Every 2 weeks on Mon, Wed, Fri",
+                person: .mom, tick: {}, peek: {}, open: { _ in })
+            ReminderRow(
+                what: "Water the plants", due: "Due today", who: "Just me", repeats: "Mon, Wed, Fri", person: nil,
+                tick: {}, open: { _ in })
+            ReminderRow(
+                what: "Pay the rent", due: nil, ping: "Pings 9 AM", who: "Just me",
+                repeats: "Every month on the 22nd", person: nil, tick: {}, open: { _ in }, lit: true)
+            ReminderRow(
+                what: "Stretch", due: "Due today", who: "Just me", repeats: "Weekdays", person: nil, done: true,
+                tick: {})
         }
     }
 
