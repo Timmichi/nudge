@@ -33,7 +33,7 @@ import Testing
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
                 accessToken: { realToken }),
-            clock: ManualClock(), retryPause: .seconds(1))
+            clock: ManualClock(), retryPause: .zero)
         await store.load()
         return store
     }
@@ -68,8 +68,8 @@ import Testing
     // again, which logs Leo twice when the first one had gone through.
     @Test func tryAgainSendsTheSameCatchUp() async throws {
         let transport = FakeServer([
-            Self.today(open: true), .json(.internalServerError, "{}"), .json(.internalServerError, "{}"), Self.called,
-            Self.today(open: false),
+            // A save tries three times by itself before it says it couldn't.
+            Self.today(open: true), .offline, .offline, .offline, Self.called, Self.today(open: false),
         ])
         let store = await store(transport)
         await store.caughtUp(try #require(store.board?.days.first?.open.first), by: .call)
@@ -77,7 +77,7 @@ import Testing
         #expect(store.board?.days.first?.open.first?.id == "due")
         await store.tryAgain()
         let ids = zip(transport.requests, transport.bodies).filter { $0.0.path == "/v1/friends/leo/caught-up" }.map(\.1)
-        #expect(ids.count == 3)
+        #expect(ids.count == 4)
         #expect(Set(ids).count == 1)
     }
 }
