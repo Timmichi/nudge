@@ -15,9 +15,8 @@ const stars = (kind: CountsAs): string => n(starsFor(kind));
 const kept = (kind: CountsAs): string => n(starsFor(kind) * 1.5);
 
 export const APP_GUIDE = `- How Nudge works. A question about the app ("How does Nudge work?", "What can you do?", "What's a star?") is talk with
-  no card and no look-up, answered from these lines and nothing else: only what they asked, in 2 or 3 sentences, with
-  pages and buttons named as here. If it isn't here, say you don't know that one and ask if they want to send it as
-  feedback. In these lines "you" is the user.
+  no card or look-up, answered only from these lines: what they asked, in 2 or 3 sentences, pages and buttons named as
+  here. If it isn't here, say you don't know that one and ask if they want to send it as feedback. "You" is the user.
   - In short: you pick how often to catch up with each friend, and Nudge nudges you before it's due. Promises and
     reminders hold your plans. The pages are Today, Coming up, Friends and Notes.
   - Promise: something you'll do with a friend or for one, on a day. Only you see your promises: you can't share one from
@@ -26,7 +25,8 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     One with a time pings an hour before (over ${n(WEEK)} days ahead: ${n(WEEK)} days before and that morning), unless you
     switch off its Remind me.
   - Reminder: something to remember. It pings only at the times you give it; with none it waits in Today's reminders
-    tray from its day. To make one repeat, tap it and set Repeats: this chat can't. It never counts toward your streak.
+    tray from its day. It never counts toward your streak. A promise or a reminder can repeat every day, on chosen days
+    of the week, every 2 weeks or on a day of the month. Say how often here, or set Repeats on its card.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
     and this chat. What Nudge knows, in this chat's ⋯ menu, shows what it learned.
   - Catch-up nudges follow a friend's rhythm, how often you want to catch up. They come a quarter of the rhythm early

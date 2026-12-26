@@ -724,6 +724,23 @@ describe("POST /v1/agent/messages", () => {
     expect((await tell(a, { text: "at 8 PM", cards: [noWeekdays] })).statusCode).toBe(400);
   });
 
+  // Said on Fri Aug 15 2031 about a reminder whose day is its last ping's, Tue Aug 19, as in Today's tray. Break: it
+  // starts from today, from the first ping's day, or on the Wednesday of a ping at 1 AM on Tuesday night.
+  it.each([
+    { kept: [{ day: "2031-08-19", time: "09:00" }] },
+    { kept: [{ day: "2031-08-18", time: "09:00" }, { day: "2031-08-19", time: "09:00" }] },
+    { kept: [{ day: "2031-08-20", time: "01:00" }] },
+  ])("makes an open reminder with only pings repeat from its last ping's day: $kept", async ({ kept }) => {
+    const a = await consented();
+    const pings = kept.map(({ day, time }) => ({ day, time, timeWords: time, dayAsDate: day }));
+    fake.cards = [{ kind: "reminder", ref: "1", what: "Water the plants", details: "", friend: null, happensOn: "every week", happensOnAsDate: "", dayFromNote: 0, pings, needed: [] }];
+    const open = { ref: "card-1", kind: "reminder", what: "Water the plants", friendIds: [], pings: kept };
+    const response = await tell(a, { text: "make it weekly", cards: [open] });
+    fake.cards = null;
+    const weekly = { every: "week", interval: 1, weekdays: [2], startsOn: "2031-08-19" };
+    expect(response.json()).toMatchObject({ answer: { cards: [{ happensOn: "2031-08-19", repeat: weekly, pings: kept }] } });
+  });
+
   // Talk first: the model reads the chat's last 20 turns (was 10), so the app sends 20. Break: the old limit of 10
   // refusing a long conversation's next message.
   it("takes the chat's last 20 turns, and refuses 21", async () => {

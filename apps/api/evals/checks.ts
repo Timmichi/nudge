@@ -40,6 +40,7 @@ export function described(kind: Card["kind"], want: Wanted): string {
   if (want.day !== undefined) parts.push(want.day === null ? "no day" : days(want.day));
   if (want.time !== undefined) parts.push(want.time === null ? "no time" : typeof want.time === "function" ? "a time that fits" : clock(want.time));
   if (want.countsAs !== undefined) parts.push(want.countsAs.map((k) => COUNTS_AS[k] ?? k).join(" or "));
+  if (want.repeat !== undefined) parts.push(want.repeat === null ? "doesn't repeat" : `repeats ${JSON.stringify(want.repeat)}`);
   for (const [d, t] of want.pings ?? []) parts.push(`a ping ${days([d])}${t === "" ? "" : ` at ${clock(t)}`}`);
   if (want.pingIn !== undefined) {
     const [first = "", last = first] = [want.pingIn[0], want.pingIn.at(-1)];
@@ -137,6 +138,8 @@ export interface Wanted {
   day?: string[] | null;
   time?: string | null | ((time: string | undefined) => boolean);
   countsAs?: string[];
+  // What the repeat must have; null for a card that doesn't repeat.
+  repeat?: Partial<NonNullable<Card["repeat"]>> | null;
   // Every one of these [day, time] pings is on the card (a time of "" means any time that day).
   pings?: [string, string][];
   // At least one ping on one of these days.
@@ -164,6 +167,11 @@ function mismatches(card: Card, want: Wanted): string[] {
     if (!fits) off.push(`time ${card.time ?? "empty"}`);
   }
   if (want.countsAs !== undefined && !want.countsAs.includes(card.countsAs ?? "")) off.push(`counts as ${card.countsAs ?? "nothing"}`);
+  if (want.repeat !== undefined) {
+    const has = card.repeat;
+    const fits = want.repeat === null ? has === undefined : has !== undefined && Object.entries(want.repeat).every(([k, v]) => JSON.stringify(has[k as keyof typeof has]) === JSON.stringify(v));
+    if (!fits) off.push(has === undefined ? "no repeat" : `repeat ${JSON.stringify(has)}`);
+  }
   const pings = card.pings ?? [];
   for (const [d, t] of want.pings ?? []) {
     if (!pings.some((p) => p.day === d && (t === "" || p.time === t))) off.push(`no ping on ${d}${t === "" ? "" : ` at ${t}`}`);
