@@ -44,7 +44,7 @@ public struct StreakPill: View {
                     count("\(streak)", quiet: flame == .out, fade: LateFlame(daysLate: Double(daysLate)).number) {
                         StreakFlame(days: streak, daysLate: daysLate, grey: flame == .out)
                     }
-                    .animation(.easeInOut(duration: 0.8), value: daysLate)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: daysLate)
                     .background { if glow { flameGlow } }
                     .transition(
                         reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
