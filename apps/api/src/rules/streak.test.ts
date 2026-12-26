@@ -174,6 +174,10 @@ describe("the chip", () => {
     expect(wentUp(5, 7)).toEqual({ from: 5, to: 7, milestone: 7 });
     expect(wentUp(7, 8)).toEqual({ from: 7, to: 8, milestone: null });
     expect(wentUp(8, 8)).toBeNull();
+    // Out, then started again: 1, and later 7 again. An Undo of the 7th day only waits for it to come back.
+    expect(wentUp(22, 1)).toEqual({ from: 0, to: 1, milestone: null });
+    expect(wentUp(22, 7)).toEqual({ from: 0, to: 7, milestone: 7 });
+    expect([wentUp(22, 0), wentUp(7, 6), wentUp(7, 7)]).toEqual([null, null, null]);
     // After 365, every 100: 400 and 500 are, 300 (before 365) and 450 aren't.
     expect([wentUp(299, 300), wentUp(399, 400), wentUp(449, 450)].map((u) => u?.milestone)).toEqual([null, 400, null]);
   });

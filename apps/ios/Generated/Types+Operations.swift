@@ -5490,6 +5490,44 @@ internal enum Operations {
                         internal struct streakPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/days`.
                             internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/flame`.
+                            internal enum flamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case going = "going"
+                                case paused = "paused"
+                                case out = "out"
+                                case none = "none"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/flame`.
+                            internal var flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/outOn`.
+                            internal var outOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload`.
+                            internal struct latePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/daysLate`.
+                                internal var daysLate: Swift.Int
+                                /// Creates a new `latePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - daysLate:
+                                internal init(
+                                    friendId: Swift.String,
+                                    daysLate: Swift.Int
+                                ) {
+                                    self.friendId = friendId
+                                    self.daysLate = daysLate
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case daysLate
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
+                            internal typealias latePayload = [Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
+                            internal var late: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayload?
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/state`.
                             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case going = "going"
@@ -5567,18 +5605,27 @@ internal enum Operations {
                             ///
                             /// - Parameters:
                             ///   - days:
+                            ///   - flame:
+                            ///   - outOn:
+                            ///   - late:
                             ///   - state:
                             ///   - monthRing:
                             ///   - wentUp:
                             ///   - lost:
                             internal init(
                                 days: Swift.Int,
+                                flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload? = nil,
+                                outOn: Swift.String? = nil,
+                                late: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayload? = nil,
                                 state: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.statePayload,
                                 monthRing: Swift.Bool,
                                 wentUp: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil,
                                 lost: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.lostPayload? = nil
                             ) {
                                 self.days = days
+                                self.flame = flame
+                                self.outOn = outOn
+                                self.late = late
                                 self.state = state
                                 self.monthRing = monthRing
                                 self.wentUp = wentUp
@@ -5586,6 +5633,9 @@ internal enum Operations {
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case days
+                                case flame
+                                case outOn
+                                case late
                                 case state
                                 case monthRing
                                 case wentUp
