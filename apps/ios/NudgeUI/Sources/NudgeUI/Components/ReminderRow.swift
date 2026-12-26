@@ -233,7 +233,7 @@ public struct ReminderRow: View {
                             PencilMark(what: what) { open(.card) }.padding(.leading, NudgeSpace.s)
                         }
                     }
-                    .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(soft)
+                    .font(quietFont).foregroundStyle(soft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -306,7 +306,7 @@ public struct ReminderRow: View {
                                 Image(systemName: "bell").padding(.trailing, 3)
                                 Text(ping)
                             }
-                            .font(due == nil ? timeFont : nil).foregroundStyle(due == nil ? timeInk : soft)
+                            .font(due == nil ? timeFont : quietFont).foregroundStyle(due == nil ? timeInk : soft)
                         }
                     }
                     .accessibilityElement(children: .ignore)
@@ -353,8 +353,10 @@ public struct ReminderRow: View {
         }
     }
 
+    private var quietFont: Font { NudgeFont.body(12, .regular, relativeTo: .caption) }
+
     /// The first words on the quiet line, what a change of day or ping is about: bold while the tray under it is open.
-    private var timeFont: Font { NudgeFont.body(12, lit ? .bold : .regular, relativeTo: .caption) }
+    private var timeFont: Font { lit ? NudgeFont.body(12, .bold, relativeTo: .caption) : quietFont }
     private var timeInk: Color { lit && !onGreen ? NudgeColor.ink : soft }
 
     /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words. What
