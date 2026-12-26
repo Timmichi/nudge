@@ -35,9 +35,12 @@ import Testing
         #expect(line(card) == ("Due Sun", "Pinged 9 AM"))
         let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00"), ("2026-12-18", "09:00")])
         #expect(line(photos) == ("Due Sun", "Pings Fri 9 AM"))
-        // A 1 AM Tuesday ping is Monday's (the day ends at 3 AM). Break: "Pings Tue 1 AM".
-        let bins = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00"), ("2026-12-15", "01:00")])
-        #expect(line(bins) == ("Due today", "Pings 1 AM"))
+        // Tim, 2026-12-25: a ping's day is the day on the clock, on Monday morning and at 1 AM on Tuesday, when today is
+        // still Monday. Break: Tuesday's 1 AM named for Monday, "Pings 1 AM".
+        let bins = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00"), ("2026-12-15", "02:00")])
+        #expect(line(bins) == ("Due today", "Pings Tue 2 AM"))
+        let oneAM = try #require(ReminderWords.moment(.init(day: "2026-12-15", time: "01:00")))
+        #expect(ReminderWords.rowLine(bins, today: "2026-12-14", now: oneAM) == ("Due today", "Pings Tue 2 AM"))
         let gift = reminder(day: "2026-12-28", pings: [("2026-12-21", "09:00")])
         #expect(line(gift) == ("Due Dec 28", "Pings Dec 21 9 AM"))
         let plants = reminder(day: "2026-12-14", pings: [])
@@ -97,20 +100,19 @@ import Testing
         #expect(server.requests.count == 1)
     }
 
-    // The question names a ping as the tray's row does: 1 AM on Tuesday is still Monday's Nudge day, so "1 AM". Break:
-    // the question comparing calendar days, asking about "tomorrow at 1 AM" while the row says "1 AM".
+    // The question names a ping as the tray's row does, by the day on the clock (Tim, 2026-12-25). Break: Tuesday's 1 AM
+    // named for Monday, "1 AM", or called "tomorrow", which is wrong at 12:30 AM on Tuesday.
     @Test func theQuestionNamesAPingAfterMidnightAsTheRowDoes() {
         let late = ReminderItem.Ping(day: "2026-12-15", time: "01:00")
-        #expect(KeepReminderSheet.words(late, today: "2026-12-14") == "1 AM")
-        // Saturday 1 AM is still Friday's day, as the row would say.
-        #expect(KeepReminderSheet.words(.init(day: "2026-12-19", time: "01:00"), today: "2026-12-14") == "Fri 1 AM")
+        #expect(KeepReminderSheet.words(late, today: "2026-12-14") == "Tue 1 AM")
+        #expect(KeepReminderSheet.words(.init(day: "2026-12-19", time: "01:00"), today: "2026-12-14") == "Sat 1 AM")
         #expect(
             KeepReminderSheet.words(.init(day: "2026-12-15", time: "09:00"), today: "2026-12-14") == "tomorrow at 9 AM")
     }
 
     // The sheet's title says why it came up: "It still pings you …", with the time as the tray's row has it. Worked
-    // examples from the spec (Tim, 2026-12-22): today, tomorrow, within the week, beyond, and 1 AM as the day before.
-    // Break: a day word dropped or "at" missing, or a ping after midnight named for the calendar day.
+    // examples from the spec (Tim, 2026-12-22): today, tomorrow, within the week, beyond, and 1 AM by the day on the clock
+    // (Tim, 2026-12-25). Break: a day word dropped or "at" missing, or a ping after midnight named for the day before.
     @Test func theTitleSaysWhenItPings() {
         let today = "2026-12-14"
         func when(_ day: String, _ time: String) -> String {
@@ -120,9 +122,10 @@ import Testing
         #expect(when("2026-12-15", "09:00") == "tomorrow at 9 AM")
         #expect(when("2026-12-19", "09:00") == "Sat at 9 AM")
         #expect(when("2026-12-28", "09:00") == "Mon Dec 28 at 9 AM")
-        // 1 AM Tuesday belongs to Monday's Nudge day (today); 1 AM Saturday to Friday's.
-        #expect(when("2026-12-15", "01:00") == "at 1 AM")
-        #expect(when("2026-12-19", "01:00") == "Fri at 1 AM")
+        // Never "tomorrow at 1 AM": at 12:30 AM on Tuesday today is still Monday, and it's half an hour away.
+        #expect(when("2026-12-15", "01:00") == "Tue at 1 AM")
+        #expect(when("2026-12-19", "01:00") == "Sat at 1 AM")
+        #expect(when("2026-12-29", "01:00") == "Tue Dec 29 at 1 AM")
     }
 
     // From /code-review: a reminder moved to another day in the row says "Moved to Thu, Dec 17" only once it's saved; one

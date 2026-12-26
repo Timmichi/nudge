@@ -117,6 +117,6 @@ struct DuePicking {
 
     /// "Pings you Wed at 6 PM".
     private func pingsYou(_ ping: ReminderItem.Ping) -> String {
-        "Pings you \(ReminderWords.dayWord(NudgeDay.of(ping: ping), today: today)) at \(PromiseItem.clock(ping.time))"
+        "Pings you \(ReminderWords.dayWord(ping.day, today: today)) at \(PromiseItem.clock(ping.time))"
     }
 }
