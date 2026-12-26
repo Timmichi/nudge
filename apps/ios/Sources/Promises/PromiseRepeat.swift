@@ -94,6 +94,8 @@ struct PromiseRepeatTray: View {
             }
         }
         .disabled(edit.saving)
+        // One piece as it slides: without this a last line that arrives on the way up is drawn where it'll end up.
+        .geometryGroup()
         .task(id: edit.asked) {
             guard let asked = edit.asked else { return }
             let preview = await RegularCalls.preview(api, asked, startsOn: edit.startsOn, times: edit.times)
