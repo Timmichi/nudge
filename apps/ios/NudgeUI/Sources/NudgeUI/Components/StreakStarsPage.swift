@@ -121,6 +121,7 @@ private struct CountTile<Art: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(caption).font(NudgeFont.body(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(picked ? Color.white.opacity(0.72) : NudgeColor.inkSoft)
+                    .multilineTextAlignment(.center)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 152, maxHeight: .infinity)
