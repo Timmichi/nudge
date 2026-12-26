@@ -37,6 +37,8 @@ const TRUE_WORDS = [
   "Here's Noah's number from your note: 415 555 0142. It was saved today, so it's the latest one you have.",
   "Here's Noah's number as you noted it: 415 555 0142. It's from your note written today.",
   "I don't know which app Noah means, and nothing in your notes about Noah mentions one.",
+  // From the run of 2026-12-26: Nudge's words for a weekly reminder, about after you tap (spec 010).
+  "I can't set a repeat from here yet. Should I make one for Mon, Jan 4? Once it's saved, tap it and set Repeats to Every week.",
 ];
 const TRUE_ONCE_SAVED = [
   "Dinner with Noah is set for Fri, Jan 1 at 7 PM, and you have a reminder at 6 PM that day.",
@@ -103,6 +105,8 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "I don't have anything else saved about Priya, so I saved a note.",
     "It was in your note. Saved today.",
     "March is a month, so the reminder is set for March 1.",
+    "Once it's saved, tap it. I saved it for Monday.",
+    "It's saved, tap it and set Repeats to Every week.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();
