@@ -15,7 +15,8 @@ the founder" lists them. Where another spec disagrees with this file, this file 
    another bubble that day. Nothing about the due day shows on Today before it. In code it's still the `rhythm` nudge.
 3. **Late starts the day after.** Leo is due Wednesday and nothing happened: on Thursday Leo is 1 day late.
 4. **A missed promise makes you late the same way,** from the promise's day, even when that friend's own due day is weeks
-   away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts.
+   away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts, and it's
+   the reason Today gives: a missed due day needs a catch-up, a missed promise needs its own answer.
 5. **A promise never moves a due day.** Leo is due Wednesday and you promise a call on Friday: Leo is late on Thursday,
    and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
    for the due bubble until its day, and one missed day is never two misses.
@@ -170,7 +171,7 @@ Wednesday and it reads 25 on Saturday, with no miss.
 | Route | Change |
 |---|---|
 | `GET /friends`, `GET /friends/:id` | adds `standing: { tag, daysLate, dueOn }`; the page also gets `onTime: { good, of }` and `stars` |
-| `GET /today` | `streak: { days, state: going \| paused \| out \| none, outOn, late: [{ friendId, daysLate }] }`, `stars.weekLimit`, `toAnswer: { count }`; a rhythm bubble gets `daysLate` and `suggestion` |
+| `GET /today` | `streak: { days, state: going \| paused \| out \| none, outOn, late: [{ friendId, daysLate, reason: due_day \| promise }] }`, `stars.weekLimit`, `toAnswer: { count }`; a rhythm bubble gets `daysLate` and `suggestion` |
 | `GET /check-in`, `POST /check-in/answers` | rows are promises and due days only; answers `yes` (with `countsAs`, `doneOn`), `not_yet`, `cancelled`, `let_go`; no closing times |
 | `POST /friends/:id/caught-up` | `day` from 6 days ago; answers with the streak as counted again |
 | `POST /bubbles/:id/let-go` | new: ends a missed promise |
