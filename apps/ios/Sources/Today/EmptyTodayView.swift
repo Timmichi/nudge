@@ -24,7 +24,9 @@ struct EmptyTodayView: View {
         VStack(spacing: 0) {
             TodayHeader(streak: streak, stars: stars, week: week, onMenu: onMenu, onStreak: onStreak)
                 .padding(.top, 2)
+                .nudgeFadesUnderGlass()
             DayStrip(date: date, todayFaces: [], done: 0, total: 0, days: nextDays)
+                .nudgeFadesUnderGlass()
             Spacer()
             VStack(spacing: NudgeSpace.m) {
                 Text("Who do you want to keep up with?").font(NudgeFont.heading)
@@ -40,6 +42,7 @@ struct EmptyTodayView: View {
             .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: covered)
             .allowsHitTesting(!covered)
             .accessibilityHidden(true, isEnabled: covered)
+            .nudgeFadesUnderGlass()
             .padding(.horizontal, NudgeSpace.xxl * 2)
             Spacer()
             // Room for the app frame's bottom, chips included.

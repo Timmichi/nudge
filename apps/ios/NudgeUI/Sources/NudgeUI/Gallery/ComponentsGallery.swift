@@ -68,6 +68,7 @@ public struct ComponentsGallery: View {
                 Text("Note line").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteLineStates { _ in }
                 NoteLineWhoStates { _ in }
+                WontUseMarkStates()
                 Text("Nudge's mark").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeMarkStates()
                 Text("Remind me").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -91,6 +92,10 @@ public struct ComponentsGallery: View {
                 Text("Closest faces").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ClosestFacesStates(.four)
                 ClosestFacesStates(.five)
+                Text("Friend list on @").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                MentionListStates(.many)
+                MentionListStates(.few)
+                MentionListStates(.small)
                 Text("Who else?").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 WhoElseCardStates()
                 Text("Quick picks").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -136,6 +141,9 @@ public struct ComponentsGallery: View {
                 EditBarStates()
                 Text("Picker tray").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PickerTrayStates()
+                Text("Due day and pings").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.top, NudgeSpace.l)
+                ReminderDueFieldsStates()
                 Text("Crisis screen").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 CrisisScreen {}.frame(height: 560)
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
@@ -245,8 +253,10 @@ extension ComponentsGallery {
                 ], selected: 1
             ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(count: 2, add: {}, onClose: {}) {
-                ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {})
-                ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {})
+                ReminderRow(
+                    what: "Pick up Sam's jersey", due: "Due today", ping: "Pings 6 PM", who: "Sam", person: .sam,
+                    tick: {})
+                ReminderRow(what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {})
             }
             HStack(spacing: NudgeChrome.gap) {
                 ActionBar()

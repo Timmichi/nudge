@@ -62,6 +62,23 @@ describe("PUT /v1/notes/one/:id", () => {
     });
   });
 
+  // Written with no signal on Friday Dec 18 and sent on Monday Dec 21: "tomorrow" is Saturday. Break: the note under
+  // Monday with a date of Tuesday; or an old line of a note taking the new day with it.
+  it("keeps the day words were written when they're sent later", async () => {
+    const path = `/v1/notes/one/${randomUUID()}`;
+    const lands = line("Noah lands tomorrow");
+    const note = (await call(a, "PUT", path, { lines: [lands], writtenOn: "2026-12-18" })).json<Note>();
+    expect(note).toMatchObject({ day: "2026-12-18", lines: [{ writtenOn: "2026-12-18", dates: [{ on: "2026-12-19" }] }] });
+    const more = { version: note.version, lines: [lands, line("Sam comes tomorrow")], writtenOn: "2026-12-20" };
+    expect((await call(a, "PUT", path, more)).json<Note>()).toMatchObject({
+      day: "2026-12-18",
+      lines: [{ writtenOn: "2026-12-18" }, { writtenOn: "2026-12-20", dates: [{ on: "2026-12-21" }] }],
+    });
+    // A day to come counts as today.
+    const ahead = await call(a, "PUT", `/v1/notes/one/${randomUUID()}`, { lines: [line("Hi")], writtenOn: "2026-12-25" });
+    expect(ahead.json<Note>().day).toBe("2026-12-21");
+  });
+
   // Two phones, and an answer lost on the way. Break: the older words winning, or a second copy of a new note.
   it("refuses a save from an old version, and a second first save", async () => {
     const note = await write(a, "Noah is sick");

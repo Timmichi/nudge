@@ -125,39 +125,43 @@ public struct NudgeSoftPage: View {
     }
 }
 
-/// The chat's page (Tim, 2026-12-16: "glassy, glossy, like the frame"; the glass sheet in frame `Tell/review`): Today's
-/// sky under the sheet glass's white, so the chat reads as frosted glass over the sky. The white is thicker than the
-/// sheet recipe's (90% at the top to 84%, was 75% to 62%), so longer replies stay easy to read over Today (spec 010, "The
-/// chat feels like an agent": "less see-through than today's"); the sky still shows through faintly. In dark, and with
-/// Reduce Transparency, the soft page (Obsidian's near-black): the chat covers Today itself, with no sheet's glass
-/// behind it, so with nothing drawn here Today's title and buttons showed between the messages.
-public struct NudgeChatPage: View {
+/// The chat's page (Tim, 2026-12-23: "Also i feel like nudge chat should be a hazy glass"; spec 010, "Where it lives"): a
+/// strong blur of what's behind it under a thin white in light and a thin near-black in dark, with a bright edge. With
+/// Reduce Transparency, the solid soft page. `GrowingPage` draws it under its page.
+public struct NudgeChatPage<S: Shape>: View {
+    let shape: S
+    let seen: Double
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    public init() {}
+    /// - Parameter seen: 0 to 1 as it fades in. Each layer fades on its own: in a group that fades, the blur has nothing
+    ///   behind it to blur.
+    public init(shape: S, seen: Double = 1) {
+        self.shape = shape
+        self.seen = seen
+    }
 
     public var body: some View {
         ZStack {
-            if scheme == .dark || reduceTransparency {
-                NudgeColor.softPage
+            if reduceTransparency {
+                shape.fill(NudgeColor.softPage).opacity(seen)
             } else {
-                NudgeSky()
-                LinearGradient(
-                    colors: [.white.opacity(0.9), .white.opacity(0.84)], startPoint: .top, endPoint: .bottom)
+                shape.fill(.ultraThinMaterial).opacity(seen)
+                shape.fill(gradient(NudgeGlass.chatTint(dark: scheme == .dark))).opacity(seen)
+                // Half of the line falls outside the shape and is cut off.
+                shape.stroke(gradient(edge), lineWidth: scheme == .dark ? 2 : 3).clipShape(shape).opacity(seen)
             }
         }
-        .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-}
 
-extension View {
-    /// Puts the chat's page (in light the sky under frosted glass, in dark near-black) behind this view, across the
-    /// whole sheet.
-    public func nudgeChatPage() -> some View {
-        background { NudgeChatPage() }
+    private var edge: (top: Color, bottom: Color) {
+        scheme == .dark ? (.white.opacity(0.14), .white.opacity(0.14)) : (.white, .white.opacity(0.3))
+    }
+
+    private func gradient(_ colors: (top: Color, bottom: Color)) -> LinearGradient {
+        LinearGradient(colors: [colors.top, colors.bottom], startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -194,5 +198,6 @@ extension View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .padding(NudgeSpace.l)
-    .nudgeChatPage()
+    .background { NudgeChatPage(shape: RoundedRectangle(cornerRadius: NudgeRadius.card)) }
+    .nudgeSky()
 }

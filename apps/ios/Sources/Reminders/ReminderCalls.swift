@@ -17,17 +17,19 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     let what: String
     let details: String
     /// WHEN IT HAPPENS; nil when it isn't set.
-    let happensOn: String?
+    var happensOn: String?
     /// WHEN IT HAPPENS, or with none its last ping's day; nil for No day yet.
-    let day: String?
+    var day: String?
     /// Soonest first.
-    let pings: [Ping]
+    var pings: [Ping]
     /// In the tray, from the 3rd day after its day: how many days late ("Still need it?"); nil before that.
     var daysLate: Int?
     /// A promise's reminder with its Remind me row switched off keeps its pings but sends none.
     var on = true
     /// Ticked today: under Done in the tray until the day ends (spec 012, point 4).
     var done = false
+    /// How often it comes back, in the server's words ("Every day"); nil when it doesn't.
+    var repeats: String?
 }
 
 extension ReminderItem {
@@ -266,7 +268,7 @@ enum ReminderCalls {
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
             pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
-            on: reminder.on, done: reminder.done)
+            on: reminder.on, done: reminder.done, repeats: reminder._repeat?.value1.words)
     }
 
     /// Why a reminder couldn't be saved, in words for the card.

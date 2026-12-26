@@ -823,6 +823,9 @@ private struct SheetHeight<Sheet: View>: View {
 
     var body: some View {
         sheet
+            // Opened from the chat, it isn't on the chat's glass; opened before the chat, it isn't under it.
+            .environment(\.nudgeOnGlass, false)
+            .environment(\.nudgeUnderGlass, false)
             .environment(\.nudgeSheetFit, height == .fit ? $content : nil)
             .environment(\.nudgeSheetExpanded, height == .fit ? $expanded : nil)
             // The choice follows the offered heights in the same update, so it's never one the sheet doesn't offer.

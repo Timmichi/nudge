@@ -134,13 +134,13 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     /// Shows words that weren't typed here: spoken, split into lines, cut at the limit or read from the server.
     func show(_ words: String, in font: UIFont) {
         // What's typed here comes back the same and is left alone: setting it again would let go of what you've selected.
-        guard words != self.words || font != shownIn else { return }
+        guard words != typedWords || font != shownIn else { return }
         shownIn = font
         let look: [NSAttributedString.Key: Any] = [
             .font: font, .foregroundColor: UIColor(NudgeColor.ink), .paragraphStyle: Self.style(after: 0),
         ]
         let at = selectedRange.location
-        let shown = self.words as NSString
+        let shown = typedWords as NSString
         let (before, after) = (shown.substring(to: at), shown.substring(from: at))
         // Undo knows places, not words: it would take out the letters now standing where yours were.
         if words != shown as String { undoManager?.removeAllActions() }
@@ -214,22 +214,6 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         becomeFirstResponder()
     }
 
-    /// The rest of a word that iOS offers in grey after the cursor.
-    private var offered: UITextRange? {
-        guard let marked = markedTextRange, let cursor = selectedTextRange,
-            compare(cursor.end, to: marked.start) == .orderedSame
-        else { return nil }
-        return marked
-    }
-
-    /// The words as typed. The rest of a word that iOS offers in grey after the cursor is in `text` too.
-    private var words: String {
-        guard let offered, let before = textRange(from: beginningOfDocument, to: offered.start),
-            let after = textRange(from: offered.end, to: endOfDocument)
-        else { return text }
-        return (self.text(in: before) ?? "") + (self.text(in: after) ?? "")
-    }
-
     /// How tall its words are at this width.
     func height(at width: CGFloat) -> CGFloat {
         sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
@@ -285,7 +269,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     func textViewDidChange(_ field: UITextView) {
         goesOn = false
         let before = page.text
-        page.type(words)
+        page.type(typedWords)
         // iOS also calls this when it only offers a word in grey.
         typed = page.text != before
         spaceLines()
@@ -294,7 +278,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     }
     func textViewDidChangeSelection(_ field: UITextView) {
         // A letter moves the cursor before its field has the new height: `textViewDidChange` follows.
-        if words == page.text { showBelow(animated: true) }
+        if typedWords == page.text { showBelow(animated: true) }
     }
     func textViewDidBeginEditing(_ field: UITextView) { typing(true) }
     func textViewDidEndEditing(_ field: UITextView) { typing(false) }

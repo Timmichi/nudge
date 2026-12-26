@@ -22,7 +22,8 @@ export interface RegularChange {
   details?: string | undefined;
   // A promise's only.
   countsAs?: CountsAs | undefined;
-  place?: string | undefined;
+  // null: no place.
+  place?: string | null | undefined;
   // null: any time.
   time?: string | null | undefined;
   repeat?: Repeat | undefined;
