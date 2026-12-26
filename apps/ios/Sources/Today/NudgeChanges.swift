@@ -93,6 +93,7 @@ extension TodayStore {
         }
         edits.closedProblem = { [weak self, weak edits] outcome in
             guard let self, let edits else { return }
+            if case .refused("same_rule_day") = outcome, self.saysDayTaken(edits) { return }
             if case .refused(let reason) = outcome {
                 self.show(.note("Couldn't save your change", detail: InPlaceEdits.why(reason), sentence: true))
             } else {

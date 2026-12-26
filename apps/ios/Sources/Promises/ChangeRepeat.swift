@@ -27,6 +27,28 @@ struct ChangeRepeatSheet: View {
     }
 }
 
+/// "Gym with Priya is already on Tue Dec 29": the date can't move there (specs/016-repeats, "Smaller rules"), but it
+/// can be skipped, at no cost. Only ever before its day: on its day the day is locked.
+struct DayTakenSheet: View {
+    let promise: PromiseItem
+    let day: String
+    let store: TodayStore
+
+    var body: some View {
+        NudgeSheet(
+            title: "\(promise.sentence ?? promise.text) is already on \(RepeatQuestion.day(day))",
+            message:
+                "This one stays on \(RepeatQuestion.day(promise.day)). You can skip it instead, and nothing counts "
+                + "against you."
+        ) {
+            VStack(spacing: NudgeSheetSpace.buttonGap) {
+                NudgeButton("Skip this one", kind: .choice) { store.skipInstead(promise) }
+                NudgeButton("Keep it", kind: .quiet) { store.sheet = nil }
+            }
+        }
+    }
+}
+
 extension TodayStore {
     /// A promise's card closed, or another sheet took its place: its changes go. A repeating date's ask first, unless
     /// an answer or another sheet took the card's place: then they go for this date only.
@@ -40,6 +62,24 @@ extension TodayStore {
             todayHasOne: todayStays(promise))
         // Once the card's own sheet has closed: SwiftUI drops a sheet set while its binding is being cleared.
         Task { if sheet == nil { sheet = .changeRepeat(promise, question) } else { edits.close() } }
+    }
+
+    /// "Skip this one": the card's own Call it off, so left open past midnight it warns first. You wanted it on another
+    /// day, so it doesn't ask "Still want to?" after.
+    func skipInstead(_ promise: PromiseItem) {
+        guard let today = board?.days.first?.date else {
+            sheet = nil
+            return
+        }
+        startCallOff(promise, today: today, stillWant: false)
+    }
+
+    /// A date couldn't move onto a day another date of its repeat has: whether the sheet that says so opened. Not over
+    /// another sheet, nor while an answer to the promise is on its way.
+    func saysDayTaken(_ edits: InPlaceEdits) -> Bool {
+        guard sheet == nil, let promise = edits.repeating, !saving.contains(promise.id) else { return false }
+        sheet = .dayTaken(promise, day: edits.shown.day)
+        return true
     }
 
     /// Saves a repeating date's changes: for every date from today on when `every` has the repeat's id, else for this

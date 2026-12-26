@@ -71,7 +71,7 @@ App
 - [ ] **A1. The reminder card and tray** with repeats (after S3, U1 to U3).
 - [ ] **A2. The promise card** with repeats, change and stop (after S4, S5, U5).
   - [x] **A2a.** The card shows Repeats and Stop repeating, with Undo; the second skip in a row asks to stop.
-  - [ ] **A2b.** A change asks "Just Tue Dec 22" or "Every Tuesday from now"; a date moved onto another of its repeat
+  - [x] **A2b.** A change asks "Just Tue Dec 22" or "Every Tuesday from now"; a date moved onto another of its repeat
     offers "Skip this one".
   - [ ] **A2c.** The same question for the card's Remind me.
   - Every day is taken on an "Every day" promise, so a missed one has no new day to pick: hide Pick a new day there (for
