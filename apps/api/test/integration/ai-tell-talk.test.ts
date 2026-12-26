@@ -232,6 +232,13 @@ describe("a talk answer", () => {
     const said = JSON.stringify(sent.find((request) => request.max_tokens !== SCREEN_MAX_TOKENS)?.messages);
     expect(said).toContain(question);
     expect(said).toContain(offer);
+    // Whatever the model makes of the yes (evals, 2026-12-24): a promise with no day, or no answer at all.
+    for (const wrong of [{ kind: "cards", cards: [dinner] }, { kind: "cannot_help" }, { kind: "unclear" }] as Parameters<typeof formAnswer>[0][]) {
+      expect(await tell(answering(wrong).ai, pool, user, { ...ask("yes"), turns }, randomUUID(), NOW)).toMatchObject({ answer: { kind: "feedback", words: question } });
+    }
+    // Longer than feedback takes, so the card could never be sent: left to the model.
+    const long: TellAsk["turns"] = [{ from: "you", text: "a".repeat(2_001) }, { from: "nudge", text: offer }];
+    expect(await tell(answering({ kind: "cannot_help" }).ai, pool, user, { ...ask("yes"), turns: long }, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
   });
 
   // Coordinator's pick under Tim's "working well over strict rules" (2026-12-20): a long reply is cut at the last

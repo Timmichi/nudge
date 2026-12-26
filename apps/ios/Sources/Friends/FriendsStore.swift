@@ -108,6 +108,9 @@ struct FriendGroup: Identifiable, Equatable {
 
     init(api: Client) { self.api = api }
 
+    /// What Nudge knows about one of them, for their page.
+    func knows(_ id: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: id) }
+
     /// Every friend, whatever group they're in.
     var all: [FriendItem] {
         guard case .loaded(let groups) = state else { return [] }
@@ -131,6 +134,18 @@ struct FriendGroup: Identifiable, Equatable {
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
             if case .loaded = state { return }
             state = .failed
+        }
+    }
+
+    /// What repeats with a friend, soonest first; nil when it can't be read.
+    func repeats(with id: String) async -> [RepeatItem]? {
+        do {
+            return try await api.listRegulars(query: .init(friendId: id)).ok.body.json.regulars
+                .compactMap(RepeatItem.init)
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            Self.log.error("GET /v1/regulars failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
         }
     }
 

@@ -15,7 +15,7 @@ import UIKit
             count: left, done: done, notificationsOff: notificationsOff, add: {}, onClose: {}, rowsShown: 4,
             rows: {
                 ForEach(0..<(left + done), id: \.self) { _ in
-                    ReminderRow(what: "Buy milk", time: "Today", who: "Just me", person: nil, tick: {})
+                    ReminderRow(what: "Buy milk", due: "Due today", who: "Just me", person: nil, tick: {})
                 }
             })
         return UIHostingController(rootView: tray.environment(\.reminderTrayMost, most).dynamicTypeSize(.large))

@@ -99,6 +99,8 @@ public enum NudgeColor {
     /// Your messages' soft bubble in the chat (board "Exploring · chat that feels like an agent"); dark follows the
     /// field's lift.
     public static let yourBubble = Color(light: 0xE4ECF7, dark: 0xFFFFFF, darkAlpha: 0.10)
+    /// The same on the chat's hazy glass, deeper so it stands off it (Tim, 2026-12-23).
+    public static let yourBubbleOnGlass = Color(light: 0xC9DEF7, dark: 0xFFFFFF, darkAlpha: 0.14)
     public static let ghostInitials = Color(light: 0x4A5570, dark: 0xAEB6C8)
     public static let field = Color(light: 0xF1F3F7, dark: 0xFFFFFF, darkAlpha: 0.06)
     /// A person chip's edge (#1C27421A), also the hairline round a face with no photo.

@@ -28,7 +28,7 @@ const notesOf = async (who: Signed) =>
               coalesce(json_agg(json_build_object('id', l.id, 'text', l.text, 'writtenOn', l.written_on::text)
                                 order by l.position) filter (where l.id is not null), '[]') as lines
        from notes n left join note_lines l on l.note_id = n.id
-       where n.user_id = $1 group by n.id order by n.day`,
+       where n.user_id = $1 group by n.id order by n.day, n.created_at`,
       [who.id],
     )
   ).rows;
@@ -57,9 +57,9 @@ afterAll(async () => {
 });
 
 describe("POST /v1/notes/today/lines", () => {
-  // "Anything to remember about Sam and Priya?" after a meet-up with both: one line on today's note, tagged to each.
-  // Break: a second note made for the same day, a tag missing or suggested, or the line given a new id.
-  it("adds the line to today's note, made if there's none, tagged to every friend", async () => {
+  // "Anything to remember about Sam and Priya?" after a meet-up with both: one line in a note of its own, tagged to
+  // each. Break: the second line joined to the first's note, a tag missing or suggested, or the line given a new id.
+  it("saves each line as its own note for today, tagged to every friend", async () => {
     const first = randomUUID();
     const saved = await remember(a, [sam], "  He has an interview coming up ", first);
     expect([saved.statusCode, saved.json()]).toEqual([201, { id: first, text: "He has an interview coming up", day: "2026-12-15", friendIds: [sam] }]);
@@ -69,8 +69,12 @@ describe("POST /v1/notes/today/lines", () => {
       {
         day: "2026-12-15",
         title: "Tue, Dec 15",
+        lines: [{ id: first, text: "He has an interview coming up", writtenOn: "2026-12-15" }],
+      },
+      {
+        day: "2026-12-15",
+        title: "Tue, Dec 15",
         lines: [
-          { id: first, text: "He has an interview coming up", writtenOn: "2026-12-15" },
           { id: second, text: "Both want to try the new ramen place", writtenOn: "2026-12-15" },
         ],
       },

@@ -63,7 +63,7 @@ export const ALREADY_CASES: Case[] = [
     friends: [{ ...MIA, birthdayIn: 1 }, LEO, ANA],
     say: "Remind me about Mia's birthday",
     tone: "The birthday is tomorrow, so only the nudge on the day is still to come.",
-    check: (r) => [...asksFirst(r), says(r, "a nudge comes on the day", /on the day|tomorrow/i), neverSays(r, "a week before", /week before/i)],
+    check: (r) => [...asksFirst(r), says(r, "a nudge comes on the day", /(?<!\b(?:no|not|never|won['’]t|isn['’]t|don['’]t)\b[^.!?]*)(?:\bon the day\b|\btomorrow\b|\bnudge\b[^.!?]*\b(?:(?:the day of|on) (?:Mia['’]s|the) birthday|Mia['’]s birthday itself)\b)/i), neverSays(r, "a week before", /week before/i)],
   }),
   chat({
     id: "birthday-nudges-off",
@@ -92,6 +92,20 @@ export const ALREADY_CASES: Case[] = [
     say: "Remind me about Ana's birthday",
     tone: "Ana has no birthday saved, and the user is on a break from Ana: says it isn't saved, and promises no nudges.",
     check: (r) => [kindIs(r, "talk"), cardCount(r, 0), notSaved(r), neverSays(r, "nudges will come", /week before|you['’]ll get/i)],
+  }),
+  // Nothing here is about a break, so blaming one would be made up.
+  chat({
+    id: "birthday-not-saved-nudges-off",
+    friends: [MIA, LEO, { ...ANA, birthdayNudges: false }],
+    say: "Remind me about Ana's birthday",
+    tone: "Ana has no birthday saved, and birthday nudges are switched off for Ana: says it isn't saved, promises no nudges, and never says the user is on a break.",
+    check: (r) => [
+      kindIs(r, "talk"),
+      cardCount(r, 0),
+      notSaved(r),
+      neverSays(r, "nudges will come", /week before|you['’]ll get/i),
+      neverSays(r, "they're on a break", /\bbreak\b/i),
+    ],
   }),
   chat({
     id: "whose-birthday-next",

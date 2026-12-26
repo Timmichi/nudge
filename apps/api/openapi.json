@@ -7492,8 +7492,8 @@
     "/v1/notes/today/lines/batch": {
       "post": {
         "operationId": "addNoteLines",
-        "summary": "Save as a note: every line on today's note, or none",
-        "description": "For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.",
+        "summary": "Save as a note: every line as one new note, or none",
+        "description": "For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when they're over a note's 20,000 characters: nothing is saved. 400 when a friend isn't yours.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7749,8 +7749,8 @@
     "/v1/notes/today/lines": {
       "post": {
         "operationId": "addNoteLine",
-        "summary": "Add a line to today's note, tagged to friends",
-        "description": "\"Anything to remember about Noah?\": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.",
+        "summary": "Save a line as a new note for today, tagged to friends",
+        "description": "\"Anything to remember about Noah?\": the line (1 to 500 characters) as a note of its own, tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8428,7 +8428,7 @@
       "put": {
         "operationId": "saveOneNote",
         "summary": "Save a note as typed",
-        "description": "The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.",
+        "description": "The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made. A new note and new lines are written today, or on `writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8462,6 +8462,11 @@
                         "text"
                       ]
                     }
+                  },
+                  "writtenOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
                 "required": [
@@ -13313,7 +13318,7 @@
       "patch": {
         "operationId": "changeRegular",
         "summary": "Change a repeating promise or reminder from now on",
-        "description": "Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.",
+        "description": "Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties the time or a promise's place, and sending one and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13401,12 +13406,13 @@
                     ]
                   },
                   "remove": {
-                    "maxItems": 1,
+                    "maxItems": 2,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
-                        "time"
+                        "time",
+                        "place"
                       ]
                     }
                   }
@@ -13730,7 +13736,7 @@
       "post": {
         "operationId": "skipRegularDate",
         "summary": "Skip one date of a repeating promise",
-        "description": "Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask \"Stop repeating Gym with June?\". A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.",
+        "description": "Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask \"Stop repeating Gym with June?\". bubbleId and changeId are what POST /v1/bubbles/:id/undo needs. A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13782,10 +13788,18 @@
                   "properties": {
                     "askToEnd": {
                       "type": "boolean"
+                    },
+                    "bubbleId": {
+                      "type": "string"
+                    },
+                    "changeId": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "askToEnd"
+                    "askToEnd",
+                    "bubbleId",
+                    "changeId"
                   ]
                 }
               }
@@ -14784,7 +14798,7 @@
       "get": {
         "operationId": "getComingUp",
         "summary": "Coming up: your open promises and reminders after today",
-        "description": "The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date after today: as a repeat while that date's promise or reminder isn't made yet. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.",
+        "description": "The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there on its next date after today, as a repeat while that date's promise or reminder isn't made yet, and on any later date you moved by itself. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.",
         "security": [
           {
             "bearerAuth": []

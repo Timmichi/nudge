@@ -82,15 +82,36 @@ const NONE_OR_SAVED = String.raw`\b(?:no|not|never|without|have|has|got|there's|
 const OFFERED = String.raw`(?<=(?<!${NONE_OR_SAVED})\ba reminder\b.*)`;
 const REMINDER = String.raw`(?:a reminder|(?<=\b(?:make|set)\s+(?:you\s+)?)one|${OFFERED}(?:one|it))\b`;
 const ITS_OWN_DAY = String.raw`(?<!\b(?:what|the|a) time\b[^.!?]*)\b${DAY_NAME}`;
-const OFFER = String.raw`\bI(?:'ll| will)\s+(?:make|set|add)\s+(?:you\s+)?${REMINDER}(?:(?!\s(?:and|but|or)\s|\b(?:calendar|page)\b|${ITS_OWN_DAY})[^.!?,;])*`;
-const ASKS_FIRST = String.raw`(?:(?<=(?:^|[.!?,;:–—])\s*)|\b(?:or|and|but|so|just|also|please|you can|(?:if|once|when) you)\s+)${TELL_ME}(?:(?!\bI(?:'ll| will)\b)[^.!?])*?\b(?:when|which|(?:date|day|time|birthday)s?)\b[^.!?]*?(?:,|\s(?:and|then))\s+`;
-const WAITS_FOR_YOU = new RegExp(`(${ASKS_FIRST})${OFFER}(?=[.!?,;]|\\s(?:and|but|or)\\s|$)`, "gis");
+// "for 9", "at noon": a time it already picked, so it isn't waiting for yours; "for 2 days before" is no time.
+const ITS_OWN_TIME = String.raw`\b(?:at|for|by)\s+(?:noon|midnight|\d+(?!\d|\s*(?:minutes?|hours?|days?|weeks?|months?)\b))`;
+const OFFER = String.raw`\bI(?:'ll| will)\s+(?:make|set|add)\s+(?:you\s+)?${REMINDER}(?:(?!\s(?:and|but|or)\s|\b(?:calendar|page)\b|${ITS_OWN_DAY}|${ITS_OWN_TIME})[^.!?,;])*`;
+const asksFirst = (about: string) => String.raw`(?:(?<=(?:^|[.!?,;:–—])\s*)|\b(?:or|and|but|so|just|also|please|you can|(?:if|once|when) you)\s+)${TELL_ME}(?:(?!\bI(?:'ll| will)\b)[^.!?]){0,200}?\b(?:${about})\b[^.!?]{0,200}?(?:,|\s(?:and|then))\s+`;
+const WAITS_FOR_YOU = new RegExp(`(${asksFirst("when|which|(?:date|day|time|birthday)s?")})${OFFER}(?=[.!?,;]|\\s(?:and|but|or)\\s|$)`, "gis");
+// "What's the date? I'll make a reminder.": the question right before it asks for the day or the time.
+const ASKED = String.raw`\b(?:when(?:'s| is)|(?:what|which)\b[^.!?]{0,40}?\b(?:date|day|time|birthday))\b[^.!?]{0,80}\?\s+(?:then\s+|and\s+)?`;
+const WAITS_ON_ANSWER = new RegExp(`(${ASKED})${OFFER}(?=[.!?,;]|\\s(?:and|but|or)\\s|$)`, "gis");
 const WAITS_AFTER = new RegExp(`${OFFER}(?=\\s(?:if|once|when) you ${TELL_ME})`, "gis");
+
+// The same for a promise ("Tell me the plan, and I'll set up a promise."); what you save yourself ("I'll make it ready for
+// you to save with a tap"); and what waits for your yes to feedback ("Want to send it as feedback? If so, I'll send your
+// question."). Anything more in the sentence that Nudge would do, or a day or time of its own, is still a claim
+// (evals, 2026-12-24).
+const MORE = String.raw`\b(?:saved|added|sent|done|calendar|notes|reminder|I'll|I will)\b|\d|\b(?:and|then|but)\s+(?:then\s+|also\s+)*(?:add|save|send|set|put|text|message|call|email|invite|tell|let|remind|schedule|book|make|create)\b|${ITS_OWN_DAY}`;
+const REST = `(?:(?!${MORE})[^.!?]){0,160}(?=[.!?]|$)`;
+const MAKES = String.raw`\bI(?:'ll| will)\s+(?:make|set up|create|put together|draft|put)\s+`;
+const A_PROMISE = String.raw`${MAKES}(?:you\s+)?a promise\b`;
+const PROMISE_WAITS = new RegExp(`(${asksFirst("what|when|which|(?:date|day|time|plan)s?")})${A_PROMISE}${REST}`, "gis");
+const PROMISE_AFTER = new RegExp(`${A_PROMISE}(?=[^.!?]{0,80}\\b(?:if|once|when) you ${TELL_ME})${REST}`, "gi");
+const YOU_SAVE = new RegExp(`${MAKES}(?:(?!${MORE})[^.!?,;]){0,80}\\b(?:for you to|you can) save\\b${REST}`, "gi");
+const SEND_IT = String.raw`\bI(?:'ll| will) send (?:it|that|this|(?:the|your|this|that) question)(?: (?:exactly )?as (?:it is|is|feedback|you (?:wrote|asked) it)| to (?:the|Nudge's) (?:makers|team|Nudge team|Nudge makers)| over)*`;
+const FEEDBACK_WAITS = new RegExp(String.raw`((?:\bIf (?:so|yes|you(?:'d like| (?:do|want|like|say yes|would like)(?: (?:me )?to)?))|\bSay yes),?(?: (?:and|then))? )${SEND_IT}(?=[.!?]|$)`, "gi");
+const FEEDBACK_AFTER = new RegExp(String.raw`${SEND_IT}(?= if you(?:'d like| (?:want|like|say yes))(?: me to)?(?:[.!?]|$))`, "gi");
 
 // Whatever is saved: a true "Your reminder is set for 4 PM" goes too, since code can't tell it from a false one
 // (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
 export function claimsSave(reply: string): boolean {
-  const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_AFTER, "");
+  const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_ON_ANSWER, "$1").replace(WAITS_AFTER, "")
+    .replace(PROMISE_WAITS, "$1").replace(PROMISE_AFTER, "").replace(YOU_SAVE, "").replace(FEEDBACK_WAITS, "$1").replace(FEEDBACK_AFTER, "");
   return CLAIMS.some((claim) => claim.test(words));
 }
 

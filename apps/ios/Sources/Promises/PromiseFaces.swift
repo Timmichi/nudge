@@ -29,15 +29,12 @@ enum PromiseFaces {
         }
     }
 
-    /// The row's faces: the friends on it, in its order, with ↻ on those whose rhythm keeping it renews.
-    static func faces(
-        _ friends: [PromiseItem.Friend], renewing: Set<String>, photo: (String?) -> Image?
-    ) -> [FaceRow.Face] {
+    /// The row's faces: the friends on it, in its order.
+    static func faces(_ friends: [PromiseItem.Friend], photo: (String?) -> Image?) -> [FaceRow.Face] {
         friends.map {
             FaceRow.Face(
                 id: $0.id,
-                person: Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photo($0.contactId)),
-                renews: renewing.contains($0.id))
+                person: Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photo($0.contactId)))
         }
     }
 }

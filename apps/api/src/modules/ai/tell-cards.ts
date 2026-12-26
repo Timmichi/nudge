@@ -183,7 +183,7 @@ interface Context {
   // The day each saved note sent was written, in the order sent; a card's dayFromNote 1 is the first.
   noteDays: string[];
   // The places named in the chat whose time zone code knows (rules/places.ts), nearest words first, and your friends'
-  // names, for "9 her time" and "9 Rachel's time".
+  // names, for "9 her time" and "9 Ingrid's time".
   places: Place[][];
   names: string[];
   // Your messages in this chat, this one last, for a weekday typed in it (rules/day-words.ts, miscounted).

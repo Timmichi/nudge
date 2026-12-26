@@ -29,6 +29,7 @@ private struct NotesPill: ViewModifier {
                         .padding(.top, NudgeChrome.underHeader).padding(.horizontal, NudgeSpace.l)
                         .animation(nil) { $0.opacity(here ? 1 : 0) }
                         .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
+                        .nudgeFadesUnderGlass()
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }

@@ -1,5 +1,5 @@
-import Foundation
 import NudgeUI
+import SwiftUI
 import Testing
 
 @testable import Nudge
@@ -9,6 +9,7 @@ import Testing
 @MainActor struct ReminderTrayTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
+    private let toThursday: (title: String, detail: String?) = ("Moved to Thu, Dec 17", nil)
 
     // Spec "Smaller rules": This weekend is the coming Saturday (on a Saturday or Sunday, the next one); Next week is
     // next Monday. Break: This weekend on a Saturday giving today, or Next week on a Sunday skipping tomorrow's Monday.
@@ -23,39 +24,62 @@ import Testing
         #expect(ReminderNewDay.noDayYet.day(from: "2026-12-14") == nil)
     }
 
-    // Spec 2 and 4: a row shows its time, or its day when that isn't today ("Sun"). Today's time is the next ping still
-    // to come; a 1 AM Tuesday ping is Monday's (the day ends at 3 AM). Break: Sam's photos showing "6 PM" though it's
-    // Sunday's, or a ping already gone by showing over the one still to come.
-    @Test func aRowsTimeOrDay() throws {
-        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
-        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "18:00"), ("2026-12-18", "09:00")])
-        #expect(ReminderWords.when(photos, today: "2026-12-14", now: tenAM) == "Sun")
-        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00"), ("2026-12-14", "18:00")])
-        #expect(ReminderWords.when(gym, today: "2026-12-14", now: tenAM) == "6 PM")
-        let bins = reminder(day: "2026-12-14", pings: [("2026-12-15", "01:00")])
-        #expect(ReminderWords.when(bins, today: "2026-12-14", now: tenAM) == "1 AM")
-    }
-
-    // Frame A6 (Tim, 2026-12-22): "🔔 Pings 6 PM · Sam" with a ping; "Pinged 9 AM · for Sun" once its last ping
-    // has rung before its day; with none, just its day as before. Break: a bell on a reminder that never pings, a ping
-    // gone by read as still to come, or the reminder's own day lost.
+    // Spec 012, item 4 (Tim, 2026-12-23): when it's due, then its ping. Worked examples from the spec. Break: the due
+    // day left out, a ping on a reminder that never pings, or one gone by read as still to come.
     @Test func aRowsQuietLine() throws {
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
         let line = { (r: ReminderItem) in ReminderWords.rowLine(r, today: "2026-12-14", now: tenAM) }
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
-        #expect(line(gym) == ("Pings 6 PM", true))
+        #expect(line(gym) == ("Due today", "Pings 6 PM"))
         let card = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00")])
-        #expect(line(card) == ("Pinged 9 AM · for Sun", true))
+        #expect(line(card) == ("Due Sun", "Pinged 9 AM"))
         let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00"), ("2026-12-18", "09:00")])
-        #expect(line(photos) == ("Pings Fri 9 AM · for Sun", true))
+        #expect(line(photos) == ("Due Sun", "Pings Fri 9 AM"))
+        // A 1 AM Tuesday ping is Monday's (the day ends at 3 AM). Break: "Pings Tue 1 AM".
+        let bins = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00"), ("2026-12-15", "01:00")])
+        #expect(line(bins) == ("Due today", "Pings 1 AM"))
+        let gift = reminder(day: "2026-12-28", pings: [("2026-12-21", "09:00")])
+        #expect(line(gift) == ("Due Dec 28", "Pings Dec 21 9 AM"))
         let plants = reminder(day: "2026-12-14", pings: [])
-        #expect(line(plants) == ("Today", false))
+        #expect(line(plants) == ("Due today", nil))
         // Tim, 2026-12-22: one with no day is in the tray every day, its grey line saying so.
-        #expect(line(reminder(day: nil, pings: [])) == ("No day", false))
+        #expect(line(reminder(day: nil, pings: [])) == ("No day yet", nil))
+        // Its ping rang, then its day was taken off. Break: "No day yet · Pinged 9 AM".
+        #expect(line(reminder(day: nil, pings: [("2026-12-14", "09:00")])) == ("No day yet", nil))
         // Ticked at 10 AM: its 6 PM ping won't come. Break: "Pings 6 PM" under Done.
         var ticked = gym
         ticked.done = true
-        #expect(line(ticked) == ("Today", false))
+        #expect(line(ticked) == ("Due today", nil))
+    }
+
+    // Spec 012, item 4 (Tim, 2026-12-23): a day gone by says so, by its weekday for 6 days back and its date before
+    // that. Break: "Due Sun" on one that was due yesterday, "yesterday" for the day before, or a weekday 7 days on.
+    @Test func aRowWhoseDayHasGoneBySaysWasDue() throws {
+        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
+        let line = { (r: ReminderItem) in ReminderWords.rowLine(r, today: "2026-12-14", now: tenAM) }
+        // Dec 14, 2026 is a Monday.
+        let book = reminder(day: "2026-12-13", pings: [("2026-12-13", "17:00")])
+        #expect(line(book) == ("Was due Sun", "Pinged Sun 5 PM"))
+        #expect(line(reminder(day: "2026-12-08", pings: [])) == ("Was due Tue", nil))
+        #expect(line(reminder(day: "2026-12-07", pings: [])) == ("Was due Dec 7", nil))
+        #expect(line(reminder(day: "2025-11-12", pings: [])) == ("Was due Nov 12", nil))
+        // Ticked, it's no longer late, and its ping is behind it. Break: "Due Sun · Pinged Sun 5 PM" under Done.
+        var ticked = book
+        ticked.done = true
+        #expect(line(ticked) == ("Due Sun", nil))
+    }
+
+    // Spec 012, item 4: a name with no room in the line goes, and VoiceOver still reads it and can change it. Break: who
+    // it's for left out of what VoiceOver reads, or its action.
+    @Test func aNameWithNoRoomIsStillRead() async throws {
+        let (due, ping) = ("Was due Nov 12", "Pinged Nov 12 11:30 PM")
+        let row = ReminderRow(
+            what: "Send the photos", due: due, ping: ping, who: "Sam", person: nil, tick: {}, open: { _ in })
+        try await VoiceOver.onScreen(row.frame(width: 600)) { _ = try await VoiceOver.find("Sam", in: $0) }
+        try await VoiceOver.onScreen(row.frame(width: 240)) {
+            let time = try await VoiceOver.find("\(due), \(ping), Sam", in: $0)
+            #expect(time.accessibilityCustomActions?.map(\.name) == ["Change who it's for"])
+        }
     }
 
     // Spec 4: ticking one with a ping still to come asks "It still pings you Fri at 9 AM" and sends nothing; Keep the ping
@@ -101,13 +125,14 @@ import Testing
         #expect(when("2026-12-19", "01:00") == "Fri at 1 AM")
     }
 
-    // From /code-review: a time moved to another day in the row says "Moved to Thu · 9 AM" only once it's saved; one that
-    // couldn't be saved says so, and nothing about moving. Break: the Moved to pill shown over "Couldn't save".
+    // From /code-review: a reminder moved to another day in the row says "Moved to Thu, Dec 17" only once it's saved; one
+    // that couldn't be saved says so, and nothing about moving. Break: the Moved to pill shown over "Couldn't save".
     @Test func movedToShowsOnlyOnceSaved() async throws {
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
         let thursday = [ReminderItem.Ping(day: "2026-12-17", time: "09:00")]
         let (offline, _) = await store(with: [gym], then: [.offline, .offline, .offline])
-        let changing = Task { await offline.changeInRow(gym, movedTo: "Thu · 9 AM") { $0.pings = thursday } }
+        let pill = (title: "Moved to Thu, Dec 17", detail: "Pings you Thu at 9 AM")
+        let changing = Task { await offline.changeInRow(gym, pill: pill) { $0.pings = thursday } }
         for _ in 0..<2 {
             await clock.waitForSleepers()
             clock.advance(by: .seconds(1))
@@ -124,8 +149,8 @@ import Testing
         // Saved with a ping, it asks to send notifications. Break: a first ping added from the row never rings.
         var asked = 0
         let ask = { asked += 1 }
-        #expect(await online.changeInRow(gym, movedTo: "Thu · 9 AM", askPush: ask) { $0.pings = thursday })
-        #expect(online.pill?.kind == .note("Moved to Thu · 9 AM", detail: "Gym"))
+        #expect(await online.changeInRow(gym, pill: pill, askPush: ask) { $0.pings = thursday })
+        #expect(online.pill?.kind == .note("Moved to Thu, Dec 17", detail: "Pings you Thu at 9 AM", sentence: true))
         #expect(asked == 1)
     }
 
@@ -140,7 +165,7 @@ import Testing
                 Self.answer(done: false), Self.today([]), Self.answer(done: false), Self.today([gym]),
                 Self.answer(done: false), Self.today([gym]),
             ])
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         #expect(store.board?.reminders.isEmpty == true)
         await store.undo(try #require(store.pill?.undo))
         let moved = try #require(server.requests.firstIndex { $0.method == .patch })
@@ -156,6 +181,50 @@ import Testing
         #expect(store.pill == nil)
     }
 
+    // From /code-review: a ping changed while a move is still being saved, and the move isn't saved. This one sends the
+    // day too, and says so. Break: compared with the move as if it were saved, so the day is never sent.
+    @Test func aPingAfterAMoveThatFailsSendsTheDayToo() async throws {
+        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        let (store, server) = await store(with: [gym], then: [Self.answer(done: false), Self.today([gym])])
+        var due = DuePicking(gym, today: "2026-12-14", now: tenAM)
+        due.pick("2026-12-17", now: tenAM)
+        due = DuePicking(due.shown, today: "2026-12-14", now: tenAM)
+        due.open(0, now: tenAM)
+        due.ping?.time = "21:00"
+        due.keepPing(now: tenAM)
+        #expect(await store.changeDue(due) {})
+        let sent = try #require(server.requests.firstIndex { $0.method == .patch })
+        #expect(json(server.bodies[sent])?["happensOn"] as? String == "2026-12-17")
+        #expect(store.pill?.kind == .note("Moved to Thu, Dec 17", detail: "Pings you Thu at 9 PM", sentence: true))
+    }
+
+    // Moved, then moved back before the first move is saved: that goes too, once the first has its answer, though Today
+    // hasn't been read since. Break: compared with the day Today last had, so nothing is sent and it stays moved.
+    @Test func movedBackBeforeTheMoveIsSavedIsSent() async throws {
+        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false, day: "2026-12-17"))
+        let reading = FakeServer.Held(Self.today([gym]))
+        let (store, server) = await store(
+            with: [gym], then: [.held(slow), Self.answer(done: false)], reads: .held(reading))
+        var away = DuePicking(gym, today: "2026-12-14", now: tenAM)
+        away.pick("2026-12-17", now: tenAM)
+        var back = DuePicking(away.shown, today: "2026-12-14", now: tenAM)
+        back.pick("2026-12-14", now: tenAM)
+        let moving = Task { [away] in await store.changeDue(away) {} }
+        await slow.sent()
+        let returning = Task { [back] in await store.changeDue(back) {} }
+        try await wrongOnesGoOut()
+        slow.release()
+        #expect(await eventually { changes(server).count == 2 })
+        reading.release()
+        _ = await (moving.value, returning.value)
+        let sent = try #require(server.requests.lastIndex { $0.method == .patch })
+        #expect(json(server.bodies[sent])?["happensOn"] as? String == "2026-12-14")
+        #expect(store.pill?.kind == .note("Moved to today", detail: "Gym"))
+    }
+
     // A change made after the move ends its Undo on the server, so the pill goes as the change is sent; ✓ with nothing
     // changed leaves it. Remind me's stays: it deletes the reminder, changed or not. Break: an Undo on show that can only
     // be refused, or one lost to a change that wasn't one.
@@ -167,7 +236,7 @@ import Testing
                 Self.answer(done: false), Self.today([gym]), Self.answer(done: false), Self.today([gym]),
                 Self.answer(done: false), Self.today([gym]),
             ])
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         await store.changeInRow(gym) { $0.friendId = nil }
         #expect(store.pill?.undo?.reminder == .moved)
         await store.changeWords(gym, from: "Gym", to: "Gym at 6")
@@ -189,7 +258,7 @@ import Testing
         let tick = FakeServer.Held(Self.answer(done: true))
         let (store, server) = await store(
             with: [gym], then: [.held(slow), .held(tick)], reads: Self.today([done]))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await slow.sent()
         let ticking = Task { await store.markDone(gym) }
         try await wrongOnesGoOut()
@@ -213,7 +282,7 @@ import Testing
         let words = FakeServer.Held(Self.answer(done: false))
         let (store, server) = await store(
             with: [gym], then: [.held(slow), .held(words), .json(.noContent, "")], reads: Self.today([]))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await slow.sent()
         let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
         let deleting = Task { await store.delete(gym) }
@@ -354,7 +423,7 @@ import Testing
         let tick = FakeServer.Held(Self.answer(done: true))
         let (store, server) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow), .held(tick)], reads: Self.today([gym]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(store.pill?.undo)
         let undoing = Task { await store.undo(undo) }
         await slow.sent()
@@ -399,7 +468,7 @@ import Testing
         let read = FakeServer.Held(Self.today([gym]))
         let (store, server) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([moved]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(store.pill?.undo)
         var opened: [String?] = []
         store.onceSaved(moved, busy: false) { opened.append($0.day) }
@@ -428,7 +497,7 @@ import Testing
         let slow = FakeServer.Held(Self.answer(done: false))
         let (store, server) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([moved]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         #expect(store.board?.reminders.first?.day == "2026-12-17")
         let undo = try #require(store.pill?.undo)
         server.today = .offline
@@ -450,7 +519,7 @@ import Testing
         let slow = FakeServer.Held(Self.answer(done: false))
         let (store, server) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow)], reads: .held(read))
-        let saving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let saving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await read.sent()
         var opened: [String?] = []
         store.onceSaved(gym, after: saving, busy: false) { opened.append($0.day) }
@@ -474,7 +543,7 @@ import Testing
         let slow = FakeServer.Held(offline ? .offline : Self.answer(done: false))
         let (store, _) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow), .offline, .offline], reads: Self.today([gym]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(store.pill?.undo)
         let undoing = Task { await store.undo(undo) }
         await slow.sent()
@@ -499,7 +568,7 @@ import Testing
         let slow = FakeServer.Held(Self.answer(done: false))
         let (store, server) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([moved]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(store.pill?.undo)
         server.today = Self.today([gym])
         let undoing = Task { await store.undo(undo) }
@@ -523,7 +592,7 @@ import Testing
         let slow = FakeServer.Held(Self.answer(done: false))
         let (store, _) = await store(
             with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([gym]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(store.pill?.undo)
         store.tab = .comingUp
         let undoing = Task { await store.undo(undo) }
@@ -542,9 +611,10 @@ import Testing
         let gym = reminder(day: "2026-12-12", pings: [])
         let (store, _) = await store(with: [gym], then: [Self.answer(done: false)], reads: .offline)
         if fromTheCard {
-            await store.reminderSaved(reminder(day: "2026-12-14", pings: []), changed: true)
+            let card = ReminderDraft(what: "Gym", details: "", happensOn: "2026-12-14", pings: [])
+            _ = await store.sendChange(gym, to: card)
         } else {
-            await store.changeInRow(gym, movedTo: "today") { $0.happensOn = "2026-12-14" }
+            await store.changeInRow(gym) { $0.happensOn = "2026-12-14" }
         }
         #expect(store.board?.reminders.map(\.day) == ["2026-12-14"])
     }
@@ -573,7 +643,7 @@ import Testing
         let gym = reminder(day: "2026-12-14", pings: [])
         let (store, _) = await store(
             with: [gym], then: [Self.answer(done: false), Self.answer(done: false)], reads: Self.today([gym]))
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         #expect(store.pill?.undo?.reminder == .moved)
         _ = await store.sendChange(gym, to: ReminderDraft(what: "Gym at 6", details: "", pings: []))
         #expect(store.pill == nil)
@@ -589,7 +659,7 @@ import Testing
         let read = FakeServer.Held(Self.today([done]))
         let (store, _) = await store(
             with: [gym], then: [.held(slow), Self.answer(done: true)], reads: .held(read))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await slow.sent()
         let ticking = Task { await store.markDone(gym) }
         slow.release()
@@ -631,7 +701,7 @@ import Testing
             with: [gym], then: [.held(back), Self.answer(done: true)], reads: .held(read))
         let swiping = Task { await store.notDone(gym) }
         await back.sent()
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         try await wrongOnesGoOut()
         back.release()
         #expect(await eventually { store.pill?.undo?.reminder == .moved })
@@ -649,7 +719,7 @@ import Testing
         let (store, server) = await store(
             with: [gym], then: [.held(slow), Self.answer(done: false), Self.answer(done: false)],
             reads: Self.today([gym]))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await slow.sent()
         let ticking = Task { await store.markDone(gym) }
         try await wrongOnesGoOut()
@@ -662,7 +732,7 @@ import Testing
         #expect(changes(server) == ["PATCH /v1/reminders/r1", "POST /v1/reminders/r1/not-done"])
         #expect(store.board?.reminders.map(\.done) == [false])
         // Swiped back, the move's pill still says where it went. The not-done ends its Undo on the server.
-        #expect(store.pill?.kind == .note("Moved to Thu", detail: "Gym"))
+        #expect(store.pill?.kind == .note("Moved to Thu, Dec 17", detail: "Gym"))
         #expect(store.pill?.undo == nil)
     }
 
@@ -692,7 +762,7 @@ import Testing
             with: [gym],
             then: Array(repeating: .offline, count: 6) + [Self.answer(done: false), Self.answer(done: false)],
             reads: Self.today([gym]))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await giveUp()
         _ = await moving.value
         let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
@@ -739,7 +809,7 @@ import Testing
         let older = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: .moved)) }
         await reading.sent()
         server.today = Self.today([gym])
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(store.pill?.undo)
         let newer = Task { await store.undo(undo) }
         await giveUp()
@@ -783,7 +853,7 @@ import Testing
         let reading = FakeServer.Held(Self.today([gym]))
         let (store, server) = await store(
             with: [gym], then: [Self.answer(done: false), Self.answer(done: false)], reads: .held(reading))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await reading.sent()
         let undo = try #require(store.pill?.undo)
         let undoing = Task { await store.undo(undo) }
@@ -803,12 +873,12 @@ import Testing
             with: [gym], then: [.held(back), Self.answer(done: false)], reads: Self.today([gym]))
         let swiping = Task { await store.notDone(gym) }
         await back.sent()
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         try await wrongOnesGoOut()
         back.release()
         await swiping.value
         #expect(await moving.value)
-        #expect(store.pill?.kind == .note("Moved to Thu", detail: "Gym"))
+        #expect(store.pill?.kind == .note("Moved to Thu, Dec 17", detail: "Gym"))
         #expect(store.pill?.undo?.reminder == .moved)
     }
 
@@ -819,14 +889,14 @@ import Testing
         let slow = FakeServer.Held(Self.answer(done: false))
         let (store, _) = await store(
             with: [gym], then: [.held(slow), Self.answer(done: false)], reads: Self.today([gym]))
-        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await slow.sent()
         let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
         try await wrongOnesGoOut()
         slow.release()
         #expect(await moving.value)
         #expect(await changing.value)
-        #expect(store.pill?.kind == .note("Moved to Thu", detail: "Gym"))
+        #expect(store.pill?.kind == .note("Moved to Thu, Dec 17", detail: "Gym"))
         #expect(store.pill?.undo == nil)
     }
 
@@ -853,7 +923,7 @@ import Testing
         let (store, _) = await store(
             with: [gym],
             then: [Self.answer(done: false), Self.today([gym]), .offline, .json(.noContent, ""), Self.today([])])
-        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         #expect(store.pill?.undo?.reminder == .moved)
         let deleting = Task { await store.delete(gym) }
         await clock.waitForSleepers(dueWithin: .seconds(1))
@@ -870,7 +940,7 @@ import Testing
         let moved: [FakeServer.Answer] = [Self.answer(done: false), Self.today([])]
         let (refused, _) = await store(
             with: [gym], then: moved + [.json(.conflict, #"{"error":"nothing_to_undo"}"#), Self.today([])])
-        await refused.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await refused.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         await refused.undo(try #require(refused.pill?.undo))
         #expect(
             refused.pill?.kind
@@ -879,7 +949,7 @@ import Testing
                     sentence: true))
 
         let (offline, offlineServer) = await store(with: [gym], then: moved + [.offline, .offline, .offline])
-        await offline.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        await offline.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" }
         let undo = try #require(offline.pill?.undo)
         let undoing = Task { await offline.undo(undo) }
         for _ in 0..<2 {
@@ -1202,7 +1272,7 @@ import Testing
     }
 
     private static func answer(
-        done: Bool, pings: String = "", what: String = "Gym", day: String = "2026-12-14"
+        done: Bool, what: String = "Gym", day: String = "2026-12-14", pings: String = ""
     ) -> FakeServer.Answer {
         .json(
             .ok,

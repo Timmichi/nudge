@@ -11,6 +11,8 @@ struct FriendsView: View {
 
     let store: FriendsStore
     let photos: ContactPhotos
+    /// Everything that repeats, as Coming up last read it, for a friend's page to open on.
+    let repeating: [RepeatItem]
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
@@ -75,7 +77,9 @@ struct FriendsView: View {
         .nudgeSheet(isPresented: sheetShown) {
             if let sheet { sheetView(sheet) }
         }
-        .navigationDestination(item: $opened) { id in FriendPage(id: id, store: store, photos: photos) }
+        .navigationDestination(item: $opened) { id in
+            FriendPage(id: id, store: store, photos: photos, repeating: repeating)
+        }
     }
 
     private var sheetShown: Binding<Bool> {

@@ -12,6 +12,8 @@ import Foundation
         let unheard: Set<String>
         /// Lines the crisis screen showed for.
         let crisisLines: Set<String>
+        /// The day each line not saved yet was typed, by its id: it's saved under that day, however late it's sent.
+        let writtenOn: [String: String]?
     }
 
     /// By the note's id.
@@ -36,6 +38,9 @@ import Foundation
         guard !all.isEmpty else { return remove() }
         if let data = try? JSONEncoder().encode(all) { defaults?.set(data, forKey: key) }
     }
+
+    /// Signed out, or the account deleted: what a page still has is never sent.
+    var isForgotten: Bool { defaults == nil }
 
     /// Signing out: nothing typed stays on this phone, and a page still closing keeps nothing after it.
     func forget() {

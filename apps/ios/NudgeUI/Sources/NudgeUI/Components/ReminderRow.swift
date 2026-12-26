@@ -110,8 +110,8 @@ public struct ReminderRow: View {
     }
 
     let what: String
-    let time: String
-    let bell: Bool
+    let due: String
+    let ping: String?
     let who: String?
     let person: Bubble.Person?
     let late: Late?
@@ -121,13 +121,16 @@ public struct ReminderRow: View {
     let open: ((Part) -> Void)?
     let changing: Changing?
     let swiping: Swiping
+    let lit: Bool
     /// New day was tapped: its four choices show in the row in place of the answers.
     @State private var choosingDay: Bool
     @FocusState private var typing: Bool
+    /// The least of a cut name that's worth showing (" · Gra…").
+    @ScaledMetric(relativeTo: .caption) private var nameRoom: CGFloat = 44
 
     /// - Parameters:
-    ///   - time: when, on the quiet line under it ("Pings 6 PM", "Pinged 9 AM · for Sun", or "Sun" with no ping).
-    ///   - bell: it has a ping: a small bell before `time` (design A, A6).
+    ///   - due: when it's due, first on the quiet line under it ("Due today", "Was due Mon", "No day yet").
+    ///   - ping: its ping, after a small bell ("Pings 6 PM", "Pinged Sat 9 AM"); nil for none.
     ///   - who: who it's for, after the time ("Sam", "Just me"); nil while its friend isn't known.
     ///   - person: the friend whose face shows; nil for Just me.
     ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
@@ -137,14 +140,15 @@ public struct ReminderRow: View {
     ///     pencil.
     ///   - changing: the words are being changed; the field gets the keyboard as it shows.
     ///   - swiping: how far a swipe to tick it has gone.
+    ///   - lit: its due day and pings are changing in the tray under it: pink with a maroon edge, the due part bold.
     public init(
-        what: String, time: String, bell: Bool = false, who: String?, person: Bubble.Person?, late: Late? = nil,
+        what: String, due: String, ping: String? = nil, who: String?, person: Bubble.Person?, late: Late? = nil,
         done: Bool = false, tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
-        changing: Changing? = nil, swiping: Swiping = .none
+        changing: Changing? = nil, swiping: Swiping = .none, lit: Bool = false
     ) {
         self.what = what
-        self.time = time
-        self.bell = bell
+        self.due = due
+        self.ping = ping
         self.who = who
         self.person = person
         self.late = late
@@ -154,13 +158,14 @@ public struct ReminderRow: View {
         self.open = open
         self.changing = changing
         self.swiping = swiping
+        self.lit = lit
         _choosingDay = State(initialValue: false)
     }
 
     /// Late, with New day's choices already showing, for the snapshot tests (which can't tap).
-    init(lateChoosingDay what: String, time: String, who: String, person: Bubble.Person?) {
+    init(lateChoosingDay what: String, due: String, who: String, person: Bubble.Person?) {
         self.init(
-            what: what, time: time, who: who, person: person, late: Late(days: 3, newDay: { _ in }, delete: {}),
+            what: what, due: due, who: who, person: person, late: Late(days: 3, newDay: { _ in }, delete: {}),
             tick: {}, open: { _ in })
         _choosingDay = State(initialValue: true)
     }
@@ -199,20 +204,14 @@ public struct ReminderRow: View {
                     // there is the words'.
                     .zIndex(1)
                     HStack(spacing: 5) {
-                        HStack(spacing: 0) {
-                            tappable(.time) {
-                                HStack(spacing: 3) {
-                                    if bell { Image(systemName: "bell").accessibilityHidden(true) }
-                                    Text(time)
-                                }
-                            }
-                            .accessibilityHint(open == nil ? "" : bell ? "Change the time" : "Add a ping")
-                            .accessibilityIdentifier("reminder-row-time")
-                            if let who, !who.isEmpty {
-                                tappable(.who) { Text(" · \(who)") }.accessibilityLabel(who)
-                            }
+                        // Too long for the line, the name is cut and goes when only a letter of it would show, then the
+                        // ping gets a line of its own.
+                        ViewThatFits(in: .horizontal) {
+                            quietWords()
+                            quietWords(room: nameRoom)
+                            quietWords(named: false)
+                            quietWords(named: false, stacked: true)
                         }
-                        .lineLimit(1)
                         if let peek {
                             Text("·").accessibilityHidden(true)
                             NoteMark(onGreen: onGreen, action: peek)
@@ -233,10 +232,13 @@ public struct ReminderRow: View {
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .background {
             RowFill(green: swiping.fill, plain: changing == nil ? NudgeColor.trayRow : NudgeColor.paper)
+            if lit { Self.shape.fill(NudgeColor.openRow) }
         }
         .overlay {
             if changing != nil {
                 Self.shape.strokeBorder(NudgeColor.quiet, lineWidth: 1)
+            } else if lit {
+                Self.shape.strokeBorder(NudgeColor.maroon, lineWidth: 1.5)
             }
         }
         .contentShape(Self.shape)
@@ -256,6 +258,7 @@ public struct ReminderRow: View {
         return Text("\(words)\(lateWords)")
             .font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
             .strikethrough(looksDone, color: onGreen ? NudgeColor.onFill : NudgeColor.inkSoft)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The words in a field that wraps as the title does, so the row keeps its height (from /code-review): one line, at
@@ -271,6 +274,51 @@ public struct ReminderRow: View {
             .onChange(of: typing) { _, now in
                 if !now { changing.done() }
             }
+    }
+
+    /// When it's due, its ping and who it's for. `room`: the least width a name too long for the line is cut to. Not
+    /// `named`, only VoiceOver says the name. `stacked`: the ping under the due day.
+    private func quietWords(named: Bool = true, room: CGFloat? = nil, stacked: Bool = false) -> some View {
+        let name = who.flatMap { $0.isEmpty ? nil : $0 }
+        let line =
+            stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 0))
+        return HStack(spacing: 0) {
+            tappable(.time) {
+                line {
+                    Text(due).font(NudgeFont.body(12, lit ? .bold : .regular, relativeTo: .caption))
+                        .foregroundStyle(lit && !onGreen ? NudgeColor.ink : soft)
+                    if let ping {
+                        HStack(spacing: 0) {
+                            if !stacked { Text(" · ") }
+                            Image(systemName: "bell").padding(.trailing, 3)
+                            Text(ping)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([due, ping, named ? nil : name].compactMap { $0 }.joined(separator: ", "))
+            }
+            .layoutPriority(1)
+            .accessibilityHint(open == nil ? "" : "Change the due day and pings")
+            .accessibilityIdentifier("reminder-row-time")
+            .accessibilityActions {
+                if !named, name != nil, let open {
+                    Button("Change who it's for") { open(.who) }
+                }
+            }
+            if named, let name {
+                tappable(.who) {
+                    Text(" · \(name)").frame(minWidth: room, idealWidth: room, alignment: .leading)
+                }
+                .accessibilityLabel(name)
+            }
+        }
+        // At the largest text a ping can need more than its line.
+        .lineLimit(stacked ? 2 : 1)
+        // Without this the row keeps the height for both lines, yet cuts the ping to one ("Pinged Nov 13…").
+        .fixedSize(horizontal: false, vertical: true)
+        // On two lines, what follows sits beside the second, the ping's.
+        .alignmentGuide(VerticalAlignment.center) { stacked ? $0.height * 0.75 : $0.height / 2 }
     }
 
     /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words. What
@@ -625,18 +673,16 @@ public struct ReminderTrayStates: View {
             rows: {
                 jersey
                 ReminderRow(
-                    what: "Buy a card for Mom", time: "Pinged 9 AM · for Sun", bell: true, who: "Mom", person: .mom,
+                    what: "Buy a card for Mom", due: "Due Sun", ping: "Pinged 9 AM", who: "Mom", person: .mom,
                     tick: {}, open: { _ in })
                 // A day and no ping: no bell, just its day.
                 ReminderRow(
-                    what: "Water the plants", time: "Today", who: "Just me", person: nil, tick: {}, open: { _ in })
+                    what: "Water the plants", due: "Due today", who: "Just me", person: nil, tick: {}, open: { _ in })
                 lateRow
-                ReminderRow(lateChoosingDay: "Water Mom's plants", time: "Sat", who: "Mom", person: .mom)
+                ReminderRow(lateChoosingDay: "Water Mom's plants", due: "Was due Sat", who: "Mom", person: .mom)
                 ReminderDoneSection(count: 1, open: .constant(true)) {
                     ReminderRow(
-                        what: "Call the dentist", time: "Pinged 9 AM", bell: true, who: "Just me", person: nil,
-                        done: true,
-                        tick: {})
+                        what: "Call the dentist", due: "Due today", who: "Just me", person: nil, done: true, tick: {})
                 }
             })
     }
@@ -650,10 +696,19 @@ public struct ReminderTrayStates: View {
             // Long words wrap; the quiet line and its pencil stay under them.
             ReminderRow(
                 what: "Ask Sam which size he wants, and if the shop on Elm St can print his name on the back",
-                time: "Pings Sat 9 AM", bell: true, who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
+                due: "Due Sun", ping: "Pings Sat 9 AM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
+            // Too long for the line: the name is cut, then the ping, never the due day.
+            ReminderRow(
+                what: "Order the cake", due: "Due Dec 28", ping: "Pings Dec 21 11:30 PM", who: "Grandma Rosalind",
+                person: .mom, tick: {}, peek: {}, open: { _ in })
+            // Its due day and pings changing in the tray under it.
+            ReminderRow(
+                what: "Pick up Sam's jersey", due: "Due Thu", ping: "Pings Wed 6 PM", who: "Sam", person: .sam,
+                tick: {}, open: { _ in }, lit: true)
             // Swiped right: past the line, and filling with green, its marks white too.
             ReminderRow(
-                what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {}, peek: {}, open: { _ in },
+                what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {}, peek: {},
+                open: { _ in },
                 swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true))
             ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
             // Only done ones, folded.
@@ -665,14 +720,14 @@ public struct ReminderTrayStates: View {
 
     private var lateRow: ReminderRow {
         ReminderRow(
-            what: "Send Sam the photos", time: "Sat", who: "Sam", person: .sam,
+            what: "Send Sam the photos", due: "Was due Sat", who: "Sam", person: .sam,
             late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
     }
 
     private var jersey: ReminderRow {
         ReminderRow(
-            what: "Pick up Sam's jersey", time: "Pings 6 PM", bell: true, who: "Sam", person: .sam, tick: {}, peek: {},
-            open: { _ in })
+            what: "Pick up Sam's jersey", due: "Due today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {},
+            peek: {}, open: { _ in })
     }
 }
 
@@ -689,7 +744,9 @@ public struct ReminderTrayStates: View {
 }
 
 #Preview("A row's menu") {
-    ReminderRow(what: "See Noah before he leaves", time: "9 AM", who: "Noah", person: .noah, tick: {})
-        .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, changeDay: {}, delete: {}) }
-        .padding(NudgeChrome.side).nudgeSky()
+    ReminderRow(
+        what: "See Noah before he leaves", due: "Due today", ping: "Pings 9 AM", who: "Noah", person: .noah, tick: {}
+    )
+    .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, changeDay: {}, delete: {}) }
+    .padding(NudgeChrome.side).nudgeSky()
 }
