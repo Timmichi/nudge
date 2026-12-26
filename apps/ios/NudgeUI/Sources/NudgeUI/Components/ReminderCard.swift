@@ -86,20 +86,7 @@ public struct ReminderFields<Details: View>: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Change the day it's for")
                 if day != nil {
-                    if pings.isEmpty {
-                        ReminderPingRow(.none)
-                    } else {
-                        ForEach(Array(pings.enumerated()), id: \.offset) { index, ping in
-                            Button {
-                                changePing(index)
-                            } label: {
-                                ReminderPingRow(.ping(ping), lit: index == lit)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Button(action: addPing) { ReminderPingRow(.add(pings.isEmpty ? "Add a ping" : "Another ping")) }
-                        .buttonStyle(.plain)
+                    ReminderPingRows(pings: pings, lit: lit, change: changePing, add: addPing)
                     if let repeats {
                         Button(action: changeRepeats) { RepeatsRow(repeats) }.buttonStyle(.plain)
                     }
