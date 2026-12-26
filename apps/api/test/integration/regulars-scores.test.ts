@@ -100,12 +100,12 @@ const expectBoth = async (score: Score): Promise<void> => {
 
 describe("a repeating promise's dates score like promises made by hand", () => {
   // Break: a kept date without its stars or a day of the streak, a skipped one costing something, or a broken one that
-  // takes no pip or two.
+  // leaves June caught up.
   it("kept, skipped and broken", async () => {
     await tuesday("2026-12-15", "2026-12-22");
     await keepBoth("2026-12-15");
     tenAm("2026-12-16");
-    const kept = { stars: 150, streak: 1, state: "going", month: ["2026-12-15 showed_up"], pips: 3, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
+    const kept = { stars: 150, streak: 1, state: "going", month: ["2026-12-15 showed_up"], pips: 5, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
     await expectBoth(kept);
 
     // Skipped on Monday, before its day: free.
@@ -118,7 +118,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     tenAm("2026-12-23");
     await expectBoth(kept);
 
-    // Left open, then No in Wednesday's check-in. June's rhythm runs out the same day: one pip in all.
+    // Left open, then No in Wednesday's check-in. June is Drifting, which older app builds read as 2 pips.
     await tuesday("2026-12-29", "2027-01-05");
     const broken = [await idOn(repeats, "2026-12-29"), await idOn(byHand, "2026-12-29")] as const;
     tenAm("2026-12-30");
@@ -131,8 +131,8 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     await expectBoth({ ...kept, state: "at_risk", month: [...kept.month, "2026-12-29 missed"], pips: 2 });
   });
 
-  // The second and third are the job's. Break: one of those without Kept your word, as if promised on its own day, or
-  // three separate days with June that don't add a pip.
+  // The second and third are the job's. Break: one of those without Kept your word, as if promised on its own day, or June
+  // not caught up after it.
   it("kept three times", async () => {
     for (const [day, next] of [["2026-12-15", "2026-12-22"], ["2026-12-22", "2026-12-29"], ["2026-12-29", "2027-01-05"]] as const) {
       await tuesday(day, next);
@@ -140,6 +140,6 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     }
     tenAm("2026-12-30");
     const month = ["2026-12-15 showed_up", "2026-12-22 showed_up", "2026-12-29 showed_up"];
-    await expectBoth({ stars: 250, streak: 3, state: "going", month, pips: 4, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
+    await expectBoth({ stars: 250, streak: 3, state: "going", month, pips: 5, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
   });
 });

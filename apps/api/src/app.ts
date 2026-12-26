@@ -193,7 +193,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     requireSession(createTokenVerifier(config.auth), (signedIn) => {
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion, config.now)(signedIn);
-      friendsRoutes(config.friends, config.users, config.now, readSoon)(signedIn);
+      friendsRoutes(config.friends, config.users, config.now, readSoon, config.checkIns)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now, config.checkIns, config.reminders)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);

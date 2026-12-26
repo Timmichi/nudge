@@ -14,6 +14,7 @@ import { paidInAll, type Paid } from "../promises/star-events.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
 import { countStreak } from "../streak/count.js";
+import { standingReads, type StandingReads } from "../streak/standings.js";
 import type { Award } from "../../rules/stars.js";
 import { atStake, streakOf, type DayResult, type Settled, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
@@ -111,7 +112,7 @@ interface CheckIns {
 
 // The check-in, plus the streak and stars sheets' reads (streak-reads.ts), which settle the same way, and an answer
 // per tap (answers.ts).
-export type CheckInStore = CheckIns & StreakReads & CheckInAnswers;
+export type CheckInStore = CheckIns & StreakReads & StandingReads & CheckInAnswers;
 
 // "Did it another day" (a day from the last 7, today included) and "Priya cancelled" follow only a No on a promise
 // with a friend.
@@ -283,6 +284,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
     settleDue,
     summary: summaryOf(pool),
     ...streakReads(pool),
+    ...standingReads(pool),
     ...checkInAnswers(pool),
     async settleEveryone(now, onError) {
       const people = await pool.query<Person>(

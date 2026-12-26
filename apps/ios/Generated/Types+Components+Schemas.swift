@@ -98,6 +98,72 @@ extension Components {
             internal var rhythmDueOn: Swift.String?
             /// - Remark: Generated from `#/components/schemas/FriendInput/nextRhythm`.
             internal var nextRhythm: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/standing`.
+            internal struct standingPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/tag`.
+                internal enum tagPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case caught_up = "caught_up"
+                    case due = "due"
+                    case drifting = "drifting"
+                    case far_away = "far_away"
+                    case on_break = "on_break"
+                }
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/tag`.
+                internal var tag: Components.Schemas.FriendInput.standingPayload.tagPayload
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/daysLate`.
+                internal var daysLate: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/dueOn`.
+                internal var dueOn: Swift.String?
+                /// Creates a new `standingPayload`.
+                ///
+                /// - Parameters:
+                ///   - tag:
+                ///   - daysLate:
+                ///   - dueOn:
+                internal init(
+                    tag: Components.Schemas.FriendInput.standingPayload.tagPayload,
+                    daysLate: Swift.Int,
+                    dueOn: Swift.String? = nil
+                ) {
+                    self.tag = tag
+                    self.daysLate = daysLate
+                    self.dueOn = dueOn
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case tag
+                    case daysLate
+                    case dueOn
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/standing`.
+            internal var standing: Components.Schemas.FriendInput.standingPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onTime`.
+            internal struct onTimePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onTime/good`.
+                internal var good: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onTime/of`.
+                internal var of: Swift.Int
+                /// Creates a new `onTimePayload`.
+                ///
+                /// - Parameters:
+                ///   - good:
+                ///   - of:
+                internal init(
+                    good: Swift.Int,
+                    of: Swift.Int
+                ) {
+                    self.good = good
+                    self.of = of
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case good
+                    case of
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onTime`.
+            internal var onTime: Components.Schemas.FriendInput.onTimePayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/stars`.
+            internal var stars: Swift.Int?
             /// Creates a new `FriendInput`.
             ///
             /// - Parameters:
@@ -118,6 +184,9 @@ extension Components {
             ///   - birthdayNudges:
             ///   - rhythmDueOn:
             ///   - nextRhythm:
+            ///   - standing:
+            ///   - onTime:
+            ///   - stars:
             internal init(
                 id: Swift.String,
                 firstName: Swift.String,
@@ -135,7 +204,10 @@ extension Components {
                 nudgesADay: Swift.Int,
                 birthdayNudges: Swift.Bool,
                 rhythmDueOn: Swift.String? = nil,
-                nextRhythm: Swift.Int? = nil
+                nextRhythm: Swift.Int? = nil,
+                standing: Components.Schemas.FriendInput.standingPayload? = nil,
+                onTime: Components.Schemas.FriendInput.onTimePayload? = nil,
+                stars: Swift.Int? = nil
             ) {
                 self.id = id
                 self.firstName = firstName
@@ -154,6 +226,9 @@ extension Components {
                 self.birthdayNudges = birthdayNudges
                 self.rhythmDueOn = rhythmDueOn
                 self.nextRhythm = nextRhythm
+                self.standing = standing
+                self.onTime = onTime
+                self.stars = stars
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -173,6 +248,9 @@ extension Components {
                 case birthdayNudges
                 case rhythmDueOn
                 case nextRhythm
+                case standing
+                case onTime
+                case stars
             }
         }
         /// - Remark: Generated from `#/components/schemas/RepeatOfOneInput`.
@@ -1456,6 +1534,72 @@ extension Components {
             internal var rhythmDueOn: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Friend/nextRhythm`.
             internal var nextRhythm: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Friend/standing`.
+            internal struct standingPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/tag`.
+                internal enum tagPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case caught_up = "caught_up"
+                    case due = "due"
+                    case drifting = "drifting"
+                    case far_away = "far_away"
+                    case on_break = "on_break"
+                }
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/tag`.
+                internal var tag: Components.Schemas.Friend.standingPayload.tagPayload
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/daysLate`.
+                internal var daysLate: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/dueOn`.
+                internal var dueOn: Swift.String?
+                /// Creates a new `standingPayload`.
+                ///
+                /// - Parameters:
+                ///   - tag:
+                ///   - daysLate:
+                ///   - dueOn:
+                internal init(
+                    tag: Components.Schemas.Friend.standingPayload.tagPayload,
+                    daysLate: Swift.Int,
+                    dueOn: Swift.String? = nil
+                ) {
+                    self.tag = tag
+                    self.daysLate = daysLate
+                    self.dueOn = dueOn
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case tag
+                    case daysLate
+                    case dueOn
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/standing`.
+            internal var standing: Components.Schemas.Friend.standingPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/onTime`.
+            internal struct onTimePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/onTime/good`.
+                internal var good: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/onTime/of`.
+                internal var of: Swift.Int
+                /// Creates a new `onTimePayload`.
+                ///
+                /// - Parameters:
+                ///   - good:
+                ///   - of:
+                internal init(
+                    good: Swift.Int,
+                    of: Swift.Int
+                ) {
+                    self.good = good
+                    self.of = of
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case good
+                    case of
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/onTime`.
+            internal var onTime: Components.Schemas.Friend.onTimePayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/stars`.
+            internal var stars: Swift.Int?
             /// Creates a new `Friend`.
             ///
             /// - Parameters:
@@ -1476,6 +1620,9 @@ extension Components {
             ///   - birthdayNudges:
             ///   - rhythmDueOn:
             ///   - nextRhythm:
+            ///   - standing:
+            ///   - onTime:
+            ///   - stars:
             internal init(
                 id: Swift.String,
                 firstName: Swift.String,
@@ -1493,7 +1640,10 @@ extension Components {
                 nudgesADay: Swift.Int,
                 birthdayNudges: Swift.Bool,
                 rhythmDueOn: Swift.String? = nil,
-                nextRhythm: Swift.Int? = nil
+                nextRhythm: Swift.Int? = nil,
+                standing: Components.Schemas.Friend.standingPayload? = nil,
+                onTime: Components.Schemas.Friend.onTimePayload? = nil,
+                stars: Swift.Int? = nil
             ) {
                 self.id = id
                 self.firstName = firstName
@@ -1512,6 +1662,9 @@ extension Components {
                 self.birthdayNudges = birthdayNudges
                 self.rhythmDueOn = rhythmDueOn
                 self.nextRhythm = nextRhythm
+                self.standing = standing
+                self.onTime = onTime
+                self.stars = stars
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -1531,6 +1684,9 @@ extension Components {
                 case birthdayNudges
                 case rhythmDueOn
                 case nextRhythm
+                case standing
+                case onTime
+                case stars
             }
         }
         /// - Remark: Generated from `#/components/schemas/RepeatOfOne`.
