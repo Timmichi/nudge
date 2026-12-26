@@ -17,9 +17,9 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     let what: String
     let details: String
     /// WHEN IT HAPPENS; nil when it isn't set.
-    let happensOn: String?
+    var happensOn: String?
     /// WHEN IT HAPPENS, or with none its last ping's day; nil for No day yet.
-    let day: String?
+    var day: String?
     /// Soonest first.
     var pings: [Ping]
     /// In the tray, from the 3rd day after its day: how many days late ("Still need it?"); nil before that.
