@@ -23,6 +23,11 @@ struct RepeatItem: Identifiable, Equatable {
     var place: String? = nil
     /// Its card's Remind me, for the next date: the switch, and the pings also while it's off.
     var reminder: ReminderItem? = nil
+    /// The server's one-line line ("Gym with Priya", "Hotpot with Ingrid +2"; docs/copy.md, "Names in sentences").
+    var shortSentence: String? = nil
+
+    /// What a date of it not made yet says, as a made one does: the server's line, or the words alone.
+    var line: String { shortSentence ?? text }
 
     var isPromise: Bool { countsAs != nil }
 }
@@ -50,7 +55,8 @@ extension RepeatItem {
             pings: regular.remind.on ? pings : [], place: regular.place,
             reminder: ReminderItem(
                 id: regular.id, friendId: regular.friendIds.first, what: regular.text, details: regular.details,
-                happensOn: next, day: next, pings: pings, on: regular.remind.on))
+                happensOn: next, day: next, pings: pings, on: regular.remind.on),
+            shortSentence: regular.shortSentence)
     }
 
     /// The pings of a repeat with none of its own, as the server makes them (rules/repeats.ts `pingsOn`,
@@ -88,9 +94,9 @@ extension RepeatItem {
         return (ping?.time ?? time).map(PromiseItem.clock)
     }
 
-    /// Search in Coming up: its words, details and friends' names.
+    /// Search in Coming up: its words, details and friends' names, and the line its row shows.
     func matches(_ typed: String, friends: [FriendItem]) -> Bool {
-        ([text, details] + friends.map(\.fullName)).contains { $0.localizedStandardContains(typed) }
+        ([text, line, details] + friends.map(\.fullName)).contains { $0.localizedStandardContains(typed) }
     }
 }
 
