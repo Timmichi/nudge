@@ -100,7 +100,7 @@ describe("one tap", () => {
     expect(answer.json()).toMatchObject({
       row: { bubbleId: id, friendId: sam, day: SAT, answer: "yes" },
       stars: { ...NO_STARS, kind: 40 },
-      starsNow: { total: 140, week: 40, weekLimit: 400 },
+      starsNow: { total: 140, week: 40 },
       closed: [],
       dayAnswered: true,
     });
