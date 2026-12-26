@@ -36,8 +36,8 @@ extension NudgeUISnapshotTests {
             TodayBubbleStates(.longOptional), named: "today-bubbles-large-text-optional", .light, typeSize: .xLarge)
     }
 
-    /// Break: a paused flame still orange, its number gone or back in ink, or no grey flame and 0 once it's out. The
-    /// glass isn't drawn here (the system's), so only the flames, the stars and the numbers are.
+    /// Break: a paused flame grey or as bright as a healthy one, day 2 looking like day 1, its number gone, or no grey flame
+    /// and 0 once it's out. The glass isn't drawn here (the system's), so only the flames, the stars and the numbers are.
     @Test(arguments: [ColorScheme.light, .dark])
     func flamePills(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -49,6 +49,13 @@ extension NudgeUISnapshotTests {
     func flamePaused(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             FlameStates(.paused), named: "flame-paused-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: the flame on its last day no lower or paler than on the first late one.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flameLastDay(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameStates(.lastDay), named: "flame-last-day-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// Break: a day it was out drawn with a mark, or a long name cut short.

@@ -59,6 +59,7 @@ public struct ComponentsGallery: View {
                 StarsPageStates()
                 FlameStates(.pills)
                 FlameStates(.paused)
+                FlameStates(.lastDay)
                 FlameStates(.out)
                 Text("Welcome back").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 WelcomeBackStates()

@@ -10,6 +10,7 @@ public struct StreakPill: View {
     let starsLanded: Date?
     let glow: Bool
     let flame: FlameState?
+    let daysLate: Int
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,11 +20,12 @@ public struct StreakPill: View {
     ///   - starsLanded: when stars last landed on the star, so it glows brighter for a moment.
     ///   - glow: the flame and its number glow warm while the streak goes up (frame `UpNext/check-in cleared · flame`).
     ///     The screen animates it on and off, and the number rolls up as `streak` changes.
-    ///   - flame: how the flame is doing (spec 008). Paused, it turns grey and keeps its number; out, it stays, grey over
-    ///     a 0. Nil is the streak before those rules: no flame at 0.
+    ///   - flame: how the flame is doing (spec 008). Paused, it burns lower and its number fades; out, it stays, grey
+    ///     over a 0. Nil is the streak before those rules: no flame at 0.
+    ///   - daysLate: how many days it has been paused, 1 or 2. Read only while `flame` is paused.
     public init(
         streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, glow: Bool = false,
-        flame: FlameState? = nil, action: @escaping () -> Void = {}
+        flame: FlameState? = nil, daysLate: Int = 1, action: @escaping () -> Void = {}
     ) {
         self.streak = streak
         self.stars = stars
@@ -31,6 +33,7 @@ public struct StreakPill: View {
         self.starsLanded = starsLanded
         self.glow = glow
         self.flame = flame
+        self.daysLate = flame == .paused ? daysLate : 0
         self.action = action
     }
 
@@ -38,10 +41,13 @@ public struct StreakPill: View {
         Button(action: action) {
             HStack(spacing: NudgeCount.pillGap) {
                 if flameShown {
-                    count("\(streak)", quiet: resting) { StreakFlame(days: streak, grey: resting) }
-                        .background { if glow { flameGlow } }
-                        .transition(
-                            reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                    count("\(streak)", quiet: flame == .out, fade: LateFlame(daysLate: Double(daysLate)).number) {
+                        StreakFlame(days: streak, daysLate: daysLate, grey: flame == .out)
+                    }
+                    .animation(.easeInOut(duration: 0.8), value: daysLate)
+                    .background { if glow { flameGlow } }
+                    .transition(
+                        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                 }
                 count(StarCount.shown(week?.stars ?? stars), after: week.map { " / \($0.limit)" }) {
                     GlowingStar(boostedAt: starsLanded).anchorPreference(key: StarAnchor.self, value: .bounds) { $0 }
@@ -62,18 +68,17 @@ public struct StreakPill: View {
         .accessibilityIdentifier("streak-pill")
     }
 
-    private var resting: Bool { flame == .paused || flame == .out }
     private var flameShown: Bool { streak > 0 || flame == .out }
 
     /// A picture and its number, which rolls to its new value, then quieter words after it.
-    private func count(_ number: String, after: String? = nil, quiet: Bool = false, @ViewBuilder art: () -> some View)
-        -> some View
-    {
+    private func count(
+        _ number: String, after: String? = nil, quiet: Bool = false, fade: Double = 1, @ViewBuilder art: () -> some View
+    ) -> some View {
         HStack(spacing: NudgeCount.chipGap) {
             art()
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(number).font(NudgeFont.chip).foregroundStyle(quiet ? NudgeColor.inkSoft : NudgeColor.ink)
-                    .contentTransition(.numericText())
+                    .contentTransition(.numericText()).opacity(fade)
                 if let after { Text(after).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft) }
             }
             .lineLimit(1)
