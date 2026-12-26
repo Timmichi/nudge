@@ -39,6 +39,9 @@ import Foundation
         if let data = try? JSONEncoder().encode(all) { defaults?.set(data, forKey: key) }
     }
 
+    /// Signed out, or the account deleted: what a page still has is never sent.
+    var isForgotten: Bool { defaults == nil }
+
     /// Signing out: nothing typed stays on this phone, and a page still closing keeps nothing after it.
     func forget() {
         all = [:]

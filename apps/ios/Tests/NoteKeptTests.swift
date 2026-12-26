@@ -138,10 +138,85 @@ import Testing
         page.type("Nova got the job")
         await notes.left(page)
         server.answers = [Self.saved(page, "Nova got the job")]
-        await notes.signOut()
+        #expect(await notes.sendBeforeSignOut() == nil)
         #expect(written(server).count == 2)
         #expect(notes.unsaved.isEmpty)
         #expect(defaults.data(forKey: "notes-ana") == nil)
+    }
+
+    // Break: signing out with no signal losing notes without asking, or before you answer.
+    @Test func signingOutAsksWhenNotesCantBeSaved() async {
+        let server = FakeServer([.offline, Self.none])
+        let notes = store(server)
+        for words in ["Nova got the job", "Noah has a cold"] {
+            let page = notes.newPage()
+            page.type(words)
+            server.answers = [.offline, Self.none]
+            await notes.left(page)
+        }
+        server.answers = [.offline, .offline]
+        #expect(await notes.sendBeforeSignOut() == .unsaved(2))
+        #expect(defaults.data(forKey: "notes-ana") != nil)
+        #expect(SignOut.question(1) == "1 note isn't saved yet. Sign out anyway?")
+        #expect(SignOut.question(2) == "2 notes aren't saved yet. Sign out anyway?")
+    }
+
+    // Break: signing out on a signal that never answers waiting a minute before it asks.
+    @Test func signingOutAsksWithinFiveSeconds() async {
+        let server = FakeServer([.offline, Self.none])
+        let notes = store(server)
+        let page = notes.newPage()
+        page.type("Nova got the job")
+        await notes.left(page)
+        let slow = FakeServer.Held(.offline)
+        server.answers = [.held(slow)]
+        var first: SignOut.First?
+        let asking = Task { first = await notes.sendBeforeSignOut() }
+        await slow.sent()
+        await clock.waitForSleepers(dueWithin: .seconds(5))
+        #expect(first == nil)
+        clock.advance(by: .seconds(5))
+        #expect(await eventually { first == .unsaved(1) })
+        slow.release()
+        await asking.value
+    }
+
+    // Break: words still on their way as you sign out anyway sent again, now as the next person's.
+    @Test func wordsLeftBehindAtSignOutAreNotSentAgain() async {
+        let server = FakeServer([.offline, Self.none])
+        let notes = store(server)
+        for words in ["Nova got the job", "Noah has a cold"] {
+            let page = notes.newPage()
+            page.type(words)
+            server.answers = [.offline, Self.none]
+            await notes.left(page)
+        }
+        // The first waits for its answer, the second for its turn.
+        let slow = FakeServer.Held(.offline)
+        server.answers = [.held(slow)]
+        let asking = Task { await notes.sendBeforeSignOut() }
+        await slow.sent()
+        await clock.waitForSleepers(dueWithin: .seconds(5))
+        clock.advance(by: .seconds(5))
+        #expect(await asking.value == .unsaved(2))
+        let sent = written(server).count
+        notes.forget()
+        slow.release()
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(written(server).count == sent)
+    }
+
+    // Break: words sent as you sign out needing the crisis screen, and it showing under Settings, or not at all.
+    @Test func signingOutShowsTheCrisisScreenFirst() async {
+        let server = FakeServer([.offline, Self.none])
+        let notes = store(server)
+        let page = notes.newPage()
+        page.type("I want to die")
+        await notes.left(page)
+        server.answers = [Self.saved(page, "I want to die", crisis: true)]
+        #expect(await notes.sendBeforeSignOut() == .crisis)
+        #expect(!notes.crisisShown)
+        #expect(await notes.sendBeforeSignOut() == nil)
     }
 
     // Break: a note left with no signal sent after its account was deleted.

@@ -17,25 +17,32 @@ public struct SettingsRow: View {
     let subtitle: String?
     let value: String?
     let style: Style
+    /// It's at work: a spinner at its end, and more taps do nothing.
+    let isLoading: Bool
     let action: () -> Void
 
     public init(
         _ title: String, subtitle: String? = nil, value: String? = nil, style: Style = .normal,
-        action: @escaping () -> Void
+        isLoading: Bool = false, action: @escaping () -> Void
     ) {
         self.title = title
         self.subtitle = subtitle
         self.value = value
         self.style = style
+        self.isLoading = isLoading
         self.action = action
     }
 
     public var body: some View {
-        Button(role: style == .danger ? .destructive : nil, action: action) {
+        Button(role: style == .danger ? .destructive : nil) {
+            if !isLoading { action() }
+        } label: {
             HStack(spacing: NudgeSpace.m) {
                 SettingsRowTitle(title, subtitle: subtitle, tint: tint)
                 if let value { Text(value).font(NudgeFont.settingsValue).foregroundStyle(NudgeColor.inkSoft) }
-                if style == .normal {
+                if isLoading {
+                    ProgressView().tint(tint)
+                } else if style == .normal {
                     Image(systemName: "chevron.right").font(NudgeFont.caption).foregroundStyle(NudgeColor.quiet)
                         .accessibilityHidden(true)
                 }

@@ -28,6 +28,8 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
   are sent later. They keep the day they were typed, so "tomorrow" in them still means the day after that. A day still
   to come, or more than 30 days back, counts as today: the note is saved either way.
+  Signing out sends them first, for up to 5 seconds. If any still aren't saved, it asks: "1 note isn't saved yet. Sign
+  out anyway?" None is sent after you sign out.
 - **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
   at its right and its date under it, no name tags.
 - **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's
