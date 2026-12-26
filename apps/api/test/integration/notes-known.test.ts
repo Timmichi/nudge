@@ -45,7 +45,7 @@ interface Line {
 const line = (text: string) => ({ id: randomUUID(), text });
 const page = async (who: Signed) => (await call(who, "GET", `/v1/notes/${DAY}`)).json<{ version: string | null; lines: Line[] }>();
 const save = async (who: Signed, lines: { id: string; text: string }[]) =>
-  call(who, "PUT", `/v1/notes/${DAY}`, { title: null, version: (await page(who)).version, lines });
+  call(who, "PUT", `/v1/notes/${DAY}`, { version: (await page(who)).version, lines });
 const read = (who: Signed) => readLines(ai, pool, who.id, NOW, true);
 const known = async (who: Signed) => (await page(who)).lines.map((l) => l.known);
 const patch = (who: Signed, id: string, body: object) => call(who, "PATCH", `/v1/notes/lines/${id}`, body);

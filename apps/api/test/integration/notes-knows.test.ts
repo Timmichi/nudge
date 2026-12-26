@@ -24,7 +24,7 @@ interface Knows {
 }
 const line = (text: string) => ({ id: randomUUID(), text });
 const save = (who: Signed, day: string, lines: { id: string; text: string }[]) =>
-  call(who, "PUT", `/v1/notes/${day}`, { title: null, version: null, lines });
+  call(who, "PUT", `/v1/notes/${day}`, { version: null, lines });
 const knows = async (who: Signed, friendId: string, query = "") =>
   (await call(who, "GET", `/v1/friends/${friendId}/notes${query}`)).json<{ knows: Knows }>().knows;
 // A lasting fact as the reading call (S5) leaves it: Nudge's, in its own short words.
@@ -199,7 +199,7 @@ describe("What Nudge knows, all of it", () => {
     expect(await all(a)).toEqual({ you: [], friends: [] });
 
     const { version } = (await call(a, "GET", "/v1/notes/2026-12-03")).json<{ version: number }>();
-    const again = await call(a, "PUT", "/v1/notes/2026-12-03", { title: null, version, lines: [...lines, line("Bought a kite")] });
+    const again = await call(a, "PUT", "/v1/notes/2026-12-03", { version, lines: [...lines, line("Bought a kite")] });
     expect(again.statusCode).toBe(200);
     expect(await all(a)).toEqual({ you: [], friends: [] });
   });
