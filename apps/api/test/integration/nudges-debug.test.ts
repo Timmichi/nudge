@@ -5,7 +5,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // run-nudges, Next day and Start over (specs/006-nudges "The rules" and "The API"), end to end against the real
 // database with the clock faked. The real day is Sat Dec 12 2026 in New York. Noah is weekly and added Sun Dec 6: due
-// Sun Dec 13, so his rhythm nudge shows from Fri Dec 11 (a weekly rhythm shows 2 days early).
+// Sun Dec 13, when his rhythm nudge comes.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let staging: TestAccounts;
 let production: TestAccounts;
@@ -66,7 +66,7 @@ describe("the staging-only nudge routes", () => {
   // Break: run-nudges preparing tomorrow (nothing to see now), or Next day not running that night's job.
   it("run today's job, and Next day steps a day and runs that night's", async () => {
     const a = await you(staging);
-    const noah = await weeklyFriend(a.id, "Noah", "2026-12-08"); // due Tue Dec 15, shows from Sun Dec 13
+    const noah = await weeklyFriend(a.id, "Noah", "2026-12-06"); // due Sun Dec 13
     expect((await post(staging, a.authorization, "run-nudges")).json()).toEqual({ made: [] });
 
     const next = await post(staging, a.authorization, "next-day");
@@ -79,16 +79,15 @@ describe("the staging-only nudge routes", () => {
        from bubble_members p join bubbles b on b.id = p.bubble_id where p.user_id = $1`,
       [a.id],
     );
-    expect(made.rows).toEqual([{ friend_id: noah, day: "2026-12-13", due_on: "2026-12-15" }]);
+    expect(made.rows).toEqual([{ friend_id: noah, day: "2026-12-13", due_on: "2026-12-13" }]);
     // Running it again makes nothing twice.
     expect((await post(staging, a.authorization, "run-nudges")).json()).toEqual({ made: [] });
   });
 
-  // Break: +7 jumping to the seventh day and running only its night (Noah's nudge from Mon Dec 14 and Sam's from Thu
+  // Break: +7 jumping to the seventh day and running only its night (Noah's nudge from Tue Dec 15 and Sam's from Thu
   // Dec 17 never made, or made with the wrong day), or taking more than 7 days.
   it("+7 days is seven Next days in a row", async () => {
-    // Noah added Tue Dec 8: due Tue Dec 15, shows from Sun Dec 13. Sam added Sat Dec 12: due Sat Dec 19, shows from
-    // Thu Dec 17.
+    // Noah added Tue Dec 8: due Tue Dec 15. Sam added Thu Dec 10: due Thu Dec 17.
     const made = async (userId: string) =>
       (
         await pool.query<{ name: string; day: string; due_on: string; kind: string }>(
@@ -102,7 +101,7 @@ describe("the staging-only nudge routes", () => {
     const jumped = await you(staging);
     for (const a of [stepped, jumped]) {
       await weeklyFriend(a.id, "Noah", "2026-12-08");
-      await weeklyFriend(a.id, "Sam", "2026-12-12");
+      await weeklyFriend(a.id, "Sam", "2026-12-10");
     }
 
     let last = "";
@@ -117,7 +116,7 @@ describe("the staging-only nudge routes", () => {
     expect(await daysAhead(jumped.id)).toBe(7);
     expect(await made(jumped.id)).toEqual(await made(stepped.id));
     expect((await made(jumped.id)).map(({ name, day }) => [name, day])).toEqual([
-      ["Noah", "2026-12-13"],
+      ["Noah", "2026-12-15"],
       ["Sam", "2026-12-17"],
     ]);
 

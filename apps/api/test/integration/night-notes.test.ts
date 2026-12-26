@@ -427,8 +427,8 @@ describe("a rhythm nudge reads the friend's notes", () => {
   // sent as typed.
   it("sends What Nudge knows and the last 30 days of lines, masked, oldest first", async () => {
     const a = await person();
-    // Weekly, added Dec 8: due Dec 15, so the rhythm nudge shows from Dec 13.
-    const noah = await friendOf(a.id, "Noah", "rhythm_days = 7, created_at = '2026-12-08T17:00:00Z'");
+    // Weekly, added Dec 6: due Dec 13, when the rhythm nudge comes.
+    const noah = await friendOf(a.id, "Noah", "rhythm_days = 7, created_at = '2026-12-06T17:00:00Z'");
     const priya = await friendOf(a.id, "Priya");
     await noteLine(a.id, "Noah is vegetarian", "2026-10-01", [noah], { known: "nudge" });
     await noteLine(a.id, "Noah ran a marathon", "2026-11-12", [noah]);

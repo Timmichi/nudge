@@ -4,7 +4,6 @@
 // the catch-up itself is written, so it reads each friend as they were; Undo puts back what it changed (restore).
 import { daySql } from "../../rules/day.js";
 import { afterBreak, changeRhythm, renew, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
-import { addDays } from "../../rules/today.js";
 import { cancelledOnSql, firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Db } from "../promises/read.js";
 
@@ -14,9 +13,8 @@ export interface RhythmBefore {
   rhythmDays: number | null;
   rhythmDueOn: string | null;
   nextRhythmDays: number | null;
-  // What renew did to it: closed it (not_needed), or re-dated it (still open; `day` as it was, if
-  // it brought that forward too).
-  nudge: { bubbleId: string; dueOn: string | null; day?: string; did: "closed" | "redated" } | null;
+  // What renew did to it: closed it (not_needed), or re-dated it (still open; `day` and `dueOn` as they were).
+  nudge: { bubbleId: string; dueOn: string | null; day?: string | null; did: "closed" | "redated" } | null;
   // How many rhythm-sheet changes (friend_changes, kind rhythm) the friend had when the catch-up renewed them, so Undo
   // can tell one made since. A count, not the newest row: rows are only ever added, and a count doesn't depend on
   // which transaction's clock stamped them. Change rows saved before it was kept are past Undo's 10 seconds.
@@ -55,7 +53,7 @@ interface Row {
 }
 
 // Your friends among $2 (none in Recently deleted) with what the rhythm rules need, and their open rhythm nudge (one
-// at most: the partial unique index on nudge_key; a promise made from it keeps the key but isn't it). "Sam cancelled" days as the nightly job reads them (night.ts).
+// at most: the partial unique index on nudge_key). "Sam cancelled" days as the nightly job reads them (night.ts).
 const FRIENDS = `
   select f.id, f.first_name, f.last_name, ${firstNameShared("f")} as first_name_shared,
     f.rhythm_days, f.rhythm_due_on::text as rhythm_due_on, f.next_rhythm_days,
@@ -121,10 +119,9 @@ export async function renewRhythms(
     );
     if (row.nudge_id === null || row.nudge_text === null || row.nudge_written_by === null) continue;
     const next = stretchOf(friend, today);
-    // A backdated catch-up that doesn't move the clock still starts a waiting "less often" change; if that pushes the
-    // due day so far that the stretch no longer shows today, the nudge closes too, rather than sitting on Today a
-    // month early.
-    if (nudge === "close" || (nudge === "redate" && next !== null && next.showsFrom > today)) {
+    // A backdated catch-up that doesn't move the clock still starts a waiting "less often" change; if that puts the due
+    // day after today, the nudge closes too.
+    if (nudge === "close" || (nudge === "redate" && next !== null && next.dueOn > today)) {
       kept.nudge = { bubbleId: row.nudge_id, dueOn: row.nudge_due_on, did: "closed" };
       await db.query("update bubble_members set state = 'not_needed' where bubble_id = $1 and user_id = $2", [
         row.nudge_id,
@@ -140,15 +137,9 @@ export async function renewRhythms(
         writtenBy: row.nudge_written_by,
       });
     } else if (nudge === "redate" && next !== null) {
-      // A backdated catch-up that moves the clock less: the same nudge, due on the new due day. One that waits for a
-      // later day after a break shows tomorrow at the latest, or today if it's due by then; Not today stands on one that
-      // was overdue already.
-      const { nudge_day: day, nudge_due_on: due } = row;
-      const showsBy = next.dueOn <= today ? today : addDays(today, 1);
-      const sooner = day !== null && due !== null && day > showsBy && due >= day;
-      kept.nudge = { bubbleId: row.nudge_id, dueOn: due, ...(sooner ? { day } : {}), did: "redated" };
-      await db.query("update bubbles set due_on = $2 where id = $1", [row.nudge_id, next.dueOn]);
-      if (sooner) await db.query("update bubbles set day = $2, moved_at = now() where id = $1", [row.nudge_id, showsBy]);
+      // A backdated catch-up that moves the clock less: the same nudge, due on the new due day.
+      kept.nudge = { bubbleId: row.nudge_id, dueOn: row.nudge_due_on, day: row.nudge_day, did: "redated" };
+      await db.query("update bubbles set due_on = $2, day = $2 where id = $1", [row.nudge_id, next.dueOn]);
     }
   }
   return { before, floated };
@@ -221,9 +212,8 @@ export async function redateAfterBreaks(db: Db, userId: string, today: string): 
 }
 
 // A rhythm change from the rhythm sheet (5a, rules/rhythm.ts changeRhythm): more often applies now, less often waits
-// for the next catch-up, None applies now. The open rhythm nudge follows: None ends it (not_needed); a sooner due
-// day re-dates it. Its day stays when it's already showing (or put off to tomorrow): a shorter window never takes it
-// off Today. One that waits for a later day after a break shows from the new window's day, tomorrow at the soonest.
+// for the next catch-up, None applies now. The open rhythm nudge follows: None ends it (not_needed); one that waits for
+// its due day after a break comes on the new due day.
 // Takes your 'keep:' lock, as the nightly job and a catch-up do. Runs inside the caller's transaction.
 export async function changeRhythmOf(
   db: Db,
@@ -248,9 +238,7 @@ export async function changeRhythmOf(
       userId,
     ]);
   } else if (next !== null && next.dueOn !== row.nudge_due_on) {
-    const tomorrow = addDays(today, 1);
-    const showsFrom = next.showsFrom > tomorrow ? next.showsFrom : tomorrow;
-    await db.query("update bubbles set due_on = $2, day = least(day, $3::date) where id = $1", [row.nudge_id, next.dueOn, showsFrom]);
+    await db.query("update bubbles set due_on = $2, day = $2 where id = $1", [row.nudge_id, next.dueOn]);
   }
 }
 

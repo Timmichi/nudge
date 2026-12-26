@@ -23,7 +23,6 @@ export interface NightFriend extends RhythmFriend {
 // One of Nudge's own nudges about this friend already on the board for `day`.
 export interface OnBoard {
   nudgeType: NudgeType;
-  dueOn: string | null;
 }
 
 // What's been made for this friend already: whether a rhythm nudge is open (then the job makes none: what moves the
@@ -143,11 +142,12 @@ export function birthdayNudgesToCome(
   return toCome.sort((a, b) => (a.day === b.day ? Number(a.onTheDay) - Number(b.onTheDay) : a.day < b.day ? -1 : 1));
 }
 
-// Their rhythm nudge, once the stretch's shows-from day has come, unless one is open already. It starts on tonight's day, which is its shows-from day unless it
-// waited (nudges a day, a friend added already due), so it's never dated on a board it wasn't on.
+// Their rhythm nudge, "Catch up with Leo", once the due day has come, unless one is open already. It starts on
+// tonight's day, which is the due day unless something moved that into the past, so it's never dated on a board it
+// wasn't on.
 function rhythmNudge(friend: NightFriend, day: string, rhythmOpen: boolean): Wanted[] {
   const stretch = stretchOf(friend, day);
-  if (stretch === null || stretch.showsFrom > day || rhythmOpen) return [];
+  if (stretch === null || stretch.dueOn > day || rhythmOpen) return [];
   return [{ nudgeType: "rhythm", key: `rhythm:${friend.id}`, day, dueOn: stretch.dueOn }];
 }
 
@@ -160,11 +160,9 @@ export const nudgeHidden = (
   day: string,
 ): boolean => onBreakOn(friend, day) || (nudgeType === "birthday" && !friend.birthdayNudges);
 
-const isDue = (dueOn: string | null, day: string): boolean => dueOn !== null && dueOn <= day;
-
 // The order when there are more than the setting allows: what's dated today (a note's date, then a birthday's own
-// nudge), then the birthday's week-before one, then a note's undated nudge, then the rhythm nudge (specs/015-notes,
-// "Caps").
+// nudge), then the birthday's week-before one, then a note's undated nudge (specs/015-notes, "Caps"). The rhythm nudge
+// always comes, so it's last.
 function rankOf(wanted: Wanted): number {
   if (wanted.nudgeType === "just_in_time") return wanted.dated ? 0 : 3;
   if (wanted.nudgeType === "birthday") return wanted.onTheDay ? 1 : 2;
@@ -172,18 +170,18 @@ function rankOf(wanted: Wanted): number {
 }
 
 // What tonight makes for one friend: nothing during a break. Nudges a day counts Nudge's own nudges about them on the
-// board, except a rhythm nudge that's due or overdue, which always gets through. A birthday's own nudge always comes
-// too, since it only means anything that day. `notes` are the note nudges written for them tonight, in the order
-// given. The rest wait for a later night.
+// board, except the rhythm nudge, which always gets through since it only comes once they're due. A birthday's own
+// nudge always comes too, since it only means anything that day. `notes` are the note nudges written for them tonight,
+// in the order given. The rest wait for a later night.
 export function nudgesFor(friend: NightFriend, day: string, made: Made, onBoard: OnBoard[], notes: NoteWanted[] = []): Wanted[] {
   if (onBreakOn(friend, day)) return [];
   const wanted = [...notes, ...birthdayNudges(friend, day, made.birthdayKeys), ...rhythmNudge(friend, day, made.rhythmOpen)].sort(
     (a, b) => rankOf(a) - rankOf(b),
   );
-  let room = friend.nudgesADay - onBoard.filter((n) => !(n.nudgeType === "rhythm" && isDue(n.dueOn, day))).length;
+  let room = friend.nudgesADay - onBoard.filter((n) => n.nudgeType !== "rhythm").length;
   const tonight: Wanted[] = [];
   for (const w of wanted) {
-    const free = w.nudgeType === "rhythm" && isDue(w.dueOn, day);
+    const free = w.nudgeType === "rhythm";
     const always = w.nudgeType === "birthday" && w.onTheDay;
     if (free || always || room > 0) {
       tonight.push(w);

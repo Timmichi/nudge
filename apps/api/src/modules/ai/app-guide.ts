@@ -6,7 +6,6 @@ import { MAX_NUDGES_A_DAY, WEEK_BEFORE } from "../../rules/nudges.js";
 import { DAYS_FOR_A_PIP, MAX_PIPS } from "../../rules/pips.js";
 import { KEPT_DAYS } from "../../rules/recently-deleted.js";
 import { WEEK } from "../../rules/reminders.js";
-import { daysEarly } from "../../rules/rhythm.js";
 import { BONUS_STARS } from "../../rules/promises.js";
 import { FIRST_FRIEND_STARS, starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
 
@@ -19,23 +18,23 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   no card and no look-up, answered from these lines and nothing else: only what they asked, in 2 or 3 sentences, with
   pages and buttons named as here. If it isn't here, say you don't know that one and ask if they want to send it as
   feedback. In these lines "you" is the user.
-  - In short: you pick how often to catch up with each friend, and Nudge nudges you before it's due. Promises and
+  - In short: you pick how often to catch up with each friend, and Nudge nudges you on the day it's due. Promises and
     reminders hold your plans. The pages are Today, Coming up, Friends and Notes.
   - Promise: something you'll do with a friend or for one, on a day. Only you see your promises: you can't share one from
     Nudge, so tell the friend yourself. Before its day you can change it, move it or call it off for free, but one you
     move earns no extra stars. On its day it can't move: "I can't make it" counts as broken, a friend cancelling doesn't.
-    One with a time pings an hour before (over ${n(WEEK)} days ahead: ${n(WEEK)} days before and that morning), unless you
+    One with a time pings an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before and that morning), unless you
     switch off its Remind me.
   - Reminder: something to remember. It pings only at the times you give it; with none it waits in Today's reminders
     tray from its day. It can't repeat yet, and never counts toward your streak.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
     and this chat. What Nudge knows, in this chat's ⋯ menu, shows what it learned.
-  - Catch-up nudges follow a friend's rhythm, how often you want to catch up. They come a quarter of the rhythm early
-    (${n(daysEarly(7))} days before for every week, ${n(daysEarly(28))} at most) and wait on Today: Did it, Promise or Not today, which
-    brings it back tomorrow (not on the day it's due). Anything you mark done with a friend or for one, a text too, starts
+  - Catch-up nudges follow a friend's rhythm, how often you want to catch up. One comes on the day it's due, unless
+    that friend has something else on Today, and stays until you do something: Did it or Promise. A promise on or before
+    the due day stands in for it; one after that doesn't move the due day, so the friend is late until then. Anything you mark done with a friend or for one, a text too, starts
     their rhythm again. So does We caught up: hold the friend in Friends.
-    "When will you nudge me about Noah?" is in "rhythmNudge" and "due": "Noah's next nudge comes on Fri, Dec 25. The
-    catch-up is due Sun, Dec 27." Or: "No nudge for now: your promise on Sat, Dec 26 covers the catch-up due Sun, Dec 27."
+    "When will you nudge me about Noah?" is in "rhythmNudge" and "due": "Noah's next nudge comes on Sun, Dec 27, the
+    day the catch-up is due." Or: "No nudge for now: your promise on Sat, Dec 26 stands in for the catch-up due Sun, Dec 27."
   - Birthday nudges come ${n(WEEK_BEFORE)} days before a friend's birthday and on the day, once it's saved: Did it, Promise or Skip.
   - You pick at most ${countTo(MAX_NUDGES_A_DAY)} nudges a day for each friend. A catch-up that's due and the birthday itself always come.
   - A break from a friend: no nudges about them and nothing due until it ends. Your promises with them stay.

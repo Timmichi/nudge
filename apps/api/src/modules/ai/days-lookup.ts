@@ -2,10 +2,11 @@
 // and today's open nudges. Never details or pings.
 import { dayOrderTime } from "../../rules/day.js";
 import { plainName } from "../../rules/friend-names.js";
-import { nextBirthday, nudgeHidden } from "../../rules/nudges.js";
+import { nextBirthday } from "../../rules/nudges.js";
 import { outcomeOf } from "../../rules/promise-counts.js";
-import { addDays, isOnBoard } from "../../rules/today.js";
+import { addDays } from "../../rules/today.js";
 import { readFriends } from "../friends/friends.js";
+import { openToday } from "../nudges/due-bubble.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { remindersBetween } from "../reminders/store.js";
 import { bubbleSent, promiseSent } from "./find-promises.js";
@@ -79,11 +80,8 @@ async function openNudges(db: Db, userId: string, today: string): Promise<YourBu
   const open = await readBubbles(
     db,
     userId,
-    "b.kind = 'nudge' and b.deleted_at is null and p.state = 'open' and (b.day is null or b.day <= $2::date)",
+    "b.deleted_at is null and p.state = 'open' and (b.day is null or b.day <= $2::date)",
     [today],
   );
-  return open.filter((nudge) => {
-    const friend = nudge.rows.find((r) => r.state === "open")?.friend;
-    return isOnBoard(nudge, today, today, friend != null && nudgeHidden(friend, nudge.nudgeType, today));
-  });
+  return openToday(open, today).filter((b) => b.kind === "nudge");
 }
