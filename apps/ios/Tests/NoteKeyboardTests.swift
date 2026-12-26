@@ -118,10 +118,10 @@ import Testing
         screen.server.answers = [.json(.ok, String(decoding: read, as: UTF8.self))]
         screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
         #expect(
-            await eventually { page.text == "Noah called\n\nHe got the job" && screen.keyboard.field(for: page) == nil }
+            await eventually { page.text == "Noah called\nHe got the job" && screen.keyboard.field(for: page) == nil }
         )
         try await type(", at last", on: screen)
-        #expect(page.text == "Noah called\n\nHe got the job, at last")
+        #expect(page.text == "Noah called\nHe got the job, at last")
     }
 
     // Break: the keyboard left up over the list, with nothing to type in.

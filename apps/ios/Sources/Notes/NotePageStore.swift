@@ -44,7 +44,7 @@ import os
     var isNew: Bool
     /// The server's latest answer: each line's tags and dates by id, and the version the next save starts from.
     private(set) var page: NotePage
-    /// The lines as typed: at least one, with the empty ones between them.
+    /// The lines as typed: at least one, with any empty ones between them.
     private(set) var lines: [Typed]
     private(set) var problem: Problem?
     /// Words here aren't on the server yet: typed since the last save, or sent in one that hasn't answered.
@@ -60,7 +60,7 @@ import os
     struct Split: Equatable {
         let id = UUID()
         let was: Typed
-        /// The ids of the lines now in its place, the first its own, with the empty ones between them.
+        /// The ids of the lines now in its place, the first its own.
         let lines: [String]
         /// How many it became, for the words over Undo.
         let count: Int
@@ -130,7 +130,7 @@ import os
             unsent = true
         } else {
             page = NotePage(note)
-            lines = NoteText.spaced(note.lines.map { Typed($0) })
+            lines = NoteText.shown(note.lines.map { Typed($0) })
         }
         seen.formUnion(page.lines.map(\.id))
     }
@@ -238,7 +238,7 @@ import os
         guard let at = lines.firstIndex(where: { $0.id == id }) else { return }
         let pieces = Self.sentences(lines[at].text)
         guard pieces.count > 1 else { return }
-        let typed = NoteText.spaced(
+        let typed = NoteText.shown(
             pieces.enumerated().map { at, words in at == 0 ? Typed(id: id, text: words) : Typed(text: words) })
         let shown = Split(was: lines[at], lines: typed.map(\.id), count: pieces.count)
         // Crisis words in the line showed the crisis screen once already: its pieces don't show it again.
@@ -525,14 +525,14 @@ import os
         {
             self.split = nil
         }
-        lines = NoteText.spaced(theirs)
+        lines = NoteText.shown(theirs)
     }
 
     /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
     /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
-        lines = Self.sameWords(read, lines) ? NoteText.spaced(read.lines.map { Typed($0) }) : merged(read)
+        lines = Self.sameWords(read, lines) ? NoteText.shown(read.lines.map { Typed($0) }) : merged(read)
         page = read
         seen.formUnion(read.lines.map(\.id))
         edited = true
@@ -556,7 +556,7 @@ import os
         for (at, line) in read.lines.enumerated() where !seen.contains(line.id) && !here.contains(line.id) {
             let follows = read.lines[..<at].last { earlier in merged.contains { $0.id == earlier.id } }
             let spot = follows.flatMap { earlier in merged.firstIndex { $0.id == earlier.id } }.map { $0 + 1 } ?? 0
-            merged.insert(contentsOf: spot == 0 ? [Typed(line), Typed()] : [Typed(), Typed(line)], at: spot)
+            merged.insert(Typed(line), at: spot)
         }
         return merged.isEmpty ? [Typed()] : merged
     }
