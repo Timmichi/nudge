@@ -80,6 +80,25 @@ final class NotesJourneyTests: XCTestCase {
         app.buttons["Me"].firstMatch.tap()
         app.buttons["Keep it"].tap()
         XCTAssertTrue(app.buttons["About you"].waitForExistence(timeout: 10), "Me should tag the note")
+
+        // Add someone else, from Me's menu and then from a friend's: each adds a name and keeps the ones there.
+        app.buttons["About you"].tap()
+        app.buttons["Add someone else"].tap()
+        XCTAssertTrue(app.staticTexts["Adding who it's about"].waitForExistence(timeout: 5), "The friend tray")
+        app.buttons["Noah"].firstMatch.tap()
+        app.buttons["Keep it"].tap()
+        XCTAssertTrue(noah.element(boundBy: 1).waitForExistence(timeout: 10), "Noah should be back on that line")
+        let june = app.buttons.matching(NSPredicate(format: "label == 'About June'"))
+        XCTAssertEqual(june.count, 1, "Only the line below names June")
+        noah.firstMatch.tap()
+        attachScreenshot(named: "5-name-menu")
+        app.buttons["Add someone else"].tap()
+        XCTAssertTrue(app.staticTexts["Adding who it's about"].waitForExistence(timeout: 5), "The friend tray")
+        app.buttons["June"].firstMatch.tap()
+        app.buttons["Keep it"].tap()
+        XCTAssertTrue(june.element(boundBy: 1).waitForExistence(timeout: 10), "June should be on that line too")
+        XCTAssertTrue(app.buttons["About you"].exists, "Adding someone should keep Me")
+        XCTAssertEqual(noah.count, 2, "Adding someone should keep Noah")
         attachScreenshot(named: "5-tagged")
 
         // Deleted, it leaves the list; Undo brings it back.

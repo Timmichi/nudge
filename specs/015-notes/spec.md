@@ -367,6 +367,7 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    can be edited.
 2. **Write "Priya got the Figma job"** and Priya's tag appears on the line. Tap a tag to remove or change it. Tap the
    empty tag spot at the end of a line to add one: your friends, with **Me** at the top for a line about yourself.
+   A line can be about more than one person: **Add someone else** in a tag's menu adds the next (Tim, 2026-12-25).
    Nudge's reading call can also tag a line Me; one tap removes it.
 3. **See and fix a date.** Under "Noah has knee surgery Tuesday", written Sun Dec 20: "Tue Dec 22", plain, since
    Tuesday is one day. Under "Noah has an interview next week": "Week of Dec 21?". Tap either for **That's right**,

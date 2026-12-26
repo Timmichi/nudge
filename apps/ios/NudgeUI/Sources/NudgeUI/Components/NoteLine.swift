@@ -99,6 +99,7 @@ public struct NoteLine<Words: View>: View {
         switch tag.kind {
         case .friend(let person, let pips):
             menu("About \(person.calledBy)") { act in
+                addSomeoneElse(act)
                 Button("Change who it's about", systemImage: "person.2") { act(.change(tag.id)) }
                 Button("Not about \(person.calledBy)", systemImage: "xmark") { act(.remove(tag.id)) }
             } label: {
@@ -111,6 +112,7 @@ public struct NoteLine<Words: View>: View {
             }
         case .me:
             menu("About you") { act in
+                addSomeoneElse(act)
                 Button("Not about me", systemImage: "xmark") { act(.remove(tag.id)) }
             } label: {
                 pill("Me", leading: 4) {
@@ -124,6 +126,11 @@ public struct NoteLine<Words: View>: View {
         case .who(let said, let choices):
             unsure(tag.id, chip: "Who?", title: "Who is \"\(said)\"?", choices: choices)
         }
+    }
+
+    /// A line can be about two people: with a tag on it the empty spot is gone, so the tag's menu adds the next one.
+    private func addSomeoneElse(_ act: @escaping (NoteLineAction) -> Void) -> some View {
+        Button("Add someone else", systemImage: "person.badge.plus") { act(.add) }
     }
 
     /// A dotted chip Nudge couldn't settle ("Sam?", "Who?"): its menu lists the friends it could be, then Someone
