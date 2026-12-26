@@ -84,7 +84,8 @@ public enum NudgeMotion {
         reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.9)
     }
     /// A gentle default for things appearing and settling.
-    public static let settle = Animation.smooth(duration: 0.3)
+    public static let settle = Animation.smooth(duration: settleTime)
+    public static let settleTime: TimeInterval = 0.3
     /// What comes in once there is room for it, and goes before the room does, so words are never cut or crossed.
     public static var makingRoom: AnyTransition {
         .asymmetric(

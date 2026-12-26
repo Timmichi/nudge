@@ -103,6 +103,8 @@ private struct Words: UIViewRepresentable {
             field.laidOut = { [weak self] in self?.placeRows() }
             field.frame = bounds
             field.accessibilityElementsHidden = false
+            // Lines that slide up are still below its new end.
+            field.clipsToBounds = false
             // Straight from the window, never removed in between, so it keeps the keyboard.
             insertSubview(field, at: 0)
             self.typing = field.isFirstResponder
@@ -114,7 +116,7 @@ private struct Words: UIViewRepresentable {
 
         func show(_ chips: [NoteLineChips], in font: UIFont, act: @escaping (NoteLineAction, String) -> Void) {
             // Another text size: every row is measured again.
-            if font != self.font { heights = [:] }
+            if font != self.font { measuredAt = 0 }
             self.font = font
             for line in chips where rows[line.id]?.look != line.look {
                 let look = UIHostingConfiguration {
@@ -138,11 +140,13 @@ private struct Words: UIViewRepresentable {
             setNeedsLayout()
         }
 
-        /// Tells the field how tall each line's chips are at this width.
+        /// Tells the field how tall each line's chips are at this width. As a line's chips take more rows or fewer, the
+        /// lines below slide.
         func makeRoom(at width: CGFloat) {
-            if width != measuredAt { heights = [:] }
+            let measuresAgain = width != measuredAt
+            if measuresAgain { heights = [:] }
             measuredAt = width
-            field?.rooms = rows.mapValues { row in
+            let rooms = rows.mapValues { row in
                 if let height = heights[row.look] { return height }
                 let fitted = row.view.systemLayoutSizeFitting(
                     CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
@@ -151,6 +155,7 @@ private struct Words: UIViewRepresentable {
                 heights[row.look] = height
                 return height
             }
+            field?.leave(rooms, sliding: !measuresAgain && !UIAccessibility.isReduceMotionEnabled)
         }
 
         override func layoutSubviews() {
@@ -171,6 +176,7 @@ private struct Words: UIViewRepresentable {
                 guard let top, let height = heights[row.look] else { continue }
                 row.view.frame = CGRect(x: 0, y: top, width: bounds.width, height: height)
             }
+            field?.slide(rows.mapValues(\.view))
         }
     }
 }
@@ -183,17 +189,13 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     var laidOut: () -> Void = {}
     /// How tall the chips under each line are, by line id. The lines below make room, and the page keeps the line you type
     /// on in sight.
-    var rooms: [String: CGFloat] = [:] {
-        didSet {
-            guard rooms != oldValue else { return }
-            let follows = lineIsInSight
-            keepingThePage {
-                spaceLines()
-                makeRoom()
-            }
-            if follows { showBelowNext() }
-        }
-    }
+    private(set) var rooms: [String: CGFloat] = [:]
+    /// Where each line's words start, by line id.
+    private var starts: [String: Int] = [:]
+    /// How tall the words are at the width they were last measured at, until they or the rooms change.
+    private var measured: CGSize?
+    /// Lines on their way to a new place: when they set off, and how far from it, by line id.
+    private var slides: [(start: CFTimeInterval, away: [String: CGFloat])] = []
     /// Where the words end of each line that has its room, by line id.
     private var ends: [String: Int] = [:]
     private var shownIn: UIFont?
@@ -261,6 +263,61 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
     }
 
+    /// Leaves this much room under each line for its chips.
+    /// - Parameter sliding: the lines below slide there. Never for a line that comes or goes: typing one stays at once.
+    func leave(_ rooms: [String: CGFloat], sliding: Bool) {
+        guard rooms != self.rooms else { return }
+        let before = sliding && rooms.keys == self.rooms.keys ? self.rooms : nil
+        self.rooms = rooms
+        let follows = lineIsInSight
+        keepingThePage {
+            spaceLines()
+            makeRoom(from: before)
+        }
+        if follows { showBelowNext() }
+    }
+
+    /// Has the words and these chips, by line id, slide to their places if their line is on its way. The words need it each
+    /// time they're laid out: iOS draws them in new views then, so a letter typed meanwhile would put them there at once.
+    func slide(_ chips: [String: UIView]) {
+        slides.removeAll { CACurrentMediaTime() > $0.start + Self.slide().duration }
+        guard !slides.isEmpty else { return }
+        for (line, view) in chips { slide(view, with: line) }
+        for part in parts(of: self) {
+            let top = part.convert(part.bounds, to: self).minY
+            guard let place = closestPosition(to: CGPoint(x: 0, y: top + 1)) else { continue }
+            let at = offset(from: beginningOfDocument, to: place)
+            let line = starts.filter { $0.value <= at }.max { $0.value < $1.value }
+            if let line { slide(part, with: line.key) }
+        }
+    }
+
+    private func slide(_ view: UIView, with line: String) {
+        for slide in slides {
+            let key = "slide \(slide.start)"
+            guard let away = slide.away[line], view.layer.animation(forKey: key) == nil else { continue }
+            let motion = Self.slide()
+            motion.beginTime = view.layer.convertTime(slide.start, from: nil)
+            motion.fromValue = away
+            motion.toValue = 0
+            view.layer.add(motion, forKey: key)
+        }
+    }
+
+    /// `settle`, added to where a view is.
+    private static func slide() -> CASpringAnimation {
+        let slide = CASpringAnimation(perceptualDuration: NudgeMotion.settleTime, bounce: 0)
+        slide.keyPath = "position.y"
+        slide.isAdditive = true
+        slide.duration = slide.settlingDuration
+        return slide
+    }
+
+    /// The views with nothing in them: each line's words, and the cursor.
+    private func parts(of view: UIView) -> [UIView] {
+        view.subviews.flatMap { $0.subviews.isEmpty ? [$0] : parts(of: $0) }
+    }
+
     private static func style(after: CGFloat) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = NoteLineFont.pageSpacing
@@ -270,7 +327,8 @@ final class NoteTextView: UITextView, UITextViewDelegate {
 
     /// Leaves room under each line for its chips. Only the look of the text changes, so the cursor and undo stay.
     private func spaceLines() {
-        ends = [:]
+        measured = nil
+        (starts, ends) = ([:], [:])
         let words = (text ?? "").components(separatedBy: "\n")
         let lines = page.lines
         guard words.count == lines.count else { return }
@@ -278,6 +336,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         textStorage.beginEditing()
         for (place, line) in lines.enumerated() {
             let length = (words[place] as NSString).length
+            starts[line.id] = at
             var hasRoom = true
             let room = rooms[line.id].map { $0 + Self.overChips } ?? 0
             if place == lines.count - 1 {
@@ -336,9 +395,13 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         becomeFirstResponder()
     }
 
-    /// How tall its words are at this width.
+    /// How tall its words are at this width. Measured only once: iOS lays all the words out again after it measures them,
+    /// in new views, and lines that slide would jump.
     func height(at width: CGFloat) -> CGFloat {
-        sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        if let measured, measured.width == width { return measured.height }
+        let height = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        measured = CGSize(width: width, height: height)
+        return height
     }
 
     /// The page it's on; none while it waits above the screen.
@@ -348,11 +411,21 @@ final class NoteTextView: UITextView, UITextViewDelegate {
 
     /// Grows around its words at once. iOS scrolls to the cursor before the page has done so, and says a cursor outside the
     /// field is at its top: the page would go there until the next letter.
-    private func makeRoom() {
+    /// - Parameter before: the room each line's chips had, for the lines below to slide from there; nil to be there at once.
+    private func makeRoom(from before: [String: CGFloat]? = nil) {
         // Above the screen it keeps its height: taller than the screen, its words would show over the page that's opening.
         guard scroll != nil else { return }
         frame.size.height = height(at: bounds.width)
         layoutIfNeeded()
+        if let before {
+            var away: [String: CGFloat] = [:]
+            var grown: CGFloat = 0
+            for line in page.lines.map(\.id) {
+                if grown != 0 { away[line] = -grown }
+                if ends[line] != nil, let was = before[line], let now = rooms[line] { grown += now - was }
+            }
+            slides.append((CACurrentMediaTime(), away))
+        }
         laidOut()
     }
 

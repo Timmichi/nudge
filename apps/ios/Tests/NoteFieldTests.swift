@@ -127,6 +127,26 @@ import UIKit
         #expect(page.text == "Noah called on Friday")
     }
 
+    // Break: the lines below jumping down in one go when a line's chips take one more row, or as a letter is typed on
+    // their way.
+    @Test func theLinesBelowSlideAsARowGrows() async throws {
+        let words = "Noah called\nHe got the job"
+        let (screen, page, field) = try await open(words)
+        defer { screen.window.isHidden = true }
+        func slides(_ view: UIView) -> Bool {
+            view.layer.animationKeys()?.contains { $0.hasPrefix("slide") } == true
+                || view.subviews.contains(where: slides)
+        }
+        field.keyboard(up: true)
+        field.selectedRange = NSRange(location: 11, length: 0)
+        #expect(!slides(field))
+        screen.server.answers = [try Self.answer(Self.note(words, days: 6))]
+        await page.load()
+        #expect(await eventually { slides(field) })
+        field.insertText("!")
+        #expect(slides(field))
+    }
+
     // Break: a new line's chips drawn over the words below it while its first word is still being put together, as in
     // Japanese; or never shown once it is.
     @Test func chipsWaitForAWordBeingPutTogether() async throws {
