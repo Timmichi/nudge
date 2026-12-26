@@ -54,6 +54,14 @@ struct RepeatEdit: Equatable {
         return now == before ? now : "\(now) · was \(before)"
     }
 
+    /// A new promise's repeat once its card's day changes.
+    func moved(to day: String) -> RepeatEdit {
+        let moved = RepeatPicker.pick(pick, day: self.day, movedTo: day)
+        return RepeatEdit(
+            moved, words: moved == pick ? words : RepeatPicker.words(moved, day: day), day: day, startsOn: day,
+            times: times)
+    }
+
     mutating func choose(_ pick: RepeatPick?) {
         self.pick = pick
         problem = nil
@@ -66,6 +74,14 @@ struct RepeatEdit: Equatable {
         words = preview?.words ?? (changed ? RepeatPicker.words(pick, day: day) : wasWords)
         first = preview?.firstDay ?? day
         line = preview?.line
+        // It can't end before it starts: then Ends is Never again, as in the picker.
+        if let ends = pick?.endsOn, ends < first { pick?.endsOn = nil }
+    }
+
+    /// The server's words for what's picked; nil when they can't be read.
+    func read(_ api: Client) async -> RegularCalls.Preview? {
+        guard let asked else { return nil }
+        return await RegularCalls.preview(api, asked, startsOn: startsOn, times: times)
     }
 }
 
@@ -93,8 +109,8 @@ struct PromiseRepeatTray: View {
         }
         .disabled(edit.saving)
         .task(id: edit.asked) {
-            guard let asked = edit.asked else { return }
-            let preview = await RegularCalls.preview(api, asked, startsOn: edit.startsOn, times: edit.times)
+            guard edit.pick != nil else { return }
+            let preview = await edit.read(api)
             if !Task.isCancelled { edit.answered(preview) }
         }
     }
@@ -185,5 +201,19 @@ extension TodayStore {
         guard !stays else { return }
         sheet = nil
         show(.note("Repeat changed", detail: regular.words))
+    }
+}
+
+extension NewReminder {
+    /// Remind me as a repeat takes it, its times counted from the date on `day`; nil when a repeat can't hold one.
+    func forEveryDate(_ day: String) -> RegularCalls.New.remindPayload? {
+        switch self {
+        case .on: .init(on: true)
+        case .off: .init(on: false)
+        case .pings(let pings):
+            RemindChange(pings: pings).forEveryDate(day).map { every in
+                .init(on: true, pings: every.map { .init(daysBefore: $0.daysBefore, time: $0.time) })
+            }
+        }
     }
 }
