@@ -6,7 +6,7 @@ import { outcomeOf } from "../../rules/promise-counts.js";
 import type { MemberState } from "../../rules/promises.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { pipsOf } from "../../rules/tag.js";
+import { ON_TIME_DAYS, onTime, tagWords } from "../../rules/tag.js";
 import { dayNumber } from "../../rules/today.js";
 import { readFriends, type StoredFriend } from "../friends/friends.js";
 import { standingNow } from "../friends/standing.js";
@@ -28,10 +28,15 @@ interface Row {
 
 export async function friendNumbersLookup(db: Db, user: { id: string; timeZone: string }, today: string, lookup: Asked, sent: SentSoFar): Promise<LookupResult> {
   const counted = new Map((await countFriends(db, user.id, today)).map((f) => [f.friendId, f]));
-  // The number Friends shows (modules/friends/routes.ts).
-  const pipsOn = (friend: StoredFriend) => {
+  // The tag and "13 of 16" on their page (modules/friends/routes.ts).
+  const tagOn = (friend: StoredFriend): string | null => {
     const count = counted.get(friend.id);
-    return count === undefined ? friend.pips : pipsOf(standingNow(friend, { misses: count.misses, lastCounted: lastCountedOf(count) }, today).tag);
+    return count === undefined ? null : tagWords[standingNow(friend, { misses: count.misses, lastCounted: lastCountedOf(count) }, today).tag];
+  };
+  const onTimeWith = (friend: StoredFriend): { good: number; of: number } | null => {
+    const count = counted.get(friend.id);
+    const found = count === undefined ? null : onTime(count, today);
+    return found === null || found.of === 0 ? null : found;
   };
   const daysAgo = (day: string | null) => (day === null ? null : dayNumber(today) - dayNumber(day));
   const setTo = (pronouns: PronounFilter) => (friend: { pronouns: string | null }) => (friend.pronouns ?? "not_set") === pronouns;
@@ -50,27 +55,29 @@ export async function friendNumbersLookup(db: Db, user: { id: string; timeZone: 
       const theirs = rows.filter((r) => r.friendId === friend.id);
       const numbers = friendNumbers(
         {
-          friend,
           done: theirs.flatMap((r) => (r.state === "done" && r.doneOn !== null ? [{ on: r.doneOn, countsAs: r.countsAs }] : [])),
           promises: theirs.flatMap((r) => (r.promiseDay === null ? [] : [{ day: r.promiseDay, outcome: outcomeOf(r.state) }])),
         },
         today,
         lookup.days,
       );
-      return { friend, name: plainName(friend.shortName), addedOn: friend.addedOn, ...numbers };
+      return { friend, name: plainName(friend.shortName), addedOn: friend.addedOn, onTime: onTimeWith(friend), ...numbers };
     })
     .sort(byNumbers(lookup.sort));
   const count = (pronouns: PronounFilter) => friends.filter(setTo(pronouns)).length;
   return {
     result: {
       since: sinceDay(today, lookup.days),
+      // Always the page's 90 days, whatever was asked.
+      onTimeSince: sinceDay(today, ON_TIME_DAYS),
       of: friends.length,
       // Never their pronouns: Claude gets them only as the counts below, or as the friends a filter matched.
       friends: ranked.slice(0, lookup.most).map((r) => ({
         friend: labelOf(sent, { id: r.friend.id, shortName: r.name }),
         name: sent.masked(r.name),
         rhythm: rhythmWords(r.friend.rhythmDays),
-        rhythmKept: r.rhythmKept,
+        tag: tagOn(r.friend),
+        onTime: r.onTime,
         lastDid: r.lastDid,
         // Counted here, so "20 days ago" is a number the chat was given and never one it worked out.
         lastDidDaysAgo: daysAgo(r.lastDid),
@@ -79,7 +86,6 @@ export async function friendNumbersLookup(db: Db, user: { id: string; timeZone: 
         done: r.done,
         metUp: r.metUp,
         promises: r.promises,
-        pips: pipsOn(r.friend),
         onBreak: onBreakOn(r.friend, today),
       })),
       ...(lookup.countBy === "none" ? {} : { byPronouns: { she: count("she"), he: count("he"), they: count("they"), notSet: count("not_set") } }),

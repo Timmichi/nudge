@@ -39,16 +39,32 @@ describe("friend_numbers", () => {
     const priya = await friend(a, "Priya");
     await promised(pool, a, "2026-12-01", "Lunch", [[noah, "done"], [priya, "friend_cancelled"]]);
     await promised(pool, a, "2026-12-05", "Text Noah", [[noah, "done"]], { kind: "nudge", countsAs: "text", nudgeType: "rhythm" });
-    // The database stamps them with its own clock, not the test's. Noah was due Dec 19: three days late is Far away, 1 pip.
+    // The database stamps them with its own clock, not the test's. Noah was due Dec 19: three days late is Far away, and with the lunch and the text on time that's 2 of 3.
+    // Priya's cancelled lunch counts in neither; her due day, Dec 15, was missed.
     await pool.query("update friends set created_at = '2026-12-01T18:00:00Z' where user_id = $1", [a.id]);
     const found = await numbers(a, {}, sentWith(["Priya", priya]));
     expect(found).toMatchObject({ since: "2026-09-24", of: 2 });
     expect(found.friends).toMatchObject([
-      { friend: "f2", name: "Noah", rhythm: "every 2 weeks", lastDid: "2026-12-05", lastDidDaysAgo: 17, lastMetUp: "2026-12-01", lastMetUpDaysAgo: 21, done: 2, metUp: 1, promises: { made: 1, kept: 1 }, pips: 1, onBreak: false },
-      { friend: "f1", name: "Priya", lastDid: null, lastDidDaysAgo: null, done: 0, promises: { made: 1, theyCancelled: 1 } },
+      { friend: "f2", name: "Noah", rhythm: "every 2 weeks", lastDid: "2026-12-05", lastDidDaysAgo: 17, lastMetUp: "2026-12-01", lastMetUpDaysAgo: 21, done: 2, metUp: 1, promises: { made: 1, kept: 1 }, tag: "Far away", onTime: { good: 2, of: 3 }, onBreak: false },
+      { friend: "f1", name: "Priya", lastDid: null, lastDidDaysAgo: null, done: 0, promises: { made: 1, theyCancelled: 1 }, onTime: { good: 0, of: 1 } },
     ]);
     expect((await numbers(a, { friends: ["f1"] }, sentWith(["Priya", priya]))).friends.map((f) => f.name)).toEqual(["Priya"]);
     expect((await numbers(a, { most: 1 })).friends).toHaveLength(1);
+  });
+
+  // specs/008-stars-streak "On time, last 90 days": one number a friend. Break: the chat counting its own way, or only over the
+  // days asked about, so it says one thing and the friend's page another.
+  it("has the tag and the on time number of the friend's page, whatever days are asked about", async () => {
+    const leo = await friend(a, "Leo");
+    await promised(pool, a, "2026-10-10", "Call Leo", [[leo, "done"]], { countsAs: "call" });
+    await promised(pool, a, "2026-12-15", "Text Leo", [[leo, "done"]], { countsAs: "text" });
+    await promised(pool, a, "2026-12-20", "Lunch", [[leo, "open"]]);
+    await pool.query("update friends set created_at = '2026-10-01T18:00:00Z' where id = $1", [leo]);
+    const found = await numbers(a, { days: 7, sort: "on_time" });
+    // Ten weeks with nothing after Oct 10: one due day missed. Dec 20's lunch is 2 days late: Drifting.
+    expect(found).toMatchObject({ since: "2026-12-16", onTimeSince: "2026-09-24", friends: [{ tag: "Drifting", onTime: { good: 2, of: 4 } }] });
+    const page = (await call(a, "GET", `/v1/friends/${leo}`)).json<{ onTime: object; standing: { tag: string } }>();
+    expect([page.standing.tag, page.onTime]).toEqual(["drifting", found.friends[0]?.onTime]);
   });
 
   // The spec's own example. Break: only the listed friends counted, a guess for a friend with none set, or a friend's
@@ -92,7 +108,7 @@ describe("what never comes back", () => {
     const id = await friend(a, "Sam 415-555-0142");
     await pool.query("update friends set birthday_month = 3, birthday_day = 9, contact_id = 'CONTACT-1' where id = $1", [id]);
     const found = await numbers(a);
-    expect(Object.keys(found.friends[0] ?? {}).sort()).toEqual(["done", "friend", "lastDid", "lastDidDaysAgo", "lastMetUp", "lastMetUpDaysAgo", "metUp", "name", "onBreak", "pips", "promises", "rhythm", "rhythmKept"]);
+    expect(Object.keys(found.friends[0] ?? {}).sort()).toEqual(["done", "friend", "lastDid", "lastDidDaysAgo", "lastMetUp", "lastMetUpDaysAgo", "metUp", "name", "onBreak", "onTime", "promises", "rhythm", "tag"]);
     expect(JSON.stringify(found)).not.toMatch(/0142|CONTACT/);
   });
 });

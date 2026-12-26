@@ -72,6 +72,9 @@ export function onTime(
   return { good, of: good + keptLate + notKept + dueMissed };
 }
 
+// A tag as the app says it (iOS FriendTag).
+export const tagWords: Record<Tag, string> = { caught_up: "Caught up", due: "Due", drifting: "Drifting", far_away: "Far away", on_break: "On a break" };
+
 // The five pips the TestFlight app still draws, worked out from the tag until no build in use reads them.
 export function pipsOf(tag: Tag): number {
   if (tag === "far_away") return 1;
