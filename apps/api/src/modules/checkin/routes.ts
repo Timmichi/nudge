@@ -12,7 +12,7 @@ import { checkInRowOf, type CheckInRow, type CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
 // The new check-in's words beside the old: an answer to one of its questions.
-const ReplyWord = z.enum([...AnswerWord.options, "not_yet"]);
+const ReplyWord = z.enum([...AnswerWord.options, "not_yet", "cancelled", "let_go"]);
 const Row = z.object({
   bubbleId: z.string(),
   // Who the row is for, as on a bubble. contactId is left out when they have none.
@@ -106,7 +106,7 @@ const Settled = z.object({
 });
 const RowKey = z.object({ bubbleId: z.string(), friendId: z.string().nullable(), day: z.iso.date() });
 // An answer to a question: yes (with countsAs for a due day, and doneOn when you did it on another of the last 6 days or
-// today) or not_yet.
+// today), not_yet, cancelled or let_go.
 // Going, once no app in use sends it: one tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on. After a No on a promise:
 // Did it another day (doneOn, one of the last 7 days, today included; a friend's part only), "Priya cancelled" (a
 // friend's part only), Pick a new day (newDay, one of the next 7 days) or Remind me (a reminder for today).
@@ -219,8 +219,8 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           summary: "Answer one row of the check-in; it counts at once",
           description:
             "A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did " +
-            "it on another of the last 6 days or today; not_yet, which leaves it on Today. " +
-            "Another answer replaces it for 6 days. The older " +
+            "it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, " +
+            "which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days. The older " +
             "words, going once no app in use sends them: Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
             "today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or " +
             "before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, " +
@@ -253,7 +253,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
             standing: replied.dayAnswered ? ("quiet" as const) : ("open" as const),
           };
         }
-        if (answer === "not_yet" || countsAs !== undefined) {
+        if (answer === "not_yet" || answer === "cancelled" || answer === "let_go" || countsAs !== undefined) {
           return reply.code(400).send({ error: "bad_request" });
         }
         const result = await checkIns.answer(account, clock(), { ...tap, answer, friendId: tap.friendId ?? null });
