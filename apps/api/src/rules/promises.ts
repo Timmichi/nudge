@@ -55,12 +55,14 @@ export interface Change {
   day?: string;
   // A friend taken off it.
   removesFriend?: boolean;
+  addsFriend?: boolean;
 }
 
-// On its day (or later) the day is locked and nobody can be taken off; adding a person and changing the words, details,
-// time, place or kind is fine. Before its day, anything. To change the day on its day: call it off, then Pick a new day.
+// On its day (or later) the day is locked and nobody can be taken off; adding a person (only on the day: once it has
+// passed they'd be late for a day nobody promised them) and changing the words, details, time, place or kind is fine. Before its day, anything. To change the day on its day: call it off, then Pick a new day.
 export const lockedOnItsDay = (day: string, today: string, change: Change): boolean =>
-  today >= day && ((change.day !== undefined && change.day !== day) || change.removesFriend === true);
+  (today >= day && ((change.day !== undefined && change.day !== day) || change.removesFriend === true)) ||
+  (today > day && change.addsFriend === true);
 
 // What it counts as when promised follows every change before its day, and stays put from its day on.
 export const promisedKindAfter = (p: { day: string; promisedCountsAs: CountsAs }, newCountsAs: CountsAs, today: string): CountsAs =>

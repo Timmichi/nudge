@@ -116,7 +116,7 @@ describe("an open rhythm nudge after a break", () => {
     ["due the same day as before the break", back, { day: "2026-12-12", dueOn: "2026-12-28" }, "2026-12-21", { day: "2026-12-26", dueOn: "2026-12-28" }],
     ["moved to today the day they're back", back, { day: "2026-12-21", dueOn: "2026-12-28" }, "2026-12-22", null],
     ["caught up since the break", { ...back, lastCaughtUpOn: "2026-12-23" }, opened, "2026-12-24", null],
-    ["waiting in the check-in for the day before the break", { ...back, breakStartedOn: "2026-12-13" }, opened, "2026-12-21", null],
+    ["left open the day before the break", { ...back, breakStartedOn: "2026-12-13" }, opened, "2026-12-21", { day: "2026-12-26", dueOn: "2026-12-28" }],
     ["never on a break", noah, opened, "2026-12-21", null],
   ])("%s", (_name, friend, nudge, today, dates) => {
     expect(afterBreak(friend, nudge, today)).toEqual(dates);
@@ -180,20 +180,19 @@ describe("the next rhythm nudge", () => {
     expect(next("2026-12-12", open("2026-12-13"))).toEqual({ on: "2026-12-13", made: true });
   });
 
-  // specs/008-stars-streak, "The check-in": one left open on a day that ended waits there, and Today doesn't show it (from
-  // /code-review). Break: "already on Today" when it isn't.
-  it("waits in the check-in once its day has ended, unless it was overdue already", () => {
-    expect(next("2026-12-13", { openOn: "2026-12-12", openDueOn: "2026-12-14" })).toEqual({ checkIn: "2026-12-12" });
-    expect(next("2026-12-15", { openOn: "2026-12-14", openDueOn: "2026-12-14" })).toEqual({ checkIn: "2026-12-14" });
+  // specs/008-stars-streak, "Due and late": left on its day, it stays on Today. Break: Nudge naming a day that has gone.
+  it("is on Today once its day has passed", () => {
+    expect(next("2026-12-13", { openOn: "2026-12-12", openDueOn: "2026-12-14" })).toEqual({ on: "2026-12-13", made: true });
+    expect(next("2026-12-15", { openOn: "2026-12-14", openDueOn: "2026-12-14" })).toEqual({ on: "2026-12-15", made: true });
   });
 
-  // specs/003-friends, "Taking a break from a friend": one a break hid comes back on the new stretch's day. Break: the
-  // check-in named for it, before the nightly job has moved it, or a break that began after its day.
+  // specs/003-friends, "Taking a break from a friend": one a break hid comes back on the new stretch's day. Break: its
+  // old day named, before the nightly job has moved it, also when the break began after that day.
   it("comes back after a break on the day the new stretch shows", () => {
     const left = { openOn: "2026-12-05", openDueOn: "2026-12-07" };
     const after = (breakStartedOn: string) => nextRhythmNudge({ ...noah, breakStartedOn, breakUntil: "2026-12-11" }, "2026-12-12", { madeFor: "2026-12-12", promised: [], ...left });
     expect(after("2026-12-05")).toEqual({ on: "2026-12-16", made: true });
-    expect(after("2026-12-06")).toEqual({ checkIn: "2026-12-05" });
+    expect(after("2026-12-06")).toEqual({ on: "2026-12-16", made: true });
   });
 
   // Break: promising a nudge Today hides, or letting a promise after the due day, or from before the last catch-up, hide it.

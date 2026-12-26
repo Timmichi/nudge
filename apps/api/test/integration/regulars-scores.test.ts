@@ -119,13 +119,13 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     tenAm("2026-12-23");
     await expectBoth({ ...kept, streak: 9 });
 
-    // Left open, then No in Wednesday's check-in, which lets it go: the flame goes out. June is Drifting, which older app builds read as 2 pips.
+    // Left open, then Let it go in Wednesday's check-in: the flame goes out. June is Drifting, which older app builds read as 2 pips.
     await tuesday("2026-12-29", "2027-01-05");
     const broken = [await idOn(repeats, "2026-12-29"), await idOn(byHand, "2026-12-29")] as const;
     tenAm("2026-12-30");
     for (const [{ who, june }, bubbleId] of [[repeats, broken[0]], [byHand, broken[1]]] as const) {
-      const no = { actionId: randomUUID(), bubbleId, friendId: june, day: "2026-12-29", answer: "no" };
-      expect((await call(who, "POST", "/v1/check-in/answers", no)).statusCode).toBe(200);
+      const letGo = { actionId: randomUUID(), bubbleId, friendId: june, day: "2026-12-29", answer: "let_go" };
+      expect((await call(who, "POST", "/v1/check-in/answers", letGo)).statusCode).toBe(200);
     }
     await expectBoth({ ...kept, streak: 0, state: "none", month: ["2026-12-30 out"], pips: 2 });
   });

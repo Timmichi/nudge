@@ -203,10 +203,8 @@ export async function restoreRhythms(db: Db, userId: string, before: RhythmBefor
 
 // Every friend of yours back from a break by `today`: their rhythm nudge still open from before it gets the new
 // stretch's dates (rules/rhythm.ts afterBreak). For when a break is ended by hand, the nightly job (one that ran to
-// its day), a friend restored after it, and the check-in, whose `answered` nudges (moved to today, or left blank when
-// it closes) no longer wait in it. moved_at says when, so a day it lands on after that day started clears without an
-// answer to it. Runs inside the caller's transaction.
-export async function redateAfterBreaks(db: Db, userId: string, today: string, answered: string[] = []): Promise<void> {
+// its day), and a friend restored after it. Runs inside the caller's transaction.
+export async function redateAfterBreaks(db: Db, userId: string, today: string): Promise<void> {
   await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
   const back = await db.query<{ id: string }>("select id from friends where user_id = $1 and break_until <= $2::date", [
     userId,
@@ -216,7 +214,7 @@ export async function redateAfterBreaks(db: Db, userId: string, today: string, a
   for (const row of rows) {
     if (row.nudge_id === null || row.nudge_day === null || row.nudge_due_on === null) continue;
     const nudge = { day: row.nudge_day, dueOn: row.nudge_due_on };
-    const dates = afterBreak(rhythmFriend(row), nudge, today, answered.includes(row.nudge_id));
+    const dates = afterBreak(rhythmFriend(row), nudge, today);
     if (dates === null) continue;
     await db.query("update bubbles set day = $2, due_on = $3, moved_at = now() where id = $1", [row.nudge_id, dates.day, dates.dueOn]);
   }
