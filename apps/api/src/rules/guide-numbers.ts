@@ -28,8 +28,10 @@ const RULES = [
   // Never the "because you have 120 stars" that says what is so.
   new RegExp("\\b(?:because|since(?= you (?:moved|kept|picked|made)\\b)) (?:you|he|she|they|it|Friend)(?!(?:'\\w+)?" + UP_TO + ")(?:'\\w+)?(?: \\w+)?", "gi"),
   /\b(?:they(?:'re| are)|it(?:'s| is)) kept for\b/gi,
-  // "On time counts the promises of the last 90 days."
-  /\bon time counts\b.*?\bthe last(?= \d+ days\b)/gi,
+  // "Drifting means they're 1 or 2 days late", with a name too: told of anyone, it counts nobody's days.
+  /\bdrifting means (?:he|she|they|Friend)(?:'s|'re| is| are)(?= 1 or 2 days late\b)/gi,
+  // "On time counts the promises of the last 90 days", or "means": those 90 only, as 30 is a number of the guide's too.
+  /\bon time (?:counts|means)\b.*?\bthe last(?= 90 days\b)/gi,
   /\byou did it earlier(?=,? up to \d+ days back\b)/gi,
   /\b(?:means|what|anything|something|everything|things?|ones?|promises?|reminders?|notes?|times|days?|rhythm|friends?)(?: that)? you(?:'ve| have)?(?! (?:earned|got|had)\b) \w+/gi,
   /\byou(?:'ve)? (?:kept|made) (?:it|that|your promise)\b(?! \d)/gi,

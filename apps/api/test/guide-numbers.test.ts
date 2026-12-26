@@ -65,6 +65,10 @@ describe("the guide's numbers", () => {
     "Your streak pauses while Noah is 1 or 2 days late.",
     "The flame goes out when a friend is 3 days late, and starts again at 1.",
     "Drifting means a friend is 1 or 2 days late. From the third day it says Far away.",
+    "Drifting means they're 1 or 2 days late.",
+    "Drifting means Noah is 1 or 2 days late. From the third day it says Far away.",
+    "Drifting means he's 1 or 2 days late, and Far away starts on the third day.",
+    "On time means the promises and catch-ups from the last 90 days that weren't late.",
     "Noah says Drifting when he's 1 or 2 days late.",
     "On time counts the promises and catch-ups of the last 90 days that weren't late.",
     "You can say you did it earlier, up to 6 days back.",
@@ -97,6 +101,12 @@ describe("the guide's numbers", () => {
     ["Noah was on time 6 days.", [6]],
     ["You did it earlier, 6 days ago.", [6]],
     ["Noah was on time so far for the last 90 days.", [90]],
+    ["Drifting means they're 2 or 3 days late.", [2, 3]],
+    ["Drifting means Noah is 1 or 3 days late. From the third day it says Far away.", [1, 3]],
+    ["Drifting means Noah is 2 days late.", [2]],
+    ["Drifting means they're 1 or 2 days late, and Noah is 2 days late.", [1, 2, 2]],
+    ["On time means the promises and catch-ups from the last 30 days that weren't late.", [30]],
+    ["On time counts the promises and catch-ups of the last 30 days that weren't late.", [30]],
   ])("never back up a count of yours: %s", (words, wrong) => {
     expect(left(words)).toEqual(wrong);
   });
