@@ -76,6 +76,10 @@ struct ReminderCardTests {
         #expect(
             ReminderCardPings.line(.init(day: today, time: "18:00"), day: today, today: today).sentence
                 == "Pings you today at 6 PM")
+        // At 1 AM on Tuesday today is still Monday. Break: "Tomorrow at 2 AM" for a ping an hour away.
+        #expect(
+            ReminderCardPings.line(.init(day: "2026-12-22", time: "02:00"), day: today, today: today).when
+                == "Tue, Dec 22 at 2 AM")
     }
 
     // The card's day is the day it's due. Break: "Today, Mon Dec 21", which reads as the day it pings.
