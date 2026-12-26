@@ -128,6 +128,9 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 
 ## Later
 
+- In the chat, "until Dec 20" said after Dec 20 means next year's, and "starting next week" asks how it repeats.
+- A chat reminder for one day with a ping that repeats another way ("Leo's party Friday, remind me every day") asks when
+  you want it.
 - Monthly on a weekday ("Dinner with Mom, 1st Fri"), and "10 times".
 - A repeating promise shared with a friend (v1.1, F15); the month calendar (v1.1, Q27).
 - A date you deleted and then removed with Delete now comes back if you change its repeat in the same week.

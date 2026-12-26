@@ -69,9 +69,13 @@ added NOT VALID then validated)
   `regular` as `GET /regulars` gives it, each rule once, soonest first (`next` is today's date while it's still open;
   `countsAs` is null for a reminder's), and lists only each rule's next date after today in its days and months, with
   `repeat` set, and any later date moved by itself (its day isn't its `regular_day`). A next date not made yet, such as next month's, is an item `{ type: "repeat", repeat: regular }` on its
-  day, its `next` that day. The chat's card
-  gains `repeat: { words, reading } | null`; code reads `words` with `repeatFor` and leaves Repeats empty when they
-  differ. A repeating card saves through `POST /regulars`, for a promise or a reminder.
+  day, its `next` that day.
+- **The chat's card** (`/v1/agent/messages`) gains an optional `repeat`, sent and answered, its day the first date. The
+  AI's form is as long as it can be (`test/tell-format.test.ts`), so it has no repeat field: the AI copies your repeat
+  words as the card's day ("every Tuesday"), with the first date as its reading. Code reads the words with `repeatFor`
+  and works out that date. When the two differ or code can't read the words, the card has no repeat and `needed` says
+  "repeats". An open card that repeats goes back to the AI in the words it writes itself ("every tue from 2026-12-29"),
+  its pings counted from each date ("the day before"). It saves through `POST /regulars`, for a promise or a reminder.
 
 ## API (`apps/api`)
 
