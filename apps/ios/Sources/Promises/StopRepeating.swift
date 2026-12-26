@@ -47,6 +47,19 @@ extension TodayStore {
     /// What a stop and its Undo are known by, so one waiting for Try again isn't dropped by an answer to the promise.
     static func repeating(_ promiseId: String) -> String { "\(promiseId)/repeat" }
 
+    /// "Stop repeating…?" for the second date in a row called off, once the pill's Undo is gone: the sheet would cover
+    /// it, and the server takes an Undo for only 10 s. Not after Undo, nor once another pill, sheet, tab or anything over
+    /// this one has come: the next date called off asks again.
+    func askToStop(_ promise: PromiseItem) {
+        let (undone, shown, tab) = (undos, pillsShown, pill?.tab)
+        Task {
+            guard (try? await clock.sleep(for: NudgeMotion.undoWindow)) != nil else { return }
+            guard undos == undone, pillsShown == shown, self.tab == tab, !covered, friendPage == nil, sheet == nil
+            else { return }
+            sheet = .stopRepeating(promise)
+        }
+    }
+
     /// Stop repeating: the dates after today go, this one too when it's one of them.
     func stopRepeating(_ promise: PromiseItem) async {
         guard let regularId = promise.repeats?.regularId else { return }

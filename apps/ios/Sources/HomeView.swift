@@ -169,6 +169,10 @@ struct HomeView: View {
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
+                    .onChange(
+                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
+                            || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                    ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
