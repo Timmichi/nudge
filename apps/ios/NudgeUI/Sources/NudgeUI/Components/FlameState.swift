@@ -24,6 +24,8 @@ public enum FlameState: Sendable {
 public struct FlameStates: View {
     public enum Part: Sendable {
         case pills
+        /// The drawer's chip: going, 1 and 2 days late, and out.
+        case menu
         /// The page while Leo is 1 day late.
         case paused
         /// The page on Leo's second late day, the last to keep the flame.
@@ -48,6 +50,13 @@ public struct FlameStates: View {
                 StreakPill(streak: 22, stars: 340, flame: .paused, daysLate: 2)
                 StreakPill(streak: 365, stars: 370, week: (370, 400), flame: .paused, daysLate: 2)
                 StreakPill(streak: 0, stars: 340, flame: .out)
+            }
+        case .menu:
+            HStack(spacing: NudgeSpace.s) {
+                FlameChip(streak: 22, flame: .going)
+                FlameChip(streak: 22, flame: .paused, daysLate: 1)
+                FlameChip(streak: 22, flame: .paused, daysLate: 2)
+                FlameChip(streak: 0, flame: .out)
             }
         case .paused:
             page(
@@ -92,6 +101,7 @@ public struct FlameStates: View {
 
 #Preview("Flame in the pill") { FlameStates(.pills).padding().nudgeSky() }
 #Preview("Flame in the pill, dark") { FlameStates(.pills).padding().nudgeSky().preferredColorScheme(.dark) }
+#Preview("Flame in the drawer") { FlameStates(.menu).padding().nudgeSoftPage() }
 #Preview("Flame paused") { ScrollView { FlameStates(.paused).padding() }.nudgeSoftPage() }
 #Preview("Flame paused, dark") {
     ScrollView { FlameStates(.paused).padding() }.nudgeSoftPage().preferredColorScheme(.dark)

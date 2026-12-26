@@ -183,8 +183,9 @@ one glass pill for the flame and the stars at the top of Today, one page with a 
 on the second day, and its number fades a little. It never turns grey until it is out (Tim, 2026-12-26). On the page the
 flame breathes slowly and lets off small wisps; a paused one flickers low, and one that is out stands still. Only the
 tile you picked moves: tap the flame in the pill and the page opens on the flame; tap the star and it opens on the
-stars, where the big star tilts a little and glints. With Reduce Motion on nothing moves. The month shows a flame on
-each day it grew, a small pause mark on a paused day, and the date alone on a day it was out.
+stars, where the big star tilts a little and glints. With Reduce Motion on nothing moves. The drawer shows the same
+flame as Today, grey over a 0 once it's out. The month shows a flame on each day it grew, a small pause mark on a paused
+day, and the date alone on a day it was out.
 
 Three full screens for the flame (board `CFrlT`, Tim, 2026-12-26). The first and last have Catch up and Not now; a tap closes
 the middle one:
