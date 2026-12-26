@@ -13,9 +13,9 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
 
     let id: String
     /// nil for Just me.
-    let friendId: String?
-    let what: String
-    let details: String
+    var friendId: String?
+    var what: String
+    var details: String
     /// WHEN IT HAPPENS; nil when it isn't set.
     var happensOn: String?
     /// WHEN IT HAPPENS, or with none its last ping's day; nil for No day yet.
@@ -30,9 +30,23 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     var done = false
     /// How often it comes back, in the server's words ("Every day"); nil when it doesn't.
     var repeats: String?
+    /// The repeat this is one date of; nil when it doesn't repeat.
+    var regularId: String?
+    /// Only in the answer to Done: the next date of what it repeats on; nil when it doesn't repeat, or has ended.
+    var next: String?
 }
 
 extension ReminderItem {
+    /// As its card and the row's tray open on it. On one that repeats the pings are every date's, so they can still be
+    /// changed once today's have rung, and its day is its own (specs/016-repeats, rule 7).
+    var forEditing: ReminderItem {
+        guard regularId != nil else { return self }
+        var open = self
+        open.happensOn = day
+        open.pings = pings.map { Ping(day: $0.day, time: $0.time) }
+        return open
+    }
+
     /// Search in Coming up (spec 012, point 6): its friend's name, its words and details.
     func matches(_ typed: String, friendName: String?) -> Bool {
         ([what, details] + [friendName].compactMap(\.self)).contains { $0.localizedStandardContains(typed) }
@@ -51,6 +65,8 @@ struct ReminderDraft: Equatable, Sendable {
     var pings: [ReminderItem.Ping]?
     /// Remind me instead: the just-in-time or birthday nudge it answers, Skipped as it's made.
     var fromBubbleId: String?
+    /// How it repeats, once that's set or changed on the card; nil leaves it as it was.
+    var repeats: Components.Schemas.RepeatInput?
 
     /// Save reminder is on once What has words (the server refuses one without).
     var canSave: Bool { !what.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -137,10 +153,14 @@ enum ReminderCalls {
     /// PATCH /v1/reminders/:id: sends only what the card changed from `was`. Pings replace the ones still to come; a
     /// sent one stays as it is, and so does one whose time came since Today was read (the server sends it, or has).
     /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one. Sent with an `actionId`, it
-    /// has an Undo (`undo`); any change ends the last one's.
+    /// has an Undo (`undo`); any change ends the last one's. One date of a repeat goes to `RegularCalls.changeReminder`,
+    /// and one that starts to repeat to `RegularCalls.makeReminder`.
     static func change(
         _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now
     ) async -> Saving.Answer<ReminderItem> {
+        if let regularId = was.regularId {
+            return await RegularCalls.changeReminder(api, was, of: regularId, to: fields, actionId: actionId)
+        }
         let what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         let pings = fields.pings ?? was.pings
@@ -268,7 +288,8 @@ enum ReminderCalls {
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
             pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
-            on: reminder.on, done: reminder.done, repeats: reminder._repeat?.value1.words)
+            on: reminder.on, done: reminder.done, repeats: reminder._repeat?.value1.words,
+            regularId: reminder._repeat?.value1.regularId, next: reminder.next)
     }
 
     /// Why a reminder couldn't be saved, in words for the card.
@@ -278,6 +299,7 @@ enum ReminderCalls {
         case "no_ping": "Pick when to remind you."
         case "not_found": "That friend isn't on your list anymore. Tap × by their name, then save."
         case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
+        case "past_day", "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: "Couldn't save · Try again"
         }
     }

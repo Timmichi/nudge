@@ -86,17 +86,24 @@ struct ReminderPingPage: View {
 }
 
 /// The day a reminder is for, on a page slid in over the card: "When is it due?" and the month. Nothing changes on
-/// the card until "Choose Sat"; "No day yet" takes the day off, and its pings with it.
+/// the card until "Choose Sat"; "No day yet" takes the day off, and its pings with it. One date of a repeat always has a
+/// day, and another date's days are faded.
 struct ReminderDayPage: View {
     let today: String
+    /// nil for one that doesn't repeat.
+    let isTaken: ((String) -> Bool)?
     let back: String
     /// The day picked, or nil for No day yet.
     let done: (String?) -> Void
     let close: () -> Void
     @State private var day: String
 
-    init(start: String, today: String, back: String, done: @escaping (String?) -> Void, close: @escaping () -> Void) {
+    init(
+        start: String, today: String, isTaken: ((String) -> Bool)? = nil, back: String,
+        done: @escaping (String?) -> Void, close: @escaping () -> Void
+    ) {
         self.today = today
+        self.isTaken = isTaken
         self.back = back
         self.done = done
         self.close = close
@@ -110,10 +117,10 @@ struct ReminderDayPage: View {
                     day
                 } set: {
                     if $0 >= today { day = $0 }
-                }, today: today, plans: [:])
+                }, today: today, plans: [:], isTaken: isTaken ?? { _ in false })
         } footer: {
             NudgeButton("Choose \(MoveCost.words(day, today: today))", systemImage: "calendar") { done(day) }
-            NudgeButton("No day yet", kind: .quiet) { done(nil) }
+            if isTaken == nil { NudgeButton("No day yet", kind: .quiet) { done(nil) } }
         }
     }
 }
@@ -126,6 +133,8 @@ struct ReminderPingTray: View {
     /// The reminder's day.
     let day: String
     let today: String
+    /// One that repeats: a day that has gone by can still be picked, since its later dates get the ping too.
+    let repeats: Bool
     /// ✓ refused: "That time has passed."
     let problem: String?
     var height = PickerTray<EmptyView>.keyboardHeight
@@ -135,6 +144,7 @@ struct ReminderPingTray: View {
 
     var body: some View {
         let ping = edit.ping(day: day)
+        let earliest = repeats ? LocalDay.adding(-7, to: day) : today
         PickerTray(
             title: edit.was == nil ? "Adding a ping" : "Changing a ping", detail: detail(ping), systemImage: "bell",
             height: height, cancel: cancel, keep: keep
@@ -142,7 +152,7 @@ struct ReminderPingTray: View {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 ReminderPingChoices(
                     from: ReminderWords.happens(day), picked: edit.howEarly,
-                    gone: ReminderCardPings.gone(day: day, today: today)
+                    gone: ReminderCardPings.gone(day: day, today: earliest)
                 ) { choice in
                     edit.choose(choice, day: day)
                 }
@@ -152,7 +162,7 @@ struct ReminderPingTray: View {
                             edit.picked
                         } set: {
                             if let picked = $0 { edit.picked = picked }
-                        }, days: ReminderCardPings.pickable(day: day, today: today, picked: edit.picked))
+                        }, days: ReminderCardPings.pickable(day: day, today: earliest, picked: edit.picked))
                 }
                 // Clipped, a wheel takes taps over all of its 216 pt. Behind the rest, it leaves them the choices.
                 DatePicker("Time", selection: wheel, displayedComponents: .hourAndMinute)

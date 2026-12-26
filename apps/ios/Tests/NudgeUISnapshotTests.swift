@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 import UIKit
@@ -481,9 +482,12 @@ struct NudgeUISnapshotTests {
     /// The reminder card (spec F11a, frame `Sheet/new-reminder · for a friend`): a friend with WHEN IT HAPPENS, two
     /// pings, Just me, No day yet, and the sheet's and the chat's footers; and at the largest text size, where its rows
     /// must wrap rather than cut. Break: "Change" or "+ Add another time" turning maroon, No day yet offering another
-    /// time, a friend's face or its × missing, or the chat's footer showing Cancel.
+    /// time, a friend's face or its × missing, the chat's footer showing Cancel, or
+    /// "Change" on a day that can't be.
     /// In parts, so each picture stays under the 200 KB image limit.
-    @Test(arguments: [ColorScheme.light, .dark], [ReminderCardStates.Part.friend, .twoPings, .howEarly, .nobody])
+    @Test(
+        arguments: [ColorScheme.light, .dark],
+        [ReminderCardStates.Part.friend, .twoPings, .howEarly, .nobody, .dayStays])
     func reminderCard(_ scheme: ColorScheme, _ part: ReminderCardStates.Part) async throws {
         try await assertSnapshot(
             ReminderCardStates(part), named: "reminder-card-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
@@ -546,8 +550,9 @@ struct NudgeUISnapshotTests {
 
     /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
     /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
-    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings.
-    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none])
+    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings. On one date of a
+    /// repeat (specs/016-repeats), a day another of its dates is on is faded, and there is no No day yet.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none, .repeating])
     func reminderDueFields(_ scheme: ColorScheme, _ part: ReminderDueFieldsStates.Part) async throws {
         try await assertSnapshot(
             ReminderDueFieldsStates(part), named: "reminder-due-fields-\(part)-\(scheme == .dark ? "dark" : "light")",
@@ -562,6 +567,25 @@ struct NudgeUISnapshotTests {
     func reminderTray(_ scheme: ColorScheme, _ part: ReminderTrayStates.Part) async throws {
         try await assertSnapshot(
             ReminderTrayStates(part), named: "reminder-tray-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Rows that repeat (specs/016-repeats, rule 1; the board's picture 5): how often, after the repeat icon, last on
+    /// the quiet line. Break: how often lost, or pushing out the pencil or the note mark on a long line, a name cut
+    /// before it, or the ping staying light while its tray is open.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func reminderRowsThatRepeat(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ReminderTrayStates(.repeating), named: "reminder-rows-repeating-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
+    /// Each part on a line of its own when they don't fit beside each other. Break: how often cut to nothing.
+    @Test func reminderRowsThatRepeatLargestText() async throws {
+        let row = ReminderRow(
+            what: "Water the plants on the balcony", due: nil, ping: "Pings 6:30 PM", who: "Mom",
+            repeats: "Every 2 weeks on Mon, Wed, Fri", person: .mom, tick: {}, open: { _ in })
+        try await assertSnapshot(
+            row, named: "reminder-rows-repeating-largest-text", .light, typeSize: .accessibility3)
     }
 
     /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink
@@ -825,6 +849,8 @@ struct NudgeUISnapshotTests {
         if difference.map({ $0 > 0.001 }) ?? true {
             let failed = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
             try? image.write(to: failed)
+            // In the test results too, so GitHub's run hands it over.
+            Attachment.record(image, named: "\(name).png")
             let how = difference.map { "looks different (\($0 * 100)% of its pixels)" } ?? "changed size"
             Issue.record("\(name) \(how); the new picture: \(failed.path)")
         }

@@ -123,7 +123,7 @@ import Testing
     @Test func aMenuChangeOnAPieceEndsUndo() async throws {
         let server = FakeServer([Self.answer(), Self.answer("Had coffee with Noah today.")])
         let store = await Self.split(server)
-        let piece = try #require(store.split?.lines[2])
+        let piece = try #require(store.split?.lines[1])
         server.then(Self.answer("Had coffee with Noah today."))
         await store.change([.init(line: piece, change: .init(tags: .init(add: ["noah"])))])
         #expect(store.split == nil)

@@ -275,13 +275,19 @@ enum PromiseCalls {
         var repeats: [String: RepeatDates] = [:]
 
         fileprivate mutating func add(
-            _ items: [(promise: Components.Schemas.Bubble?, notMade: Components.Schemas.Regular?)], on day: String
+            _ items: [(
+                promise: Components.Schemas.Bubble?, reminder: Components.Schemas.Reminder?,
+                notMade: Components.Schemas.Regular?
+            )], on day: String
         ) {
             let promises = items.compactMap { $0.promise.flatMap { PromiseItem($0) } }
             days[day, default: []] += promises
             // One moved by itself counts on the day it was made for, which is the day its repeat names.
             for promise in promises {
                 if let id = promise.repeats?.regularId { repeats[id]?.days.append(promise.firstDay ?? promise.day) }
+            }
+            for reminder in items.compactMap(\.reminder) {
+                if let id = reminder._repeat?.value1.regularId { repeats[id]?.days.append(day) }
             }
             for repeating in items.compactMap(\.notMade) { repeats[repeating.id]?.days.append(day) }
         }
@@ -292,25 +298,37 @@ enum PromiseCalls {
         let time: String?
         let pick: RepeatPick
         let startsOn: String
+        /// How many of its last dates were done; nil before its first.
+        var recent: Recent?
         var days: [String] = []
+
+        struct Recent: Equatable, Sendable {
+            let done: Int
+            let of: Int
+        }
     }
 
     /// Every promise after today from GET /coming-up, for the day picker, "Already on Tue" and a repeat's question.
     /// Empty when it can't be read: the picker then shows only what Today knows.
     static func comingUp(_ api: Client) async -> Plans {
         guard let body = try? await api.getComingUp().ok.body.json else { return Plans() }
+        return plans(body)
+    }
+
+    static func plans(_ body: Operations.getComingUp.Output.Ok.Body.jsonPayload) -> Plans {
         var plans = Plans()
         for repeating in body.repeating ?? [] {
             plans.repeats[repeating.id] = RepeatDates(
-                time: repeating.time, pick: .init(repeating._repeat), startsOn: repeating._repeat.startsOn)
+                time: repeating.time, pick: .init(repeating._repeat), startsOn: repeating._repeat.startsOn,
+                recent: repeating.recent.map { .init(done: $0.done, of: $0.of) })
         }
-        // The next 14 days, then the months after them: the same items in two shapes. Reminders and types this build
-        // doesn't know are skipped.
+        // The next 14 days, then the months after them: the same items in two shapes. Types this build doesn't know
+        // are skipped.
         for day in body.days {
-            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
+            plans.add(day.items.map { ($0.promise?.value1, $0.reminder?.value1, $0._repeat?.value1) }, on: day.date)
         }
         for day in body.months.flatMap(\.days) {
-            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
+            plans.add(day.items.map { ($0.promise?.value1, $0.reminder?.value1, $0._repeat?.value1) }, on: day.date)
         }
         return plans
     }

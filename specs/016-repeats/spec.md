@@ -55,6 +55,8 @@ promises, the same rules and code, built once); this file holds only the current
    its Tuesday. The Reminders chip shows repeating reminders; the friend's page lists the rules for that friend.
    Tap a repeating promise to open its next date. One more than 7 days ahead isn't made yet (rule 5), so its card is the
    repeat's own: a change is for every date and asks nothing, and it has Skip this one and Stop repeating.
+   Tap a repeating reminder for its next date's card. One not made yet opens the repeat's own too: its day can't be
+   changed there, and Never on its Repeats row stops it.
 10. **Tell Nudge.** "Remind me every day at 9 to take vitamins" fills the reminder card with Repeats Every day and
     9 AM; "gym with June every Tuesday" fills the promise card with June, Every Tue and its first Tuesday. The AI
     copies your repeat words and gives its reading; code reads the words into a repeat and works out every date, as

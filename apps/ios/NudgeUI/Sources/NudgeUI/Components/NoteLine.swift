@@ -15,6 +15,7 @@ public struct NoteLine<Words: View>: View {
     let offersSplit: Bool
     let addSpot: NoteAddSpot
     let act: ((NoteLineAction) -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
@@ -46,11 +47,12 @@ public struct NoteLine<Words: View>: View {
             if showsSpot || !tags.isEmpty || !dates.isEmpty {
                 ChipFlow(spacing: 6) {
                     ForEach(tags) { tag in self.tag(tag).transition(NudgeMotion.makingRoom) }
-                    if showsSpot { spot }
-                    ForEach(Array(dates.enumerated()), id: \.offset) { place, date in
+                    if showsSpot { spot.transition(NudgeMotion.makingRoom) }
+                    ForEach(Array(dates.enumerated()), id: \.element.shown) { place, date in
                         self.date(date, place: place).transition(NudgeMotion.makingRoom)
                     }
                 }
+                .animation(reduceMotion ? nil : NudgeMotion.settle, value: tags.map(\.id) + dates.map(\.shown))
             }
             if offersSplit { splitButton }
         }
@@ -215,13 +217,12 @@ extension NoteLine where Words == Text {
     }
 }
 
-/// The words of a note line: 17 pt, regular, as on the board. Also for the text field on today's page.
+/// A note's words: 17 pt on its own page, and the app's regular 15 pt in the list (Tim, 2026-12-24).
 public enum NoteLineFont {
     public static let words = NudgeFont.body(17, .regular, relativeTo: .body)
     /// A note's words in the list.
-    static let row = NudgeFont.body(16.5, .regular, relativeTo: .body)
-    /// A note's words on its own screen: a little larger, with more room between lines (`pageSpacing`).
-    public static let page = NudgeFont.body(18.5, .regular, relativeTo: .body)
+    static let row = NudgeFont.text
+    /// Between the rows of a line that wraps, on a note's own page.
     public static let pageSpacing: CGFloat = 3
 }
 

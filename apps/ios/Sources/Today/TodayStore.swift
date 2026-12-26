@@ -693,14 +693,16 @@ import SwiftUI
     /// One that fails says nothing over a newer tick or delete.
     private func send(_ change: Undo, in turn: ReminderTurn?) async -> Bool {
         let id = change.bubbleId
+        // A stop's own: a later delete drops the stop, never its Undo.
         let key =
             change.regularId != nil
-            ? Self.repeating(id) : change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
+            ? Self.undoing(Self.repeating(id))
+            : change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
         // The stars it earned go back at once, and come back if the undo can't be saved.
         return await save(
             "Undo", hiding: nil, bubble: key, stars: -change.stars, turn: turn,
             again: { [weak self] in await self?.sendUndo(change) },
-            wanted: { turn == nil || !overtaken(id) }, ended: { key != id && line[id] !== turn },
+            wanted: { turn == nil || !overtaken(id) }, ended: { turn != nil && key != id && line[id] !== turn },
             { [api] in
                 switch change.reminder {
                 case .done, .newDay, .moved:
@@ -916,6 +918,7 @@ import SwiftUI
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
         case "due_today": "It's due today, so it can't wait."
         case "not_skippable", "not_rhythm": "That isn't an answer for this one."
+        case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: nil
         }
     }
@@ -959,6 +962,8 @@ enum TodaySheet {
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
     /// A reminder ticked with a ping still to come: "It still pings you Fri at 9 AM".
     case keepReminder(ReminderItem, ReminderItem.Ping)
+    /// Delete on a reminder that repeats: this date only, or the repeat?
+    case deleteRepeating(ReminderItem)
     /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu. From the tray's words, with what
     /// was typed there; from its time, on the day picker.
     case editReminder(ReminderItem, what: String? = nil, page: ReminderPage? = nil)
@@ -972,7 +977,7 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
-            .reminder, .editReminder, .keepReminder, .askedDay:
+            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
             .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
@@ -1010,6 +1015,7 @@ enum TodaySheet {
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         case .reminder: "reminder-new"
         case .keepReminder(let reminder, _): "keep-reminder-\(reminder.id)"
+        case .deleteRepeating(let reminder): "delete-repeating-\(reminder.id)"
         case .editReminder(let reminder, _, _): "reminder-\(reminder.id)"
         }
     }

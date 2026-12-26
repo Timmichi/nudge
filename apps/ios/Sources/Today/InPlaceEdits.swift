@@ -313,7 +313,7 @@ import Observation
     }
 
     /// The server's no, in words.
-    static func why(_ reason: String) -> String {
+    nonisolated static func why(_ reason: String) -> String {
         switch reason {
         case "locked_on_its_day": "It's its day now, so the day can't change."
         case "past_day": "That day has passed. Pick another."

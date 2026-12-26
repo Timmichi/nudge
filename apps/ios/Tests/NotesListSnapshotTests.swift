@@ -52,18 +52,12 @@ extension NudgeUISnapshotTests {
             NoteExamplesStates(), named: "note-examples-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// Break: "New note" losing its words or its pencil, the folded one still showing words, or the two at different
-    /// heights. The glass isn't drawn off screen.
+    /// Break: words back beside New note's pencil, or its circle or pencil at another size than search's. The glass
+    /// isn't drawn off screen.
     @Test(arguments: [ColorScheme.light, .dark])
     func newNoteButton(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             NewNoteButtonStates(), named: "new-note-button-\(scheme == .dark ? "dark" : "light")", scheme)
-    }
-
-    /// Break: the words growing out of the button at a large text size.
-    @Test func newNoteButtonLargeText() async throws {
-        try await assertSnapshot(
-            NewNoteButtonStates(), named: "new-note-button-large-text", .light, typeSize: .accessibility5)
     }
 
     /// Break: "Saved" showing before the note is on the server or moving the day when it does, Done away from the right

@@ -118,10 +118,10 @@ import Testing
         screen.server.answers = [.json(.ok, String(decoding: read, as: UTF8.self))]
         screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
         #expect(
-            await eventually { page.text == "Noah called\n\nHe got the job" && screen.keyboard.field(for: page) == nil }
+            await eventually { page.text == "Noah called\nHe got the job" && screen.keyboard.field(for: page) == nil }
         )
         try await type(", at last", on: screen)
-        #expect(page.text == "Noah called\n\nHe got the job, at last")
+        #expect(page.text == "Noah called\nHe got the job, at last")
     }
 
     // Break: the keyboard left up over the list, with nothing to type in.
@@ -172,12 +172,12 @@ import Testing
         var typing = false
         func words() -> NoteField {
             NoteField(
-                page: first,
+                page: first, chips: [], act: { _, _ in },
                 typing: Binding {
                     typing
                 } set: {
                     typing = $0
-                }, keyboard: screen.keyboard, grown: false, below: 0)
+                }, keyboard: screen.keyboard, grown: false)
         }
         screen.keyboard.raise(for: first) {}
         let page = UIHostingController(rootView: words())

@@ -19,7 +19,8 @@ public struct ReminderFields<Details: View>: View {
     let showsDetails: Bool
     let repeats: RepeatsLine?
     let changeRepeats: () -> Void
-    let changeDay: () -> Void
+    /// nil for a date that isn't made yet: the day row is only words, as on the promise card.
+    let changeDay: (() -> Void)?
     let changePing: (Int) -> Void
     let addPing: () -> Void
     let removeWho: () -> Void
@@ -27,7 +28,7 @@ public struct ReminderFields<Details: View>: View {
 
     init(
         day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?, showsDetails: Bool,
-        repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {}, changeDay: @escaping () -> Void,
+        repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {}, changeDay: (() -> Void)?,
         changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, removeWho: @escaping () -> Void,
         addDetails: @escaping () -> Void, details: Details
     ) {
@@ -80,11 +81,12 @@ public struct ReminderFields<Details: View>: View {
             }
             if showsDetails { NudgeField("Details") { details } }
             FieldGroup {
-                Button(action: changeDay) {
-                    FieldRow(systemImage: "calendar", value: day ?? "No day yet", empty: day == nil)
+                if let changeDay {
+                    Button(action: changeDay) { dayRow(.link("Change")) }.buttonStyle(.plain)
+                        .accessibilityHint("Change the due day")
+                } else {
+                    dayRow(.none)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Change the due day")
                 if day != nil {
                     ReminderPingRows(pings: pings, lit: lit, change: changePing, add: addPing)
                     if let repeats {
@@ -95,6 +97,10 @@ public struct ReminderFields<Details: View>: View {
         }
         // The full width, the chip from the left.
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func dayRow(_ trailing: FieldRow.Trailing) -> some View {
+        FieldRow(systemImage: "calendar", value: day ?? "No day yet", trailing: trailing, empty: day == nil)
     }
 
     /// A quiet "+ Details" link: drawn as words, the tap area the full 44.
@@ -142,10 +148,11 @@ extension ReminderFields where Details == Text {
     /// The details drawn as they are, for the snapshot tests, which can't draw a text field.
     init(
         details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil, who: Bubble.Person?,
-        repeats: RepeatsLine? = nil
+        repeats: RepeatsLine? = nil, dayStays: Bool = false
     ) {
         self.init(
-            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, repeats: repeats, changeDay: {},
+            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, repeats: repeats,
+            changeDay: dayStays ? nil : {},
             changePing: { _ in }, addPing: {}, removeWho: {}, addDetails: {}, details: Text(details))
     }
 }
@@ -212,6 +219,8 @@ public struct ReminderCardStates: View {
         case howEarly
         /// Nobody on a blank card with no ping, No day yet, and the chat's footer.
         case nobody
+        /// A repeat's next date, not made yet: its day can't be changed.
+        case dayStays
     }
 
     let part: Part
@@ -242,6 +251,12 @@ public struct ReminderCardStates: View {
                 ReminderCardButtons(place: .sheet, canSave: false, save: {}, other: {})
                 card(nil, what: "Find a new dentist", details: "", day: nil, pings: [])
                 ReminderCardButtons(place: .chat, save: {}, other: {})
+            }
+            if part == .all || part == .dayStays {
+                ReminderFields(
+                    details: "", day: "Due Tue, Jan 5",
+                    pings: [ReminderPingLine(sentence: "Pings you the day before", when: "Mon, Jan 4 at 9 AM")],
+                    who: .noah, repeats: RepeatsLine(value: "Every 2 weeks on Tue"), dayStays: true)
             }
         }
     }

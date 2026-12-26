@@ -219,8 +219,8 @@ struct RemindersTray: View {
                         self.picking ?? picking
                     } set: {
                         self.picking = $0
-                    }, what: sent[id] ?? picking.reminder.what, friends: friends, photos: photos, cancel: endPicking,
-                    keep: keepPicked)))
+                    }, what: sent[id] ?? picking.reminder.what, friends: friends, photos: photos,
+                    isTaken: store.daysTaken(for: picking.reminder), cancel: endPicking, keep: keepPicked)))
     }
 
     /// × on the small tray, or Undo while it's open: the row stays as it was.
@@ -270,6 +270,8 @@ struct RemindersTray: View {
         store.onceSaved(reminder, busy: busy) { reminder in
             let due = DuePicking(sentDue[reminder.id] ?? reminder, today: today)
             withAnimation(NudgeMotion.keyboard()) { picking = .due(due) }
+            // Its days fade the days of what it repeats on.
+            if reminder.regularId != nil { Task { await store.readRepeats() } }
         }
     }
 
@@ -388,14 +390,14 @@ private struct TrayRow: View {
     var body: some View {
         let line = ReminderWords.rowLine(due, today: today)
         return ReminderRow(
-            what: what, due: line.due, ping: line.ping, who: who,
+            what: what, due: line.due, ping: line.ping, who: who, repeats: due.repeats,
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
             },
             late: reminder.daysLate.map { days in
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
-                    delete: { Task { await store.delete(reminder) } })
+                    delete: delete)
             }, done: reminder.done || turning == true, tick: tick,
             peek: hasMark ? peek : nil,
             // A done one doesn't change; a swipe right brings it back first.
@@ -434,12 +436,27 @@ private struct TrayRow: View {
                 ReminderRowMenu(
                     makePromise: makePromise, done: tick, edit: edit, changeDay: { open(.time) },
                     addDetails: reminder.details.isEmpty ? addDetails : nil,
-                    delete: { Task { await store.delete(reminder) } })
+                    delete: delete)
             }
         }
         .gesture(swipe)
         .accessibilityAction(named: reminder.done ? "Not done" : "Edit") { reminder.done ? untick() : edit() }
-        .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
+        .accessibilityAction(named: "Delete") { delete() }
+    }
+
+    /// Delete, without a swipe: one that repeats asks first.
+    private func delete() {
+        if !asksToDelete() { Task { await store.delete(reminder) } }
+    }
+
+    /// One that repeats asks which to delete, and its row stays until that's answered.
+    private func asksToDelete() -> Bool {
+        var asked = reminder
+        // Swiped away while still green: its tick goes now, so it's a done one the question is about.
+        asked.done = turning ?? reminder.done
+        guard store.asksToDelete(asked) else { return false }
+        beforeCard()
+        return true
     }
 
     /// Its note mark shows while it has details or its bubble is open.
@@ -544,7 +561,7 @@ private struct TrayRow: View {
         if wasArmed && offset > 0 {
             withAnimation(Swipe.ticked) { offset = 0 }
             if turning != nil { takeBack() } else if reminder.done { untick() } else { tick() }
-        } else if wasArmed && offset < 0 {
+        } else if wasArmed && offset < 0 && !asksToDelete() {
             leave()
         } else {
             withAnimation(Swipe.back) { offset = 0 }

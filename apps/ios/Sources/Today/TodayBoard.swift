@@ -195,7 +195,8 @@ struct TodayBoard: Equatable, Sendable {
                     ReminderItem(
                         id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
                         day: $0.day, pings: $0.pings.map { .init(day: $0.day, time: $0.time, sent: $0.sent) },
-                        daysLate: $0.daysLate, done: $0.done)
+                        daysLate: $0.daysLate, done: $0.done, repeats: $0._repeat?.value1.words,
+                        regularId: $0._repeat?.value1.regularId)
                 },
                 finished: body.finished.map { done in
                     FinishedDay(

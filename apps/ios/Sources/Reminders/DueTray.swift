@@ -7,6 +7,8 @@ struct DueTray: View {
     @Binding var due: DuePicking
     /// The reminder's words, under the title until something changes.
     let what: String
+    /// The days another date of its repeat is on; nil for one that doesn't repeat.
+    let isTaken: ((String) -> Bool)?
     let cancel: () -> Void
     let keep: () -> Void
     /// The whole tray, but for the month: taller, it covers the reminders a little instead of moving them.
@@ -23,8 +25,9 @@ struct DueTray: View {
                     } set: {
                         // The wheel can still be turning as the page closes.
                         if due.ping != nil { due.ping = $0 }
-                    }, day: day, today: due.today, problem: due.refused ? PingEdit.passed : nil, height: Self.height,
-                    cancel: { due.ping = nil }, keep: { due.keepPing() }, remove: { due.removePing() }
+                    }, day: day, today: due.today, repeats: due.reminder.regularId != nil,
+                    problem: due.refused ? PingEdit.passed : nil, height: Self.height, cancel: { due.ping = nil },
+                    keep: { due.keepPing() }, remove: { due.removePing() }
                 )
                 // Drawn over the day as it fades away too; without this it drops behind it and is gone at once.
                 .transition(.opacity).zIndex(1)
@@ -61,7 +64,7 @@ struct DueTray: View {
                     due.plan.day
                 } set: {
                     due.pick($0)
-                }, days: due.tiles, today: due.today, pings: pings, more: { due.month = true },
+                }, days: due.tiles, today: due.today, pings: pings, isTaken: isTaken, more: { due.month = true },
                 changePing: { due.open($0) }, addPing: { due.open(nil) }
             )
             .padding(.horizontal, NudgeSheetSpace.side).padding(.vertical, NudgeSpace.m)
@@ -84,6 +87,7 @@ struct DueTray: View {
             due.pick($0)
         }
         // As tall for a month of five weeks as of six.
-        return DayPicker(selection: picked, today: due.today, plans: [:]).frame(minHeight: 420, alignment: .top)
+        return DayPicker(selection: picked, today: due.today, plans: [:], isTaken: isTaken ?? { _ in false }).frame(
+            minHeight: 420, alignment: .top)
     }
 }
