@@ -1,0 +1,136 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { checkInStore } from "../../src/modules/checkin/store.js";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// Counting the flame from what's saved (specs/008-stars-streak "The streak", "Tables"), through the hourly job's own
+// settle. Expected from the spec's worked example: Leo is weekly and due Wed, Dec 30; your flame starts Wed, Dec 23.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+const store = checkInStore(pool);
+let accounts: TestAccounts;
+const { call, signedUp } = promiseHelpers(() => accounts);
+const [WED, THU, FRI, SAT] = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"];
+let a: Signed;
+let leo: string;
+
+// 10 AM in Paris on that day.
+const onDay = (day: string) => {
+  accounts.clock.now = new Date(`${day}T09:00:00Z`);
+};
+const settleAt = (iso: string) => store.settleDue({ id: a.id, timeZone: "Europe/Paris", daysAhead: 0 }, new Date(iso));
+const settle = (day: string) => settleAt(`${day}T02:00:00Z`);
+const caughtUp = (day: string) => call(a, "POST", `/v1/friends/${leo}/caught-up`, { id: randomUUID(), countsAs: "call", day });
+const addFriend = async (firstName: string, rhythmDays: number | null) =>
+  (await call(a, "POST", "/v1/friends", { firstName, rhythmDays })).json<{ id: string }>().id;
+const days = async (from: string) =>
+  (await pool.query<{ row: string }>(
+    `select concat_ws(' ', day::text, change, count, case friend_id when $2 then 'Leo' end, why) as row
+     from streak_days where user_id = $1 and day >= $3 order by day`,
+    [a.id, leo, from],
+  )).rows.map((r) => r.row);
+const misses = async () =>
+  (await pool.query<{ row: string }>(
+    "select concat_ws(' ', day::text, reason, ended_on::text, ended_by) as row from misses where user_id = $1 order by day",
+    [a.id],
+  )).rows.map((r) => r.row);
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+beforeEach(async () => {
+  onDay("2026-12-23");
+  a = await signedUp("Europe/Paris");
+  leo = await addFriend("Leo", 7);
+  // The database stamps the friend with its own clock, not the test's.
+  await pool.query("update friends set created_at = '2026-12-20T09:00:00Z' where id = $1", [leo]);
+  await caughtUp("2026-12-23");
+});
+
+afterAll(async () => {
+  accounts.clock.now = null;
+  await accounts.app.close();
+  await pool.end();
+});
+
+describe("counting the flame", () => {
+  // Break: the flame growing while someone is late, or going out a day early.
+  it("grows until the due day, waits two days, and goes out on the third", async () => {
+    await settle(SAT);
+    expect(await days("2026-12-29")).toEqual([
+      "2026-12-29 grew 7",
+      `${WED} grew 8`,
+      `${THU} paused 8`,
+      `${FRI} paused 8`,
+      `${SAT} out 0 Leo far_away`,
+    ]);
+    expect(await misses()).toEqual([`${WED} due_day`]);
+  });
+
+  // Break: a day settled at midnight, or an hour late.
+  it("Thursday is Thursday from 3 AM in your time zone", async () => {
+    await settleAt("2026-12-31T01:59:00Z");
+    expect(await days(WED)).toEqual([`${WED} grew 8`]);
+    await settleAt("2026-12-31T02:00:00Z");
+    expect(await days(WED)).toEqual([`${WED} grew 8`, `${THU} paused 8`]);
+  });
+
+  // Break: a second count that adds a day, or loses one.
+  it("counting again changes nothing", async () => {
+    await settle(SAT);
+    const once = await pool.query("select * from streak_days where user_id = $1 order by day", [a.id]);
+    await settle(SAT);
+    expect((await pool.query("select * from streak_days where user_id = $1 order by day", [a.id])).rows).toEqual(once.rows);
+  });
+
+  // Break: days from before the last 6 worked out again, so an old number changes under you.
+  it("a day older than 6 days never changes", async () => {
+    await settle("2026-12-25");
+    await pool.query("update streak_days set count = 40 where user_id = $1 and day = '2026-12-25'", [a.id]);
+    await settle("2027-01-01");
+    expect(await days("2026-12-25")).toEqual(expect.arrayContaining(["2026-12-25 grew 40", "2026-12-26 grew 41"]));
+  });
+});
+
+describe("what puts it out at once", () => {
+  const out = {
+    "a break": () => call(a, "PUT", `/v1/friends/${leo}/break`, {}),
+    "rhythm None": () => call(a, "PATCH", `/v1/friends/${leo}`, { rhythm: {} }),
+    deleting: () => call(a, "DELETE", `/v1/friends/${leo}`),
+  };
+  // Break: one of the three left as a way round being late.
+  it.each([
+    ["a break", "break"],
+    ["rhythm None", "removed"],
+    ["deleting", "removed"],
+  ] as const)("%s, from a friend who is late", async (way, why) => {
+    await addFriend("Mia", 30);
+    await settle(THU);
+    onDay(THU);
+    expect((await out[way]()).statusCode).toBeLessThan(300);
+    await settle(FRI);
+    expect(await days(THU)).toEqual([`${THU} out 0 Leo ${why}`, `${FRI} grew 1`]);
+    expect(await misses()).toEqual([`${WED} due_day ${THU} ${why}`]);
+  });
+
+  // Break: "Delete now" counting the last days again as if they'd never been here.
+  it("wiping them for good leaves the paused days paused and the flame out", async () => {
+    await addFriend("Mia", 30);
+    onDay(FRI);
+    await settle(FRI);
+    await call(a, "DELETE", `/v1/friends/${leo}`);
+    await call(a, "DELETE", `/v1/recently-deleted/friends/${leo}`);
+    await settle(SAT);
+    expect(await days(WED)).toEqual([`${WED} grew 8`, `${THU} paused 8`, `${FRI} out 0 removed`, `${SAT} grew 1`]);
+  });
+});
+
+// Break: one person's days counted from another's friends.
+it("another person's late friend changes nothing for you", async () => {
+  const b = await signedUp("Europe/Paris");
+  await store.settleDue({ id: b.id, timeZone: "Europe/Paris", daysAhead: 0 }, new Date(`${SAT}T02:00:00Z`));
+  const rows = await pool.query("select 1 from streak_days where user_id = $1 union all select 1 from misses where user_id = $1", [b.id]);
+  expect(rows.rowCount).toBe(0);
+});
