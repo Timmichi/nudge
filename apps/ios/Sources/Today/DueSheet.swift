@@ -47,7 +47,7 @@ struct DueSheet: View {
     private var sheet: some View {
         NudgeSheet {
             FriendSheetTop(
-                item.bubbleTitle, detail: item.dueDetail(on: today),
+                item.sheetTitle, detail: item.dueDetail(on: today),
                 name: friend?.initialsName ?? item.friends.first?.shortName ?? "",
                 photo: photos.photo(for: item.friends.first?.contactId), saveLine: edits?.saveLine)
             VStack(alignment: .leading, spacing: NudgeSpace.xs) {

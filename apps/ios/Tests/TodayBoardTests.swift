@@ -86,14 +86,15 @@ struct TodayBoardTests {
 
     /// Breaks if a friend's photo in the strip lights up (in colour, with a check) from the server's count of their
     /// bubbles rather than from what's still open for them (Tim, 2026-12-14: a photo stays grey until their thing is
-    /// done). On this board Sam has 4 bubbles today, one done and 3 open; Mom one, open. Answering Sam's three leaves
-    /// nothing open for him, so his photo lights; Mom's stays grey.
+    /// done). On this board Sam has 4 bubbles today, one done and 3 open, one of them Nudge's optional one, which his
+    /// photo doesn't wait for (spec 004, step 4); Mom one, open. With Sam's answered his photo lights; Mom's stays grey.
     @MainActor @Test func aFaceLightsUpOnceNothingIsOpenForThem() async {
         guard case .loaded(let board) = await load(StubTransport(json: answer)), let today = board.days.first else {
             Issue.record("expected a board")
             return
         }
-        #expect(today.left(for: "sam") == 3)
+        #expect(today.left(for: "sam") == 2)
+        #expect(board.hiding(["n1", "p1"]).days[0].left(for: "sam") == 0)
         #expect(today.left(for: "mom") == 1)
         let answered = board.hiding(["n1", "p1", "j1"]).days[0]
         #expect(answered.left(for: "sam") == 0)
@@ -103,6 +104,26 @@ struct TodayBoardTests {
             pill: nil
         ).todayFaces
         #expect(faces.map(\.cleared) == [true, false])
+    }
+
+    // Spec 004, step 4: Nudge's optional bubble isn't part of the day's count, so today's card shows only who the day
+    // is for. Break: Sam waiting on the card for a bubble nobody has to do, or nobody on it when that's all there is.
+    @Test func todaysCardLeavesOutAFriendWithOnlyAnOptionalBubble() async {
+        func faces(_ bubbles: [String], _ friends: [String], total: Int) async -> [String] {
+            let counts = friends.map { #"{"id":"\#($0)","name":"\#($0.capitalized)","count":1}"# }
+            let answer =
+                #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
+                + #""bubbles":[\#(bubbles.joined(separator: ","))],"friends":[\#(counts.joined(separator: ","))],"#
+                + #""done":0,"total":\#(total)}]}"#
+            guard case .loaded(let board) = await load(StubTransport(json: answer)) else { return [] }
+            return board.days[0].countedFaces.map(\.name)
+        }
+        let song = Self.bubble("j1", kind: "nudge", nudgeType: "just_in_time", label: "Nudge · today only")
+        let call = Self.bubble("p1", kind: "promise", label: "Promise", friend: "mom")
+        let called = Self.bubble("p1", kind: "promise", label: "Promise", state: "done", friend: "mom")
+        #expect(await faces([call, song], ["mom", "sam"], total: 1) == ["Mom"])
+        #expect(await faces([called, song], ["mom", "sam"], total: 1) == ["Mom"])
+        #expect(await faces([song], ["sam"], total: 0) == ["Sam"])
     }
 
     // Break: the wrong path or method.

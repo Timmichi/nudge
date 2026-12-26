@@ -158,8 +158,8 @@ import SwiftUI
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
     private(set) var saving: Set<String> = []
-    /// Times an answer given here took the last open bubble off Today: the all-clear moment plays for these, not for a
-    /// board read again with nothing left (a new day, another phone).
+    /// Times an answer given here finished today, Nudge's optional bubbles aside: the all-clear moment plays for these,
+    /// not for a board read again with nothing left (a new day, another phone).
     private(set) var clears = 0
     /// Today was just cleared here and answers are still on their way: the all-clear moment waits for them, since they
     /// bring the done pills and Kept your word, which play first (spec F3). Every answer, not only the last bubble's: an
@@ -803,10 +803,11 @@ import SwiftUI
     ) async -> Bool {
         let startedOn = tab
         if let hiding {
-            let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
+            let answered = board?.days.first?.open.first { $0.id == hiding }
             saving.insert(hiding)
             redraw()
-            if wasOnToday, board?.days.first?.open.isEmpty == true {
+            // An optional one finishes the day only as the last thing on it.
+            if let answered, let today = board?.days.first, answered.counts ? today.finished : today.open.isEmpty {
                 clears += 1
                 clearing = true
             }

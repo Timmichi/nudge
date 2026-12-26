@@ -16,6 +16,10 @@ struct AllClearView: View {
     let justCleared: Bool
     /// The answer for that last bubble is still on its way: it brings the done pill, and Kept your word if earned.
     var answering = false
+    /// Nudge's optional bubbles are still on the board: the moment plays without the quiet words, which would sit under
+    /// them.
+    var bubblesLeft = false
+    @Binding var playing: Bool
     /// Today's done moments: when the last answer earned Kept your word, the moment waits for its gold pill too.
     let effects: DoneEffects
     var memory = AllClearMemory()
@@ -46,7 +50,7 @@ struct AllClearView: View {
                     }
                 }
                 .transition(.opacity)
-            } else if quiet {
+            } else if quiet && !bubblesLeft {
                 Words(
                     title: "All clear for today",
                     detail: "Nothing else today. The strip above holds the rest of the week."
@@ -89,6 +93,8 @@ struct AllClearView: View {
                     return
                 }
                 start = .now
+                playing = true
+                defer { playing = false }
                 try await Task.sleep(for: .seconds(A.blink))
                 blinked = true
                 memory.remember(day)

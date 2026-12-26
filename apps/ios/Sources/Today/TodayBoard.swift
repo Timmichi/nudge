@@ -77,9 +77,23 @@ struct TodayBoard: Equatable, Sendable {
         let done: Int
         let total: Int
 
-        /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered.
-        func left(for friendID: String) -> Int {
-            open.filter { $0.friends.contains { $0.id == friendID } }.count
+        /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered. Nudge's own
+        /// is optional, so it's left out while something else is on the day, as it is from `total`.
+        func left(for friendID: String) -> Int { waiting(on: friendID, counted: total > 0) }
+
+        /// The faces on today's card: not someone who has only Nudge's optional bubble, unless that's all there is.
+        var countedFaces: [Face] {
+            faces.filter { face in
+                total == 0 || waiting(on: face.friendID, counted: true) > 0
+                    || waiting(on: face.friendID, counted: false) < face.count
+            }
+        }
+
+        /// Nothing open has to be done: only Nudge's optional ones may be left.
+        var finished: Bool { !open.contains(where: \.counts) }
+
+        private func waiting(on friendID: String, counted: Bool) -> Int {
+            open.filter { (!counted || $0.counts) && $0.friends.contains { $0.id == friendID } }.count
         }
     }
 

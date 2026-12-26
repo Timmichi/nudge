@@ -267,8 +267,10 @@ public struct DayStrip: View {
 
     /// What VoiceOver reads for today: its date too, which is written only on the card.
     public static func todayLabel(date: String, done: Int, total: Int, friends: Int) -> String {
-        friends == 0
-            ? "Today, nothing today, \(date)" : "Today, \(done) of \(total) done, \(Self.friends(friends)), \(date)"
+        if friends == 0 { return "Today, nothing today, \(date)" }
+        // Only an optional nudge: the card shows no count either.
+        let count = total == 0 ? "" : "\(done) of \(total) done, "
+        return "Today, \(count)\(Self.friends(friends)), \(date)"
     }
 
     private static func friends(_ count: Int) -> String {

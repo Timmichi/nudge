@@ -228,7 +228,7 @@ extension TodayView {
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
         }
         let today = board.days.first
-        // On today a friend's photo stays grey until none of their bubbles is open (`TodayBoard.Day.left`).
+        // On today a friend's photo stays grey until none of their bubbles that count is open (`TodayBoard.Day.left`).
         let todayFace = { (face: TodayBoard.Day.Face) in
             StripFace(
                 name: face.name, photo: photos.photo(for: face.contactId), count: face.count,
@@ -237,14 +237,17 @@ extension TodayView {
         let bubble = { (item: TodayBoard.Item) in
             // A server from before these rules sends no weekly limit, and its own stars show.
             let upTo = weekLimit == nil ? nil : item.starsUpTo
+            let day = today?.date ?? ""
             var bubble = Bubble(
-                id: item.id, kind: item.kind, eyebrow: item.label, title: item.bubbleTitle, subline: item.bubbleLine,
+                id: item.id, kind: item.kind, eyebrow: item.bubbleEyebrow(on: day), title: item.bubbleTitle,
+                subline: item.bubbleLine,
                 stars: upTo ?? item.starsShown,
                 // The API sends a friend's short name only, so it also gives the initials.
                 people: item.friends.map {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                 }, reminds: item.promise?.reminds == true)
-            bubble.label = today.flatMap { item.dueLabel(on: $0.date) }
+            bubble.label = item.bubbleLabel(on: day)
+            bubble.nudgeSays = item.nudgeSays
             bubble.starsUpTo = upTo != nil
             return bubble
         }
@@ -258,7 +261,7 @@ extension TodayView {
         self.init(
             date: Self.headerDate(today?.date ?? ""),
             bubbles: open,
-            todayFaces: (today?.faces ?? []).map(todayFace),
+            todayFaces: (today?.countedFaces ?? []).map(todayFace),
             streak: streak ?? board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
