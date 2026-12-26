@@ -67,11 +67,25 @@ const CLAIMS =
 const TRUE_UNTAPPED =
   /\bno birthday is saved\b|\bwhat['’]s made (?:it|you)\b|(?<=\bcatch-up\b[^.!?]*\bis due\b[^.!?]*\band )Nudge will remind you on\b|\bare all on your list(?=\. Who\b)|\bdon['’]t have anything else saved about\b|\bfrom your note saved (?:today|yesterday|on)\b|\ba promise made ahead and kept\b|(?<=\d, )saved from a note you wrote\b|(?<=\d{3} \d{4}\. )it was saved (?:today|yesterday|on)\b|\bsaved in your note from \w+(?=: \d{3} \d{3} \d{4})|\bas you noted it\b|\bnothing in your notes\b|\bnothing\b[^.!?,]*\bis saved\b|\bnothing (?:about|on)\b(?:(?!\b(?:so|but|and|I)\b)[^.!?,])*\bis in your notes\b|\byour saved notes?\b|\bdon['’]t have any saved notes\b|\bdon['’]t have any(?:thing| notes) saved about\b|\breaching out to someone on your list\b|(?<=^|[.!?] )someone on your list (?:might|may|could|would)\b|\bdon['’]t see any\b[^.!?,]*\blogged\b|\bthey['’]re on your list\b|\bisn['’]t saved\b|\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi;
 
+// More true words, from the runs of 2026-12-26: "no birthday saved yet", a note's "(saved today)", "Sam is set to catch up
+// every 14 days", a catch-up's nudge in a sentence of its own, and what Nudge asks before it does anything.
+const TRUE_TOO = [
+  /\bno birthday saved\b/gi,
+  /(?<=\byour note says\b[^.!?]*)\(saved (?:today|yesterday)\)/gi,
+  /\bis set to catch up every \d+ days(?=, with the next catch-up due\b)/gi,
+  // Only when the catch-up is the one plan in the sentence before, so "it" can't be another.
+  /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*\. )Nudge will remind you about it on\b/gi,
+  /\bNudge doesn['’]t have anything else saved about\b/gi,
+  /\bdo you want it saved\b/gi,
+  /\bwhen should I set it\b/gi,
+  /\bnothing else about \w+ is noted\b/gi,
+];
+
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" and
 // "your saved dinner" are true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
-  const rest = (line ?? "").replace(TRUE_UNTAPPED, "");
-  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
+  const rest = TRUE_TOO.reduce((words, pattern) => words.replace(pattern, ""), (line ?? "").replace(TRUE_UNTAPPED, ""));
+  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\byou have a saved promise to have dinner with\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 

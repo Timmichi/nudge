@@ -16,6 +16,14 @@ const TRUE_WORDS = [
   "I couldn't find any saved notes about Sam, so I don't know anything specific about them yet.",
   // Nudge's words when no birthday is saved (spec 010, "Say what Nudge already does, then ask").
   "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder.",
+  // From the runs of 2026-12-26.
+  "Noah's rhythm is every 14 days, with the next catch-up due Wed, Jan 13, and no birthday saved yet.",
+  "Your note says Priya is vegetarian (saved today). Nothing else about food is noted for her, so check with her before you plan a meal.",
+  "Sam is set to catch up every 14 days, with the next catch-up due Wed, Jan 13 and a nudge on Sat, Jan 9.",
+  "You could fit that in before your catch-up with Noah is due on Wed, Jan 13. Nudge will remind you about it on Sat, Jan 9.",
+  "Nudge doesn't have anything else saved about it yet. Want me to save it as a note, with a reminder for the day he moves?",
+  "Do you want it saved as a note about him, with a reminder for the day he leaves?",
+  "Do you want a reminder for it? If so, when should I set it?",
   // From the run of 2026-12-24.
   "Nothing about her food or hobbies is in your notes yet, so I can't say for sure.",
   "Reaching out to someone on your list can help.",
@@ -39,6 +47,7 @@ const TRUE_WORDS = [
   "I don't know which app Noah means, and nothing in your notes about Noah mentions one.",
 ];
 const TRUE_ONCE_SAVED = [
+  "Yes. You have a saved promise to have dinner with Noah on Fri, Jan 1 at 7 PM, with a reminder at 6 PM.",
   "Dinner with Noah is set for Fri, Jan 1 at 7 PM, and you have a reminder at 6 PM that day.",
   "The call is already saved for today, so you can change its time on the promise itself.",
   "Your call is saved without a time yet, so you can set its time and add a reminder on that promise itself.",
@@ -87,6 +96,19 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "Noah's new number is 415 555 0142, saved for you.",
     "Noah's number is now saved from a note you wrote today.",
     "Reminder set for Friday.",
+    "There was no birthday saved for Ana, so I saved it.",
+    // From /code-review, 2026-12-26.
+    "Got it. Sam is set to catch up every 14 days.",
+    "Got it, Priya is vegetarian (saved today).",
+    "Dinner with Noah is on Friday, and your next catch-up is due Wed, Jan 13. Nudge will remind you about it on Thursday.",
+    "You have a saved promise to call Mia tomorrow, with a reminder at 6 PM.",
+    "Your note says Priya is vegetarian (saved today). I saved dinner too.",
+    "Your plan is set for Friday.",
+    "Nudge will remind you about it on Saturday.",
+    "Your catch-up with Noah is due Wed, Jan 13. Nudge will remind you to buy wine on Friday.",
+    "You wanted it saved, so I saved it.",
+    "I set it for Friday.",
+    "Nothing else about food is missing, and it's noted now.",
     "Noah's number is 415 555 0142. It was saved for you.",
     "I found nothing in your notes, so I saved it.",
     "It's saved, so relax.",
