@@ -3,8 +3,8 @@ import UIKit
 
 /// How a sheet's keyboard goes away (Tim, 2026-12-16, edit in place): a drag down on the fields, a tap anywhere outside
 /// a field, or the icon on `KeyboardStrip`. There's no Done word: nothing on a sheet waits for one.
-enum SheetKeyboard {
-    static func putAway() {
+public enum SheetKeyboard {
+    public static func putAway() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 

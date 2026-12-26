@@ -19,7 +19,9 @@ import Testing
         change(&after)
         return RepeatQuestion(
             promise, .init(words: words, regularId: "r1"), from: before, to: after,
-            rule: rule.map { .init(time: time, days: $0) }, today: "2026-12-22", todayHasOne: todayHasOne)
+            rule: rule.map {
+                .init(time: time, pick: .init(every: .week, weekdays: [2]), startsOn: "2026-12-22", days: $0)
+            }, today: "2026-12-22", todayHasOne: todayHasOne)
     }
 
     // Break: a new time not named, the later dates unnamed when the app knows them, or today's promised on a later card.

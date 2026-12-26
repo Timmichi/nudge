@@ -83,7 +83,11 @@ import Testing
             APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
                 accessToken: { realToken }))
-        #expect(read.repeats["Gym"] == .init(time: "18:00", days: ["2026-12-29", "2027-01-05"]))
+        #expect(
+            read.repeats["Gym"]
+                == .init(
+                    time: "18:00", pick: .init(every: .week, weekdays: [2]), startsOn: "2026-12-22",
+                    days: ["2026-12-29", "2027-01-05"]))
         #expect(read.days["2026-12-30"]?.map(\.id) == ["p2"])
     }
 
@@ -127,6 +131,15 @@ import Testing
         #expect(next.nextWords(today: "2026-12-27") == "Next: today")
         #expect(next.nextWords(today: "2026-12-26") == "Next: tomorrow")
         #expect(next.nextWords(today: "2026-12-22") == "Next: Sun, Dec 27")
+    }
+
+    // Spec 012, item 4: a ping before 3 AM is named by the day on the clock, never "tomorrow". Sunday's 1 AM ping comes
+    // on Monday, Dec 28. Break: "Next: Sun, Dec 27" beside "1 AM", a day early.
+    @Test func beforeThreeInTheMorningNextIsTheDayOnTheClock() {
+        let late = Self.item(next: "2026-12-27", pings: [.init(day: "2026-12-28", time: "01:00")])
+        #expect(late.clock == "1 AM")
+        #expect(late.nextWords(today: "2026-12-22") == "Next: Mon, Dec 28")
+        #expect(late.nextWords(today: "2026-12-27") == "Next: Mon, Dec 28")
     }
 
     // A promise shows its time; a reminder its first ping on the day, else its time. Break: the ping from the day
