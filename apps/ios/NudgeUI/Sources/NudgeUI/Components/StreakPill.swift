@@ -9,6 +9,7 @@ public struct StreakPill: View {
     var week: (stars: Int, limit: Int)?
     let starsLanded: Date?
     let glow: Bool
+    let flame: FlameState?
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,23 +19,26 @@ public struct StreakPill: View {
     ///   - starsLanded: when stars last landed on the star, so it glows brighter for a moment.
     ///   - glow: the flame and its number glow warm while the streak goes up (frame `UpNext/check-in cleared · flame`).
     ///     The screen animates it on and off, and the number rolls up as `streak` changes.
+    ///   - flame: how the flame is doing (spec 008). Paused, it turns grey and keeps its number; out, it stays, grey over
+    ///     a 0. Nil is the streak before those rules: no flame at 0.
     public init(
         streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, glow: Bool = false,
-        action: @escaping () -> Void = {}
+        flame: FlameState? = nil, action: @escaping () -> Void = {}
     ) {
         self.streak = streak
         self.stars = stars
         self.week = week
         self.starsLanded = starsLanded
         self.glow = glow
+        self.flame = flame
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             HStack(spacing: NudgeCount.pillGap) {
-                if streak > 0 {
-                    count("\(streak)") { StreakFlame(days: streak) }
+                if flameShown {
+                    count("\(streak)", quiet: resting) { StreakFlame(days: streak, grey: resting) }
                         .background { if glow { flameGlow } }
                         .transition(
                             reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
@@ -44,7 +48,7 @@ public struct StreakPill: View {
                 }
             }
             // The first day of a streak brings the flame in beside the stars, which stay where they are.
-            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: streak > 0)
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: flameShown)
             .padding(.horizontal, NudgeCount.chipSide)
             .frame(minHeight: NudgeChrome.menuSide)
             // Its own width: a short row squeezed the numbers (Tim, 2026-12-13).
@@ -58,12 +62,18 @@ public struct StreakPill: View {
         .accessibilityIdentifier("streak-pill")
     }
 
+    private var resting: Bool { flame == .paused || flame == .out }
+    private var flameShown: Bool { streak > 0 || flame == .out }
+
     /// A picture and its number, which rolls to its new value, then quieter words after it.
-    private func count(_ number: String, after: String? = nil, @ViewBuilder art: () -> some View) -> some View {
+    private func count(_ number: String, after: String? = nil, quiet: Bool = false, @ViewBuilder art: () -> some View)
+        -> some View
+    {
         HStack(spacing: NudgeCount.chipGap) {
             art()
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(number).font(NudgeFont.chip).foregroundStyle(NudgeColor.ink).contentTransition(.numericText())
+                Text(number).font(NudgeFont.chip).foregroundStyle(quiet ? NudgeColor.inkSoft : NudgeColor.ink)
+                    .contentTransition(.numericText())
                 if let after { Text(after).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft) }
             }
             .lineLimit(1)
@@ -81,6 +91,7 @@ public struct StreakPill: View {
     /// Both numbers in full, whatever the pill shortens; no streak at 0.
     private var label: String {
         let stars = week.map { "\($0.stars) of \($0.limit) stars this week" } ?? "\(stars) stars"
+        if let flame, flameShown { return "\(flame.spoken(days: streak)), \(stars)" }
         return streak > 0 ? "\(streak) day streak, \(stars)" : stars
     }
 }

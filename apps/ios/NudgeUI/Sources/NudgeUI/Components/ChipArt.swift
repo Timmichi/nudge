@@ -11,20 +11,24 @@ import SwiftUI
 /// At 0 (no streak yet, or just lost) the flame is faded and still, with no glow.
 public struct StreakFlame: View {
     let days: Int
+    let grey: Bool
     @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.tabShown) private var shown
     @Environment(\.artMoment) private var moment
 
-    /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
-    public init(days: Int, size: CGFloat = 20) {
+    /// - Parameters:
+    ///   - size: at the standard text size; it grows and shrinks with the chip's number.
+    ///   - grey: paused or out (`FlameState`): all grey and still, with no glow, and full size even at 0.
+    public init(days: Int, size: CGFloat = 20, grey: Bool = false) {
         self.days = days
+        self.grey = grey
         _size = ScaledMetric(wrappedValue: size, relativeTo: .callout)
     }
 
     public var body: some View {
-        let tier = Tier(days: days)
-        let still = reduceMotion || !shown || days == 0
+        let tier = grey && days < 7 ? .orange : Tier(days: days)
+        let still = reduceMotion || !shown || days == 0 || grey
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { timeline in
             let time = still ? 0 : moment ?? timeline.date.timeIntervalSinceReferenceDate
             let sway = noise(time, 3.1, 7.7, 13.3)
@@ -35,11 +39,11 @@ public struct StreakFlame: View {
                 .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
                 .rotationEffect(.degrees(5 * sway), anchor: .bottom)
                 .shadow(
-                    color: tier.glow.opacity(days == 0 ? 0 : 0.5 + 0.2 * stretch),
+                    color: tier.glow.opacity(days == 0 || grey ? 0 : 0.5 + 0.2 * stretch),
                     radius: size * (0.22 + 0.08 * stretch))
         }
-        .saturation(days == 0 ? 0.2 : 1)
-        .opacity(days == 0 ? 0.5 : 1)
+        .saturation(grey ? 0 : days == 0 ? 0.2 : 1)
+        .opacity(days == 0 && !grey ? 0.5 : 1)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
