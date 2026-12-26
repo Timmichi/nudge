@@ -310,8 +310,9 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   pings, sent ones too (Tim, 2026-12-22: spec 2's "Send Sam the photos" is in the tray after Friday's ping and can
   still get Sunday). No reminder needs a ping still to come.
 - A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
-- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow; the others open Today. The
-  evening review is not sent with nothing on tomorrow and nobody due.
+- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow, or on today when it only
+  says who is due, since a later day shows its promises alone; the others open Today. The evening review is not sent with
+  nothing on tomorrow and nobody due.
 - A ping more than an hour late (the server was down) isn't sent: it's already in the tray.
 - Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
 - The words (Tim, 2026-12-26):

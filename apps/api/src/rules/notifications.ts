@@ -44,10 +44,10 @@ const plans = ([first, ...more]: Lines): Lines =>
   more.length === 0 ? [first] : [first, `${String(more.length)} more ${more.length === 1 ? "plan" : "plans"}`];
 
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you, and who is
-// due tomorrow. null with neither.
+// due tomorrow. null with neither. With only people due it opens Today: a later day shows its promises alone.
 export function reviewNote(promises: Lines | null, due: Lines | null): OwnNote | null {
   if (promises === null) {
-    return due === null ? null : { title: `${areDue(due)} tomorrow`, body: `Anything you do for ${joined(due)} counts.`, open: "tomorrow" };
+    return due === null ? null : { title: `${areDue(due)} tomorrow`, body: `Anything you do for ${joined(due)} counts.`, open: "today" };
   }
   const listed = [...plans(promises), ...(due === null ? [] : [areDue(due)])];
   const last = listed.pop() ?? "";

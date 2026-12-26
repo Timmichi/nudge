@@ -19,7 +19,7 @@ describe("inTheHourAfter", () => {
 describe("the words", () => {
   // Spec 9's words: "Tomorrow: Basketball with Sam, and Leo is due", and with nobody promised "Leo is due tomorrow".
   // Break: the count taking in the first promise, "and 1 more" next to a name, which reads as another person, or an
-  // empty "Tomorrow:".
+  // empty "Tomorrow:", or a tap opening tomorrow with nothing on it.
   it("lists tomorrow's promises and who is due in the review", () => {
     const [basketball, gym] = ["Basketball with Sam", "Gym with Priya"];
     expect(reviewNote([basketball], ["Leo"])).toEqual({
@@ -27,7 +27,7 @@ describe("the words", () => {
       body: "Moving or calling off a promise tonight won't count against you.",
       open: "tomorrow",
     });
-    expect(reviewNote(null, ["Leo"])).toEqual({ title: "Leo is due tomorrow", body: "Anything you do for Leo counts.", open: "tomorrow" });
+    expect(reviewNote(null, ["Leo"])).toEqual({ title: "Leo is due tomorrow", body: "Anything you do for Leo counts.", open: "today" });
     expect([
       reviewNote([basketball], null)?.title,
       reviewNote([basketball, gym], null)?.title,
@@ -38,7 +38,7 @@ describe("the words", () => {
       "Tomorrow: Basketball with Sam",
       "Tomorrow: Basketball with Sam, and 1 more plan",
       "Tomorrow: Basketball with Sam, 2 more plans, and Leo & Mom are due",
-      { title: "Leo +2 are due tomorrow", body: "Anything you do for Leo, Mom & Noah counts.", open: "tomorrow" },
+      { title: "Leo +2 are due tomorrow", body: "Anything you do for Leo, Mom & Noah counts.", open: "today" },
       null,
     ]);
   });
