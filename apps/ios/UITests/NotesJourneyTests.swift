@@ -166,7 +166,8 @@ final class NotesJourneyTests: XCTestCase {
     }
 
     // A note held in the list, in the sample notes. Break: a tap on the lifted note not opening it, or covering its words
-    // with the keyboard; Edit opening it without; or Undo putting a deleted note back somewhere else.
+    // with the keyboard; Edit opening it without; "Note deleted" sitting over the list instead of in the title's place, or
+    // moving the list; or Undo putting a deleted note back somewhere else.
     @MainActor
     func testHoldingANote() {
         let app = XCUIApplication()
@@ -201,9 +202,16 @@ final class NotesJourneyTests: XCTestCase {
         let edited = row("moving in together in May", app)
         XCTAssertTrue(edited.waitForExistence(timeout: 10), "Edit should go on after the last word")
 
+        let (first, undo) = (row("Noah has an interview", app), app.buttons["Undo"].firstMatch)
+        let firstPlace = first.frame
         hold(edited, "Delete note").tap()
         XCTAssertTrue(edited.waitForNonExistence(timeout: 5), "It should be off the list")
-        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Delete should offer Undo")
+        XCTAssertEqual(
+            undo.frame.midY, app.buttons["Menu"].firstMatch.frame.midY, accuracy: 2, "It should be beside the menu")
+        XCTAssertEqual(first.frame.minY, firstPlace.minY, accuracy: 1, "The list shouldn't move for it")
+        XCTAssertTrue(app.staticTexts["Notes"].exists, "VoiceOver should still have the page's name")
+        undo.tap()
         XCTAssertTrue(edited.waitForExistence(timeout: 10), "Undo should bring it back")
         attachScreenshot(named: "held-undone")
         XCTAssertEqual(edited.frame.minY, place.minY, accuracy: 2, "It should be back in its place")

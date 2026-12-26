@@ -32,6 +32,7 @@ public struct Toast: View {
     fileprivate(set) var message = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pillSide) private var side
 
     /// A next step in words after the title, such as "Add a time": quieter than the title, tapped on its own.
     public struct Next {
@@ -115,7 +116,7 @@ public struct Toast: View {
                 // With Reduce Motion the whole pill fades over, with no change of width.
                 .id(reduceMotion ? message : "").transition(.opacity)
         }
-        .frame(maxWidth: Self.maxWidth)
+        .frame(maxWidth: Self.maxWidth, alignment: Alignment(horizontal: side, vertical: .center))
         // Bigger than this, "· Add a time" and Undo leave the title no room at all.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(NudgeMotion.settle, value: message)
@@ -126,9 +127,9 @@ public struct Toast: View {
         ZStack {
             Group {
                 if let tap {
-                    Button(action: tap) { row.contentShape(Self.shape) }.buttonStyle(.plain)
+                    Button(action: tap) { row(said).contentShape(Self.shape) }.buttonStyle(.plain)
                 } else {
-                    row
+                    content
                 }
             }
             .id(message).transition(.wordsSwap)
@@ -151,7 +152,35 @@ public struct Toast: View {
         )
     }
 
-    private var row: some View {
+    /// In the place of a page's name there's less room: where the title's longest word would break beside Undo, Undo
+    /// goes under the words.
+    @ViewBuilder private var content: some View {
+        if side == .leading, undo != nil {
+            ViewThatFits(in: .horizontal) {
+                ZStack(alignment: .leading) {
+                    // The narrowest the row gets with every word whole.
+                    row(
+                        VStack {
+                            Text(longestWord)
+                            earned
+                        }.font(NudgeFont.pill)
+                    ).fixedSize().hidden().frame(height: 0)
+                    row(said).frame(idealWidth: 0)
+                }
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    said
+                    HStack(spacing: 10) { steps }
+                }
+                .foregroundStyle(words).padding(.horizontal, 14).padding(.vertical, NudgeSpace.s)
+            }
+        } else {
+            row(said)
+        }
+    }
+
+    private var longestWord: String { title.components(separatedBy: " ").max { $0.count < $1.count } ?? "" }
+
+    private func row(_ said: some View) -> some View {
         HStack(spacing: 10) {
             if let systemImage {
                 Image(systemName: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
@@ -205,7 +234,7 @@ public struct Toast: View {
 extension AnyTransition {
     /// New words in the place of old ones. The old are gone before the new show, so they never read as one smudge; the
     /// new wait until the pill is nearly as wide as they need, so its edge never cuts them.
-    static var wordsSwap: AnyTransition {
+    public static var wordsSwap: AnyTransition {
         .asymmetric(insertion: .opacity.animation(.wordsIn), removal: .opacity.animation(.wordsOut))
     }
 }
@@ -345,6 +374,10 @@ public struct ToastStack: View {
     /// The message whose gold pills are in.
     @State private var bonusFor: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pillSide) private var side
+
+    /// Which message this is.
+    public var message: String { first.message }
 
     /// - Parameter message: the change's id, new for each message.
     public init(_ first: Toast, message: String, keptYourWord: Int? = nil, weekFull: Bool = false) {
@@ -356,8 +389,8 @@ public struct ToastStack: View {
 
     public var body: some View {
         let bonusShown = bonusFor == first.message
-        VStack(spacing: NudgeSpace.s) {
-            first
+        VStack(alignment: side, spacing: NudgeSpace.s) {
+            first.alignmentGuide(.titleRow) { min(($0.height - NudgeChrome.menuSide) / 2, 0) }
             if bonusShown, let keptYourWord {
                 Toast("Kept your word", stars: keptYourWord, style: .gold).transition(bonusSwap)
             }

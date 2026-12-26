@@ -46,8 +46,8 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 - **Delete a note** from its ··· menu, or swipe its row left and tap the red **Delete** it uncovers (Tim, 2026-12-24).
   Letting go never deletes, however far or fast the swipe. One row is open at a time; it closes when you tap a note,
   scroll, or swipe it back. A reminder's swipe stays as it is.
-- **"Note deleted · Undo"** drops from the top, under the title, where Coming up and Friends show theirs (Tim,
-  2026-12-24). The title stays.
+- **"Note deleted · Undo"** shows in the title's place, as pills do on Coming up and Friends (Tim, 2026-12-26;
+  `specs/009-app-chrome`, "Header").
 - **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
   words, to change.
 - **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.

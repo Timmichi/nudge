@@ -33,7 +33,7 @@ struct FriendsView: View {
     private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
-        ListPage(tab: .friends, pinned: { donePill }) {
+        ListPage(tab: .friends) {
             if search.isEmpty {
                 HStack(spacing: NudgeSpace.s) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
@@ -79,18 +79,6 @@ struct FriendsView: View {
         } set: {
             if !$0 { sheet = nil }
         }
-    }
-
-    /// The done pill for the last "We caught up" (F7's pill, under the header).
-    private var donePill: some View {
-        ZStack(alignment: .top) {
-            if let pill = store.pill {
-                pill.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .animation(NudgeMotion.settle, value: store.done)
     }
 
     @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {

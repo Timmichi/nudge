@@ -33,6 +33,8 @@
             _friends = State(initialValue: friends)
         }
 
+        private var pills: ListTabPills { ListTabPills(chrome: chrome, today: nil, friends: friends, notes: notes) }
+
         var body: some View {
             NavigationStack {
                 NotesTab(notes: notes, friends: friends, photos: photos) {
@@ -44,11 +46,9 @@
                     keyboard.raise(for: page, editing: true) { self.page = page }
                 }
                 .equatable()
-                .safeAreaBar(edge: .top) {
-                    ListTabsHeader(chrome: chrome, onMenu: {}, onAddFriend: {})
-                }
+                .listTabsHeader(chrome: chrome, pills: pills, onMenu: {}, onAddFriend: {})
                 .background { NudgeSoftPage() }
-                .notesPill(notes, chrome: chrome) { page = notes.page($0.note) }
+                .unsavedNotePill(notes, pills: pills) { page = notes.page($0.note) }
                 .appFrame(
                     chrome: chrome, speaking: nil, remindersLeft: 0,
                     tray: AnyView(

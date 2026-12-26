@@ -2,8 +2,8 @@ import NudgeUI
 import SwiftUI
 
 extension NoteListStore {
-    /// What Notes says at its top: a note just deleted, with Undo; or one that couldn't be deleted or brought back, with
-    /// Try again.
+    /// What Notes says in the place of its name: a note just deleted, with Undo; or one that couldn't be deleted or
+    /// brought back, with Try again.
     var pill: ToastStack? { message.map { ToastStack(toast($0.kind), message: $0.id.uuidString) } }
 
     private func toast(_ kind: Message.Kind) -> Toast {
@@ -25,49 +25,43 @@ extension NoteListStore {
 }
 
 extension View {
-    /// Notes' pills, under the title, where Coming up and Friends show theirs. Only on the Notes tab.
-    /// - Parameter today: what the microphone and the bottom say while Notes shows ("Couldn't hear anything").
-    func notesPill(
-        _ store: NoteListStore, today: TodayStore? = nil, chrome: ChromeState, onOpen: @escaping (NotePageStore) -> Void
+    /// "Couldn't save your note", at the top of the list on the Notes tab, for a note left before its words were saved;
+    /// Open gives it back. It stays until they are, so the page keeps its name. It makes way for a message in the name's
+    /// place, which at large text reaches down over it (from /code-review).
+    func unsavedNotePill(
+        _ store: NoteListStore, pills: ListTabPills, onOpen: @escaping (NotePageStore) -> Void
     ) -> some View {
-        modifier(NotesPill(store: store, today: today, chrome: chrome, onOpen: onOpen))
+        modifier(UnsavedNotePill(store: store, pills: pills, onOpen: onOpen))
     }
 }
 
-/// The small pill at the top of Notes: a note just deleted, with Undo; one that couldn't be deleted or brought back, with
-/// Try again; or one left before its words were saved, which Open gives back. The next message changes the pill in place.
-private struct NotesPill: ViewModifier {
+private struct UnsavedNotePill: ViewModifier {
     let store: NoteListStore
-    let today: TodayStore?
-    let chrome: ChromeState
+    let pills: ListTabPills
     let onOpen: (NotePageStore) -> Void
 
     func body(content: Content) -> some View {
-        let here = chrome.tab == .notes
+        let here = pills.chrome.tab == .notes
+        let alone = pills.pill(on: .notes) == nil
+        let page = store.unsaved.first
         content
             .overlay(alignment: .top) {
-                if let pill {
-                    pill.view
-                        .toastFrame(in: chrome, shown: here, above: NudgeChrome.underHeader)
-                        .padding(.top, NudgeChrome.underHeader).padding(.horizontal, NudgeSpace.l)
-                        .animation(nil) { $0.opacity(here ? 1 : 0) }
-                        .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
-                        .nudgeFadesUnderGlass()
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                if let page {
+                    ToastStack(
+                        Toast(
+                            "Couldn't save your note", detail: "Open it to try again.",
+                            next: .init("Open") { onOpen(page) }),
+                        message: page.id
+                    )
+                    .toastFrame(in: pills.chrome, shown: here && alone, above: NudgeChrome.underHeader)
+                    .padding(.top, NudgeChrome.underHeader).padding(.horizontal, NudgeSpace.l)
+                    .animation(nil) { $0.opacity(here ? 1 : 0) }
+                    .animation(NudgeMotion.settle) { $0.opacity(alone ? 1 : 0) }
+                    .allowsHitTesting(here && alone).accessibilityHidden(true, isEnabled: !(here && alone))
+                    .nudgeFadesUnderGlass()
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            .animation(NudgeMotion.settle, value: pill?.id)
-    }
-
-    private var pill: (id: String, view: ToastStack)? {
-        if let today, let said = today.pill, said.tab == .notes {
-            return ("said \(said.id)", TodayPill(pill: said, store: today).body)
-        }
-        if let message = store.message, let pill = store.pill { return ("notes \(message.id)", pill) }
-        guard let page = store.unsaved.first else { return nil }
-        let id = "unsaved \(page.id)"
-        let open = Toast(
-            "Couldn't save your note", detail: "Open it to try again.", next: .init("Open") { onOpen(page) })
-        return (id, ToastStack(open, message: id))
+            .animation(NudgeMotion.settle, value: page?.id)
     }
 }

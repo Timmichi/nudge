@@ -80,6 +80,13 @@ taken from that build, and what is left open. No server change: it is iOS only.
   - The streak and stars, at the right on Today, are one glass pill, the menu's glass and its 44 pt height, and one
     button (Tim, 2026-12-23; `specs/008-stars-streak`, item 7). They had no glass before, so as not to read as more days
     above the strip.
+  - On Coming up, Friends and Notes a pill ("Note deleted · Undo") shows in the place of the page's name (Tim,
+    2026-12-26): the name fades out, then the pill fades in there, and the other way round when it leaves. The bar and
+    the list never move. On Friends it stops before Add a friend. A message too tall for the bar grows down over the
+    list, Undo goes under the words where it would leave no room for a whole word, and a gold pill comes in under the
+    first. VoiceOver still has the page's name as its heading. Changing tabs shows the right name or pill at once.
+    "Couldn't save your note" stays until it's dealt with, so it sits at the top of the list and the name stays; it makes
+    way while another message shows. Today's pills stay under its strip.
 - **Drawer:** 300 wide; the page slides 280 right with rounded corners (44), a shadow and a dim of black 22% at
   most. An edge swipe starts in the left 20 pt; it opens past 35% of the way or on a fling past 70%, and closes the
   same way back (30%, 60%). Your photo (72, glass), name (22 bold rounded), the streak and stars chips (34 tall),

@@ -46,6 +46,8 @@ import SwiftUI
     /// Where Today's pills are on screen (global), by pill: a tap on one reaches it, so its Undo works with the tray
     /// open and the tray stays (Tim, 2026-12-21).
     var toasts: [String: CGRect] = [:]
+    /// The message a newer one took the place of, by list tab: it doesn't come back when the newer one goes.
+    var replacedPills: [TabBar.Tab: String] = [:]
     /// A reminder's words are being changed in the tray: it rides on the keyboard, with the row and tabs under it gone.
     var trayTyping = false
     /// Where a pill under Today's strip ends on screen, whether or not one shows (`PillPlace`); nil until it's measured.
@@ -124,8 +126,9 @@ struct TapOutsideArea: Shape {
     /// The part of the screen a pill at `frame` (on screen, where it comes to rest) takes taps on. A pill slides down
     /// as it arrives, from just above the top of what it's drawn in (`above`: the room between that top and the pill),
     /// so until it settles its part reaches up that far too (Tim, 2026-12-22: a quick Undo closed the tray).
-    static func pill(_ frame: CGRect, above: CGFloat, arriving: Bool) -> CGRect {
-        guard arriving else { return frame }
+    /// One that fades in where it is has no `above`.
+    static func pill(_ frame: CGRect, above: CGFloat?, arriving: Bool) -> CGRect {
+        guard arriving, let above else { return frame }
         let slide = frame.height + above
         return CGRect(x: frame.minX, y: frame.minY - slide, width: frame.width, height: frame.height + slide)
     }
@@ -134,9 +137,12 @@ struct TapOutsideArea: Shape {
 extension View {
     /// A pill on the page: kept in `chrome.toasts` while it shows, so a tap on it reaches it with the reminders tray or
     /// empty search open. `shown`: false while it takes no taps (hidden on another tab, or under a held bubble).
-    /// `above`: the room above it in what it's drawn in, which it slides down through as it arrives.
+    /// `above`: the room above it in what it's drawn in, which it slides down through as it arrives; nil when it only
+    /// fades in.
     /// `overTray`: false for one that is glass, which shows at any opacity, so it can't wait unseen over the tray.
-    func toastFrame(in chrome: ChromeState?, shown: Bool = true, above: CGFloat, overTray: Bool = true) -> some View {
+    func toastFrame(in chrome: ChromeState?, shown: Bool = true, above: CGFloat? = nil, overTray: Bool = true)
+        -> some View
+    {
         modifier(ToastFrame(chrome: chrome, shown: shown, above: above, again: overTray ? AnyView(self) : nil))
     }
 }
@@ -177,7 +183,7 @@ struct PillInFront {
 private struct ToastFrame: ViewModifier {
     let chrome: ChromeState?
     let shown: Bool
-    let above: CGFloat
+    let above: CGFloat?
     /// The same pill, to draw over the tray.
     let again: AnyView?
     /// This pill's own place in `toasts`: one still fading out never clears the next one's.

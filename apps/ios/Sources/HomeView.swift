@@ -128,9 +128,7 @@ struct HomeView: View {
                                 .equatable()
                             }
                         }
-                        .safeAreaBar(edge: .top) {
-                            ListTabsHeader(chrome: chrome, onMenu: openDrawer) { addFriend("") }
-                        }
+                        .listTabsHeader(chrome: chrome, pills: listTabPills, onMenu: openDrawer) { addFriend("") }
                         .nudgeFadesUnderGlass()
                     }
                     // One backdrop behind every tab's page (spec: one layer behind the whole screen): Today's sky or
@@ -142,24 +140,19 @@ struct HomeView: View {
                         }
                     }
                     // A pill shows only on the tab it was raised on (Tim, 2026-12-16). Today's board draws Today's
-                    // under its own strip. This draws the rest: what a card opened on Coming up or Friends did
-                    // (Deleted, Moved to Sat · Undo, Couldn't save · Try again), and the bottom's "coming soon" over an
-                    // empty or failed Today (from CodeRabbit). It shows and hides with its tab and never slides in
-                    // again.
+                    // under its own strip, and `listTabsHeader` draws the list tabs'. This draws the bottom's "coming soon"
+                    // over an empty or failed Today (from CodeRabbit). It shows and hides with its tab and never slides
+                    // in again.
                     .overlay(alignment: .top) {
                         let underStrip = NudgeSpace.xxl * 6
                         if !boardDrawsPill {
                             PillPlace(chrome: chrome).padding(.top, underStrip).padding(.horizontal, NudgeSpace.l)
                         }
-                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
-                            let here = pill.tab == chrome.tab
-                            // Under Today's strip, or under a list's filters.
-                            let top = pill.tab == .today ? underStrip : NudgeChrome.underHeader
+                        if let pill = today.pill, pill.tab == .today, !boardDrawsPill {
+                            let here = chrome.tab == .today
                             TodayPill(pill: pill, store: today)
-                                .toastFrame(in: chrome, shown: here, above: top)
-                                // Another tab's message is another pill, which comes in there as its own.
-                                .id(pill.tab)
-                                .padding(.top, top).padding(.horizontal, NudgeSpace.l)
+                                .toastFrame(in: chrome, shown: here, above: underStrip)
+                                .padding(.top, underStrip).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                                 .nudgeFadesUnderGlass()
@@ -167,7 +160,7 @@ struct HomeView: View {
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
-                    .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
+                    .unsavedNotePill(notes, pills: listTabPills) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
                         of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
@@ -613,6 +606,10 @@ struct HomeView: View {
     private var boardDrawsPill: Bool {
         guard case .loaded(let board) = today.result else { return false }
         return !board.asksForAFriend
+    }
+
+    private var listTabPills: ListTabPills {
+        ListTabPills(chrome: chrome, today: today, friends: friends, notes: notes)
     }
 
     private func openDrawer() {
