@@ -170,6 +170,11 @@ public struct StreakMonth: View {
         }
     }
 
+    /// A day as VoiceOver reads it, today said last whatever the day's mark: "26, flame grew, today".
+    private static func said(_ day: StreakDay, _ how: String? = nil) -> String {
+        [String(day.number), how, day.isToday ? "today" : nil].compactMap(\.self).joined(separator: ", ")
+    }
+
     /// A day's mark on its circle, ringed today.
     private func mark(
         _ day: StreakDay, _ systemImage: String, _ color: Color, on fill: Color, spoken: String
@@ -179,7 +184,7 @@ public struct StreakMonth: View {
             .frame(width: 26, height: 26)
             .background(fill, in: Circle())
             .overlay { if day.isToday { Circle().strokeBorder(color, lineWidth: 1.5) } }
-            .accessibilityElement().accessibilityLabel("\(day.number), \(spoken)")
+            .accessibilityElement().accessibilityLabel(Self.said(day, spoken))
     }
 
     @ViewBuilder private func cell(_ day: StreakDay) -> some View {
@@ -194,11 +199,11 @@ public struct StreakMonth: View {
             Text("\(day.number)").font(NudgeFont.caption).foregroundStyle(NudgeColor.quiet)
                 .frame(width: 26, height: 26)
                 .overlay { if day.isToday { Circle().strokeBorder(NudgeColor.quiet, lineWidth: 1.5) } }
-                .accessibilityElement().accessibilityLabel("\(day.number), flame out")
+                .accessibilityElement().accessibilityLabel(Self.said(day, "flame out"))
         case .quiet:
             Circle().fill(NudgeColor.quiet).frame(width: 6, height: 6)
                 .frame(width: 26, height: 26)
-                .accessibilityElement().accessibilityLabel("\(day.number), quiet day")
+                .accessibilityElement().accessibilityLabel(Self.said(day, "quiet day"))
         case .missed:
             let open = picked == day.id
             Button {
@@ -212,7 +217,7 @@ public struct StreakMonth: View {
                     .frame(width: 30, height: 30).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(day.number), missed")
+            .accessibilityLabel(Self.said(day, "missed"))
             .accessibilityHint(day.left.map { "\($0.title). \($0.what)." }.joined(separator: " "))
             .accessibilityAddTraits(open ? .isSelected : [])
         case .notSettled:
@@ -221,7 +226,7 @@ public struct StreakMonth: View {
                 .foregroundStyle(day.isToday ? NudgeColor.coral : NudgeColor.quiet)
                 .frame(width: 26, height: 26)
                 .overlay { if day.isToday { Circle().strokeBorder(NudgeColor.coral, lineWidth: 1.5) } }
-                .accessibilityLabel(day.isToday ? "\(day.number), today" : "\(day.number)")
+                .accessibilityLabel(Self.said(day))
         }
     }
 }

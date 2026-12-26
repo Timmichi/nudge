@@ -123,6 +123,25 @@ import UIKit
         }
     }
 
+    // Today is ringed in the month whatever its mark, and the flame's days mark today at once (spec 008, "The flame").
+    // Break: VoiceOver saying "today" only on a day with no mark, so nothing tells it apart from the days before.
+    @Test func voiceOverSaysWhichDayIsToday() async throws {
+        let results: [StreakDay.Result] = [.grew, .paused, .out, .showedUp, .quiet, .missed, .notSettled]
+        let days = results.enumerated().map { StreakDay(id: "\($0)", number: $0 + 20, result: $1, isToday: true) }
+        let before = StreakDay(id: "before", number: 19, result: .grew)
+        let month = StreakMonth(name: "December", weekdays: ["T"], leading: 0, days: [before] + days)
+        try await VoiceOver.onScreen(month) { view in
+            _ = try await VoiceOver.find("19, flame grew", in: view)
+            let read = VoiceOver.read(in: view)
+            for said in [
+                "20, flame grew, today", "21, flame paused, today", "22, flame out, today", "23, showed up, today",
+                "24, quiet day, today", "25, missed, today", "26, today",
+            ] {
+                #expect(read.contains(said), "\(said) is missing from \(read)")
+            }
+        }
+    }
+
     /// GET /v1/streak and GET /v1/stars in one answer, since the page asks for both at once.
     static let streakAndStars =
         #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[],"total":12400,"week":320,"#
