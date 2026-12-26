@@ -859,6 +859,7 @@ struct PromiseSheet: View {
         let shut = { withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = nil } }
         ReminderPingPage(
             start: pick.ping ?? .init(day: draft.day, time: "09:00"), today: today, plans: plans,
+            days: notMade ? { [day = draft.day] in RemindChange.days(for: day, at: $0) } : nil,
             back: hasWords ? draft.text : "New promise", off: pick.ping != nil && toCome.count > 1 ? .remove : nil,
             done: { picked in
                 shut()

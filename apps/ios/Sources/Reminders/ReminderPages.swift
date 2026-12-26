@@ -16,6 +16,8 @@ struct ReminderPingPage: View {
     /// The server's today.
     let today: String
     let plans: [String: [DayPicker.Plan]]
+    /// The only days it can ring on at a time; nil for any from today on.
+    let days: ((_ time: String) -> ClosedRange<String>)?
     /// The words Back goes back to ("Pick up Sam's jersey", or "New reminder").
     let back: String
     let off: Off?
@@ -26,11 +28,13 @@ struct ReminderPingPage: View {
     @State private var time: String
 
     init(
-        start: ReminderItem.Ping, today: String, plans: [String: [DayPicker.Plan]], back: String, off: Off?,
+        start: ReminderItem.Ping, today: String, plans: [String: [DayPicker.Plan]],
+        days: ((_ time: String) -> ClosedRange<String>)? = nil, back: String, off: Off?,
         done: @escaping (ReminderItem.Ping?) -> Void, close: @escaping () -> Void
     ) {
         self.today = today
         self.plans = plans
+        self.days = days
         self.back = back
         self.off = off
         self.done = done
@@ -50,8 +54,8 @@ struct ReminderPingPage: View {
                 selection: Binding {
                     day
                 } set: {
-                    if $0 >= today { day = $0 }
-                }, today: today, plans: plans)
+                    if DayPicker.canPick($0, today: today, days: days?(time)) { day = $0 }
+                }, today: today, plans: plans, days: days?(time))
             DatePicker("Time", selection: wheel, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
         } footer: {
