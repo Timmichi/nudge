@@ -305,7 +305,8 @@ public struct StatTiles: View {
 public struct RuleCard: View {
     let title: String
     let words: String
-    let systemImage: String
+    /// Nil shows the maroon handshake, a promise's mark.
+    let systemImage: String?
     let tint: Color
 
     /// - Parameter tint: the icon's colour: quiet, or maroon when the card is about a friend ("Leo is 1 day late").
@@ -316,10 +317,24 @@ public struct RuleCard: View {
         self.tint = tint
     }
 
+    /// A rule about promises, with their maroon handshake ("Keep a promise: 10 more").
+    public init(promise title: String, words: String) {
+        self.title = title
+        self.words = words
+        systemImage = nil
+        tint = NudgeColor.maroon
+    }
+
     public var body: some View {
         HStack(alignment: .top, spacing: NudgeSpace.m) {
-            Image(systemName: systemImage).font(NudgeFont.label).foregroundStyle(tint)
-                .accessibilityHidden(true)
+            Group {
+                if let systemImage {
+                    Image(systemName: systemImage).font(NudgeFont.label)
+                } else {
+                    Image("stamp-handshake", bundle: .module).resizable().scaledToFit().frame(width: 18, height: 18)
+                }
+            }
+            .foregroundStyle(tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 Text(words).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
