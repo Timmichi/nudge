@@ -17,6 +17,7 @@ import { todayRoutes } from "./modules/today/routes.js";
 import { promiseRoutes } from "./modules/promises/routes.js";
 import { changeRoutes } from "./modules/promises/change-routes.js";
 import { answerRoutes } from "./modules/promises/answer-routes.js";
+import { letGoRoutes } from "./modules/promises/let-go-routes.js";
 import { nudgeAnswerRoutes } from "./modules/nudges/answer-routes.js";
 import { rerollRoutes } from "./modules/nudges/reroll-routes.js";
 import { draftRoutes } from "./modules/show-up/draft-routes.js";
@@ -197,6 +198,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       answerRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
+      letGoRoutes(config.bubbles, config.users, config.now)(signedIn);
       nudgeAnswerRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
       draftRoutes(config.bubbles, config.users, config.now, config.draftsOn ?? true)(signedIn);
