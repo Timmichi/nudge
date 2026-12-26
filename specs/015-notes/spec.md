@@ -26,7 +26,10 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   you can type right away. A note with words opens without it, to read; tap the words to change them.
 - **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
-  are sent later.
+  are sent later. They keep the day they were typed, so "tomorrow" in them still means the day after that. A day still
+  to come, or more than 30 days back, counts as today: the note is saved either way.
+  Signing out sends them first, for up to 5 seconds. If any still aren't saved, it asks: "1 note isn't saved yet. Sign
+  out anyway?" None is sent after you sign out.
 - **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
   at its right and its date under it, no name tags.
 - **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's
@@ -380,8 +383,7 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    on its own.
 9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07), listed in Settings → Recently
    deleted with Restore and Delete now. Its lines stop going to the AI at once, and open nudges made from them end.
-   While today's page is there, "Anything to remember" and Save as a note say "Today's note is in Recently deleted.
-   Restore it to add to it." with **Restore** (Tim, 2026-12-21).
+   "Anything to remember" and Save as a note each make a note of their own, so a deleted one never stops them.
 10. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
 
 ## A line Nudge won't use (decision 24)

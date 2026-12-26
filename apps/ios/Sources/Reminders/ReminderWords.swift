@@ -6,7 +6,13 @@ enum ReminderWords {
     /// A ping on the card: "Today · 6 PM", "Tomorrow · 9 AM", "Thu · 9 AM" in the week ahead, then "Sat, Mar 21 · 9 AM".
     /// `today` is the server's day.
     static func ping(_ ping: ReminderItem.Ping, today: String) -> String {
-        "\(day(ping.day, today: today)) · \(PromiseItem.clock(ping.time))"
+        "\(day(ping, today: today)) · \(PromiseItem.clock(ping.time))"
+    }
+
+    /// Whether a ping's day is called "tomorrow". One before 3 AM is said by its weekday (spec 012, item 4): `today` ends
+    /// at 3 AM, so at 1 AM on Friday it's still Thursday, and a ping at 2 AM is an hour away.
+    static func isTomorrow(_ ping: ReminderItem.Ping, today: String) -> Bool {
+        ping.day == LocalDay.adding(1, to: today) && NudgeDay.of(ping: ping) == ping.day
     }
 
     /// A day on the card: "Sat, Mar 28".
@@ -14,9 +20,10 @@ enum ReminderWords {
         LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    private static func day(_ day: String, today: String) -> String {
+    private static func day(_ ping: ReminderItem.Ping, today: String) -> String {
+        let day = ping.day
         if day == today { return "Today" }
-        if day == LocalDay.adding(1, to: today) { return "Tomorrow" }
+        if isTomorrow(ping, today: today) { return "Tomorrow" }
         if day > today, day <= LocalDay.adding(6, to: today) {
             return LocalDay.words(day, .dateTime.weekday(.abbreviated))
         }
@@ -49,8 +56,7 @@ enum ReminderWords {
 
     /// "6 PM" for a ping today, "Wed 6 PM" on another day.
     static func time(_ ping: ReminderItem.Ping, today: String) -> String {
-        let day = NudgeDay.of(ping: ping)
-        return (day == today ? "" : "\(dayWord(day, today: today)) ") + PromiseItem.clock(ping.time)
+        (ping.day == today ? "" : "\(dayWord(ping.day, today: today)) ") + PromiseItem.clock(ping.time)
     }
 
     /// "Due today", "Due Sun", "Due Dec 28", or "No day yet"; "Was due Mon" for one not ticked whose day has gone by.
@@ -116,7 +122,8 @@ extension ReminderNewDay {
 }
 
 extension NudgeDay {
-    /// The Nudge day a ping comes on: before 3 AM on the clock it's the day before (the day ends at 3 AM).
+    /// The Nudge day a ping comes on: before 3 AM on the clock it's the day before (the day ends at 3 AM). For grouping;
+    /// words name `ping.day`.
     static func of(ping: ReminderItem.Ping) -> String {
         let hour = Int(ping.time.prefix(2)) ?? 12
         return hour < 3 ? LocalDay.adding(-1, to: ping.day) : ping.day

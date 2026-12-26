@@ -15289,9 +15289,9 @@ internal enum Operations {
             }
         }
     }
-    /// Save as a note: every line on today's note, or none
+    /// Save as a note: every line as one new note, or none
     ///
-    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.
+    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when they're over a note's 20,000 characters: nothing is saved. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines/batch`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)`.
@@ -15964,9 +15964,9 @@ internal enum Operations {
             }
         }
     }
-    /// Add a line to today's note, tagged to friends
+    /// Save a line as a new note for today, tagged to friends
     ///
-    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) as a note of its own, tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
@@ -17537,7 +17537,7 @@ internal enum Operations {
     }
     /// Save a note as typed
     ///
-    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
+    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made. A new note and new lines are written today, or on `writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
     ///
     /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.
@@ -17602,21 +17602,27 @@ internal enum Operations {
                     internal typealias linesPayload = [Operations.saveOneNote.Input.Body.jsonPayload.linesPayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/requestBody/json/lines`.
                     internal var lines: Operations.saveOneNote.Input.Body.jsonPayload.linesPayload
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/requestBody/json/writtenOn`.
+                    internal var writtenOn: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - version:
                     ///   - lines:
+                    ///   - writtenOn:
                     internal init(
                         version: Swift.String? = nil,
-                        lines: Operations.saveOneNote.Input.Body.jsonPayload.linesPayload
+                        lines: Operations.saveOneNote.Input.Body.jsonPayload.linesPayload,
+                        writtenOn: Swift.String? = nil
                     ) {
                         self.version = version
                         self.lines = lines
+                        self.writtenOn = writtenOn
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case version
                         case lines
+                        case writtenOn
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/requestBody/content/application\/json`.

@@ -243,7 +243,7 @@ struct HomeView: View {
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
-                            signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
+                            signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
                             notificationsShown: $notificationsShown, aiConsent: aiConsent
                         )
@@ -392,7 +392,9 @@ struct HomeView: View {
                         attempt += 1
                     }
                     if account == .unauthorized {
-                        NudgeButton("Sign out", kind: .quiet) { Task { await signOutClearingChat() } }
+                        SignOutButton(signingOut) { sending, tap in
+                            NudgeButton("Sign out", kind: .quiet, isLoading: sending, action: tap)
+                        }
                     }
                 }
                 .padding(NudgeSpace.page)
@@ -476,10 +478,21 @@ struct HomeView: View {
         await notes.load()
     }
 
-    /// Signing out saves the notes not saved yet, and clears them and the chat, so the next account never sees them.
-    private func signOutClearingChat() async {
+    /// Signing out saves the notes not saved yet, or asks when it can't.
+    private var signingOut: SignOut {
+        SignOut {
+            let first = await notes.sendBeforeSignOut()
+            if first == nil { await signOutClearing() }
+            return first
+        } anyway: {
+            await signOutClearing()
+        }
+    }
+
+    /// The notes not saved and the chat go from this phone, so the next account never sees them.
+    private func signOutClearing() async {
         chat.forget()
-        await notes.signOut()
+        notes.forget()
         await signOut()
     }
 
