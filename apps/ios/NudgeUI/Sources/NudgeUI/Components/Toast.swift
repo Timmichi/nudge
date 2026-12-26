@@ -84,12 +84,19 @@ public struct Toast: View {
 
     /// The title, then a star and "+80", as one text so it wraps as one line of words.
     private var titleLine: Text {
+        guard let earned else { return Text(title) }
+        // A star alone keeps to the title's last word (no-break space); a star and its number may take the next line.
+        return star ? Text("\(title)\u{A0}\(earned)") : Text("\(title)  \(earned)")
+    }
+
+    /// The star and its number, with a no-break space so a line never ends between them.
+    private var earned: Text? {
         // Text sits an image on the baseline; lowered so the star centres on the words' capitals.
         let starArt = Text(RainbowStar.inline(size: starSize)).baselineOffset(-starSize * 0.16)
-        guard let stars, stars > 0 else { return star ? Text("\(title) \(starArt)") : Text(title) }
+        guard let stars, stars > 0 else { return star ? starArt : nil }
         // Only the number takes the pill's tint, so nothing can paint the star one colour.
         let count = Text("+\(stars)").foregroundStyle(isGold ? words : NudgeColor.gold)
-        return Text("\(title)  \(starArt) \(count)")
+        return Text("\(starArt)\u{A0}\(count)")
     }
 
     /// What VoiceOver says: everything the pill shows, in order ("Met up with Sam, 30 stars").
@@ -101,12 +108,6 @@ public struct Toast: View {
     }
 
     private static let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
-
-    /// The old words are gone before the new ones show, so they never read as one smudge; the new ones wait until the
-    /// pill is nearly as wide as they need, so its edge never cuts them.
-    private static let wordsSwap = AnyTransition.asymmetric(
-        insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.13)),
-        removal: .opacity.animation(.easeOut(duration: 0.1)))
 
     public var body: some View {
         ZStack {
@@ -130,7 +131,7 @@ public struct Toast: View {
                     row
                 }
             }
-            .id(message).transition(Self.wordsSwap)
+            .id(message).transition(.wordsSwap)
         }
         // While the width eases, words never show past the pill's sides. Taller than the pill, for Undo's 44 pt.
         .mask { Self.shape.padding(.vertical, -10) }
@@ -155,35 +156,8 @@ public struct Toast: View {
             if let systemImage {
                 Image(systemName: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
             }
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 1) {
-                    titleLine.font(NudgeFont.pill)
-                    if let detail {
-                        Text(detail).font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
-                            .lineLimit(ownWords ? 1 : nil)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                if let streak {
-                    Rectangle().fill(words.opacity(0.3)).frame(width: 1, height: 14)
-                    StreakFlame(days: streak, size: 15)
-                    Text("\(streak)").font(NudgeFont.pill).fixedSize()
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken)
-            if let next {
-                Button(action: next.action) {
-                    // One line, kept whole: the title wraps instead.
-                    Text("· \(next.title)").font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.8))
-                        .lineLimit(1).fixedSize()
-                        // The words are small; the tap area is the full 44.
-                        .frame(minHeight: 44).contentShape(Rectangle()).padding(.vertical, -10)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(next.title)
-            }
-            if let undo { UndoButton(action: undo) }
+            said
+            steps
         }
         .foregroundStyle(words)
         .padding(.leading, isGold ? NudgeSpace.l : 14)
@@ -191,6 +165,54 @@ public struct Toast: View {
         .padding(.vertical, detail == nil ? 5 : 6)
         .frame(minHeight: 34)
     }
+
+    private var said: some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                titleLine.font(NudgeFont.pill)
+                if let detail {
+                    Text(detail).font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
+                        .lineLimit(ownWords ? 1 : nil)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if let streak {
+                Rectangle().fill(words.opacity(0.3)).frame(width: 1, height: 14)
+                StreakFlame(days: streak, size: 15)
+                Text("\(streak)").font(NudgeFont.pill).fixedSize()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    @ViewBuilder private var steps: some View {
+        if let next {
+            Button(action: next.action) {
+                // One line, kept whole: the title wraps instead.
+                Text("· \(next.title)").font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.8))
+                    .lineLimit(1).fixedSize()
+                    // The words are small; the tap area is the full 44.
+                    .frame(minHeight: 44).contentShape(Rectangle()).padding(.vertical, -10)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(next.title)
+        }
+        if let undo { UndoButton(action: undo) }
+    }
+}
+
+extension AnyTransition {
+    /// New words in the place of old ones. The old are gone before the new show, so they never read as one smudge; the
+    /// new wait until the pill is nearly as wide as they need, so its edge never cuts them.
+    static var wordsSwap: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.wordsIn), removal: .opacity.animation(.wordsOut))
+    }
+}
+
+extension Animation {
+    static let wordsIn = easeOut(duration: 0.18).delay(0.13)
+    static let wordsOut = easeOut(duration: 0.1)
 }
 
 /// Undo on a pill: white, with a thin ring round it that runs down while Undo is still possible.
