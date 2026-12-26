@@ -204,6 +204,8 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date, r
         },
       },
       async (request, reply) => {
+        const unread = request.body.cards?.some(({ repeat }) => repeat !== undefined && repeatOf(repeat) === null);
+        if (unread === true) return reply.code(400).send({ error: "bad_request" });
         const cards = request.body.cards?.map((card) => ({ ...card, repeat: card.repeat && (repeatOf(card.repeat) ?? undefined) }));
         const answer = await agent.message(request.userId, clock(), { ...request.body, cards });
         if (answer.outcome === "not_found") return reply.code(404).send({ error: "not_found" });

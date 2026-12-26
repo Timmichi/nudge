@@ -718,6 +718,9 @@ describe("POST /v1/agent/messages", () => {
     const unread = await answered({ day: "every weekend", dayAsDate: "2031-08-16" }, { text: "gym with Noah every weekend" });
     expect(unread).toMatchObject({ line: "How often should it repeat?", card: { day: "2031-08-16", needed: ["repeats"] } });
     expect(unread.card).not.toHaveProperty("repeat");
+
+    const noWeekdays = { ...open, repeat: { every: "week", startsOn: "2031-08-19" } };
+    expect((await tell(a, { text: "at 8 PM", cards: [noWeekdays] })).statusCode).toBe(400);
   });
 
   // Talk first: the model reads the chat's last 20 turns (was 10), so the app sends 20. Break: the old limit of 10
