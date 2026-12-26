@@ -73,22 +73,23 @@ interface Score {
   stars: number;
   streak: number;
   state: string;
+  // The days the flame didn't grow.
   month: string[];
   pips: number;
   caughtUp: string | null;
   rhythmDue: string | null;
 }
-// Everything a promise scores, as the app reads it; `month` leaves the quiet days out.
+// Everything a promise scores, as the app reads it.
 const scoreOf = async ({ who, june }: Person): Promise<Score> => {
   const read = async <T>(url: string) => (await call(who, "GET", url)).json<T>();
   const today = await read<{ streak: { days: number; state: string }; stars: { total: number } }>("/v1/today");
-  const sheet = await read<{ month: { day: string; result: string }[] }>("/v1/streak?month=2026-12");
+  const sheet = await read<{ month: { day: string; change: string }[] }>("/v1/streak?month=2026-12");
   const friend = await read<{ pips: number; lastCaughtUpOn: string | null; rhythmDueOn: string | null }>(`/v1/friends/${june}`);
   return {
     stars: today.stars.total,
     streak: today.streak.days,
     state: today.streak.state,
-    month: sheet.month.filter((day) => day.result !== "quiet").map((day) => `${day.day} ${day.result}`),
+    month: sheet.month.filter((day) => day.change !== "grew").map((day) => `${day.day} ${day.change}`),
     pips: friend.pips,
     caughtUp: friend.lastCaughtUpOn,
     rhythmDue: friend.rhythmDueOn,
@@ -105,7 +106,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     await tuesday("2026-12-15", "2026-12-22");
     await keepBoth("2026-12-15");
     tenAm("2026-12-16");
-    const kept = { stars: 150, streak: 2, state: "going", month: ["2026-12-15 showed_up"], pips: 5, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
+    const kept = { stars: 150, streak: 2, state: "going", month: [], pips: 5, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
     await expectBoth(kept);
 
     // Skipped on Monday, before its day: free.
@@ -118,7 +119,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     tenAm("2026-12-23");
     await expectBoth({ ...kept, streak: 9 });
 
-    // Left open, then No in Wednesday's check-in. June is Drifting, which older app builds read as 2 pips.
+    // Left open, then No in Wednesday's check-in, which lets it go: the flame goes out. June is Drifting, which older app builds read as 2 pips.
     await tuesday("2026-12-29", "2027-01-05");
     const broken = [await idOn(repeats, "2026-12-29"), await idOn(byHand, "2026-12-29")] as const;
     tenAm("2026-12-30");
@@ -126,9 +127,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
       const no = { actionId: randomUUID(), bubbleId, friendId: june, day: "2026-12-29", answer: "no" };
       expect((await call(who, "POST", "/v1/check-in/answers", no)).statusCode).toBe(200);
     }
-    // It let the promise go, so the flame is out.
-    accounts.clock.now = new Date("2026-12-30T21:00:00Z");
-    await expectBoth({ ...kept, streak: 0, state: "none", month: [...kept.month, "2026-12-29 missed"], pips: 2 });
+    await expectBoth({ ...kept, streak: 0, state: "none", month: ["2026-12-30 out"], pips: 2 });
   });
 
   // The second and third are the job's. Break: one of those without Kept your word, as if promised on its own day, or June
@@ -139,7 +138,6 @@ describe("a repeating promise's dates score like promises made by hand", () => {
       await keepBoth(day);
     }
     tenAm("2026-12-30");
-    const month = ["2026-12-15 showed_up", "2026-12-22 showed_up", "2026-12-29 showed_up"];
-    await expectBoth({ stars: 250, streak: 16, state: "going", month, pips: 5, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
+    await expectBoth({ stars: 250, streak: 16, state: "going", month: [], pips: 5, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
   });
 });

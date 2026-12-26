@@ -4,10 +4,11 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { countsAsKinds, starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
-import { nextMilestone, wentUp } from "../../rules/streak.js";
-import { starsOf, streakNow, type Summary } from "./summary.js";
+import { wentUp } from "../../rules/streak.js";
+import { starsOf, type Summary } from "./summary.js";
 import { lock, type Person } from "./store.js";
 import { countStreak } from "../streak/count.js";
+import { flameMonth, type StreakSheet } from "../streak/flame-month.js";
 
 export interface StarsSheet {
   total: number;
@@ -17,15 +18,6 @@ export interface StarsSheet {
   values: Record<CountsAs, number>;
   // Read by app builds from before every promise was for a friend; goes once none is in use.
   yourself: number;
-}
-
-export interface StreakSheet {
-  days: number;
-  best: number;
-  daysShowedUp: number;
-  nextMilestone: number;
-  // The month's settled days, and today once it counts; on a missed day, what was left or broke.
-  month: { day: string; result: "showed_up" | "quiet" | "missed"; leftOpen: { title: string; how: "unanswered" | "broken" }[] }[];
 }
 
 export interface StreakReads {
@@ -53,22 +45,7 @@ export function streakReads(pool: pg.Pool): StreakReads {
     streak: (person, now, month) =>
       inTransaction(pool, async (db) => {
         await lock(db, person.id);
-        const { streak, today, todayCounts } = await streakNow(db, person, now);
-        const days = await db.query<StreakSheet["month"][number]>(
-          `select day::text as day, result, left_open as "leftOpen" from settled_days
-           where user_id = $1 and to_char(day, 'YYYY-MM') = $2 order by day`,
-          [person.id, month],
-        );
-        // Today isn't settled, but once it counts the streak and days showed up include it, so the month draws its
-        // flame too: the numbers and the flames agree (provisional, as the streak is: an Undo takes both back).
-        const counted = todayCounts && today.slice(0, 7) === month ? [{ day: today, result: "showed_up" as const, leftOpen: [] }] : [];
-        return {
-          days: streak.days,
-          best: streak.best,
-          daysShowedUp: streak.daysShowedUp,
-          nextMilestone: nextMilestone(streak.days),
-          month: [...days.rows, ...counted],
-        };
+        return flameMonth(db, person.id, todayFor(person, now).date, month);
       }),
     cleared: (person, now) =>
       inTransaction(pool, async (db) => {

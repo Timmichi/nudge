@@ -6,15 +6,13 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // GET /v1/stars, GET /v1/streak and POST /v1/streak/seen (specs/008-stars-streak "The API"), end to end on the real
 // database with the clock faked. Every expected answer is the spec's, worked out by hand: a Meet up is 40 stars; Paris
-// days, each ending at 3 AM. Thursday Dec 10 showed up, then Friday and Saturday each broke a promise.
+// days, each ending at 3 AM. Sam is every 2 weeks, caught up with on Thu, Dec 10, so he's due Thu, Dec 24.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const at = (iso: string) => new Date(iso);
 const promise = async (who: Signed, day: string, friendIds: string[]) =>
   (await make(who, { day, friendIds })).json<{ id: string }>().id;
-const breakOn = async (who: Signed, day: string, friendIds: string[]) =>
-  call(who, "POST", `/v1/bubbles/${await promise(who, day, friendIds)}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
 const todayOf = async (who: Signed) =>
   (await call(who, "GET", "/v1/today")).json<{ streak: { days: number; wentUp: unknown } }>().streak;
 
@@ -29,7 +27,6 @@ beforeEach(async () => {
   accounts.clock.now = at("2026-12-10T09:00:00Z"); // Thursday 10 AM in Paris
   a = await signedUp("Europe/Paris");
   sam = await friend(a, "Sam");
-  await pool.query("update users set created_at = $2 where id = $1", [a.id, accounts.clock.now]);
   // The database stamps the friend with its own clock, not the test's.
   await pool.query("update friends set created_at = $2 where id = $1", [sam, accounts.clock.now]);
   await call(a, "POST", `/v1/bubbles/${await promise(a, "2026-12-10", [sam])}/done`, { actionId: randomUUID() });
@@ -53,42 +50,21 @@ describe("GET /v1/stars", () => {
 });
 
 describe("GET /v1/streak", () => {
-  // The streak sheet: "Tue · missed · 'Bring Noah some soup' wasn't answered". Break: a day missing, what broke not
-  // listed, or another month's days shown.
-  it("gives the streak, best, days showed up, next milestone, and the month's days with what broke", async () => {
-    accounts.clock.now = at("2026-12-11T09:00:00Z");
-    await breakOn(a, "2026-12-11", [sam]);
-    accounts.clock.now = at("2026-12-12T09:00:00Z"); // Saturday: Friday settles as missed, the streak at risk
-    expect((await call(a, "GET", "/v1/streak")).json()).toEqual({
-      days: 1,
-      best: 1,
-      daysShowedUp: 1,
-      nextMilestone: 3,
-      month: [
-        { day: "2026-12-10", result: "showed_up", leftOpen: [] },
-        { day: "2026-12-11", result: "missed", leftOpen: [{ title: "Basketball", how: "broken" }] },
-      ],
-    });
-    expect((await call(a, "GET", "/v1/streak?month=2026-11")).json()).toMatchObject({ days: 1, month: [] });
+  // Dec 10 to 24 is 15 days. Break: a day missing or in the wrong month, who was late left out, or best falling with the
+  // flame.
+  it("gives the streak, best, next milestone, and each day of the month with who was late", async () => {
+    accounts.clock.now = at("2026-12-27T09:00:00Z");
+    const sheet = (await call(a, "GET", "/v1/streak")).json<{ month: { day: string }[] }>();
+    expect(sheet).toMatchObject({ days: 0, best: 15, daysShowedUp: 15, nextMilestone: 3 });
+    expect(sheet.month).toHaveLength(18);
+    expect(sheet.month.slice(-4)).toEqual([
+      { day: "2026-12-24", change: "grew", late: [], outBy: null, result: "showed_up", leftOpen: [] },
+      { day: "2026-12-25", change: "paused", late: [{ friendId: sam, daysLate: 1 }], outBy: null, result: "quiet", leftOpen: [] },
+      { day: "2026-12-26", change: "paused", late: [{ friendId: sam, daysLate: 2 }], outBy: null, result: "quiet", leftOpen: [] },
+      { day: "2026-12-27", change: "out", late: [{ friendId: sam, daysLate: 3 }], outBy: { friendId: sam, why: "far_away" }, result: "missed", leftOpen: [] },
+    ]);
+    expect((await call(a, "GET", "/v1/streak?month=2026-11")).json()).toMatchObject({ best: 15, month: [] });
     expect((await call(a, "GET", "/v1/streak?month=2026-13")).statusCode).toBe(400);
-  });
-
-  // The sheet's numbers and its month tell one story (Tim, 2026-12-16: "Showed up 2 days" beside one flame). Thursday
-  // isn't settled, but it's cleared with something done for Sam, so the streak and days showed up already count it
-  // (spec "Before 3 AM"); its flame is in the month too, until an Undo takes it back. Break: today counted in the
-  // numbers but missing from the month, or drawn before it counts.
-  it("has today in the month as showed up once it counts, as the numbers do", async () => {
-    const thursday = { day: "2026-12-10", result: "showed_up", leftOpen: [] };
-    expect((await call(a, "GET", "/v1/streak")).json()).toEqual({
-      days: 1,
-      best: 1,
-      daysShowedUp: 1,
-      nextMilestone: 3,
-      month: [thursday],
-    });
-    expect((await call(a, "GET", "/v1/streak?month=2026-11")).json()).toMatchObject({ daysShowedUp: 1, month: [] });
-    await promise(a, "2026-12-10", [sam]); // something open again: today doesn't count yet
-    expect((await call(a, "GET", "/v1/streak")).json()).toMatchObject({ days: 0, daysShowedUp: 0, month: [] });
   });
 });
 
