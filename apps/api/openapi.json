@@ -8428,7 +8428,7 @@
       "put": {
         "operationId": "saveOneNote",
         "summary": "Save a note as typed",
-        "description": "The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.",
+        "description": "The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made. A new note and new lines are written today, or on `writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8462,6 +8462,11 @@
                         "text"
                       ]
                     }
+                  },
+                  "writtenOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
                 "required": [

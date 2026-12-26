@@ -26,7 +26,8 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   you can type right away. A note with words opens without it, to read; tap the words to change them.
 - **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
-  are sent later.
+  are sent later. They keep the day they were typed, so "tomorrow" in them still means the day after that. A day still
+  to come, or more than 30 days back, counts as today: the note is saved either way.
 - **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
   at its right and its date under it, no name tags.
 - **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's

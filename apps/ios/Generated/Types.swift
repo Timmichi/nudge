@@ -267,7 +267,7 @@ internal protocol APIProtocol: Sendable {
     func getOneNote(_ input: Operations.getOneNote.Input) async throws -> Operations.getOneNote.Output
     /// Save a note as typed
     ///
-    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
+    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made. A new note and new lines are written today, or on `writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
     ///
     /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.
@@ -1215,7 +1215,7 @@ extension APIProtocol {
     }
     /// Save a note as typed
     ///
-    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
+    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made. A new note and new lines are written today, or on `writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
     ///
     /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.

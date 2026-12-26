@@ -56,9 +56,35 @@ import Testing
         let later = store(server)
         await later.sendUnsent()
         await later.load()
+        #expect(written(server).count > 1, "Sent again by the app that opened")
         #expect(Set(written(server).map(\.id)) == [page.id])
         #expect(later.unsaved.isEmpty)
         #expect(defaults.data(forKey: "notes-ana") == nil)
+    }
+
+    // Break: a note typed with no signal dated the day it was sent, so its "tomorrow" is a day late; or a line added on a
+    // later day, before the first is sent, dated a day or more early.
+    @Test func wordsSentLaterKeepTheDayTheyWereTyped() async throws {
+        let server = FakeServer([])
+        let page = store(server).newPage()
+        page.type("Nova has an interview tomorrow")
+        let kept = try #require(KeptNotes(account: "ana", defaults: defaults).all[page.id])
+        #expect(kept.writtenOn == [page.lines[0].id: NudgeDay.of(.now)])
+        KeptNotes(account: "ana", defaults: defaults).keep(
+            .init(
+                note: kept.note, lines: kept.lines, unheard: kept.unheard, crisisLines: kept.crisisLines,
+                writtenOn: [page.lines[0].id: "2026-12-20"]), id: page.id)
+        let again = store(server).page(kept.note)
+        again.type("Nova has an interview tomorrow\nSam comes tomorrow")
+        let saved = Self.saved(page, "Nova has an interview tomorrow")
+        server.answers = [saved, saved]
+        await again.flush()
+        let (first, then) = (try #require(server.bodies.first), try #require(server.bodies.last))
+        #expect(written(server).count == 2)
+        #expect(first.contains(#""writtenOn" : "2026-12-20""#) && !first.contains("Sam"))
+        // Typed today, which the server knows.
+        #expect(then.contains("Nova") && then.contains("Sam") && !then.contains("writtenOn"))
+        #expect(!again.unsent)
     }
 
     // Break: a note left with no signal gone the next time the list is read, or once the app opens again, with nothing to

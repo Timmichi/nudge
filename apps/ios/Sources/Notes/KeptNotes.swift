@@ -12,6 +12,8 @@ import Foundation
         let unheard: Set<String>
         /// Lines the crisis screen showed for.
         let crisisLines: Set<String>
+        /// The day each line not saved yet was typed, by its id: it's saved under that day, however late it's sent.
+        let writtenOn: [String: String]?
     }
 
     /// By the note's id.
