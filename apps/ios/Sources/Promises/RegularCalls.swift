@@ -1,3 +1,4 @@
+import NudgeUI
 import OpenAPIRuntime
 
 /// The calls for a promise that repeats (specs/016-repeats, plan.md "Routes"), each read into `Saving.Answer`. The same
@@ -48,6 +49,33 @@ enum RegularCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    typealias New = Operations.makeRegular.Input.Body.jsonPayload
+
+    /// POST /regulars, a promise that repeats. A resend with the same `actionId` answers the repeat already made.
+    /// - Parameter fromBubbleId: the saved promise that becomes its first date.
+    static func make(
+        _ api: Client, actionId: String, _ fields: PromiseCalls.Fields, repeats: Components.Schemas.RepeatInput,
+        remind: New.remindPayload?, fromBubbleId: String?
+    ) async -> Saving.Answer<Components.Schemas.Regular> {
+        // The API's kinds are the same seven words as CountsAs's.
+        guard let kind = New.countsAsPayload(rawValue: fields.countsAs.rawValue) else { return .refused("bad_request") }
+        let fields = fields.trimmed
+        let body = New(
+            actionId: actionId, makes: .promise, friendIds: fields.friendIds, text: fields.text,
+            details: fields.details.isEmpty ? nil : fields.details, countsAs: kind, place: fields.sentPlace,
+            time: fields.time, _repeat: repeats, remind: remind, fromBubbleId: fromBubbleId)
+        do {
+            switch try await api.makeRegular(body: .json(body)) {
+            case .created(let made): return .saved(try made.body.json.regular)
+            case .ok(let ok): return .saved(try ok.body.json.regular)
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// One of a repeat's pings: "a day before at 9 AM".
     typealias Ping = Change.remindPayload.pingsPayloadPayload
     typealias Change = Operations.changeRegular.Input.Body.jsonPayload
@@ -87,7 +115,8 @@ enum RegularCalls {
         return await send(api, id: id, .init(remind: .init(on: on, pings: own)))
     }
 
-    private static func send(_ api: Client, id: String, _ body: Change) async
+    /// PATCH /regulars/:id with `body`.
+    static func send(_ api: Client, id: String, _ body: Change) async
         -> Saving.Answer<
             Components.Schemas.Regular
         >
@@ -101,5 +130,20 @@ enum RegularCalls {
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
         } catch { return Saving.thrown(error) }
+    }
+}
+
+extension RepeatPick {
+    /// As the server takes it, counted from `startsOn`.
+    func sent(from startsOn: String) -> Components.Schemas.RepeatInput {
+        let every: Components.Schemas.RepeatInput.everyPayload =
+            switch self.every {
+            case .day: .day
+            case .week: .week
+            case .month: .month
+            }
+        return .init(
+            every: every, interval: interval == 1 ? nil : interval, weekdays: weekdays.isEmpty ? nil : weekdays,
+            monthDay: monthDay, startsOn: startsOn, endsOn: endsOn)
     }
 }

@@ -1,0 +1,105 @@
+import Foundation
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// How a saved promise repeats, changed from its card (specs/016-repeats, rules 1 and 7): Gym with Priya on Sunday,
+/// Dec 28, at 6 PM, reminded at 5 PM. Years ahead, as a ping before now is gone.
+@MainActor struct PromiseRepeatTests {
+    private let clock = ManualClock()
+    private static let day = "2036-12-28"
+    private static let once = StopRepeatingTests.gym("p1", day)
+        .replacingOccurrences(of: #""repeat":{"words":"Every Tue","regularId":"r1"},"#, with: #""repeat":null,"#)
+        .replacingOccurrences(
+            of: #""friend":null"#,
+            with: #""friend":null,"reminder":{"id":"rem1","friendId":"priya","what":"Gym","details":"","#
+                + #""happensOn":"2036-12-28","day":"2036-12-28","pings":[{"day":"2036-12-28","time":"17:00","#
+                + #""sent":false}],"promiseId":"p1","on":true,"done":false}"#)
+    private static let gym = StopRepeatingTests.gym("p1", day)
+    private static func board(_ later: [String]) -> FakeServer.Answer {
+        StopRepeatingTests.today([], later: later, days: ("2036-12-22", day))
+    }
+    private static let regular = StopRepeatingTests.regular
+        .replacingOccurrences(of: #""words":"Every Tue""#, with: #""words":"Tue, Thu""#)
+    private static let saved = FakeServer.Answer.json(.ok, regular)
+    /// Coming up with only the repeat in its list: none of its dates is `p1`.
+    private static let comingUp = FakeServer.Answer.json(
+        .ok,
+        #"{"days":[],"months":[],"noDayYet":[],"repeating":[\#(regular.dropFirst(11).dropLast(12))]}"#)
+    private static let tuesdayAndThursday = RepeatPick(every: .week, weekdays: [2, 4])
+    private static let changed =
+        #"PATCH /v1/regulars/r1 {"repeat":{"every":"week","startsOn":"2036-12-23","weekdays":[2,4]}}"#
+
+    /// The card of `bubble` open, with the time changed first when there's one, then ✓ on the tray.
+    private func pick(
+        _ bubble: String, time: String? = nil, then answers: [FakeServer.Answer]
+    ) async throws -> (store: TodayStore, server: FakeServer, problem: String?) {
+        let (store, server) = await StopRepeatingTests.store(Self.board([bubble]), then: answers, clock: clock)
+        let promise = try #require(store.board?.days.last?.open.first?.promise)
+        store.sheet = .card(.edit(promise))
+        if let time {
+            let edits = store.editing("p1", promise: true, from: .init(promise), repeating: promise)
+            var fields = edits.shown
+            fields.time = time
+            edits.change(fields)
+        }
+        let problem = await store.saveRepeat(
+            Self.tuesdayAndThursday, startsOn: promise.repeats == nil ? Self.day : "2036-12-23", of: promise,
+            actionId: "a1")
+        return (store, server, problem)
+    }
+
+    // A promise that starts to repeat becomes the first date, with all it had, and its card stays open as a date of the
+    // repeat. Break: its reminder left out, so the next dates ping at the usual time; a second promise made beside it;
+    // or the next change to the card not asking for which dates.
+    @Test func aSavedPromiseBecomesTheFirstDate() async throws {
+        let (store, server, problem) = try await pick(
+            Self.once, then: [Self.saved, Self.board([Self.gym]), Self.comingUp])
+        #expect(problem == nil)
+        #expect(
+            server.changes == [
+                #"POST /v1/regulars {"countsAs":"meet_up","friendIds":["priya"],"fromBubbleId":"p1","makes":"promise","#
+                    + #""remind":{"on":true,"pings":[{"daysBefore":0,"time":"17:00"}]},"repeat":{"every":"week","#
+                    + #""startsOn":"2036-12-28","weekdays":[2,4]},"text":"Gym","time":"18:00"}"#
+            ])
+        #expect(store.sheet != nil)
+        #expect(store.inPlace["p1"]?.repeating?.repeats?.regularId == "r1")
+    }
+
+    // Rule 7: a new repeat goes to the repeat with nothing asked, and the card's other changes keep waiting for the
+    // question. Break: sent for this date, the new time sent or lost with it, or the start day moved to this date.
+    @Test func aChangedRepeatLeavesTheOtherChangesWaiting() async throws {
+        let (store, server, problem) = try await pick(
+            Self.gym, time: "19:00", then: [Self.saved, Self.board([Self.gym]), Self.comingUp])
+        #expect(problem == nil)
+        #expect(server.changes == [Self.changed])
+        #expect(store.inPlace["p1"]?.shown.time == "19:00")
+        store.sheet = nil
+        try await clock.until { store.sheet != nil }
+        #expect(store.sheet?.id == "change-repeat-p1")
+    }
+
+    // A repeat that no longer names the card's date takes that date away: the card closes, says so, and a change it held
+    // goes to every date, as there's nothing else it could be for. Break: a card open on a promise that's gone, or the
+    // new time lost.
+    @Test func aDateItNoLongerNamesClosesItsCard() async throws {
+        let (store, server, problem) = try await pick(
+            Self.gym, time: "19:00",
+            then: [Self.saved, Self.board([]), Self.comingUp, Self.saved, Self.board([])])
+        #expect(problem == nil)
+        #expect(store.sheet == nil)
+        #expect(store.pill?.kind == .note("Repeat changed", detail: "Tue, Thu"))
+        try await clock.until { store.inPlace.isEmpty }
+        #expect(server.changes == [Self.changed, #"PATCH /v1/regulars/r1 {"time":"19:00"}"#])
+    }
+
+    // With no signal the tray says so and stays, and so does what the card holds. Break: the tray closing as if saved,
+    // or the new time gone.
+    @Test func aRepeatThatCouldntSaveKeepsTheCard() async throws {
+        let (store, _, problem) = try await pick(Self.gym, time: "19:00", then: [.offline, .offline, .offline])
+        #expect(problem == "Couldn't save · Try again")
+        #expect(store.sheet != nil)
+        #expect(store.inPlace["p1"]?.shown.time == "19:00")
+    }
+}
