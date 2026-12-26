@@ -558,7 +558,7 @@ public enum SheetSaveLine: Equatable {
 
 /// The save line, quiet, in the link font: it takes no height of its own, so the eyebrow's line and the title under it
 /// never move when it comes or goes.
-private struct SaveLineView: View {
+struct SaveLineView: View {
     let line: SheetSaveLine
 
     var body: some View {
