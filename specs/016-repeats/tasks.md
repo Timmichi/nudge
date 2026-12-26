@@ -63,7 +63,7 @@ NudgeUI (each needs Tim's OK on previews and screenshots)
 - [x] **U2. Repeats tray** with Custom's days and Ends, in two pull requests of at most 400 lines each.
   - [x] **U2a.** The calendar that picks when it ends.
   - [x] **U2b.** The tray around it: How often, Custom and Ends.
-- [ ] **U3. Repeating reminder row**, and the "Done · Next one tomorrow at 9 AM · Undo" pill.
+- [x] **U3. Repeating reminder row**, and the "Done · Next one tomorrow at 9 AM · Undo" pill.
 - [x] **U4. Coming up's Repeating line and rule row**, and the repeat icon on a day's row.
 - [x] **U5. "Just Tue Dec 22 / Every Tuesday from now"** and "Stop repeating Gym with June?" sheets.
 
