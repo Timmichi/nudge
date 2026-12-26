@@ -93,10 +93,10 @@ final class NotesJourneyTests: XCTestCase {
 
         // Swiped left, it stays, with Delete to tap.
         dinner.swipeLeft(velocity: .slow)
-        let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "A swipe should uncover Delete")
+        let delete = uncoveredDelete(app)
+        XCTAssertNotNil(delete, "A swipe should uncover Delete")
         XCTAssertTrue(dinner.exists, "A swipe alone shouldn't delete it")
-        delete.tap()
+        delete?.tap()
         XCTAssertTrue(dinner.waitForNonExistence(timeout: 5), "Delete should take the note off the list")
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "Delete should offer Undo")
         attachScreenshot(named: "7-swiped")
@@ -106,7 +106,8 @@ final class NotesJourneyTests: XCTestCase {
 
     // A long list, in the sample notes (no server). Break: a row keeping every drag for its own swipe, so the list can't
     // scroll, or doing so after a finger that rested on it a moment, short of a hold; a swipe judged by its speed, which
-    // is 0 as a slow one sets off; or a swipe to the right moving the note or eating the next tap.
+    // is 0 as a slow one sets off; a tap on a note opening it while a Delete is uncovered, instead of only covering it;
+    // or a swipe to the right moving the note or eating the next tap.
     @MainActor
     func testScrollingAndSwipingFromANote() {
         let app = XCUIApplication()
@@ -132,24 +133,36 @@ final class NotesJourneyTests: XCTestCase {
         }
 
         let undo = app.buttons["Undo"].firstMatch
-        let delete = app.buttons["Delete"].firstMatch
         for (speed, rest) in [(XCUIGestureVelocity(150), atOnce), (.fast, atOnce), (.default, shortOfAHold)] {
             drag(across: -260, speed: speed, after: rest)
-            XCTAssertTrue(delete.waitForExistence(timeout: 10), "A swipe should uncover Delete after \(rest) s")
+            let delete = uncoveredDelete(app)
+            XCTAssertNotNil(delete, "A swipe should uncover Delete after \(rest) s")
             XCTAssertFalse(undo.exists, "A swipe alone shouldn't delete it, however far")
             attachScreenshot(named: "swiped")
-            delete.tap()
+            delete?.tap()
             XCTAssertTrue(undo.waitForExistence(timeout: 10), "Delete should offer Undo")
             attachScreenshot(named: "deleted")
             undo.tap()
             XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo should bring it back")
         }
 
+        let (other, more) = (row("Priya can't eat", app), app.buttons["More"].firstMatch)
+        drag(across: -260, after: atOnce)
+        XCTAssertNotNil(uncoveredDelete(app), "A swipe should uncover Delete")
+        other.tap()
+        XCTAssertFalse(more.waitForExistence(timeout: 2), "A tap with a Delete uncovered shouldn't open a note")
+        XCTAssertNil(uncoveredDelete(app, within: 0), "It should cover Delete")
+        attachScreenshot(named: "covered")
+        other.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "The next tap should open the note")
+        app.buttons["Notes"].firstMatch.tap()
+        XCTAssertTrue(more.waitForNonExistence(timeout: 5), "Back should close it")
+
         note.swipeRight()
         XCTAssertEqual(note.frame.minX, place.minX, accuracy: 1, "A swipe right should do nothing")
         XCTAssertFalse(undo.exists, "A swipe right shouldn't delete it")
         note.tap()
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 5), "A tap after a swipe right should open it")
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "A tap after a swipe right should open it")
     }
 
     // A note held in the list, in the sample notes. Break: a tap on the lifted note not opening it, or covering its words
@@ -209,6 +222,17 @@ final class NotesJourneyTests: XCTestCase {
     @MainActor
     private func row(_ words: String, _ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    /// The Delete a swipe uncovered. XCTest finds every row's, also the covered ones VoiceOver skips.
+    @MainActor
+    private func uncoveredDelete(_ app: XCUIApplication, within seconds: TimeInterval = 10) -> XCUIElement? {
+        let all = app.buttons.matching(NSPredicate(format: "label == 'Delete'"))
+        let deadline = Date.now.addingTimeInterval(seconds)
+        repeat {
+            if let shown = all.allElementsBoundByIndex.first(where: { $0.isHittable }) { return shown }
+        } while Date.now < deadline
+        return nil
     }
 
     @MainActor
