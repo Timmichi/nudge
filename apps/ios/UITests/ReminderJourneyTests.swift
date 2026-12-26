@@ -41,7 +41,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
         let saveAt = app.buttons["Save reminder"].frame.minY
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.exists,
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch.exists,
             "The card should start on today")
         XCTAssertTrue(app.staticTexts["No ping"].exists, "A day with no time has no ping")
 
@@ -142,8 +142,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Which day is it for?"].waitForExistence(timeout: 5), "The day page should open")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["When is it due?"].waitForExistence(timeout: 5), "The day page should open")
         // A month away, so a week before is still to come.
         app.buttons["Next month"].tap()
         let day = try XCTUnwrap(Calendar.current.date(byAdding: .month, value: 1, to: .now))
@@ -343,7 +343,7 @@ final class ReminderJourneyTests: XCTestCase {
         let face = app.buttons["Remove Sam"]
         app.typeText("Get the same shirt")
         XCTAssertFalse(face.waitForExistence(timeout: 1), "\"same\" isn't Sam")
-        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch
         let before = [day.frame.minY, app.buttons["Save reminder"].frame.minY]
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "the same shirt".count) + "Sam a gift")
         XCTAssertTrue(face.waitForExistence(timeout: 5), "Sam's face should appear by itself")
@@ -461,7 +461,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(left.waitForExistence(timeout: 5), "At the limit the card should say none are left")
         attachScreenshot(named: "22-details-at-the-limit")
         XCTAssertTrue(left.isHittable, "Long details shouldn't push how many are left under the keyboard")
-        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch
         XCTAssertTrue(day.isHittable, "Long details shouldn't push the day under the keyboard")
         app.buttons["keyboard-strip-hide"].tap()
         let save = app.buttons["Save reminder"]
@@ -482,11 +482,11 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertLessThanOrEqual(bubble.frame.maxY, screen.maxY, "The bubble shouldn't run off the bottom")
     }
 
-    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's details change in their bubble, and its time in the
-    /// small tray in the keyboard's place; the full card never opens from the tray. Break: the bubble only showing the
-    /// details, Done losing what was typed, the time opening the card, or ✓ not moving the reminder.
+    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's details change in their bubble, and its due day and
+    /// pings in the small tray in the keyboard's place; the full card never opens from the tray. Break: the bubble only
+    /// showing the details, Done losing what was typed, the due day opening the card, or ✓ not moving the reminder.
     @MainActor
-    func testChangeTheDetailsAndTimeRightInTheRow() throws {
+    func testChangeTheDetailsAndDueDayRightInTheRow() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -498,8 +498,12 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("Read the book")
         app.buttons["+ Details"].tap()
         app.typeText("Chapter 3")
-        // A ping, so the row has a time (a day alone has none, Tim 2026-12-22).
+        // A ping, so the row says when it pings (a day alone has none, Tim 2026-12-22). At 11 PM: a longer time, like
+        // 10:54 AM, takes the room of the "Just me" tapped below.
         app.buttons["Add a ping"].tap()
+        for (wheel, value) in [(2, "PM"), (0, "11"), (1, "00")] {
+            app.pickerWheels.element(boundBy: wheel).adjust(toPickerWheelValue: value)
+        }
         tapOnceStill(app.buttons["Keep it"])
         app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
@@ -523,37 +527,65 @@ final class ReminderJourneyTests: XCTestCase {
                 .waitForExistence(timeout: 10), "Done should keep the new details")
         app.buttons["Close the details"].tap()
 
-        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings '")).firstMatch
-        XCTAssertTrue(time.exists, "The row should show its ping, \"Pings …\"")
-        time.tap()
-        XCTAssertTrue(
-            app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time should open the small tray")
-        XCTAssertFalse(app.buttons["Save reminder"].exists, "The time shouldn't open the card")
+        let due = app.buttons["reminder-row-time"].firstMatch
+        XCTAssertTrue(due.label.hasPrefix("Due today, Pings "), "The row should show its due day and its ping")
+        due.tap()
+        let dueTray = app.staticTexts["Due day and pings"]
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "Its due day should open the small tray")
+        XCTAssertFalse(app.buttons["Save reminder"].exists, "It shouldn't open the card")
         // From /code-review: going straight from one small tray to the other keeps the tray above it. Break: the
         // tray dropping back down behind the new small tray.
         // By position: the empty day's words, faded out behind the tray, make a plain tap miss the middle of the name.
         app.buttons["Just me"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let who = app.staticTexts["Changing who it's for"]
-        XCTAssertTrue(who.waitForExistence(timeout: 5), "Who should open its small tray in place of the time's")
+        XCTAssertTrue(who.waitForExistence(timeout: 5), "Who should open its small tray in place of the due day's")
         let words = app.buttons["Read the book"]
         for _ in 0..<10 where words.frame.maxY >= who.frame.minY { usleep(200_000) }
         XCTAssertLessThan(words.frame.maxY, who.frame.minY, "The tray should stay above the small tray")
-        time.tap()
-        XCTAssertTrue(app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time's should come back")
-        // A ping never comes after its reminder's day (today here); a later day is Change the day.
-        let later = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.dayName(inDays: 2)))
-        XCTAssertFalse(later.firstMatch.exists, "The time tray should stop at the reminder's day")
-        attachScreenshot(named: "11-time-in-tray")
-        app.buttons["Put it back"].tap()
+        due.tap()
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "The due day's should come back")
+        attachScreenshot(named: "11-due-day-in-tray")
+        // A ping opens at the same place; its × comes back to the due day, and the row is as it was.
+        let was = due.label
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings you today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Changing a ping"].waitForExistence(timeout: 5), "The ping should open")
+        app.pickerWheels.element(boundBy: 1).swipeUp()
+        let shown = expectation(for: NSPredicate(format: "label != %@", was), evaluatedWith: due)
+        wait(for: [shown], timeout: 5)
+        // Right above the wheel: squeezed on the 13 mini, its hidden top took this tap (films, 2026-12-25).
+        tapOnceStill(app.buttons["Pick a day"])
+        XCTAssertTrue(app.buttons["Pick a day"].isSelected, "Pick a day should be picked once tapped")
+        attachScreenshot(named: "11a-ping-in-tray")
+        // The due day's × and ✓ sit right under the ping's: hidden from VoiceOver, still listed for a test.
+        tapOnceStill(app.buttons["Put it back"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Changing a ping"].waitForNonExistence(timeout: 5), "× should close the ping")
+        XCTAssertEqual(due.label, was, "Its × should put the ping back")
+        // The month opens over the tiles, taller than the tray; its arrows, above it, still take taps. From the films:
+        // it kept the tray's height, and its last week ran off the screen's foot.
+        let low = app.buttons["Put it back"].frame.minY
+        app.buttons["More days"].tap()
+        XCTAssertTrue(app.staticTexts["Changing the due day"].waitForExistence(timeout: 5), "The month should open")
+        let close = app.buttons["Put it back"]
+        for _ in 0..<10 where close.frame.minY > low - 60 { usleep(200_000) }
+        XCTAssertLessThan(close.frame.minY, low - 60, "The tray should rise to fit the month")
+        app.buttons["Next month"].tap()
+        XCTAssertTrue(app.buttons["Previous month"].isEnabled, "Next month should turn the page")
+        attachScreenshot(named: "11b-month-in-tray")
+        tapOnceStill(app.buttons["Put it back"])
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "The month's × should come back to the due day")
+        tapOnceStill(app.buttons["Put it back"])
+        XCTAssertTrue(dueTray.waitForNonExistence(timeout: 5), "× should put the small tray away")
 
         // Change the day, from its menu: two days on, it leaves today's tray with its ping.
         app.buttons["Read the book"].press(forDuration: 1.0)
         let changeDay = app.buttons["Change the day"]
         XCTAssertTrue(changeDay.waitForExistence(timeout: 5), "Its menu should offer Change the day")
         changeDay.tap()
-        XCTAssertTrue(app.staticTexts["Changing the day"].waitForExistence(timeout: 5), "The day tray should open")
-        later.firstMatch.tap()
-        attachScreenshot(named: "11b-day-in-tray")
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "It should open the same small tray")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.dayName(inDays: 2))).firstMatch.tap()
+        let moved = expectation(for: NSPredicate(format: "NOT label BEGINSWITH 'Due today'"), evaluatedWith: due)
+        wait(for: [moved], timeout: 5)
+        attachScreenshot(named: "11c-another-day-in-tray")
         tapOnceStill(app.buttons["Keep it"])
         XCTAssertTrue(
             app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "✓ should move it to that day, off today")
@@ -605,7 +637,7 @@ final class ReminderJourneyTests: XCTestCase {
     }
 
     /// Design A (Tim, 2026-12-22): a reminder with a day and no time has no ping, and waits in today's tray with
-    /// just its day and no bell; tapping that day opens the small tray, and ✓ adds a ping, so the row reads "Pings …".
+    /// just its due day and no bell; tapping that opens the small tray, and a ping added there makes the row read "Pings …".
     /// Break: a day-only reminder missing from its day's tray, a bell on one that never pings, or ✓ adding nothing.
     @MainActor
     func testADayOnlyReminderWaitsInTheTrayAndGetsAPingThere() throws {
@@ -627,22 +659,27 @@ final class ReminderJourneyTests: XCTestCase {
 
         let when = app.buttons.matching(identifier: "reminder-row-time").firstMatch
         XCTAssertTrue(when.waitForExistence(timeout: 5), "The row should show its day")
-        XCTAssertEqual(when.label, "Today", "With no ping, the quiet line is just its day, no bell")
+        XCTAssertEqual(when.label, "Due today", "With no ping, the quiet line is just its due day, no bell")
         attachScreenshot(named: "12-day-only-in-tray")
         when.tap()
-        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Its day should open the tray")
+        let dueTray = app.staticTexts["Due day and pings"]
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "Its due day should open the tray")
+        app.buttons["Add a ping"].tap()
+        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Add a ping should open a new one")
         attachScreenshot(named: "13-adding-a-ping-in-tray")
+        tapOnceStill(app.buttons["Keep it"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForNonExistence(timeout: 5), "✓ should close the ping")
         tapOnceStill(app.buttons["Keep it"])
-        let pinged = expectation(for: NSPredicate(format: "label BEGINSWITH 'Pings '"), evaluatedWith: when)
+        let pinged = expectation(for: NSPredicate(format: "label BEGINSWITH 'Due today, Pings '"), evaluatedWith: when)
         wait(for: [pinged], timeout: 10)
         attachScreenshot(named: "14-pings-in-tray")
     }
 
-    /// Spec 012, "Change it in the row": Undo tapped while the time is picked closes the small tray, since the day it's on
-    /// is the one the reminder is about to leave. Break: the small tray staying open, and ✓ putting a ping on that day.
+    /// Spec 012, "Change it in the row": Undo tapped with "Due day and pings" open closes it, since the day it's on is the
+    /// one the reminder is about to leave. Break: the small tray staying open, and ✓ putting a ping on that day.
     /// Between 3 AM and 11 PM, so tonight's ping is still to come.
     @MainActor
-    func testUndoClosesTheTimeBeingPicked() throws {
+    func testUndoClosesTheDueDayTray() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -653,8 +690,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
         app.typeText("Water the plants")
         // For tomorrow, with a ping tonight: in today's tray, and still there once it's moved to today.
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Which day is it for?"].waitForExistence(timeout: 5), "The day page should open")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["When is it due?"].waitForExistence(timeout: 5), "The day page should open")
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
         let day = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", tomorrow.formatted(.dateTime.month(.wide).day()))
@@ -677,7 +714,8 @@ final class ReminderJourneyTests: XCTestCase {
 
         app.buttons["Water the plants"].press(forDuration: 1.0)
         tapOnceStill(app.buttons["Change the day"])
-        XCTAssertTrue(app.staticTexts["Changing the day"].waitForExistence(timeout: 5), "The day tray should open")
+        let dueTray = app.staticTexts["Due day and pings"]
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "The small tray should open")
         // The small tray's tile is the lowest with its name: Today's own strip has the day too.
         let today = Date.now.formatted(.dateTime.weekday(.wide))
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", today)).allElementsBoundByIndex
@@ -686,10 +724,10 @@ final class ReminderJourneyTests: XCTestCase {
         let undo = app.buttons["Undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "The pill should have Undo")
         app.buttons.matching(identifier: "reminder-row-time").firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Its day should open the tray")
+        XCTAssertTrue(dueTray.waitForExistence(timeout: 5), "Its due day should open the tray")
         undo.tap()
         XCTAssertTrue(app.buttons["Keep it"].waitForNonExistence(timeout: 5), "Undo should close the small tray")
-        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings '")).firstMatch
+        let back = app.buttons.matching(NSPredicate(format: "label CONTAINS ', Pings '")).firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10), "Undo should put back tomorrow and tonight's ping")
         attachScreenshot(named: "15-undo-while-picking")
     }

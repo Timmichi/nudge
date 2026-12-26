@@ -157,6 +157,9 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     var notes: [String]?
     /// On Nudge's reply, what the server says it looked at for it. Optional, so chats kept before it still load.
     var looked: [ChatCalls.Looked]?
+    /// On your words, the friends you picked in them with @, so Retry sends them again. Optional, so chats kept before it
+    /// still load.
+    var picks: [MentionedText.Mark]?
     /// Nudge's reply is a talk reply: Copy and Retry go under it. Optional, so chats kept before it still load.
     var talk: Bool?
 }

@@ -7,7 +7,8 @@ extension View {
     /// in `source` can hand the keyboard to a field in `page` without the keyboard going down.
     ///
     /// The page sits where a full-height sheet would, rounded under the status bar with a grabber; a drag down from its
-    /// top closes it, as a sheet's would. With Reduce Motion it fades in and out in place.
+    /// top closes it, as a sheet's would. It's hazy glass (`NudgeChatPage`), so it draws no page of its own, and this
+    /// view's words fade out under it (`nudgeFadesUnderGlass`). With Reduce Motion it fades in and out in place.
     /// - Parameters:
     ///   - source: where it grows from and shrinks into, in global coordinates; read as it opens and as it closes.
     ///     Empty grows it from the bottom middle.
@@ -50,6 +51,7 @@ private struct GrowingPage<Page: View>: ViewModifier {
     /// Counts closings, so a closing's end only takes the page away if no other opening or closing came after it.
     @State private var closings = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// The page's top strip, the grabber and its header, where a drag down closes it.
     private static var dragZone: CGFloat { 72 }
@@ -58,6 +60,8 @@ private struct GrowingPage<Page: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Changed where `grown` is, so the words go and come back in the page's own motion.
+            .environment(\.nudgeUnderGlass, grown > 0 && !reduceTransparency)
             // Under the page, VoiceOver reads only the page, as under a sheet. With no page this is switched off: `false`
             // would bring back everything hidden inside it.
             .accessibilityHidden(true, isEnabled: shown && isPresented)
@@ -71,16 +75,22 @@ private struct GrowingPage<Page: View>: ViewModifier {
     private var overlay: some View {
         GeometryReader { proxy in
             let page = pageRect(proxy)
+            let source = local(from, in: proxy)
             ZStack(alignment: .top) {
-                NudgeColor.underPage.opacity(grown).ignoresSafeArea()
+                // Taps beside the page stop here; its dim is drawn with the glass.
+                Color.clear.ignoresSafeArea()
                     .contentShape(Rectangle())
                     .accessibilityHidden(true)
                 self.page()
                     .overlay(alignment: .top) { grabber }
                     .environment(\.nudgePageClosing, !isPresented)
-                    .modifier(
-                        Growing(from: local(from, in: proxy), to: page, grown: grown, fadeOnly: reduceMotion)
-                    )
+                    .environment(\.nudgeOnGlass, !reduceTransparency)
+                    .modifier(Growing(from: source, to: page, grown: grown, fadeOnly: reduceMotion))
+                    // Apart from what's on it: a page that's clipped and fades has nothing behind it to blur.
+                    .background(alignment: .topLeading) {
+                        GrowingGlass(from: source, to: page, grown: grown, fadeOnly: reduceMotion)
+                            .frame(width: page.width, height: page.height)
+                    }
                     .offset(y: dragged.down + released * max(0, grown))
                     // The header's empty space between its title and buttons takes the drag too.
                     .contentShape(Rectangle())
@@ -198,8 +208,41 @@ private struct Growing: ViewModifier, @MainActor Animatable {
     func body(content: Content) -> some View {
         content
             // Drawn past the page's frame, under the status bar's gap and the keyboard.
-            .mask { GrowShape(from: from, to: to, grown: fadeOnly ? 1 : grown) }
-            .opacity(fadeOnly ? grown : min(1, max(0, grown) * 4))
+            .clipShape(GrowShape(from: from, to: to, grown: fadeOnly ? 1 : grown))
+            .opacity(Self.seen(grown, fadeOnly: fadeOnly))
+    }
+
+    static func seen(_ grown: CGFloat, fadeOnly: Bool) -> Double {
+        fadeOnly ? grown : min(1, max(0, grown) * 4)
+    }
+}
+
+/// The page's glass, growing and fading in as the page on it does, and the dim over what's around it. The dim stops at
+/// the page's edge: under the glass it would be blurred in and turn it grey.
+private struct GrowingGlass: View, @MainActor Animatable {
+    let from: CGRect
+    let to: CGRect
+    var grown: CGFloat
+    let fadeOnly: Bool
+
+    var animatableData: CGFloat {
+        get { grown }
+        set { grown = newValue }
+    }
+
+    var body: some View {
+        let shape = GrowShape(from: from, to: to, grown: fadeOnly ? 1 : grown)
+        ZStack {
+            Path { around in
+                // A page taller above and below, so it still covers the screen when the page is dragged down.
+                around.addRect(to.insetBy(dx: 0, dy: -to.height))
+                around.addPath(shape.path(in: to))
+            }
+            .fill(NudgeColor.underPage.opacity(grown), style: FillStyle(eoFill: true))
+            NudgeChatPage(shape: shape, seen: Growing.seen(grown, fadeOnly: fadeOnly))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -315,7 +358,6 @@ public struct GrowingPageStates: View {
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
                 Spacer()
             }
-            .nudgeChatPage()
         }
 }
 
@@ -341,6 +383,5 @@ public struct GrowingPageStates: View {
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
                 Spacer()
             }
-            .nudgeChatPage()
         }
 }

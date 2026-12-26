@@ -10,6 +10,7 @@ import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
 import { dayFor, miscounted, saysHowLong } from "../../rules/day-words.js";
+import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
 import { nextBirthday, type Birthday } from "../../rules/nudges.js";
@@ -65,8 +66,8 @@ export interface TellAsk {
   about: AboutFriend | null;
   // The other friends the chat is about, as background (talk first: at most 3 with `about`), in order.
   alsoAbout: AboutFriend[];
-  // The friends you picked with @ in this message; left out for none. The full name is for reading a card's names, and
-  // isn't sent.
+  // The friends you picked with @ in this message; left out for none. They're sent by ref; the full name is for reading
+  // a card's names, and isn't sent.
   picked?: { id: string; fullName: string }[];
   // Your Me lines (specs/015-notes: at most 10), for cards, ideas and questions about yourself; numbered after the
   // friends' notes.
@@ -189,17 +190,20 @@ cards the user can save with a tap. You never save, send or change anything your
     "birthdayNudges": one that has gone by isn't there. With none coming, say why: "Birthday nudges are off for Leo, so
     nothing will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" With no birthday saved:
     "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me
-    the date and I'll make a reminder." (leave out the nudges when birthday nudges are off for them or the user is on a
-    break from them). "Remind me to text Noah every week", from "rhythm": "You already get nudges to catch up with Noah
-    every 7 days, and the next catch-up is due Sun, Dec 27. A reminder can't repeat yet, so it would be for one day. Do
-    you still want one? If so, when?"
+    the date and I'll make a reminder." When the user is on a break from them, or birthday nudges are off for them, never
+    say a nudge will come: "Ana's birthday isn't saved yet, and no nudges come while you're on a break from Ana. Tell me
+    the date and I'll make a reminder." "Remind me to text Noah every week", from "rhythm": "You already get nudges to
+    catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. A reminder can't repeat yet, so it would
+    be for one day. Do you still want one? If so, when?"
     Once they say when ("yes, two weeks before"), or said it at the start ("remind me two weeks before Mia's birthday"),
     answer cards.
   - A reminder can't repeat yet. Asked for a repeating one ("remind me every Monday to water the plants"), answer talk with
     no card: "A reminder can't repeat yet, so it would be for one day. Should I make one for Mon, Dec 28?"
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend or
     about how Nudge works ("How does Nudge work?", "What's a star?"), a wish with no plan in it ("I should call Noah
-    sometime", "maybe dinner with Leo soon?", "what if I called Noah Sunday?"). Answer talk.
+    sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with Leo soon?", "what if I
+    called Noah Sunday?"), and wanting to do something for a friend with no thing named and no ideas asked for ("I want
+    to do something nice for Sam", "Leo's graduating, no clue what to do"). Answer talk.
   - Unsure or weighing it up is talk too, even with a plan in it: "I'm not really sure", "anytime before 9", "what do
     you think?", "7 or 8?", a time zone to think about ("she's in Philly"), several options. Help them decide in 2 or 3
     sentences: lay out the choice with the times worked out, suggest one, and ask ("12 AM in Philly is 9 PM for you, so
@@ -209,9 +213,9 @@ cards the user can save with a tap. You never save, send or change anything your
     at 7?") is talk with its card offered in cards. Choosing between options, or "I'm not really sure", gets no card.
 - Every answer has all its fields: leave the ones its kind doesn't use empty ("" or none).
 - answer.kind "talk": talk is your reply, as a friend helping them think would text it: 2 or 3 short plain sentences,
-  at most 400 characters, no emoji, no filler ("just", "really", "simply"), no em dashes. Ask one follow-up question
-  when it helps ("Is Priya more into books or food?"). Answer questions about a friend from "about" and the saved
-  notes; if nothing is noted, say so and never guess. Never write
+  at most 400 characters, no emoji, no exclamation marks, no filler ("just", "really", "simply"), no em dashes.
+  Ask one follow-up question when it helps ("Is Priya more into books or food?"). Answer questions about a friend from
+  "about" and the saved notes; if nothing is noted, say so and never guess. Never write
   he, she, him or her for a friend unless "pronouns", the user or a note does: use their name or "they". Copy a
   [phone 1] or [email 1] marker from saved notes into talk only when the user asks for that number or email ("What's
   Noah's number?"): the app shows the real one.
@@ -249,14 +253,15 @@ cards the user can save with a tap. You never save, send or change anything your
     hospital, I want to bring him dinner this week").
   - A note is one line to remember about a friend or the day.
   - News about a friend with a time ("Noah's moving to Lisbon in March", "Noah is going to Indonesia in 4 months") is
-    two cards: a note with the news, and a reminder for that friend on that day (happensOn), with no pings. News with
-    something to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
+    talk, never cards, and offers two: a note with the news, and a reminder for that friend on that day (happensOn),
+    with no pings. News with a clear ask in it ("Sam got the job, remind me Friday to send a card") is cards: the note
+    and a card for the thing to do.
   - Several things in one message are one card each ("Call Ana on Sunday and remind me Saturday to buy her a gift" is
     a promise on Sunday and a reminder for Saturday). A reminder to do another thing, whatever the day
     ("remind me at 5 to buy wine" before a 7 PM dinner, "remind me Thursday to book"), is its own reminder card, beside
     the promise: a ping has no words of its own.
-- answer.kind "ideas": the user asks what to do with or for a friend ("ideas for Sam", "what should I do with
-  Priya?"), for help with what to say or text ("my friend's dad died, help me text her"), or what they could do,
+- answer.kind "ideas": only when they ask. The user asks what to do with or for a friend ("ideas for
+  Sam", "what should I do with Priya?"), for help with what to say or text ("my friend's dad died, help me text her"), or what they could do,
   naming no one ("What can I do?", "Give me some ideas"; the app asks who they're for). Give exactly 3, each
   different; help with what to say or text gets 3 texts. When nudge last asked "Who's it for?", the message answers
   it: a friend's name means ideas for that friend; "Just me" or "me" means ideas for the user alone, things they do by
@@ -338,11 +343,13 @@ cards the user can save with a tap. You never save, send or change anything your
   needed ["day"]; a reminder with no day has no pings and needed ["pings"]. Never make up a day.
 - People: the second system block lists the user's friends, each with a ref. For each person a card is with, for or
   about, copy the name exactly as the user wrote it ("June", "rachel") and give the ref of the friend they mean.
-  People misspell, shorten and nickname names and leave out capitals, accents and emoji: pick the friend a person
-  reading the message would understand. When two or three friends fit about equally, leave friend empty and list
+  People misspell, shorten and nickname names and leave out capitals, accents and emoji, and speech to text writes a
+  name as another that sounds like it ("Shawn" for Sean, "June" for Jeun): pick the friend a person reading the message
+  would understand. When two or three friends fit about equally, leave friend empty and list
   their refs in between; when none fits, leave friend and between empty, and the app asks. In a card's words write a
   friend's name as the list has it ("Go to the gym with Jeun"). A promise always has someone in friends. An idea's
-  friends are the refs of the friends it's for.
+  friends are the refs of the friends it's for. "picked" has the refs of the friends the user picked by hand in this
+  message: a name in it that fits one of them means that friend, never another with the same name.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands (a card,
   flowers, a gift, food): give. A
   job for them: help. In the same place: meet_up. Together from different places: play. Talking live: call. Anything
@@ -463,7 +470,7 @@ function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean 
     const rest = line.slice(head.length);
     if (!rest.startsWith(", with ")) return people.length === 0;
     const withList = rest.slice(", with ".length).split(/, (?:on|happens|counts as|pings|details) /)[0] ?? "";
-    // The app writes the name as saved ("Rachel ❤️"); the friends here have plain names (agent.ts; from /code-review).
+    // The app writes the name as saved ("Ingrid ❤️"); the friends here have plain names (agent.ts; from /code-review).
     return withList.split(/, | and /).some((name) => people.includes(plainName(name).toLowerCase()));
   });
 }
@@ -721,7 +728,7 @@ function tornBetween(people: PersonForm[], listed: Listed[]): Map<string, string
 }
 
 // What code checks a pick against: your own words (the message, the pinned card and what you said in the turns), the
-// whole chat with Nudge's lines too ("make it 8" after "Dinner with Rachel"), as you see it and as it went ("Sam K." for
+// whole chat with Nudge's lines too ("make it 8" after "Dinner with Ingrid"), as you see it and as it went ("Sam K." for
 // your "Sam 415 555 0142 K."), the friends on the chat's cards, the friends already chosen (on the open card a card
 // changes, the one the chat is about, or picked with @), and the first name Nudge last asked "Which … do you mean?" about.
 interface Basis {
@@ -793,6 +800,11 @@ function withPicks(people: PersonForm[], listed: Listed[], { message, words, pic
   const unsaid = listed.filter((f) => !settled.includes(f) && !besidePicks(words, listed, picked).includes(f));
   // One your message names by their own whole name keeps it ("Sam" beside the Sam K. you picked).
   const own = besidePicks(message, listed, picked).filter((f) => !settled.includes(f));
+  // And gets it, when Nudge gave the friend you picked for that name instead ("Sam", given as Sam K.).
+  const instead = (person: PersonForm): Listed | undefined => {
+    const given = settled.find((f) => f.ref === person.friend && picked.includes(f.id) && !called(f, person.name));
+    return given && own.find((f) => firstWord(f) === firstWord(given) && called(f, person.name));
+  };
   // The settled friends a name can be: by a whole name of theirs, else by how one starts ("Sam" for Sam L.). When you
   // picked none of them, only the one Nudge gave by their whole name.
   const canBe = (person: PersonForm): string[] => {
@@ -821,7 +833,8 @@ function withPicks(people: PersonForm[], listed: Listed[], { message, words, pic
   inOrder.filter((p) => between.has(p) && !asks(p)).forEach(take);
   return people.map((person) => {
     const ref = taken.get(person);
-    if (ref !== undefined) return { ...person, friend: ref, between: [] };
+    const friend = ref ?? instead(person)?.ref;
+    if (friend !== undefined) return { ...person, friend, between: [] };
     return asks(person) ? { ...person, friend: null, between: between.get(person) ?? [] } : person;
   });
 }
@@ -973,6 +986,8 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
   const named = ask.about === null ? undefined : about[0];
   const others = named === undefined ? about : about.slice(1);
   const places = placesSent(ask).map((place) => placeNow(place, ask.timeZone, ask.clock));
+  // By ref, never an id (decision 11). listFor always keeps them on the list.
+  const picked = pickedIds(ask).flatMap((id) => listed.filter((f) => f.id === id).map((f) => f.ref));
   const sent = {
     today: ask.today,
     date: ask.date,
@@ -988,6 +1003,7 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     ...(saved.length === 0 ? {} : { saved }),
     ...(places.length === 0 ? {} : { places }),
     message,
+    ...(picked.length === 0 ? {} : { picked }),
     spoken: ask.spoken,
   };
   const content = [{ type: "text" as const, text: JSON.stringify(sent) }];
@@ -1034,6 +1050,9 @@ function friendsText(listed: Listed[], hide: Hide): string {
 function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>, now: Date, torn: Map<string, string[]>): Told | null {
   const { listed } = seen;
   const answer = form.answer;
+  // The model's own feedback answer stands: it may have picked a better message to send than the last one.
+  const question = answer.kind === "crisis" || answer.kind === "feedback" ? null : feedbackYes(ask.text, ask.turns);
+  if (question !== null && length(question) <= FEEDBACK_MAX) return answered({ kind: "feedback", words: question });
   if (answer.kind === "talk") {
     // An offer that fails a check throws the answer away, as cards that fail do.
     const cards = answer.cards.length === 0 ? [] : shownCards(answer.cards, ask, seen, kept, now, torn);
@@ -1121,7 +1140,7 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
   });
 }
 
-// No second copy of a saved promise (spec 010; Tim's two "Call Rachel about Bible reading", staging 2026-12-22): a
+// No second copy of a saved promise (spec 010; Tim's two "Call Ingrid about garden layout", staging 2026-12-22): a
 // promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
 // taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
 // saved promise yet, so it says where to. Any other cards stay, offered under that line.

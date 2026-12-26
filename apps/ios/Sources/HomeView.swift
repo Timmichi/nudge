@@ -111,8 +111,11 @@ struct HomeView: View {
                                     .equatable()
                             }
                             tabPage(.friends) {
-                                FriendsTab(friends: friends, today: today, photos: photos, addFriend: addFriend)
-                                    .equatable()
+                                FriendsTab(
+                                    friends: friends, comingUp: comingUp, today: today, photos: photos,
+                                    addFriend: addFriend
+                                )
+                                .equatable()
                             }
                             tabPage(.notes) {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
@@ -128,6 +131,7 @@ struct HomeView: View {
                         .safeAreaBar(edge: .top) {
                             ListTabsHeader(chrome: chrome, onMenu: openDrawer) { addFriend("") }
                         }
+                        .nudgeFadesUnderGlass()
                     }
                     // One backdrop behind every tab's page (spec: one layer behind the whole screen): Today's sky or
                     // the soft page, swapping with the page.
@@ -158,12 +162,17 @@ struct HomeView: View {
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
+                                .nudgeFadesUnderGlass()
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
+                    .onChange(
+                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
+                            || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                    ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
@@ -171,18 +180,18 @@ struct HomeView: View {
                         question: today.question.flatMap { asked in
                             asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
                         },
-                        friendNames: friends.all.map(\.firstName),
+                        friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         onNote: { newNote() },
-                        onSend: { text in
+                        onSend: { words in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
                             // The chat's box takes the keyboard over from the box it was sent from, so it never goes
                             // down (Tim, 2026-12-18).
                             chatTyping = true
                             chatShown = true
-                            Task { await chat.send(text) }
+                            Task { await chat.send(words) }
                         },
                         onSoon: { today.show(.note($0, detail: nil)) },
                         reopenChat: {
@@ -221,7 +230,9 @@ struct HomeView: View {
                         } set: {
                             today.friendPage = $0
                         }
-                    ) { id in FriendPage(id: id, store: friends, photos: photos) }
+                    ) { id in
+                        FriendPage(id: id, store: friends, photos: photos, repeating: comingUp.repeating)
+                    }
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(
                             store: page, list: notes, friends: friends, photos: photos, speaking: speaking,
@@ -232,7 +243,7 @@ struct HomeView: View {
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
-                            signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
+                            signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
                             notificationsShown: $notificationsShown, aiConsent: aiConsent
                         )
@@ -247,6 +258,10 @@ struct HomeView: View {
                     .swipeBack()
                 }
                 .environment(\.noteZoom, noteZoom)
+                .environment(
+                    \.notePages,
+                    NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
+                )
                 .nudgeSheet(
                     isPresented: Binding {
                         today.sheet != nil
@@ -296,7 +311,7 @@ struct HomeView: View {
                         store: chat, speaking: speaking, friends: friends, photos: photos,
                         loadPlans: { [api, today] in
                             // What's on each day, as the promise sheet reads it: Coming up, and Today's own.
-                            var plans = await PromiseCalls.comingUp(api)
+                            var plans = await PromiseCalls.comingUp(api).days
                             for day in today.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
                             return plans
                         },
@@ -348,6 +363,11 @@ struct HomeView: View {
                 // Coming up and Friends.
                 .task {
                     chat.name = { [friends] id in friends.all.first { $0.id == id }?.firstName ?? "a friend" }
+                    // Until your friends are here, every pick counts.
+                    chat.isFriend = { [friends] id in
+                        guard case .loaded = friends.state else { return true }
+                        return friends.all.contains { $0.id == id }
+                    }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
                     chat.afterSave = { refresh += 1 }
                     #if DEBUG
@@ -372,7 +392,9 @@ struct HomeView: View {
                         attempt += 1
                     }
                     if account == .unauthorized {
-                        NudgeButton("Sign out", kind: .quiet) { Task { await signOutClearingChat() } }
+                        SignOutButton(signingOut) { sending, tap in
+                            NudgeButton("Sign out", kind: .quiet, isLoading: sending, action: tap)
+                        }
                     }
                 }
                 .padding(NudgeSpace.page)
@@ -456,10 +478,21 @@ struct HomeView: View {
         await notes.load()
     }
 
-    /// Signing out saves the notes not saved yet, and clears them and the chat, so the next account never sees them.
-    private func signOutClearingChat() async {
+    /// Signing out saves the notes not saved yet, or asks when it can't.
+    private var signingOut: SignOut {
+        SignOut {
+            let first = await notes.sendBeforeSignOut()
+            if first == nil { await signOutClearing() }
+            return first
+        } anyway: {
+            await signOutClearing()
+        }
+    }
+
+    /// The notes not saved and the chat go from this phone, so the next account never sees them.
+    private func signOutClearing() async {
         chat.forget()
-        await notes.signOut()
+        notes.forget()
         await signOut()
     }
 

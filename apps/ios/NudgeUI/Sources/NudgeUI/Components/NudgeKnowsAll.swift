@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Everything Nudge knows, from the chat's menu (spec 010, "The menu"; board "Exploring · chat that feels like an
-/// agent", frame 6): about you, each with × to remove it for good; then one row per friend, opening their page. How you
-/// talk joins between them with spec 015's.
+/// agent", frame 6): about you, each with ×, after which Nudge won't use it; then one row per friend, opening their
+/// page. How you talk joins between them with spec 015's.
 public struct NudgeKnowsAll: View {
     let you: [KnownItem]
     let friends: [KnownFriend]
@@ -94,7 +94,7 @@ public struct NudgeKnowsAll: View {
     }
 }
 
-/// × at the end of something Nudge knows: gone for good.
+/// × at the end of something Nudge knows: it leaves the list, and Nudge won't use it.
 struct RemoveKnown: View {
     let text: String
     let remove: () -> Void
@@ -139,7 +139,7 @@ public struct KnownFriend: Identifiable {
 
 /// What a tap on the page asks for.
 public enum NudgeKnowsAllAction: Equatable, Sendable {
-    /// Gone for good: the AI never gets it again; the line stays on its page.
+    /// Nudge won't use it; the line stays in its note.
     case remove(String)
     case openFriend(String)
     /// The chat's box, to tell Nudge something about you.

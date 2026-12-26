@@ -81,8 +81,8 @@ export function comingUpRoutes(
           description:
             "The next 14 days from tomorrow, only days with something on them, then one line per later month with " +
             "something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
-            "first; then the reminders, by next ping. One that repeats is there once, on its next date after today: " +
-            "as a repeat while that date's promise or reminder isn't made yet. Never nudges, " +
+            "first; then the reminders, by next ping. One that repeats is there on its next date after today, " +
+            "as a repeat while that date's promise or reminder isn't made yet, and on any later date you moved by itself. Never nudges, " +
             "never anything deleted, kept, done or called off. " +
             "Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, " +
             "once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.",
@@ -94,13 +94,16 @@ export function comingUpRoutes(
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayFor(account, clock());
-        // The promises by day: a repeating one only on its next date (specs/016-repeats, 9).
+        // The promises by day: a repeating one only on its next date, and on any you moved by itself (specs/016-repeats, 9).
         const open = (await bubbles.ahead(request.userId, now.date))
-          .flatMap((b) => (b.state === "open" && b.day !== null ? [{ ...b, day: b.day }] : []))
+          .flatMap((b) => {
+            if (b.state !== "open" || b.day === null) return [];
+            return [{ ...b, day: b.day, moved: b.regular !== null && b.day !== b.regularDay }];
+          })
           .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
         const repeats = (await regulars?.toCome(request.userId, now.date)) ?? [];
         // Dates are made 7 days ahead, so a repeat's next one may not be made yet. Then the repeat itself is on that day,
-        // and any date of it already made is a later one, so it isn't shown.
+        // and any date of it already made is a later one, so it's shown only if you moved it.
         const tomorrow = addDays(now.date, 1);
         const notMade = repeats.flatMap((regular) => {
           const day = nextNotMade(regular, tomorrow);
@@ -108,8 +111,8 @@ export function comingUpRoutes(
         });
         const isMade = (regularId?: string) => !notMade.some(({ regular }) => regular.id === regularId);
         const promises: (BoardBubble & { day: string; item: Item })[] = [
-          ...oneOfEachRepeat(open, (promise) => promise.regular?.id)
-            .filter((b) => isMade(b.regular?.id))
+          ...oneOfEachRepeat(open, (promise) => promise.regular?.id, ({ moved }) => moved)
+            .filter((b) => b.moved || isMade(b.regular?.id))
             .map((b) => ({ ...b, item: { type: "promise", promise: present(b, now) } })),
           ...notMade.flatMap(({ day, regular: { id, countsAs, time }, item }) =>
             countsAs === null ? [] : [{ id, kind: "promise" as const, nudgeType: null, day, time, createdAt: LAST, item }],
@@ -118,8 +121,8 @@ export function comingUpRoutes(
         // The reminders, by next ping.
         const { ahead, noDayYet } = await reminders.comingUp(request.userId, now.date);
         const rest: { day: string; ping: string; item: Item }[] = [
-          ...ahead.flatMap((reminder) => {
-            if (reminder.day === null || !isMade(reminder.repeat?.regularId)) return [];
+          ...ahead.flatMap(({ reminder, moved }) => {
+            if (reminder.day === null || !(moved || isMade(reminder.repeat?.regularId))) return [];
             return [{ day: reminder.day, ping: soonest(reminder.pings.filter((p) => !p.sent)), item: { type: "reminder", reminder } }];
           }),
           ...notMade.flatMap(({ day, regular, item }) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ideasFriend, mostDueFirst } from "../src/modules/agent/agent.js";
+import { chatFriends, ideasFriend, mostDueFirst } from "../src/modules/agent/agent.js";
 import type { StoredFriend } from "../src/modules/friends/friends.js";
 
 // "Who's it for?" (spec 010, item 7; Tim, 2026-12-20): your friends, the one whose rhythm is due soonest first, then
@@ -31,6 +31,43 @@ describe("mostDueFirst", () => {
       friend("soon", "Priya", { rhythmDueOn: "2031-07-18" }),
     ];
     expect(mostDueFirst(friends, TODAY).map((f) => f.id)).toEqual(["due", "soon", "later", "none", "break"]);
+  });
+});
+
+// "Sam Lee" in an earlier message of the chat is that Sam, as "Sam L." is (spec 010, "Picking a friend with @").
+describe("chatFriends", () => {
+  const saved = (firstName: string, lastName: string | null, shortName: string, id = `${firstName} ${lastName ?? ""}`) =>
+    friend(id, shortName, { firstName, lastName });
+  const who = (friends: StoredFriend[], ...turns: string[]) =>
+    chatFriends(friends, "What should I ask him?", turns.map((text) => ({ text })), []).map((f) => f.id);
+
+  // Break: "Sam Lee" matching nobody, or the other Sam; the newest turn no longer first.
+  it("reads a first and last name in an earlier message", () => {
+    const friends = [saved("Sam", "Lee", "Sam L."), saved("Sam", "Ortiz", "Sam O."), saved("Noah", "Park", "Noah")];
+    expect(who(friends, "How is Sam Lee doing?")).toEqual(["Sam Lee"]);
+    expect(who(friends, "How is sam lee's job?", "and Noah Park?", "Sam O. called")).toEqual(["Sam Ortiz", "Noah Park", "Sam Lee"]);
+    expect(who(friends, "How is Sam doing?")).toEqual([]);
+  });
+
+  // Break: "Sam Lee" counted as the Sam saved with no last name too, or both Sams dropped as their short names are the same.
+  it("tells friends with the same short name apart by their last names", () => {
+    expect(who([saved("Sam", null, "Sam"), saved("Sam", "Lee", "Sam L.")], "How is Sam Lee doing?")).toEqual(["Sam Lee"]);
+    expect(who([saved("Sam", "Lee", "Sam L."), saved("Sam", "Lowe", "Sam L.")], "Is Sam Lowe back?")).toEqual(["Sam Lowe"]);
+    expect(who([saved("Sam", "Lee", "Sam L.", "1"), saved("Sam", "Lee", "Sam L.", "2")], "How is Sam Lee doing?")).toEqual([]);
+  });
+
+  // Break: "Sam Lee", which two friends share, read as the Sam saved with no last name.
+  it("takes a full name two friends share for neither, and for no third", () => {
+    expect(who([saved("Sam", "Lee", "Sam", "1"), saved("Sam", "Lee", "Sam L.", "2"), saved("Sam", null, "Sam B.")], "How is Sam Lee doing?")).toEqual([]);
+    expect(who([saved("Sam", "Lee", "Sam L.", "1"), saved("Sam", "Lee", "Sam L.", "2"), saved("Sam", null, "Sam")], "How is Sam Lee doing?")).toEqual([]);
+  });
+
+  // Break: "Sam L." read as the Sam whose last name is saved as "L", when Sam Lee is "Sam L." too.
+  it("reads a last name saved as one letter as the same name with its dot", () => {
+    const friends = [saved("Sam", "Lee", "Sam L."), saved("Sam", "L", "Sam L.")];
+    expect(who(friends, "Sam L. called")).toEqual([]);
+    expect(who(friends, "Sam L called")).toEqual([]);
+    expect(who(friends, "How is Sam Lee doing?")).toEqual(["Sam Lee"]);
   });
 });
 
