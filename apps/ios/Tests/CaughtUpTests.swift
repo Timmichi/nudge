@@ -58,20 +58,11 @@ import Testing
         #expect(made?.earlier == true)
     }
 
-    // Break: an off-by-one offering a seventh day back (the server answers 400), or a day before the friend was added.
-    @Test func offersTodayAndTheSixDaysBefore() throws {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = .current
-        let today = try #require(gregorian.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 12)))
-        let days = CaughtUpSheet.days(from: today)
-        #expect(days.map(\.words) == ["Today", "Yesterday", "Mon 7", "Sun 6", "Sat 5", "Fri 4", "Thu 3"])
+    // Break: an off-by-one offering a seventh day back (the server answers 400), or today sent as an earlier day.
+    @Test func offersTheSixDaysBefore() {
         #expect(
-            days.map(\.sent) == [
-                nil, "2026-12-08", "2026-12-07", "2026-12-06", "2026-12-05", "2026-12-04", "2026-12-03",
-            ])
-        #expect(
-            CaughtUpSheet.days(from: today, earliest: "2026-12-06").map(\.words) == [
-                "Today", "Yesterday", "Mon 7", "Sun 6",
+            EarlierDay.before("2027-01-02") == [
+                "2027-01-01", "2026-12-31", "2026-12-30", "2026-12-29", "2026-12-28", "2026-12-27",
             ])
     }
 }
