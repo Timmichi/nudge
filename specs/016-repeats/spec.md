@@ -63,7 +63,7 @@ promises, the same rules and code, built once); this file holds only the current
     for days (`docs/decisions/2026-12-20-days-and-times-from-code.md`). When the two disagree or code can't read the
     words, the Repeats row asks ("Repeats?") instead of picking. Nothing saves until you tap the card's button.
 11. **Get pinged.** A repeating reminder pings at its times on each of its dates. Each promise date gets its own
-    reminder as it's made, from the rule's Remind me switch and times (Q33 i): switching it off stops the pings of
+    reminder as it's made, from the rule's time of day, reminder switch and times (Q33 i): switching it off stops the pings of
     every date from now, made ones included; on again brings them back. The evening review lists tomorrow's dates
     like any promise. Reminders keep pinging when you haven't opened Nudge, as they do now.
 
@@ -148,7 +148,8 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 - Skip a date, stop the repeat, then undo the skip, all within 10 seconds: that date is open again. The same goes for a
   friend you delete between Stop repeating and its Undo.
 - A ping 7 days before whose new time falls on the 8th day before stays at 7.
-- Remind me switched on for a repeat with no time, then a time added and taken away: dates already made keep pinging,
+- A new time of day for the rule reaches every date already made, one with its own time included, as any new time does.
+- The reminder switched on for a repeat with no time, then a time added and taken away: dates already made keep pinging,
   later ones don't.
 - A stopped repeat's words stay in the database until you delete your account; Recently deleted wipes only its
   reminders.
