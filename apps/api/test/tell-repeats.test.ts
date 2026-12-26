@@ -88,6 +88,17 @@ describe("a repeat on a card", () => {
     expect(gym({ day: "every week", dayAsDate: "2031-07-22", openDay: "2031-07-22" })).toMatchObject({ day: "2031-07-22", repeat: { weekdays: [2] } });
   });
 
+  // A card for every Tue from Aug 19 changed to Mondays starts on Mon Aug 18. Break: it waits for the first Monday after
+  // the old Tuesday. "Every week" still takes its day from the card, and the words the card goes out with keep its start.
+  it.each([
+    ["Mondays", "2031-08-18", "2031-08-18", [1]],
+    ["Mondays", null, "2031-07-21", [1]],
+    ["every week", "2031-08-19", "2031-08-19", [2]],
+    ["every tue from 2031-08-19", null, "2031-08-19", [2]],
+  ])("changes an open card that repeats to %s", (day, dayAsDate, first, weekdays) => {
+    expect(gym({ day, dayAsDate, openDay: "2031-08-19", openRepeats: true })).toMatchObject({ day: first, repeat: { interval: 1, weekdays }, needed: [] });
+  });
+
   it("starts today or later when the words are in an old note", () => {
     expect(gym({ day: "every Tuesday", dayAsDate: "2031-07-15", dayFromNote: 1 })).toMatchObject({ day: "2031-07-22", needed: [] });
   });
@@ -99,6 +110,29 @@ describe("a repeat on a card", () => {
   // Break: a date the model wrote as words ("next Tue") fails the whole message.
   it("goes by your words when the model's date isn't one", () => {
     expect(gym({ dayAsDate: "next Tue" })).toMatchObject({ day: "2031-07-22", repeat: { weekdays: [2] }, needed: [] });
+  });
+
+  // A day named for a ping is counted back from the date after it. Break: "the 10th" for the 15th, said on the 12th,
+  // pings on the 15th; one too early for the save to take (a week at most) pings on the day itself without asking.
+  it.each([
+    ["the 10th", ["2031-07-10 09:00"], []],
+    ["the 1st", [], ["pings"]],
+  ])("pings on %s for the 15th of every month", (day, pinged, needed) => {
+    const card = vitamins({ what: "Pay rent", happensOn: "every month on the 15th", pings: [{ day, time: "09:00" }] }, { today: "2031-07-12", now: "2031-07-12T19:00:00Z" });
+    expect(card).toMatchObject({ happensOn: "2031-07-15", repeat: { every: "month", monthDay: 15 }, needed });
+    expect(card?.kind === "reminder" && card.pings.map((ping) => `${ping.day} ${ping.time}`)).toEqual(pinged);
+  });
+
+  // Break: "every Monday" for every Tuesday pings on Tuesday.
+  it("counts a ping's own day back from the plan's", () => {
+    expect(gym({ pings: [{ day: "every Monday", time: "20:00" }] })).toMatchObject({ day: "2031-07-22", pings: [{ day: "2031-07-21", time: "20:00" }] });
+  });
+
+  // Mondays at 9 and Thursdays at 5 are two repeats. Break: Thursday's is saved as Monday's.
+  it.each(["every Thursday", "Thursday", "every weekend"])("asks how often when a second ping is %s", (day) => {
+    const card = vitamins({ pings: [{ day: "every Monday", time: "09:00" }, { day, time: "17:00" }] });
+    expect(card).toMatchObject({ needed: ["repeats"] });
+    expect(card).not.toHaveProperty("repeat");
   });
 
   // Asked how often, the card can still be saved for one day. Break: a ping gone by today, which the save refuses.
@@ -114,5 +148,10 @@ describe("a repeat on a card", () => {
   it("starts on a time still to come on your clock", () => {
     const call = { what: "Call June", day: "every day", time: null, timeWords: "9 AM London time" };
     expect(gym(call, { now: "2031-07-16T11:00:00Z" })).toMatchObject({ day: "2031-07-17", time: "04:00", repeat: { startsOn: "2031-07-17" }, needed: [] });
+  });
+
+  // 1 AM after Monday is Monday night's. Break: every Monday changed to every Tuesday leaves that ping on its old date.
+  it("keeps a ping after midnight on its night", () => {
+    expect(gym({ pings: [{ day: "the day after", time: "01:00" }] })).toMatchObject({ day: "2031-07-22", pings: [{ day: "2031-07-23", time: "01:00" }] });
   });
 });
