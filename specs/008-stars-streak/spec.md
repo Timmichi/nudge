@@ -99,20 +99,29 @@ you catch up. The name "On time" isn't confirmed by Tim.
 
 ## The morning check-in
 
-It asks about two things only, and never closes (Tim, 2026-12-26):
-- **A promise you didn't tick off:** "Did you call Mom yesterday?" Yes, I did · Not yet · Mom cancelled · Let it go.
-- **A friend whose due day passed:** "Did you catch up with Leo yesterday?" Yes (then what you did) · Not yet.
+It opens before Today when something from an earlier day has no answer (board `N8wmP`; Tim, 2026-12-26). It asks about two
+things only:
+- **A promise you didn't tick off:** Did it · Didn't. After Didn't: Do it today (already picked) · Mom cancelled · Let it go.
+- **A friend whose due day passed:** Did it (then what you did, each with its stars) · Didn't.
 
-- **Yes** counts on the day it happened, so nothing was late.
-- **Not yet** leaves it on Today. The question doesn't come back; the late bubble has the same answers.
+- **It stays until you answer.** No grabber, no swipe down and no link past it. Close Nudge and it's there next time. Until
+  then the late rules above run as if you'd said Didn't, and a later Did it puts everything right. After 6 days the miss is
+  final and the question goes.
+- **Did it** counts on the day it happened, so nothing was late.
+- **Didn't, or Do it today,** leaves it on Today as late. The question doesn't come back; the late bubble has the same answers.
 - **Cancelled** costs nothing, and the friend counts as caught up from that day, once in a row.
-- **Let it go** ends the promise as a miss and puts the flame out, so it says so before you save.
-- Missed dates of one repeating promise share one question, and you tick the days you did.
-- Unanswered, it waits behind the "2 to answer" pill under the day strip. Meanwhile the late rules above run as if you'd said
-  Not yet, and a later Yes puts everything right. After 6 days the miss is final and the question goes.
-- **A tap picks and Save sends** (Tim, 2026-12-24): nothing leaves the sheet while it's open, picks not saved are kept until
-  the app is closed, a row that can't save says "Couldn't save · Try again", and another pick on a saved row replaces it.
-  Finish later is the quiet link under Save; Back to Today shows once every row is answered.
+- **Let it go** ends the promise as a miss and puts the flame out, so the flame's line says so before you send.
+- **A tap picks; Open Today sends.** The button is faded until every row has an answer. The link under it answers the rest at
+  once: "I didn't do any of these", or "I didn't do the rest" once some are answered. With every row answered it says "Clear
+  my answers". Change, beside a row's answer, goes back to Did it and Didn't.
+- **Nothing moves.** A row's answers share one slot of one height, so the sheet never changes size.
+- **The flame's line**, above the button, always takes two lines and says what the answers do to it.
+- **After days away** the title is "What happened since Wednesday?" and everything is on one sheet. Did it on a due day then
+  asks which day. A repeating promise lists its missed dates and None, and you tick the days you did.
+- **No connection:** Today opens anyway. The answers stay on the phone and send when it's back. One the server refuses, because
+  it was answered somewhere else, is dropped, and the next check-in asks only what's still open.
+
+Later: Nudge doing something in the corner while you answer.
 
 ## Logging an earlier day
 
