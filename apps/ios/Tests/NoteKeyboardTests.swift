@@ -172,12 +172,12 @@ import Testing
         var typing = false
         func words() -> NoteField {
             NoteField(
-                page: first,
+                page: first, chips: [], act: { _, _ in },
                 typing: Binding {
                     typing
                 } set: {
                     typing = $0
-                }, keyboard: screen.keyboard, grown: false, below: 0)
+                }, keyboard: screen.keyboard, grown: false)
         }
         screen.keyboard.raise(for: first) {}
         let page = UIHostingController(rootView: words())

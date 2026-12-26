@@ -105,6 +105,52 @@ import UIKit
         #expect(page.text == "Priya moved\nNoah called")
     }
 
+    // Break: a line's names and dates drawn over the line below, under the last line cut off by the field's end, or left
+    // out of the room as a new line is started. A chip is 26 points tall.
+    @Test func eachLineLeavesRoomForWhatItsAbout() async throws {
+        let (screen, page, field) = try await open("Noah called on Friday")
+        defer { screen.window.isHidden = true }
+        /// From the foot of the words before this place to the top of those after it.
+        func room(_ place: Int) throws -> CGFloat {
+            let end = try #require(field.position(from: field.beginningOfDocument, offset: place))
+            let next = try #require(field.position(from: end, offset: 1))
+            return field.caretRect(for: next).minY - field.caretRect(for: end).maxY
+        }
+        func underTheLast() -> CGFloat { field.bounds.height - field.caretRect(for: field.endOfDocument).maxY }
+        #expect(await eventually { underTheLast() >= 26 })
+        field.keyboard(up: true)
+        field.insertText("\nHe got the job")
+        #expect(page.text == "Noah called on Friday\nHe got the job")
+        #expect(try room(21) >= 26)
+        #expect(await eventually { underTheLast() >= 26 })
+        field.undoManager?.undo()
+        #expect(page.text == "Noah called on Friday")
+    }
+
+    // Break: the names and dates of a line higher up behind the mic and Done while you type on it.
+    @Test func theChipsOfALineHigherUpStayInSight() async throws {
+        let words = String(repeating: "Noah called, he starts on Tuesday.\n", count: 30)
+        let (screen, page, field) = try await open(words + "Priya\nTheo called")
+        defer { screen.window.isHidden = true }
+        try await keyboardUp(for: field)
+        #expect(await eventually { screen.rowIsInSight })
+        try await Task.sleep(for: .seconds(1))
+        field.selectedRange = NSRange(location: (words + "Priya" as NSString).length, length: 0)
+        let scroll = try #require(screen.scroll)
+        // Only its words are over the keyboard.
+        let line = field.convert(field.caretRect(for: try #require(field.selectedTextRange).end), to: scroll)
+        scroll.contentOffset.y += line.maxY - scroll.bounds.inset(by: scroll.adjustedContentInset).maxY
+        field.insertText(" moves on Friday")
+        let id = page.lines[30].id
+        #expect(
+            await eventually {
+                guard let top = field.chipsTop(id), let height = field.rooms[id] else { return false }
+                let foot = field.convert(CGPoint(x: 0, y: top + height), to: scroll).y
+                return foot <= scroll.bounds.inset(by: scroll.adjustedContentInset).maxY + 0.5
+            })
+        #expect(screen.cursorIsInSight)
+    }
+
     // Break: typing on under the keyboard, or below the end of the page, in a long note. Or a word that goes on to the
     // next line, or Return, taking the cursor out of sight until the next letter. Or a letter typed right after the tap,
     // on a phone that's busy while the keyboard comes up.
@@ -139,7 +185,8 @@ import UIKit
         for typed in ["We ", "can ", "only ", "wait ", "and ", "see ", "what ", "he ", "says ", "\n", "Priya"] {
             field.insertText(typed)
             try await Task.sleep(for: .milliseconds(100))
-            #expect(await eventually { screen.rowIsInSight }, "After typing \(typed.debugDescription)")
+            // A new line has no chips until it has words.
+            #expect(await eventually { screen.rowIsInSight || typed == "\n" }, "After typing \(typed.debugDescription)")
             #expect(screen.cursorIsInSight)
         }
         page.type("Priya moved\n" + page.text)
@@ -163,10 +210,10 @@ import UIKit
             field.selectedRange = NSRange(location: (words as NSString).length, length: 0)
             #expect(scroll.isScrollAnimating)
         }
-        let row = field.below
+        let row = height(of: field.rooms)
         screen.server.answers = [try Self.answer(Self.note(words, days: 6))]
         await page.load()
-        #expect(await eventually { field.below > row }, "Its dates should take more lines")
+        #expect(await eventually { height(of: field.rooms) > row }, "Its dates should take more lines")
         #expect(await eventually { !scroll.isScrollAnimating && screen.rowIsInSight && screen.cursorIsInSight })
     }
 
@@ -185,13 +232,13 @@ import UIKit
         #expect(await eventually { screen.cursorIsInSight && !scroll.isScrollAnimating })
         field.textViewDidChange(field)
         scroll.contentOffset.y = scroll.contentSize.height * reading - scroll.adjustedContentInset.top
-        let (place, row) = (scroll.contentOffset.y, field.below)
+        let (place, row) = (scroll.contentOffset.y, height(of: field.rooms))
         page.type("Priya moved\n" + page.text)
         #expect(await eventually { field.text == page.text })
         try await Task.sleep(for: .milliseconds(500))
         #expect(scroll.contentOffset.y == place, "After a line from elsewhere")
         page.type(Self.manyDates + "\n" + page.text)
-        #expect(await eventually { field.below > row }, "Its dates should take more lines")
+        #expect(await eventually { height(of: field.rooms) > row }, "Its dates should take more lines")
         try await Task.sleep(for: .milliseconds(500))
         #expect(scroll.contentOffset.y == place, "After the row has grown")
         // With the cursor out of sight, iOS itself goes back to it.
@@ -222,7 +269,7 @@ import UIKit
         try await Task.sleep(for: .seconds(1))
         let scroll = try #require(screen.scroll)
         // As after a small scroll: the last line is over the keyboard, its row isn't.
-        scroll.contentOffset.y -= field.below
+        scroll.contentOffset.y -= height(of: field.rooms)
         let place = scroll.contentOffset.y
         for back in [60, 200] {
             field.selectedRange = NSRange(location: (words as NSString).length - back, length: 0)
@@ -298,7 +345,7 @@ import UIKit
         #expect(await eventually { screen.rowIsInSight })
         let scroll = try #require(screen.scroll)
         let room = scroll.bounds.inset(by: scroll.adjustedContentInset).height
-        screen.window.rootViewController?.additionalSafeAreaInsets.top = room - 50
+        screen.window.rootViewController?.additionalSafeAreaInsets.top = room - 45
         try await Task.sleep(for: .milliseconds(500))
         for typed in ["ok", "\n", "Priya"] {
             field.insertText(typed)
@@ -337,14 +384,22 @@ import UIKit
         NotificationCenter.default.post(name: UIResponder.keyboardDidShowNotification, object: nil)
     }
 
-    /// A note of one line, in which Nudge found this many days.
+    /// How tall every line's chips are together.
+    private func height(of rooms: [String: CGFloat]) -> CGFloat { rooms.values.reduce(0, +) }
+
+    /// A note with a line for each row of `words`. In the first one Nudge found this many days, each about someone it can't
+    /// tell.
     private static func note(_ words: String, days: Int = 0) -> Note {
         let dates = (0..<days).map {
             NotePage.Line.LineDate(place: $0 + 1, on: "2027-01-1\($0)", until: nil, span: "day", sure: true)
         }
-        let line = NotePage.Line(
-            id: "a", text: words, writtenOn: "2026-12-21", tags: [], unsure: [], me: nil, dates: dates)
-        return Note(id: "n", day: "2026-12-21", version: "v1", lines: [line])
+        let unsure = (0..<days).map { NotePage.Line.Unsure(said: "her sister \($0)", friendIds: []) }
+        let lines = words.components(separatedBy: "\n").enumerated().map { place, words in
+            NotePage.Line(
+                id: "line-\(place)", text: words, writtenOn: "2026-12-21", tags: [], unsure: place == 0 ? unsure : [],
+                me: nil, dates: place == 0 ? dates : [])
+        }
+        return Note(id: "n", day: "2026-12-21", version: "v1", lines: lines)
     }
 
     private static func answer(_ note: Note) throws -> FakeServer.Answer {

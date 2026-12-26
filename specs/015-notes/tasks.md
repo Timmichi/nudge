@@ -76,7 +76,7 @@ How you talk (spec, "How you talk", 2026-12-22). In this order; each a small PR.
 Notes, second pass (spec, "One running list"; Tim, 2026-12-24)
 - [x] **N1. NudgeUI**: New note as a pencil, 15 pt words in the list, 17 pt on the page.
 - [x] **N2. The list**: swipe, then tap Delete; "Note deleted · Undo" under the title; the orb beside the pencil.
-- [ ] **N3. Names and dates under each line** of the open note.
+- [x] **N3. Names and dates under each line** of the open note.
 - [ ] **N4. Search by words**, in place of #793. Later: friends, meaning, and the consent sheet they need; the words found
   in bold; opening the note at the line.
 
