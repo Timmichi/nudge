@@ -6,7 +6,7 @@ import { renewsRhythm, standsIn, stretchOf, type RhythmFriend } from "../../rule
 import { addDays, boardOrder, daysLateOf, isOnBoard } from "../../rules/today.js";
 import { birthdayWords, type Now } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { openToday } from "../nudges/due-bubble.js";
+import { isIdea, openToday } from "../nudges/due-bubble.js";
 import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
@@ -274,8 +274,8 @@ export function todayRoutes(
           );
           const done = i === 0 ? doneToday : [];
           const shown = [...open, ...done];
-          // A just-in-time nudge is optional, so it joins the count only once it's done (specs/004-today, flow 2).
-          const optional = open.filter((b) => b.nudgeType === "just_in_time");
+          // A just-in-time nudge is optional, so it joins the count only once it's done or promised (specs/004-today, flow 2).
+          const optional = open.filter(isIdea);
           return {
             date,
             name: dayName(date),
