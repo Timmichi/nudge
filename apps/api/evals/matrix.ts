@@ -320,7 +320,7 @@ const ROWS: Row[] = [
     check: (r) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: null, needs: ["day"], countsAs: ["call"] })],
     tune: [
       ["typo", "Cal Noah"],
-      ["spoken", "um I should call Noah at some point"],
+      ["spoken", "um, call Noah, uh, at some point"],
       ["lowercase", "need to call noah"],
       ["plain", "Call Noah sometime"],
       ["plain", "Phone Noah"],

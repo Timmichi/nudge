@@ -31,7 +31,7 @@ const noted = async (who: Signed): Promise<string[]> =>
   ).rows.map((r) => r.text);
 
 describe("POST /v1/notes/today/lines/batch", () => {
-  // Decision 9: a 2,340-character paste goes into today's note whole, "so every character is kept"; a resend "answers
+  // Decision 9: a 2,340-character paste goes into one note whole, "so every character is kept"; a resend "answers
   // the lines already saved, so a retry never doubles them". Break: a line cut or dropped, or saved twice.
   it("saves 2,340 characters as lines, every character kept, and a resend saves nothing twice", async () => {
     const a = await signedUp("America/New_York");
@@ -58,15 +58,16 @@ describe("POST /v1/notes/today/lines/batch", () => {
     expect(await noted(a)).toEqual([]);
   });
 
-  // Decision 9: "If today's note hasn't room left (20,000 characters a day, F8)… nothing is ever cut." Break: part of
-  // the paste saved, or a note past 20,000.
-  it("refuses lines that don't fit in today's note, saving none", async () => {
+  // Decision 9: a note holds 20,000 characters, and "nothing is ever cut." Break: part of the paste saved, a note
+  // past 20,000, or an earlier note taking up room.
+  it("refuses lines that don't fit in one note, saving none", async () => {
     const a = await signedUp("America/New_York");
-    expect((await save(a, Array.from({ length: 40 }, () => "x".repeat(495)))).statusCode).toBe(201); // 19,800
-    const full = await save(a, ["y".repeat(150), "z".repeat(51)]);
-    expect([full.statusCode, full.json()]).toEqual([409, { error: "note_full" }]);
-    expect((await save(a, ["y".repeat(200)])).statusCode).toBe(201);
-    expect((await noted(a)).join("").length).toBe(20_000);
+    const most = Array.from({ length: 40 }, () => "x".repeat(500)); // 20,000
+    const over = await save(a, [...most, "y"]);
+    expect([over.statusCode, over.json()]).toEqual([409, { error: "note_full" }]);
+    expect(await noted(a)).toEqual([]);
+    expect((await save(a, most)).statusCode).toBe(201);
+    expect((await save(a, ["y"])).statusCode).toBe(201);
   });
 
   // Decision 5: the gate's crisis word list runs first; "a match shows the crisis screen and saves nothing", even with

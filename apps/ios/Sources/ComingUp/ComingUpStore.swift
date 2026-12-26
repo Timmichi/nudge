@@ -25,6 +25,8 @@ struct ComingUpItem: Identifiable, Equatable {
     /// The server's one-line line: "Dinner with Noah", "Text Jeun", "Ski trip with Sam +2" (docs/copy.md, "Names in
     /// sentences").
     var shortSentence: String? = nil
+    /// How often it comes back, in the server's words ("Every Tue"); nil when it doesn't.
+    var repeats: String? = nil
 
     /// The row's words: the server's line, or the words alone when it sent none.
     var title: String { shortSentence ?? text }
@@ -41,20 +43,47 @@ struct ComingUpItem: Identifiable, Equatable {
     }
 }
 
-/// A day ahead with something on it: its promises, then its reminders by next ping (spec 012, "Smaller rules").
+/// One row of a day ahead.
+enum ComingUpRow: Identifiable, Equatable {
+    case promise(ComingUpItem)
+    case reminder(ReminderItem)
+    /// The next date of something that repeats, before its promise or reminder is made (they're made 7 days ahead).
+    case notMade(RepeatItem)
+
+    var id: String {
+        switch self {
+        case .promise(let item): item.id
+        case .reminder(let reminder): reminder.id
+        case .notMade(let item): item.id
+        }
+    }
+
+    var isPromise: Bool {
+        switch self {
+        case .promise: true
+        case .reminder: false
+        case .notMade(let item): item.isPromise
+        }
+    }
+}
+
+/// A day ahead with something on it: its promises, then its reminders by next ping (spec 012, "Smaller rules"), in the
+/// server's order.
 struct ComingUpDay: Identifiable, Equatable {
     /// YYYY-MM-DD, your local date.
     let date: String
-    /// The promises.
-    let items: [ComingUpItem]
-    var reminders: [ReminderItem] = []
+    let rows: [ComingUpRow]
     var id: String { date }
 
-    /// What a filter shows of the day; nil when that's nothing.
-    func shown(promises: Bool, reminders showsReminders: Bool) -> ComingUpDay? {
-        let day = ComingUpDay(
-            date: date, items: promises ? items : [], reminders: showsReminders ? reminders : [])
-        return day.items.isEmpty && day.reminders.isEmpty ? nil : day
+    var items: [ComingUpItem] { rows.compactMap { if case .promise(let item) = $0 { item } else { nil } } }
+    var reminders: [ReminderItem] {
+        rows.compactMap { if case .reminder(let reminder) = $0 { reminder } else { nil } }
+    }
+
+    /// The day with only these rows; nil when that's none.
+    func only(_ shows: (ComingUpRow) -> Bool) -> ComingUpDay? {
+        let rows = rows.filter(shows)
+        return rows.isEmpty ? nil : ComingUpDay(date: date, rows: rows)
     }
 }
 
@@ -80,6 +109,8 @@ struct ComingUpMonth: Identifiable, Equatable {
     private(set) var state = State.loading
     /// Reminders with No day yet, newest first (spec 012, point 6).
     private(set) var noDayYet: [ReminderItem] = []
+    /// Everything that repeats and still has a date to come, soonest first (spec 016, rule 9).
+    private(set) var repeating: [RepeatItem] = []
     private let api: Client
     /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
     private var readsStarted = 0
@@ -88,10 +119,16 @@ struct ComingUpMonth: Identifiable, Equatable {
 
     init(api: Client) { self.api = api }
 
+    private var items: [ComingUpItem] {
+        guard case .loaded(let days, let months) = state else { return [] }
+        return (days + months.flatMap(\.days)).flatMap(\.items)
+    }
+
+    /// Every promise ahead that is made.
+    var promises: [PromiseItem] { items.compactMap(\.promise) }
+
     /// Every contact on it, to read their photos.
     var contactIds: [String] {
-        guard case .loaded(let days, let months) = state else { return [] }
-        let items = (days + months.flatMap(\.days)).flatMap(\.items)
         var seen = Set<String>()
         return items.flatMap { $0.friends.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
     }
@@ -104,13 +141,13 @@ struct ComingUpMonth: Identifiable, Equatable {
             guard read > readShown else { return }
             readShown = read
             noDayYet = body.noDayYet.map(ReminderCalls.item)
+            repeating = (body.repeating ?? []).compactMap(RepeatItem.init)
             // A day left with nothing this build shows isn't listed, and a month counts what it shows.
-            let shown = { (day: ComingUpDay) in day.shown(promises: true, reminders: true) }
             state = .loaded(
-                days: body.days.map(Self.day).compactMap(shown),
+                days: body.days.map(Self.day).filter { !$0.rows.isEmpty },
                 months: body.months.compactMap { month in
-                    let days = month.days.map(Self.day).compactMap(shown)
-                    let count = days.reduce(0) { $0 + $1.items.count + $1.reminders.count }
+                    let days = month.days.map(Self.day).filter { !$0.rows.isEmpty }
+                    let count = days.reduce(0) { $0 + $1.rows.count }
                     return days.isEmpty
                         ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
                 })
@@ -127,18 +164,27 @@ struct ComingUpMonth: Identifiable, Equatable {
     private typealias MonthDay = Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload
         .daysPayloadPayload
 
-    // Promises and reminders; a type this build doesn't know is skipped (spec 012, I5), so a later server can't empty
-    // the list.
     private static func day(_ day: Day) -> ComingUpDay {
         ComingUpDay(
-            date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } },
-            reminders: day.items.compactMap { $0.reminder.map { ReminderCalls.item($0.value1) } })
+            date: day.date,
+            rows: day.items.compactMap { row($0.promise?.value1, $0.reminder?.value1, $0._repeat?.value1) })
     }
 
     private static func day(_ day: MonthDay) -> ComingUpDay {
         ComingUpDay(
-            date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } },
-            reminders: day.items.compactMap { $0.reminder.map { ReminderCalls.item($0.value1) } })
+            date: day.date,
+            rows: day.items.compactMap { row($0.promise?.value1, $0.reminder?.value1, $0._repeat?.value1) })
+    }
+
+    // An item has one of these; a type this build doesn't know has none and is skipped (spec 012, I5), so a later
+    // server can't empty the list.
+    private static func row(
+        _ promise: Components.Schemas.Bubble?, _ reminder: Components.Schemas.Reminder?,
+        _ notMade: Components.Schemas.Regular?
+    ) -> ComingUpRow? {
+        if let promise { return .promise(item(promise)) }
+        if let reminder { return .reminder(ReminderCalls.item(reminder)) }
+        return notMade.flatMap(RepeatItem.init).map(ComingUpRow.notMade)
     }
 
     private static func item(_ promise: Components.Schemas.Bubble) -> ComingUpItem {
@@ -146,6 +192,6 @@ struct ComingUpMonth: Identifiable, Equatable {
             id: promise.id, text: promise.text, details: promise.details,
             countsAs: CountsAs(rawValue: promise.countsAs.rawValue), label: promise.label,
             friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) },
-            promise: PromiseItem(promise), shortSentence: promise.shortSentence)
+            promise: PromiseItem(promise), shortSentence: promise.shortSentence, repeats: promise._repeat?.value1.words)
     }
 }

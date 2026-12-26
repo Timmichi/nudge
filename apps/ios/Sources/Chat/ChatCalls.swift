@@ -52,6 +52,9 @@ enum ChatCalls {
     /// A message's length as the server counts it: an emoji is one.
     static func length(_ text: String) -> Int { text.unicodeScalars.count }
 
+    /// The most friends picked with @ a message takes (the route's limit).
+    static let friendsPicked = 20
+
     /// The most turns sent back, and the longest each may be in UTF-16 units (the route's limits).
     static let turnsSent = 20
     static let turnLongest = 2000
@@ -92,7 +95,8 @@ enum ChatCalls {
     /// POST /v1/agent/messages. The action id makes a resend answer what it answered, with no second AI call.
     /// `.failed`: Nudge couldn't be reached (503, offline) or too many at once (429, `too_many`).
     static func tell(
-        _ api: Client, actionId: String, text: String, spoken: Bool, turns: [Turn], cards: [OpenCard] = []
+        _ api: Client, actionId: String, text: String, spoken: Bool, friendIds: [String] = [], turns: [Turn],
+        cards: [OpenCard] = []
     ) async -> Saving.Answer<Told> {
         let sent = turns.suffix(turnsSent).map {
             Operations.tellNudge.Input.Body.jsonPayload.turnsPayloadPayload(
@@ -102,7 +106,8 @@ enum ChatCalls {
             switch try await api.tellNudge(
                 body: .json(
                     .init(
-                        actionId: actionId, text: text, spoken: spoken, turns: Array(sent),
+                        actionId: actionId, text: text, spoken: spoken,
+                        friendIds: friendIds.isEmpty ? nil : friendIds, turns: Array(sent),
                         cards: cards.isEmpty ? nil : cards.suffix(openCardsSent).map(sentCard))))
             {
             case .ok(let ok):

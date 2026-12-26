@@ -84,22 +84,9 @@ public struct ReminderFields<Details: View>: View {
                     FieldRow(systemImage: "calendar", value: day ?? "No day yet", empty: day == nil)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Change the day it's for")
+                .accessibilityHint("Change the due day")
                 if day != nil {
-                    if pings.isEmpty {
-                        ReminderPingRow(.none)
-                    } else {
-                        ForEach(Array(pings.enumerated()), id: \.offset) { index, ping in
-                            Button {
-                                changePing(index)
-                            } label: {
-                                ReminderPingRow(.ping(ping), lit: index == lit)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Button(action: addPing) { ReminderPingRow(.add(pings.isEmpty ? "Add a ping" : "Another ping")) }
-                        .buttonStyle(.plain)
+                    ReminderPingRows(pings: pings, lit: lit, change: changePing, add: addPing)
                     if let repeats {
                         Button(action: changeRepeats) { RepeatsRow(repeats) }.buttonStyle(.plain)
                     }
@@ -236,12 +223,12 @@ public struct ReminderCardStates: View {
             if part == .all || part == .friend {
                 card(
                     .sam, what: "Pick up Sam's jersey", details: "The shop on Elm St, open until 6 PM.",
-                    day: "Thu, Dec 24", pings: [ReminderPingLine(sentence: "Pings you that day at 9 AM")])
+                    day: "Due Thu, Dec 24", pings: [ReminderPingLine(sentence: "Pings you that day at 9 AM")])
                 ReminderCardButtons(place: .sheet, save: {}, other: {})
             }
             if part == .all || part == .twoPings {
                 card(
-                    .noah, what: "Noah leaves for Indonesia", details: "", day: "Sun, Mar 28",
+                    .noah, what: "Noah leaves for Indonesia", details: "", day: "Due Sun, Mar 28",
                     pings: [
                         ReminderPingLine(sentence: "Pings you a week before", when: "Sun, Mar 21 at 9 AM"),
                         ReminderPingLine(sentence: "Pings you the day before", when: "Sat, Mar 27 at 6 PM"),
@@ -251,7 +238,7 @@ public struct ReminderCardStates: View {
                 ReminderPingChoices(from: "Sun, Mar 28", picked: .dayBefore, pick: { _ in })
             }
             if part == .all || part == .nobody {
-                card(nil, what: "", details: "", day: "Today, Tue Dec 22", pings: [])
+                card(nil, what: "", details: "", day: "Due today, Tue Dec 22", pings: [])
                 ReminderCardButtons(place: .sheet, canSave: false, save: {}, other: {})
                 card(nil, what: "Find a new dentist", details: "", day: nil, pings: [])
                 ReminderCardButtons(place: .chat, save: {}, other: {})

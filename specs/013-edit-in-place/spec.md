@@ -28,8 +28,8 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
    pencil and keyboard handling. Since 2026-12-16 it opens on "Who's it for?" with the keyboard up
    (`specs/014-quick-promise`).
 8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm:
-   a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself. A promise's sheet shows the same as
-   a ↻ badge on that friend's face (2026-12-21).
+   a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself. A promise's sheet says
+   nothing about rhythm (2026-12-25).
 
 ## Moving the day (Tim, 2026-12-16)
 

@@ -56,8 +56,8 @@ public struct RepeatRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
-    ///   - detail: who and how often ("Just me · Every day", "With Priya · Every Tue"). It wraps to a second line
-    ///     beside `next`, so how often shows with several friends too.
+    ///   - detail: who and how often ("Just me · Every day", "With Priya · Every Tue"). It takes the lines it
+    ///     needs beside `next`, so how often always shows whole.
     ///   - next: "Next: tomorrow", "Next: Sun, Dec 27". Never cut.
     ///   - time: "9 AM"; nil when it has none.
     ///   - people: the friends on it, the first leading. At most three photos show; empty is Just me's bell.
@@ -107,7 +107,7 @@ public struct RepeatRow: View {
         .frame(minHeight: 58)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        // Every name, since the line under what can end in "…" or shorten several to "Sam +2".
+        // Every name, since the line under what shortens several to "Sam +2".
         .accessibilityLabel(
             [what, detail, people.count > 1 ? PersonChip(people).spokenNames : nil, next, time].compactMap(\.self)
                 .joined(separator: ", "))
@@ -121,7 +121,6 @@ public struct RepeatRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(what).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(2)
             Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                .lineLimit(isStacked ? nil : 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -177,7 +176,7 @@ public struct RepeatingStates: View {
     }
 
     private var long: some View {
-        RepeatingCard(count: 3, isOpen: true) {
+        RepeatingCard(count: 4, isOpen: true) {
         } rows: {
             RepeatRow(
                 what: "Read the bible together before everyone leaves for work",
@@ -187,6 +186,9 @@ public struct RepeatingStates: View {
                 what: "Basketball", detail: "With Sam & Noah · Every Sat", next: "Next: Sat, Dec 26", time: nil,
                 people: [.sam, .noah])
             RepeatRow(what: "Rent", detail: "Just me · Every month", next: "Next: today", time: nil, people: [])
+            RepeatRow(
+                what: "Book club", detail: "With Priya +2 · Every month on the 22nd", next: "Next: Fri, Jan 22",
+                time: "7 PM", people: [.priya, .noah, .sam])
         }
     }
 

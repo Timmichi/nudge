@@ -9,20 +9,21 @@ extension View {
     /// - Parameters:
     ///   - speaking: the mic's listening; nil in the samples, where the mic does nothing.
     ///   - reopenChat: tapping the action bar opens today's chat instead of the box when it answers true.
-    ///   - friendNames: your friends' first names, for the suggestions over the box.
+    ///   - friends: your friends, closest first, for the suggestions over the box and the list on @.
     func appFrame(
         chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, tray: AnyView = AnyView(EmptyView()),
         question: AnyView? = nil,
-        friendNames: [String] = [],
+        friends: [FriendItem] = [], photos: ContactPhotos = ContactPhotos(),
         onPromise: @escaping () -> Void,
-        onReminder: @escaping () -> Void = {}, onNote: @escaping () -> Void = {}, onSend: @escaping (String) -> Void,
+        onReminder: @escaping () -> Void = {}, onNote: @escaping () -> Void = {},
+        onSend: @escaping (MentionedText) -> Void,
         onSoon: @escaping (String) -> Void,
         reopenChat: @escaping () -> Bool = { false }, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
                 chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, question: question,
-                friendNames: friendNames, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
+                friends: friends, photos: photos, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
                 onSend: onSend, onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
     }
 }
@@ -33,11 +34,12 @@ private struct AppFrame: ViewModifier {
     let remindersLeft: Int?
     let tray: AnyView
     let question: AnyView?
-    let friendNames: [String]
+    let friends: [FriendItem]
+    let photos: ContactPhotos
     let onPromise: () -> Void
     let onReminder: () -> Void
     let onNote: () -> Void
-    let onSend: (String) -> Void
+    let onSend: (MentionedText) -> Void
     let onSoon: (String) -> Void
     let reopenChat: () -> Bool
     let drawer: Drawer
@@ -52,13 +54,15 @@ private struct AppFrame: ViewModifier {
                 TapGesture().onEnded { chrome.searchTyping = false },
                 including: chrome.searchTyping ? .all : .subviews
             )
-            .overlay { veil }
+            .overlay { veil.nudgeFadesUnderGlass() }
             .overlay { outside }
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, question: question,
-                    friendNames: friendNames, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
-                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
+                    friends: friends, photos: photos, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
+                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat
+                )
+                .nudgeFadesUnderGlass()
             }
             .overlayPreferenceValue(PillInFront.Key.self) { pill in
                 GeometryReader { page in
@@ -97,6 +101,7 @@ private struct AppFrame: ViewModifier {
         .frame(width: place.width, height: place.height)
         .allowsHitTesting(pill.shows)
         .offset(x: place.minX, y: place.minY)
+        .nudgeFadesUnderGlass()
         .id(pill.id)
         .transition(reduceMotion ? .opacity : .offset(y: -NudgeSpace.s).combined(with: .opacity))
     }

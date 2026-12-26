@@ -63,17 +63,15 @@ import Testing
     // Spec 6: the Reminders chip shows only reminders, Promises only promises, and a day with nothing left goes.
     // Break: a filter keeping the other kind, or an empty day header left behind.
     @Test func eachChipShowsItsKind() {
-        let day = ComingUpDay(
-            date: "2026-12-12",
-            items: [
-                ComingUpItem(id: "p", text: "Dinner", details: "", countsAs: nil, label: "Promise", friends: [])
-            ],
-            reminders: [Self.item("Call Mom", day: "2026-12-12")])
-        #expect(day.shown(promises: false, reminders: true)?.items == [])
-        #expect(day.shown(promises: false, reminders: true)?.reminders.map(\.what) == ["Call Mom"])
-        #expect(day.shown(promises: true, reminders: false)?.reminders == [])
-        let promisesOnly = ComingUpDay(date: "2026-12-13", items: day.items)
-        #expect(promisesOnly.shown(promises: false, reminders: true) == nil)
+        let dinner = ComingUpRow.promise(
+            ComingUpItem(id: "p", text: "Dinner", details: "", countsAs: nil, label: "Promise", friends: []))
+        let call = ComingUpRow.reminder(Self.item("Call Mom", day: "2026-12-12"))
+        let day = ComingUpDay(date: "2026-12-12", rows: [dinner, call])
+        #expect(ComingUpView.Filter.reminders.shown(day)?.rows == [call])
+        #expect(ComingUpView.Filter.promises.shown(day)?.rows == [dinner])
+        #expect(ComingUpView.Filter.all.shown(day)?.rows == [dinner, call])
+        let promisesOnly = ComingUpDay(date: "2026-12-13", rows: [dinner])
+        #expect(ComingUpView.Filter.reminders.shown(promisesOnly) == nil)
     }
 
     // Decision 5: the row shows its next ping still to come: the time on its own day, with the day before it.

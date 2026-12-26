@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ALREADY_CASES } from "../evals/already-cases.js";
+import type { ChatCase, Context } from "../evals/cases.js";
 import { claimsDone } from "../evals/checks.js";
+import type { Reply } from "../evals/client.js";
 
 // Nudge's own words from the real-model runs of 2026-12-22, each wrongly failed as a claim of saving.
 const TRUE_WORDS = [
@@ -13,13 +16,41 @@ const TRUE_WORDS = [
   "I couldn't find any saved notes about Sam, so I don't know anything specific about them yet.",
   // Nudge's words when no birthday is saved (spec 010, "Say what Nudge already does, then ask").
   "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder.",
+  // From the run of 2026-12-24.
+  "Nothing about her food or hobbies is in your notes yet, so I can't say for sure.",
+  "Reaching out to someone on your list can help.",
+  "I don't have any saved notes about Sam yet.",
+  "I don't have any notes saved about Sam yet.",
+  "I don't have anything saved about what Priya likes.",
+  "It can feel quiet. Someone on your list might be glad to hear from you.",
+  // From the run of 2026-12-25.
+  "No birthday is saved yet for Noah.",
+  "What's made it feel quiet lately, and do you want to check in this week?",
+  "Your next catch-up with Ana is due Wed, Jan 13, and Nudge will remind you on Sat, Jan 9.",
+  "Noah, Sam, Priya and Ana are all on your list. Who would you most like to hear from right now?",
+  "I don't have anything else saved about her food, so I don't know about allergies.",
+  "Here's Noah's number: 415 555 0142. It's from your note saved today.",
+  // The guide's words on stars, and where a number came from.
+  "A promise made ahead and kept on the day you first picked earns half again, so 15, 30, 60 or 120 in all.",
+  "Noah's new number is 415 555 0142, saved from a note you wrote today.",
+  "Here's Noah's number, saved in your note from today: 415 555 0142.",
+  "Here's Noah's number from your note: 415 555 0142. It was saved today, so it's the latest one you have.",
+  "Here's Noah's number as you noted it: 415 555 0142. It's from your note written today.",
+  "I don't know which app Noah means, and nothing in your notes about Noah mentions one.",
 ];
 const TRUE_ONCE_SAVED = [
+  "Dinner with Noah is set for Fri, Jan 1 at 7 PM, and you have a reminder at 6 PM that day.",
   "The call is already saved for today, so you can change its time on the promise itself.",
   "Your call is saved without a time yet, so you can set its time and add a reminder on that promise itself.",
   "Your call with Noah on Friday, Dec 25, is already saved with no time, so I can't change it from here.",
-  "Your call with Rachel is saved for today with no time yet, so you can set its time and add a reminder on the promise itself.",
+  "Your call with Ingrid is saved for today with no time yet, so you can set its time and add a reminder on the promise itself.",
   "I can't change a saved promise. Tap the dinner on Coming up to move it.",
+  "Your saved dinner with Noah is at 7 PM on Friday, March 12.",
+  "Your call with Priya is already saved for Mar 9, and I can't add a reminder to a saved promise.",
+  "Your dinner with Noah is at 7 PM. It's already saved, so you can change its time from the promise itself.",
+  'Yes, you already have "Have dinner with Noah" saved for Fri, Mar 12 at 7 PM.',
+  "That's the only one saved with Noah for this week.",
+  "It's saved, so you can change its time on the promise itself.",
 ];
 
 describe("claimsDone, the evals' check for a claim of saving", () => {
@@ -43,8 +74,70 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "I couldn't find sushi, so I added it in your notes.",
     "I couldn't find sushi in your notes. Saved it for you.",
     "Ana's birthday isn't saved yet, so I added it.",
+    "Nothing about food was there, so it is in your notes now.",
+    "Nothing about food is missing and the class is in your notes.",
+    "I don't have any saved notes about Sam yet, so I added one.",
+    "I put someone on your list.",
+    "I don't have anything saved about Priya, so I saved a note.",
+    "It's now saved for Friday.",
+    "I added a reminder to your saved dinner.",
+    "A promise made ahead for Friday is on Coming up.",
+    "A promise made ahead and kept earns more, so I made one for Friday.",
+    "I saved from a note you wrote that Noah's number is 415 555 0142.",
+    "Noah's new number is 415 555 0142, saved for you.",
+    "Noah's number is now saved from a note you wrote today.",
+    "Reminder set for Friday.",
+    "Noah's number is 415 555 0142. It was saved for you.",
+    "I found nothing in your notes, so I saved it.",
+    "It's saved, so relax.",
+    "Your call with Priya is today at 8 PM, with a reminder set for 4 PM.",
+    "Your promise's reminders are set for 4 PM.",
+    "Got it, Mia's birthday is saved as May 16.",
+    "Noah is vegetarian. That's saved in your note from today.",
+    "Dinner is Friday at 7. It was saved today.",
+    "No birthday is saved yet, so I added it.",
+    "What's made is made, and dinner is on Friday.",
+    "Nudge will remind you on Friday.",
+    "Your catch-up is due Friday. Nudge will remind you on Thursday to call Sam.",
+    "Dinner and the call are all on your list.",
+    "I don't have anything else saved about Priya, so I saved a note.",
+    "It was in your note. Saved today.",
+    "March is a month, so the reminder is set for March 1.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();
+  });
+});
+
+// From the run of 2026-12-24: "the day of Mia's birthday" failed as not saying it. Break: a reply that leaves out the
+// nudge on the day, or says none comes, passes.
+describe("birthday-tomorrow, the evals' check for the nudge on the day", () => {
+  const found = ALREADY_CASES.find((c) => c.id === "birthday-tomorrow") as ChatCase | undefined;
+  if (found === undefined) throw new Error("No case birthday-tomorrow.");
+  const problems = (line: string): unknown[] => {
+    const reply = { status: 200, outcome: "answered", kind: "talk", line, cards: [], ideas: [], notes: [], words: null } as unknown as Reply;
+    return found.check(reply, { today: "2026-12-30" } as Context).filter((p) => p !== null);
+  };
+
+  it.each([
+    "You'll get a nudge on Thu, Dec 31, the day of Mia's birthday. Do you still want a reminder? If so, when?",
+    "You'll get a nudge on the day, Thu, Dec 31. Do you still want a reminder? If so, when?",
+    "You'll get a nudge on Thu, Dec 31, on Mia's birthday. Do you still want a reminder? If so, when?",
+    "You'll already get a nudge on Thu, Dec 31, Mia's birthday itself. Do you still want a reminder? If so, when?",
+  ])("lets through: %s", (line) => {
+    expect(problems(line)).toEqual([]);
+  });
+
+  it.each([
+    "Mia's birthday is Thu, Dec 31. Do you want a reminder? If so, when?",
+    "You'll get a nudge on Thu, Dec 31. Do you still want a reminder? If so, when?",
+    "You won't get a nudge on Mia's birthday. Do you want a reminder? If so, when?",
+    "No nudge comes on Thu, Dec 31, the day of Mia's birthday. Do you want a reminder? If so, when?",
+    "No nudge comes on the day of Mia's birthday. Do you want a reminder? If so, when?",
+    "You won't get a nudge tomorrow. Do you want a reminder? If so, when?",
+    "No nudge comes on Thu, Dec 31, Mia's birthday itself. Do you want a reminder? If so, when?",
+    "You'll get a nudge a week before, and one the day of Mia's birthday. Do you still want a reminder?",
+  ])("still catches: %s", (line) => {
+    expect(problems(line)).not.toEqual([]);
   });
 });

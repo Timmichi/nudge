@@ -64,6 +64,20 @@ describe("the running list", () => {
     await call(a, "POST", `/v1/notes/one/${noah}/restore`);
     expect(await words()).toEqual(["Sam has a cold", "Noah is moving", "Priya loves ramen"]);
   });
+
+  // "Anything to remember about Noah?" and the chat's note card are notes too. Break: their words slipped into the
+  // bottom of an older note, or a resend making the note twice.
+  it("saves what the chat remembers as a note of its own, on top", async () => {
+    const noah = await friend(a, "Noah");
+    await write("Priya loves ramen");
+    const one = { actionId: randomUUID(), friendIds: [noah], text: "Loves climbing" };
+    const batch = { lines: ["Lemon pasta", "Olive oil"].map((text) => ({ actionId: randomUUID(), friendIds: [], text })) };
+    for (let sent = 0; sent < 2; sent++) {
+      expect((await call(a, "POST", "/v1/notes/today/lines", one)).statusCode).toBeLessThan(300);
+      expect((await call(a, "POST", "/v1/notes/today/lines/batch", batch)).statusCode).toBeLessThan(300);
+    }
+    expect((await list()).notes.map((n) => n.lines.map((l) => l.text))).toEqual([["Lemon pasta", "Olive oil"], ["Loves climbing"], ["Priya loves ramen"]]);
+  });
 });
 
 describe("the app that opens notes by day", () => {
@@ -91,14 +105,4 @@ describe("the app that opens notes by day", () => {
     expect(await words()).toEqual(["Noah is moving", "Priya loves ramen"]);
   });
 
-  // "Anything to remember about Noah?" keeps adding to the day's first note. Break: a line saved twice on a resend, or
-  // into a note the by-day app can't open.
-  it("adds a line to remember to the day's first note", async () => {
-    const noah = await friend(a, "Noah");
-    await write("Priya loves ramen");
-    await write("Sam has a cold");
-    const body = { actionId: randomUUID(), friendIds: [noah], text: "Loves climbing" };
-    for (let sent = 0; sent < 2; sent++) expect((await call(a, "POST", "/v1/notes/today/lines", body)).statusCode).toBeLessThan(300);
-    expect((await page()).lines.map((l) => l.text)).toEqual(["Priya loves ramen", "Loves climbing"]);
-  });
 });
