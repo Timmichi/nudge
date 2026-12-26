@@ -81,17 +81,24 @@ extension RepeatItem {
         return "With \(names.count > 2 ? "\(first) +\(names.count - 1)" : PromiseItem.joined(names)) · \(words)"
     }
 
-    /// "Next: today", "Next: tomorrow", "Next: Sun, Dec 27". `today` is the Nudge day, which ends at 3 AM.
+    /// "Next: today", "Next: tomorrow", "Next: Sun, Dec 27". `today` is the Nudge day, which ends at 3 AM. With a ping
+    /// beside it, the ping's day on the clock (spec 012, item 4): Sunday's 1 AM ping is "Next: Mon, Dec 28".
     func nextWords(today: String) -> String {
-        if next == today { return "Next: today" }
-        if next == LocalDay.adding(1, to: today) { return "Next: tomorrow" }
-        return "Next: \(ReminderWords.happens(next))"
+        let day = firstPing?.day ?? next
+        if day == today { return "Next: today" }
+        let tomorrow = firstPing.map { ReminderWords.isTomorrow($0, today: today) }
+        if tomorrow ?? (day == LocalDay.adding(1, to: today)) { return "Next: tomorrow" }
+        return "Next: \(ReminderWords.happens(day))"
     }
 
     /// The time beside its next date, "9 AM": a reminder's first ping on the day itself, else its time.
     var clock: String? {
-        let ping = isPromise ? nil : pings.first { NudgeDay.of(ping: $0) == next }
-        return (ping?.time ?? time).map(PromiseItem.clock)
+        (firstPing?.time ?? time).map(PromiseItem.clock)
+    }
+
+    /// A reminder's first ping of its next date.
+    private var firstPing: ReminderItem.Ping? {
+        isPromise ? nil : pings.first { NudgeDay.of(ping: $0) == next }
     }
 
     /// Search in Coming up: its words, details and friends' names, and the line its row shows.
