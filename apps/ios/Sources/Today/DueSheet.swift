@@ -34,7 +34,9 @@ struct DueSheet: View {
 
     var body: some View {
         if takingABreak, let friend {
-            BreakSheet(friend: friend, store: friends, taken: { store.sheet = nil }, close: { takingABreak = false })
+            BreakSheet(
+                friend: friend, store: friends, flame: store.flameNow, taken: { store.sheet = nil },
+                close: { takingABreak = false })
         } else if pickingADay {
             EarlierDaySheet(item: item, today: today, store: store, photos: photos, friend: friend)
         } else {
