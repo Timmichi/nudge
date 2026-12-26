@@ -91,8 +91,7 @@ export function nudgeDebugRoutes(
           const daysAhead = await days.nextDay(request.userId, now);
           if (daysAhead === null) return reply.code(404).send({ error: "not_found" });
           today = todayFor({ ...account, daysAhead }, now).date;
-          // A pretend day is 24 hours passing: the day just ended settles if nothing waits on it, and a check-in shown
-          // the day before closes (F7). Before the job, so it sees the rhythm nudges settling moved to today.
+          // Before the job, so it sees who is late now that the day just ended has settled.
           await checkIns?.settleDue({ ...account, daysAhead }, now);
           await maker.prepare({ ...account, daysAhead }, today, now);
         }
