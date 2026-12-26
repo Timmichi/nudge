@@ -22,6 +22,7 @@ import Testing
     }
     private static let regular = StopRepeatingTests.regular
         .replacingOccurrences(of: #""words":"Every Tue""#, with: #""words":"Tue, Thu""#)
+        .replacingOccurrences(of: #""weekdays":[2]"#, with: #""weekdays":[2,4]"#)
     private static let saved = FakeServer.Answer.json(.ok, regular)
     /// Coming up with only the repeat in its list: none of its dates is `p1`.
     private static let comingUp = FakeServer.Answer.json(
@@ -65,6 +66,44 @@ import Testing
             ])
         #expect(store.sheet != nil)
         #expect(store.inPlace["p1"]?.repeating?.repeats?.regularId == "r1")
+    }
+
+    // The repeat is made from what the card says, so a new time still on its way is saved first. Break: every date at the
+    // old time.
+    @Test func aChangeOnItsWayGoesFirst() async throws {
+        let later = Self.once.replacingOccurrences(of: #""time":"18:00""#, with: #""time":"19:00""#)
+        let (_, server, problem) = try await pick(
+            Self.once, time: "19:00",
+            then: [
+                .json(.ok, #"{"bubble":\#(later),"changeId":null}"#), Self.board([later]), Self.saved,
+                Self.board([Self.gym]), Self.comingUp,
+            ])
+        #expect(problem == nil)
+        #expect(server.changes.count == 2)
+        #expect(server.changes.last?.contains(#""text":"Gym","time":"19:00""#) == true)
+    }
+
+    // Tried with no signal, then again with other days: the first try had made it, so it's changed to the days picked
+    // since. Break: a card saying it saved Tue and Thu while it repeats every Tuesday.
+    @Test func anotherTryWithOtherDaysChangesIt() async throws {
+        let (_, server, problem) = try await pick(
+            Self.once,
+            then: [.json(.ok, StopRepeatingTests.regular), Self.saved, Self.board([Self.gym]), Self.comingUp])
+        #expect(problem == nil)
+        #expect(
+            server.changes.last
+                == #"PATCH /v1/regulars/r1 {"repeat":{"every":"week","startsOn":"2036-12-28","weekdays":[2,4]}}"#)
+    }
+
+    // A promise moved from Dec 10, where it had pinged: only its ping still to come can go with the repeat. Break: a
+    // promise that can't be made to repeat, for a ping its card doesn't show.
+    @Test func aPingSentLongBeforeStaysBehind() async throws {
+        let moved = Self.once.replacingOccurrences(
+            of: #""pings":["#, with: #""pings":[{"day":"2036-12-10","time":"09:00","sent":true},"#)
+        let (_, server, problem) = try await pick(
+            moved, then: [Self.saved, Self.board([Self.gym]), Self.comingUp])
+        #expect(problem == nil)
+        #expect(server.changes.first?.contains(#""pings":[{"daysBefore":0,"time":"17:00"}]"#) == true)
     }
 
     // Rule 7: a new repeat goes to the repeat with nothing asked, and the card's other changes keep waiting for the
@@ -127,5 +166,18 @@ import Testing
         edit.choose(nil)
         #expect(edit.detail == "Never")
         #expect(!edit.changed)
+    }
+
+    // On a repeat's last date, after its ping, the next date the server counts is past the end: opening the tray leaves
+    // the end alone, and only a new pick can take it off. Break: a repeat that was to end today going on for good.
+    @Test func openingTheTrayKeepsTheEnd() {
+        let ending = RepeatPick(every: .week, weekdays: [0], endsOn: Self.day)
+        var edit = RepeatEdit(ending, words: "Every Sun", day: Self.day, startsOn: "2036-12-07", times: ["17:00"])
+        edit.answered(.init(words: "Every Sun", firstDay: "2037-01-04", line: ""))
+        #expect(edit.first == Self.day)
+        #expect(!edit.changed)
+        edit.choose(RepeatPick(every: .day, endsOn: Self.day))
+        edit.answered(.init(words: "Every day", firstDay: "2036-12-29", line: ""))
+        #expect(edit.first == "2036-12-29")
     }
 }
