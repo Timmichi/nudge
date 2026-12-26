@@ -89,6 +89,8 @@ public enum NudgeColor {
     public static let choiceTrack = Color(light: 0xEEF1F6, dark: 0xFFFFFF, darkAlpha: 0.05)
     public static let choiceThumb = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.14)
     public static let choiceThumbShadow = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0)
+    /// An answer you haven't picked in the morning check-in.
+    public static let answer = Color(light: 0xEEF3FA, dark: 0xFFFFFF, darkAlpha: 0.10)
 
     /// Friends: an empty pip (and a ghost's edge), a ghost's disc and the initials on it, and the search field.
     public static let pipEmpty = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0xFFFFFF, darkAlpha: 0.14)
