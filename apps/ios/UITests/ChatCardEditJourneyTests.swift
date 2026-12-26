@@ -80,6 +80,98 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Saving shouldn't change the card's height")
     }
 
+    /// How often a card repeats (specs/016-repeats, rule 10): the tray opens over the card, a pick shows on it at once,
+    /// × puts it back, and Promise it and Remind me make the repeats. Break: the row under the tray, the card changing
+    /// height as you pick, or the server refusing what the card sends.
+    @MainActor
+    func testChangeHowOftenThenPromiseIt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-sample-chat", "-sample-repeats"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
+        add("June", app)
+        bar.tap()
+
+        let row = { (words: String) in
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        }
+        // The card's own row: the tray's chips say "Every day" too.
+        let repeats = { (words: String) in
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeats' AND label CONTAINS %@", words))
+                .firstMatch
+        }
+        let tray = app.staticTexts["How it repeats"]
+        // A tap on the card before the tray is away only leaves it.
+        let putBack = {
+            app.buttons["Put it back"].firstMatch.tap()
+            XCTAssertTrue(tray.waitForNonExistence(timeout: 3), "× should close the tray")
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row("Repeats?").waitForExistence(timeout: 5), "The chat should open on the sample cards")
+        scrollBack(to: row("Repeats?"), in: app)
+        row("Repeats?").tap()
+        XCTAssertTrue(tray.waitForExistence(timeout: 3), "The tray should open")
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertLessThanOrEqual(
+            repeats("Never").frame.maxY, tray.frame.minY, "The row should stay above the tray, at Never like it")
+        attachScreenshot(named: "1-tray-needed")
+        putBack()
+        XCTAssertTrue(row("Repeats?").exists, "× should ask again")
+        attachScreenshot(named: "2-needed")
+
+        scrollBack(to: row("Every day"), in: app)
+        attachScreenshot(named: "3-reminder")
+        row("Every day").tap()
+        XCTAssertTrue(tray.waitForExistence(timeout: 3), "A reminder's row should open it too")
+        attachScreenshot(named: "4-tray-reminder")
+        putBack()
+        app.buttons["Remind me"].firstMatch.tap()
+        XCTAssertTrue(saved("Reminder set", app).waitForExistence(timeout: 10), "The reminder should be saved")
+        attachScreenshot(named: "5-reminder-saved")
+
+        // Its own row first: the newer card asks who it's for too.
+        scrollBack(to: row("Every Tue"), in: app)
+        scrollBack(to: row("Who's it for?"), in: app)
+        row("Who's it for?").tap()
+        app.buttons["June"].firstMatch.tap()
+        app.buttons["Keep it"].firstMatch.tap()
+        attachScreenshot(named: "6-promise")
+        let height = cardHeight(app)
+        row("Every Tue").tap()
+        XCTAssertTrue(tray.waitForExistence(timeout: 3), "The tray should open")
+        app.buttons["Every day"].firstMatch.tap()
+        XCTAssertLessThanOrEqual(
+            repeats("Every day").frame.maxY, tray.frame.minY, "The row should stay above the tray")
+        attachScreenshot(named: "7-tray-promise")
+        putBack()
+        XCTAssertTrue(row("Every Tue").exists, "× should put Every Tue back")
+        XCTAssertEqual(cardHeight(app), height, accuracy: 1, "A look at the tray shouldn't change the card's height")
+        app.buttons["Promise it"].firstMatch.tap()
+        XCTAssertTrue(saved("Promised · Gym with June", app).waitForExistence(timeout: 10), "It should be promised")
+        attachScreenshot(named: "8-promise-saved")
+    }
+
+    @MainActor
+    private func saved(_ words: String, _ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+    }
+
+    /// Scrolls to an earlier card, its top under the bar. Every other drag starts lower: one that starts on Counts as
+    /// opens its menu's hold instead of scrolling.
+    @MainActor
+    private func scrollBack(to row: XCUIElement, in app: XCUIApplication) {
+        let chat = app.scrollViews.firstMatch
+        for turn in 0..<20 where !row.exists || row.frame.minY < app.frame.height * 0.25 {
+            let from = turn.isMultiple(of: 2) ? 0.3 : 0.36
+            chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from)).press(
+                forDuration: 0.1, thenDragTo: chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        Thread.sleep(forTimeInterval: 0.6)
+    }
+
     /// Typed with the on-screen keys, as a person does (typeText hides the simulator's keyboard): the words stop at 40,
     /// as the card's do; Details grows upward to 5 lines with its whole first line under the bar. Break: the box
     /// showing more words than the card keeps, or Details staying 2 lines tall with its top line cut in half (QA text
@@ -272,18 +364,21 @@ final class ChatCardEditJourneyTests: XCTestCase {
         }
     }
 
-    /// Adds Jeun from the empty Today, then goes back to Today.
     @MainActor
-    private func addJeun(_ app: XCUIApplication) {
+    private func addJeun(_ app: XCUIApplication) { add("Jeun", app) }
+
+    /// Adds `name` from the empty Today, then goes back to Today.
+    @MainActor
+    private func add(_ name: String, _ app: XCUIApplication) {
         let buttons = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
         XCTAssertTrue(waitUntil { buttons.allElementsBoundByIndex.contains { $0.isHittable } }, "Add a friend")
         buttons.allElementsBoundByIndex.first { $0.isHittable }?.tap()
-        app.textFields["First name"].typeText("Jeun\n")
+        app.textFields["First name"].typeText("\(name)\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
-        app.buttons["Add Jeun"].tap()
-        XCTAssertTrue(app.buttons["Add Jeun"].waitForNonExistence(timeout: 10), "The add-friend sheet should close")
+        app.buttons["Add \(name)"].tap()
+        XCTAssertTrue(app.buttons["Add \(name)"].waitForNonExistence(timeout: 10), "The add-friend sheet should close")
         // The tab bar's Today is the lowest button with that name.
         app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
             .max { $0.frame.minY < $1.frame.minY }?.tap()

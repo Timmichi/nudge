@@ -885,6 +885,8 @@ import Observation
             .filter { Self.isAhead($0, of: now()) }
     }
 
+    func isAhead(_ ping: ProposedCard.Ping) -> Bool { Self.isAhead(ping, of: now()) }
+
     private nonisolated static func isAhead(_ ping: ProposedCard.Ping, of now: Date) -> Bool {
         ReminderWords.moment(ReminderItem.Ping(day: ping.day, time: ping.time)).map { $0 > now } ?? false
     }
@@ -975,6 +977,7 @@ import Observation
             // Sent just now, so the bar opens the whole chat.
             lastSent = now()
             if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
+            if CommandLine.arguments.contains("-sample-repeats") { return showSampleRepeats() }
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
                 countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
@@ -1018,6 +1021,37 @@ import Observation
                 ChatItem(body: .card(card(.reminder, "Get Priya a card"), saved: nil)),
             ]
             keep()
+        }
+
+        /// `-sample-repeats` too: a promise and a reminder that repeat, and one Nudge can't tell about (specs/016-repeats,
+        /// rule 10). The promises are for nobody, so the journey test picks a friend it made.
+        private func showSampleRepeats() {
+            let tomorrow = LocalDay.adding(1, to: today())
+            let card = { (kind: ProposedCard.Kind, what: String, time: String?, pick: RepeatPick?) in
+                let day = pick?.first(from: tomorrow) ?? tomorrow
+                return ProposedCard(
+                    kind: kind, what: what, details: "", day: day, time: time, countsAs: "meet_up", friendIds: [],
+                    unknownNames: [], pings: kind == .reminder ? [.init(day: day, time: "09:00")] : [],
+                    needed: pick == nil ? ["repeats"] : [], repeats: pick.map { .init(pick: $0) })
+            }
+            let said = [
+                (
+                    "Gym with June every Tuesday at 6",
+                    card(.promise, "Gym with June", "18:00", .init(every: .week, weekdays: [2]))
+                ),
+                (
+                    "Remind me to take my vitamins every day at 9",
+                    card(.reminder, "Take vitamins", nil, .init(every: .day))
+                ),
+                ("Call June more often", card(.promise, "Call June", nil, nil)),
+            ]
+            items = said.flatMap { words, card in
+                [
+                    ChatItem(body: .you(text: words, answered: true, change: nil)),
+                    ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
+                    ChatItem(body: .card(card, saved: nil)),
+                ]
+            }
         }
 
         /// `-sample-ideas` too: "3 ideas for Noah" under a message, so the journey test can pick one without the AI. Noah
@@ -1085,7 +1119,8 @@ import Observation
 
     /// Field names once each, in the server's order.
     nonisolated static func ordered(_ fields: [String]) -> [String] {
-        ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"].filter(fields.contains)
+        ["what", "details", "line", "day", "time", "happensOn", "repeat", "friends", "countsAs", "pings"]
+            .filter(fields.contains)
     }
 
     /// The fields changed by hand since Nudge filled the card in, as the server names them (`edited`).
@@ -1098,6 +1133,7 @@ import Observation
         }
         if proposed.day != saved.day { fields.append(saved.kind == .reminder ? "happensOn" : "day") }
         if proposed.time != saved.time { fields.append("time") }
+        if !proposed.repeatsAs(saved) { fields.append("repeat") }
         if proposed.countsAs != saved.countsAs { fields.append("countsAs") }
         if proposed.pings != saved.pings { fields.append("pings") }
         return fields
