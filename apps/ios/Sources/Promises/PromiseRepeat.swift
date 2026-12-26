@@ -1,6 +1,122 @@
 import NudgeUI
+import SwiftUI
+
+/// What the "How it repeats" tray over a promise's card holds until ✓ (specs/016-repeats, rule 1).
+struct RepeatEdit: Equatable {
+    /// How it repeats now; nil when it doesn't.
+    let was: RepeatPick?
+    let wasWords: String
+    /// The card's day, which gives Every week its day and Every month its date.
+    let day: String
+    /// The day the repeat counts from: its own first one, or the card's day for a new repeat.
+    let startsOn: String
+    /// The clock times it pings at.
+    let times: [String]
+
+    private(set) var pick: RepeatPick?
+    var page = RepeatPicker.Page.howOften
+    /// `pick` as the card says it ("Every Tue"), the first date it makes, and the tray's last line: the server's, once
+    /// they've come. Until then the ones before stay, so nothing blinks.
+    private(set) var words: String
+    private(set) var first: String
+    private(set) var line: String?
+    /// ✓ is saving, or why it couldn't.
+    var saving = false
+    var problem: String?
+
+    init(_ was: RepeatPick?, words: String = "Never", day: String, startsOn: String, times: [String]) {
+        self.was = was
+        wasWords = words
+        self.day = day
+        self.startsOn = startsOn
+        self.times = times
+        pick = was
+        self.words = words
+        first = day
+    }
+
+    var changed: Bool { pick != was }
+
+    /// What the preview is asked for: when it ends changes none of its words.
+    var asked: RepeatPick? {
+        var asked = pick
+        asked?.endsOn = nil
+        return asked
+    }
+
+    /// "Every day · was Never", or when it ends; only what it is while that hasn't changed.
+    var detail: String {
+        let ends = { (pick: RepeatPick?) in
+            pick?.endsOn.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+                ?? "Never"
+        }
+        let (now, before) = page == .ends ? (ends(pick), ends(was)) : (words, wasWords)
+        return now == before ? now : "\(now) · was \(before)"
+    }
+
+    mutating func choose(_ pick: RepeatPick?) {
+        self.pick = pick
+        problem = nil
+        // Never needs no answer from the server.
+        if pick == nil { answered(nil) }
+    }
+
+    /// The server's words for what was asked; nil when they couldn't be read, and the pill's own do.
+    mutating func answered(_ preview: RegularCalls.Preview?) {
+        words = preview?.words ?? (changed ? RepeatPicker.words(pick, day: day) : wasWords)
+        first = preview?.firstDay ?? day
+        // On its last date the next one is past its end, which the picker would take off: not before you change it.
+        if !changed, let ends = pick?.endsOn { first = min(first, ends) }
+        line = preview?.line
+    }
+}
+
+/// The tray itself: `RepeatPicker` in the keyboard's place, over the card, which doesn't move.
+struct PromiseRepeatTray: View {
+    @Binding var edit: RepeatEdit
+    let api: Client
+    let cancel: () -> Void
+    let keep: () -> Void
+
+    var body: some View {
+        PickerTray(
+            title: edit.page.title, detail: edit.detail, systemImage: "repeat",
+            height: PickerTray<EmptyView>.keyboardHeight, cancel: cancel, keep: keep
+        ) {
+            VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                RepeatPicker(
+                    page: edit.page, pick: edit.pick, day: edit.day, first: edit.first, sentence: edit.line,
+                    change: { edit.choose($0) }, show: { edit.page = $0 })
+                if let problem = edit.problem {
+                    Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.danger)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .disabled(edit.saving)
+        // One piece as it slides: without this a last line that arrives on the way up is drawn where it'll end up.
+        .geometryGroup()
+        .task(id: edit.asked) {
+            guard let asked = edit.asked else { return }
+            let preview = await RegularCalls.preview(api, asked, startsOn: edit.startsOn, times: edit.times)
+            if !Task.isCancelled { edit.answered(preview) }
+        }
+    }
+}
 
 extension TodayStore {
+    /// The tray for `promise` as its card shows it, on `day`. nil when it repeats and how can't be read.
+    func repeatEdit(_ promise: PromiseItem, day: String, reminder: ReminderItem?) async -> RepeatEdit? {
+        let times = reminder.map { $0.on ? Set($0.pings.map(\.time)).sorted() : [] } ?? []
+        guard let now = promise.repeats else { return RepeatEdit(nil, day: day, startsOn: day, times: times) }
+        // Read as the card opens; here only when that failed.
+        if repeats[now.regularId] == nil { repeats = await PromiseCalls.comingUp(api).repeats }
+        guard let rule = repeats[now.regularId] else { return nil }
+        // One moved by itself is still the date its repeat named.
+        return RepeatEdit(
+            rule.pick, words: now.words, day: promise.firstDay ?? day, startsOn: rule.startsOn, times: times)
+    }
+
     /// ✓ on the tray: `promise` starts to repeat, or its repeat changes, for every date with nothing asked (rule 7).
     /// - Parameter actionId: the same for each try from one card, so it's never made twice.
     /// - Returns: what went wrong; nil once it's saved.

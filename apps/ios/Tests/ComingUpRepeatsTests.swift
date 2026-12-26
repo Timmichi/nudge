@@ -83,7 +83,11 @@ import Testing
             APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
                 accessToken: { realToken }))
-        #expect(read.repeats["Gym"] == .init(time: "18:00", days: ["2026-12-29", "2027-01-05"]))
+        #expect(
+            read.repeats["Gym"]
+                == .init(
+                    time: "18:00", pick: .init(every: .week, weekdays: [2]), startsOn: "2026-12-22",
+                    days: ["2026-12-29", "2027-01-05"]))
         #expect(read.days["2026-12-30"]?.map(\.id) == ["p2"])
     }
 
