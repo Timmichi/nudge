@@ -74,6 +74,8 @@ App
   - [x] **A2b.** A change asks "Just Tue Dec 22" or "Every Tuesday from now"; a date moved onto another of its repeat
     offers "Skip this one".
   - [x] **A2c.** The same question for the card's Remind me.
+  - [x] **A2d.** A tap in Coming up opens its next date; one not made yet opens the repeat's own card, with Skip this one
+    and Stop repeating. Every skip has Undo.
   - Every day is taken on an "Every day" promise, so a missed one has no new day to pick: hide Pick a new day there (for
     Tim to confirm).
   - Turning Remind me off sends the repeat's pings along; without them the server goes back to the default.

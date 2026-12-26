@@ -51,10 +51,16 @@ struct ComingUpTab: View, Equatable {
         ComingUpView(
             store: comingUp, photos: photos,
             friend: { id in friends.all.first { $0.id == id } },
-            today: { today.board?.days.first?.date ?? NudgeDay.of(.now) },
+            today: { day },
             onOpen: { today.sheet = .card(.edit($0)) },
+            repeatCard: { item in
+                let people = item.friendIds.compactMap { id in friends.all.first { $0.id == id } }
+                return item.card(made: today.promises + comingUp.promises, friends: people, today: day)
+            },
             onOpenReminder: { today.editFromComingUp($0) })
     }
+
+    private var day: String { today.board?.days.first?.date ?? NudgeDay.of(.now) }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.comingUp === b.comingUp && a.friends === b.friends && a.today === b.today && a.photos === b.photos

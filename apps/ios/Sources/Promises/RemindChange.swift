@@ -81,6 +81,11 @@ extension PromiseCalls.Fields {
         return every
     }
 
+    /// A ping was picked that a repeat can't hold: more than 7 days before its date, or after it.
+    func remindsTooEarly(from before: Self) -> Bool {
+        remind.pings != nil && pingsForEveryDate(from: before) == nil
+    }
+
     /// The pings picked, as the repeat keeps them; nil when none were, or when it can't hold them.
     func pingsForEveryDate(from before: Self) -> [RegularCalls.Ping]? {
         RemindChange(pings: remind.pings.map { RemindChange.moved($0, from: before, to: self) }).forEveryDate(day)

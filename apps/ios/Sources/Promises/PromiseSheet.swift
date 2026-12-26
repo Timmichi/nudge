@@ -178,6 +178,10 @@ struct PromiseSheet: View {
     /// Its day as saved: a move saved in place counts at once, even past Today's 7 days.
     private var day: String? { edits?.saved.day ?? current?.day }
     private var onItsDay: Bool { day == today }
+    /// A date of a repeat that isn't made yet: the card is the repeat's own (`RepeatItem.card`).
+    private var notMade: Bool { promise?.isNotMade == true }
+    /// Its day can't change here: it's today, or the date isn't made yet and only the repeat could move it.
+    private var dayStays: Bool { onItsDay || notMade }
     /// Nobody comes off from its day on.
     private var fromItsDay: Bool { (day ?? draft.day) <= today }
     /// This promise as Today last read it (its next 7 days), which carries the due days: opened from Coming up,
@@ -417,7 +421,7 @@ struct PromiseSheet: View {
                     store.sheet = .card(.edit(match))
                 }
             }
-            if let problem = problem ?? edits?.refusal {
+            if let problem = problem ?? edits?.refusal ?? tooEarly {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } more: {
@@ -469,16 +473,16 @@ struct PromiseSheet: View {
     private var dayRow: some View {
         Button {
             // VoiceOver can still activate it.
-            guard !onItsDay else { return }
+            guard !dayStays else { return }
             openDayPage()
         } label: {
             FieldRow(
                 systemImage: "calendar", value: dayWords(draft.day),
-                trailing: onItsDay ? .locked : .link(promise == nil ? "Change" : "Move"))
+                trailing: onItsDay ? .locked : notMade ? .none : .link(promise == nil ? "Change" : "Move"))
         }
         .buttonStyle(.plain)
         // Not `.disabled`, which would grey the day out: the row says it's locked (frame E).
-        .allowsHitTesting(!onItsDay)
+        .allowsHitTesting(!dayStays)
         .accessibilityIdentifier("promise-day")
     }
 
@@ -627,6 +631,13 @@ struct PromiseSheet: View {
                 // A hardware keyboard: Command-Return (spec 014, point 6).
                 .keyboardShortcut(.return, modifiers: .command)
             NudgeButton("Cancel", kind: .quiet, action: close)
+        } else if let promise, notMade {
+            // Nothing to answer yet: it can be skipped, or the repeat stopped.
+            NudgeButton("Skip this one", systemImage: "xmark", kind: .setAside) {
+                close()
+                Task { await store.skipNotMade(promise) }
+            }
+            stopRepeating(promise)
         } else if let promise = current {
             // Before its day, while the bonus is on offer: keeping it now ends it, said first, never asked (Tim,
             // 2026-12-16).
@@ -665,10 +676,12 @@ struct PromiseSheet: View {
                     }
                 }
             }
-            if promise.repeats != nil {
-                NudgeButton("Stop repeating", kind: .quiet) { store.sheet = .stopRepeating(promise) }
-            }
+            if promise.repeats != nil { stopRepeating(promise) }
         }
+    }
+
+    private func stopRepeating(_ promise: PromiseItem) -> some View {
+        NudgeButton("Stop repeating", kind: .quiet) { store.sheet = .stopRepeating(promise) }
     }
 
     /// Closed by an answer: a repeating date's changes go with it, for this date only, with no question.
@@ -808,6 +821,12 @@ struct PromiseSheet: View {
     private var reminder: ReminderItem? {
         guard current?.repeats != nil else { return savedReminder }
         return savedReminder.map { draft.remind.shown(on: $0, from: edits?.saved ?? original, to: draft) }
+    }
+
+    /// A date not made yet with a time its repeat can't hold: said while the card is open, as it can't be saved.
+    private var tooEarly: String? {
+        notMade && draft.remindsTooEarly(from: edits?.saved ?? original)
+            ? InPlaceEdits.why("pings_out_of_reach") : nil
     }
 
     private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]) {
