@@ -30,7 +30,7 @@ struct NoteListRow: View {
     var body: some View {
         NoteRow(words: lines.joined(separator: "\n"), tags: tags, dates: dates, action: tap)
             .overlay {
-                HeldNote(choices: choices, cardEdge: cardEdge, open: open) {
+                HeldNote(choices: choices, cardEdge: cardEdge, tap: tap, open: open) {
                     NotePreview(day: day, words: page, tags: tags, dates: dates)
                 }
             }
