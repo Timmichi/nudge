@@ -542,13 +542,15 @@ model NoteLineDate {
 }
 
 // A note's line tagged to one of your friends: you, auto (code or Nudge), unsure ("Who?" or "Sam?", one row per
-// likely friend) or removed (never comes back on that line).
+// likely friend) or removed (never comes back on that line). A "Who?" with no likely friend is one row with no friend:
+// unsure, or removed once you answer Not a friend. At most one of those a line: the partial unique index and the check
+// are in migration 0044 (Prisma can't say them).
 model NoteTag {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noteId    String   @map("note_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   lineId    String   @map("line_id") @db.Uuid
-  friendId  String   @map("friend_id") @db.Uuid
+  friendId  String?  @map("friend_id") @db.Uuid
   state     String
   // For unsure rows: the words ("she", "Sam"), and the reading call's key for one unclear person across the page.
   said      String?
@@ -558,7 +560,7 @@ model NoteTag {
   note      Note     @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
   line      NoteLine @relation(fields: [lineId, userId], references: [id, userId], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  friend    Friend   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  friend    Friend?  @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
   @@unique([noteId, lineId, friendId])
   @@unique([lineId, friendId])
