@@ -10,6 +10,12 @@ import SwiftUI
     private(set) var listTab = TabBar.Tab.friends
     /// How far each list has scrolled (0 at the top): the header over the lists frosts over with the one showing.
     var listScroll: [TabBar.Tab: CGFloat] = [:]
+    /// The header over the lists, and each list's filters, as tall as they're drawn, so a pill clears them at any text
+    /// size.
+    var listHeaderHeight: CGFloat = 0
+    var filtersHeight: [TabBar.Tab: CGFloat] = [:]
+    /// Friends' "Met up with ..." pill, as tall as it's drawn, with the gold one under it.
+    var donePillHeight: CGFloat = 0
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
     var boxOpen = false
@@ -72,6 +78,14 @@ import SwiftUI
         } set: {
             self.select($0)
         }
+    }
+
+    /// Where a pill comes to rest on Coming up and Friends, from the bottom of the header: under the filters, where they
+    /// are at the top of the list. Scrolling the list doesn't move it.
+    /// `underDone`: Friends' "Met up with ..." is there already, so this one rests under it and both can be tapped.
+    func pillTop(on tab: TabBar.Tab, underDone: Bool = false) -> CGFloat {
+        let top = (filtersHeight[tab] ?? 0) + NudgeChrome.underFilters
+        return underDone ? top + donePillHeight + NudgeSpace.s : top
     }
 
     func select(_ next: TabBar.Tab) {

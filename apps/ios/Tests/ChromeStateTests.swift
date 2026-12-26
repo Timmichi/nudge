@@ -64,6 +64,25 @@ struct ChromeStateTests {
         #expect(!chrome.pillInFront)
     }
 
+    /// Tim, 2026-12-26: a pill on Coming up and Friends sat too close to the filters. It keeps the same clear space under
+    /// them however tall larger text makes them. Break: the pill at a fixed height again, over taller filters.
+    @Test func aListsPillClearsItsFilters() {
+        let chrome = ChromeState()
+        chrome.filtersHeight = [.comingUp: 33, .friends: 149]
+        #expect(chrome.pillTop(on: .comingUp) == 59)
+        #expect(chrome.pillTop(on: .friends) == 175)
+    }
+
+    /// From /code-review: "Met up with ..." and another message can show on Friends together. Break: both at the same
+    /// place, one over the other's Undo.
+    @Test func aSecondPillOnFriendsRestsUnderTheDoneOne() {
+        let chrome = ChromeState()
+        chrome.filtersHeight = [.friends: 33]
+        chrome.donePillHeight = 34
+        #expect(chrome.pillTop(on: .friends) == 59)
+        #expect(chrome.pillTop(on: .friends, underDone: true) == 101)
+    }
+
     /// Tim, 2026-12-21: tapping Undo with the reminders tray open closed the tray, and the Undo never happened. A tap
     /// on a pill isn't outside; one beside it, on the page, still is. Break: the area over the page covering the pills
     /// again, or a pill's hole landing in the wrong place once the page has moved (the drawer open).
