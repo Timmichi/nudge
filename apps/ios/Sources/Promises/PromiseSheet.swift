@@ -271,7 +271,7 @@ struct PromiseSheet: View {
         }
         // So does its repeat ("Every Tue" on a card moved to Wednesday), and the row's words with it.
         .onChange(of: draft.day) { _, day in newRepeat = newRepeat?.moved(to: day) }
-        .task(id: newRepeat?.asked) {
+        .task(id: newRepeat?.asked?.sent(from: draft.day)) {
             if let read = await newRepeat?.read(store.api), !Task.isCancelled { newRepeat?.answered(read) }
         }
         // Adding a time turns a new promise's Remind me on, removing it turns it off, unless a time was picked by hand.
@@ -1047,11 +1047,6 @@ struct PromiseSheet: View {
     private func make() async {
         problem = nil
         let repeats = newRepeat?.pick?.sent(from: draft.day)
-        let remind = newReminder.forEveryDate(draft.day)
-        if repeats != nil, remind == nil {
-            problem = InPlaceEdits.why("pings_out_of_reach")
-            return
-        }
         saving = true
         let first = sent
         if let sent, sent != draft { actionId = UUID().uuidString }
@@ -1066,7 +1061,7 @@ struct PromiseSheet: View {
             [api = store.api, newId, draft, reminder = newReminder] in
             if let repeats {
                 return await RegularCalls.makeNew(
-                    api, actionId: newId, draft, first: first, repeats: repeats, remind: remind)
+                    api, actionId: newId, draft, first: first, repeats: repeats, reminder: reminder)
             }
             return await PromiseCalls.make(api, id: newId, draft, reminder: reminder)
         }
@@ -1091,7 +1086,9 @@ struct PromiseSheet: View {
                 await store.reminderBecamePromise(reminder)
             }
         case .refused(let reason):
-            // This try made nothing, but an earlier unanswered one still may have: keep what it sent.
+            // This try made nothing, so its rows can change again. An earlier unanswered one still may have: keep what it
+            // sent.
+            sent = first
             problem = InPlaceEdits.why(reason)
             await store.load()
         case .failed:

@@ -54,12 +54,13 @@ struct RepeatEdit: Equatable {
         return now == before ? now : "\(now) · was \(before)"
     }
 
-    /// A new promise's repeat once its card's day changes.
+    /// A new promise's repeat once its card's day changes. It can't end before it starts.
     func moved(to day: String) -> RepeatEdit {
-        let moved = RepeatPicker.pick(pick, day: self.day, movedTo: day)
-        return RepeatEdit(
-            moved, words: moved == pick ? words : RepeatPicker.words(moved, day: day), day: day, startsOn: day,
-            times: times)
+        var moved = RepeatEdit(nil, day: day, startsOn: day, times: times)
+        moved.pick = RepeatPicker.pick(pick, day: self.day, movedTo: day)
+        moved.words = moved.pick == pick ? words : RepeatPicker.words(moved.pick, day: day)
+        if let ends = moved.pick?.endsOn, ends < day { moved.pick?.endsOn = nil }
+        return moved
     }
 
     mutating func choose(_ pick: RepeatPick?) {

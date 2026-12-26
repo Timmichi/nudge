@@ -98,8 +98,12 @@ enum RegularCalls {
     ///   to what the card says now.
     static func makeNew(
         _ api: Client, actionId: String, _ fields: PromiseCalls.Fields, first: PromiseCalls.Fields?,
-        repeats: Components.Schemas.RepeatInput, remind: New.remindPayload?
+        repeats: Components.Schemas.RepeatInput, reminder: NewReminder
     ) async -> Saving.Answer<Bool> {
+        // Remind me stays as it was first sent, so its times are counted from the day it had then.
+        guard let remind = reminder.forEveryDate((first ?? fields).day) else {
+            return .refused("pings_out_of_reach")
+        }
         let made = await make(
             api, actionId: actionId, fields, repeats: repeats, remind: remind, fromBubbleId: nil)
         guard case .saved(let regular) = made, let first, !first.sameAsSent(fields) else {
