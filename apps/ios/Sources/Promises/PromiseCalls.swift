@@ -265,18 +265,45 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// Every promise after today from GET /coming-up, by day, for the day picker and "Already on Tue". Empty when it
-    /// can't be read: the picker then shows only what Today knows.
-    static func comingUp(_ api: Client) async -> [String: [PromiseItem]] {
-        guard let body = try? await api.getComingUp().ok.body.json else { return [:] }
-        var plans: [String: [PromiseItem]] = [:]
-        // The next 14 days, then the months after them: the same items in two shapes. Only the promises: reminders
-        // and types this build doesn't know are skipped.
+    /// What GET /coming-up says of the days after today.
+    struct Plans: Sendable {
+        /// Every promise, by day.
+        var days: [String: [PromiseItem]] = [:]
+        /// What repeats, by its id.
+        var repeats: [String: RepeatDates] = [:]
+
+        fileprivate mutating func add(
+            _ items: [(promise: Components.Schemas.Bubble?, notMade: Components.Schemas.Regular?)], on day: String
+        ) {
+            let promises = items.compactMap { $0.promise.flatMap { PromiseItem($0) } }
+            days[day, default: []] += promises
+            // One moved by itself counts on the day it was made for, which is the day its repeat names.
+            for promise in promises {
+                if let id = promise.repeats?.regularId { repeats[id]?.days.append(promise.firstDay ?? promise.day) }
+            }
+            for repeating in items.compactMap(\.notMade) { repeats[repeating.id]?.days.append(day) }
+        }
+    }
+
+    /// A repeat's own time, and the days Coming up lists of it.
+    struct RepeatDates: Equatable, Sendable {
+        let time: String?
+        var days: [String] = []
+    }
+
+    /// Every promise after today from GET /coming-up, for the day picker, "Already on Tue" and a repeat's question.
+    /// Empty when it can't be read: the picker then shows only what Today knows.
+    static func comingUp(_ api: Client) async -> Plans {
+        guard let body = try? await api.getComingUp().ok.body.json else { return Plans() }
+        var plans = Plans()
+        for repeating in body.repeating ?? [] { plans.repeats[repeating.id] = RepeatDates(time: repeating.time) }
+        // The next 14 days, then the months after them: the same items in two shapes. Reminders and types this build
+        // doesn't know are skipped.
         for day in body.days {
-            plans[day.date, default: []] += day.items.compactMap { $0.promise.flatMap { PromiseItem($0.value1) } }
+            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
         }
         for day in body.months.flatMap(\.days) {
-            plans[day.date, default: []] += day.items.compactMap { $0.promise.flatMap { PromiseItem($0.value1) } }
+            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
         }
         return plans
     }

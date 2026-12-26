@@ -65,6 +65,28 @@ import Testing
         #expect(months.first?.count == 1)
     }
 
+    // What a repeat's question names (rule 7): its time, and the days it names. Break: a promise moved by itself
+    // counted on its new day, or a date not made yet left out, so "Dec 29 and later" names another day.
+    @Test func readsTheDaysARepeatNames() async throws {
+        let moved =
+            #"{"id":"p2","kind":"promise","nudgeType":null,"text":"Gym","details":"","countsAs":"meet_up","#
+            + #""sentence":"Gym with Priya","shortSentence":"Gym with Priya","stars":80,"day":"2026-12-30","#
+            + #""time":"18:00","state":"open","label":"Promise · 6 PM","line":null,"place":null,"#
+            + #""firstDay":"2026-12-29","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friend":null,"#
+            + #""repeat":{"words":"Every Tue","regularId":"Gym"},"#
+            + #""friends":[{"id":"priya","shortName":"Priya","state":"open","doneOn":null}]}"#
+        let json =
+            #"{"days":[{"date":"2026-12-30","name":"Wed","items":[{"type":"promise","promise":\#(moved)}]},"#
+            + #"{"date":"2027-01-05","name":"Tue","items":[{"type":"repeat","repeat":\#(Self.gym)}]}],"#
+            + #""months":[],"noDayYet":[],"repeating":[\#(Self.gym)]}"#
+        let read = await PromiseCalls.comingUp(
+            APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+                accessToken: { realToken }))
+        #expect(read.repeats["Gym"] == .init(time: "18:00", days: ["2026-12-29", "2027-01-05"]))
+        #expect(read.days["2026-12-30"]?.map(\.id) == ["p2"])
+    }
+
     // An older server doesn't send `repeating`. Break: the whole list failing to load without it.
     @Test func loadsWithoutRepeating() async {
         let store = await loaded(#"{"days":[],"months":[],"noDayYet":[]}"#)

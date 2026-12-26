@@ -307,7 +307,7 @@ struct HomeView: View {
                         store: chat, speaking: speaking, friends: friends, photos: photos,
                         loadPlans: { [api, today] in
                             // What's on each day, as the promise sheet reads it: Coming up, and Today's own.
-                            var plans = await PromiseCalls.comingUp(api)
+                            var plans = await PromiseCalls.comingUp(api).days
                             for day in today.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
                             return plans
                         },
