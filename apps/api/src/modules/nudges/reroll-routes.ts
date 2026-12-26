@@ -58,9 +58,10 @@ export function rerollRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const moment = clock();
         // The caps count real days, never Next day's pretend ones.
         const user = { id: account.id, timeZone: account.timeZone };
-        const result = await bubbles.reroll(user, moment, request.params.id, request.body);
+        const today = todayFor(account, moment);
+        const result = await bubbles.reroll(user, moment, today.date, request.params.id, request.body);
         if (result.status === "rerolled") {
-          return { bubble: present(result.bubble, todayFor(account, moment)), rerollsLeft: result.rerollsLeft };
+          return { bubble: present(result.bubble, today), rerollsLeft: result.rerollsLeft };
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });

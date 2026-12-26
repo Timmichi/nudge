@@ -284,16 +284,20 @@ describe("POST /v1/agent/messages", () => {
     expect(await next("When will you nudge me about Leo?")).toBe("on Fri, Aug 22");
   });
 
-  // specs/008-stars-streak "The bubbles". Break: "already on Today" while Leo's birthday nudge shows there in its place.
-  it("says a due friend's nudge waits behind another of their bubbles", async () => {
+  // specs/008-stars-streak "Due days and being late" 2 and 5: a promise stands in for "Catch up with Leo", and one missed
+  // day is asked about once. Break: "already on Today" while the promise he missed on his due day shows there in its
+  // place; or his birthday nudge hides it, which "is a bubble of its own beside it".
+  it("says a due friend's nudge waits behind the promise missed on the due day, and never behind a birthday", async () => {
     const a = await consented();
     const leo = await friend(a, "Leo");
-    await dueBubble(pool, a.id, leo, "2031-08-08", "2031-08-15");
+    await dueBubble(pool, a.id, leo, "2031-08-07", "2031-08-14");
     const birthday = { nudgeType: "birthday" as const, key: `birthday:${leo}:2031:day`, day: "2031-08-15", text: "Call Leo", countsAs: "call" as const, onTheDay: true };
     await insertNudge(pool, a.id, leo, birthday, { text: "Call Leo", details: "", countsAs: "call" }, 0);
-    expect((await aboutFriends(a, "When will you nudge me about Leo?")).about?.rhythmNudge).toBe(
-      "none for now: Leo is due, and another bubble for Leo on Today comes first",
-    );
+    const next = async () => (await aboutFriends(a, "When will you nudge me about Leo?")).about?.rhythmNudge;
+    expect(await next()).toBe("already on Today");
+    const dinner = (await make(a, { text: "Dinner", friendIds: [leo], day: "2031-08-15" })).json<{ id: string }>().id;
+    await pool.query("update bubbles set day = '2031-08-14', first_day = '2031-08-14' where id = $1", [dinner]);
+    expect(await next()).toBe("none for now: Leo is due, and another bubble for Leo on Today comes first");
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
