@@ -14,6 +14,7 @@ import { inTransaction } from "../../db.js";
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import { todayFor } from "../../rules/day.js";
 import { lineDate, type FoundDate } from "../../rules/line-dates.js";
+import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
 import { CONSENTED_SQL } from "../me/users.js";
 import { addDates, foundAt } from "../notes/dates.js";
 import { currentFacts, factsFor } from "../notes/knows.js";
@@ -119,6 +120,9 @@ interface PageLine {
   marked: boolean;
 }
 
+// A friend as sent, by a short label ("f1").
+type SentFriend = TaggableFriend & { ref: string };
+
 // "more": read, and more lines wait for another call.
 export type ReadResult = "read" | "more" | "nothing" | "not_allowed" | "capped" | "failed";
 
@@ -164,10 +168,9 @@ export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, no
   const output = message.content.find((b) => b.type === "text")?.text ?? null;
   const { input_tokens: inputTokens, output_tokens: outputTokens } = message.usage;
   await logCall(pool, { ...call, inputTokens, outputTokens, result: answer.result, durationMs, words: { input, output } }, now);
-  const byRef = new Map(friends.map((f) => [f.ref, f.id]));
   // A refused or unreadable answer marks the lines read all the same: sent again, they'd likely get the same answer,
   // paid for on every save until the day's cap (from /code-review).
-  await saveAnswers(pool, userId, lines, answer.value ?? { lines: [] }, byRef, known, now);
+  await saveAnswers(pool, userId, lines, answer.value ?? { lines: [] }, friends, known, now);
   if (answer.value === null) return "failed";
   return read;
 }
@@ -246,7 +249,8 @@ async function markRead(db: Pick<pg.PoolClient, "query">, userId: string, line: 
 
 // Writes each answer under the note lock, on lines whose words haven't changed since they were sent. A line the
 // answer left out is marked read too, so it isn't paid for again.
-async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answer: Answers, friendOf: Map<string, string>, known: Known[], now: Date) {
+async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answer: Answers, friends: SentFriend[], known: Known[], now: Date) {
+  const friendOf = new Map(friends.map((f) => [f.ref, f.id]));
   // This call's people: "p1" from another call is another person, and "r:" never starts code's "<line id>:Sam".
   const call = randomUUID().slice(0, 8);
   await inTransaction(pool, async (db) => {
@@ -267,7 +271,7 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
           [line.noteId, userId, line.id, friendId, n],
         );
       }
-      await askWho(db, userId, line, said.unsure, friendOf, call);
+      await askWho(db, userId, line, said.unsure, friends, call);
       if (said.who.includes("me")) await db.query("update note_lines set about_me = 'auto' where id = $1 and user_id = $2 and about_me is null", [line.id, userId]);
       const dates: FoundDate[] = [];
       for (const words of said.dateWords.slice(0, 2)) {
@@ -298,33 +302,36 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
   });
 }
 
-// The line's "Who?"s: one a word (two "she"s merged, and two words sharing a likely friend), only with a likely friend
-// on the list, and none for words the line already asks about ("Sam?") or for a person one of whose friends is already
-// on the line, tagged or removed.
-async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, unsure: Answers["lines"][number]["unsure"], friendOf: Map<string, string>, call: string) {
-  const groups = new Map<string, { said: string; friendIds: string[]; person: string }>();
+// The line's "Who?"s: one a word (two "she"s merged, and two words sharing a likely friend), and none for words the line
+// already asks about ("Sam?") or for a person one of whose friends is already on the line, tagged or removed. With none
+// of those, one about a word with no likely friend (askWithNoGuess).
+async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, unsure: Answers["lines"][number]["unsure"], friends: SentFriend[], call: string) {
+  const friendOf = new Map(friends.map((f) => [f.ref, f.id]));
+  const groups = new Map<string, { said: string; at: number | null; friendIds: string[]; person: string }>();
   for (const person of unsure) {
+    // Looked for before the words are cut, and with the phone's curly ’ as the AI's '.
+    const at = foundAt(line.text.replaceAll("’", "'"), person.said.trim().replaceAll("’", "'"));
     const said = Array.from(person.said.trim()).slice(0, SAID_MAX).join("");
     const friendIds = person.likely.flatMap((label) => friendOf.get(label) ?? []);
-    if (said.length === 0 || friendIds.length === 0) continue;
+    if (said.length === 0) continue;
     const group = groups.get(said.toLowerCase());
-    if (group === undefined) groups.set(said.toLowerCase(), { said, friendIds, person: `r:${call}:${person.person.slice(0, 20)}` });
+    if (group === undefined) groups.set(said.toLowerCase(), { said, at, friendIds, person: `r:${call}:${person.person.slice(0, 20)}` });
     else group.friendIds.push(...friendIds);
   }
   // Two words with a likely friend in common are one "Who?" (a friend has one row a line), asked by the first word.
   const merged: { said: string; friendIds: string[]; person: string }[] = [];
-  for (const group of groups.values()) {
+  for (const group of [...groups.values()].filter((g) => g.friendIds.length > 0)) {
     const same = merged.find((m) => m.friendIds.some((id) => group.friendIds.includes(id)));
     if (same === undefined) merged.push(group);
     else same.friendIds.push(...group.friendIds);
   }
-  const onLine = await db.query<{ friend_id: string | null; said: string | null }>(
-    "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2",
+  const onLine = await db.query<{ friend_id: string; said: string | null }>(
+    "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2 and friend_id is not null",
     [line.id, userId],
   );
   for (const group of merged) {
     const friendIds = [...new Set(group.friendIds)];
-    if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || (row.friend_id !== null && friendIds.includes(row.friend_id)))) continue;
+    if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || friendIds.includes(row.friend_id))) continue;
     for (const [n, friendId] of friendIds.entries()) {
       await db.query(
         `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
@@ -334,6 +341,29 @@ async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Un
       );
     }
   }
+  await askWithNoGuess(db, userId, line, [...groups.values()].filter((g) => g.friendIds.length === 0), friends);
+}
+
+// The "Who?" with nobody to guess (Tim, 2026-12-26): at most one a line, about the first of the words the line says, and
+// none beside a "Who?" with guesses. Once answered it stays on the line as a removed row, which blocks another for good.
+// So does a friend you tagged whom the words don't name: that's who "he" is.
+async function askWithNoGuess(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, words: { said: string; at: number | null; person: string }[], friends: SentFriend[]) {
+  // A line read again asks afresh.
+  await db.query("delete from note_tags where line_id = $1 and user_id = $2 and friend_id is null and state = 'unsure'", [line.id, userId]);
+  const [first] = words.flatMap(({ at, ...word }) => (at === null ? [] : [{ ...word, at }])).sort((x, y) => x.at - y.at);
+  if (first === undefined) return;
+  const named = codeTags(line.text, friends);
+  const answered = await db.query(
+    `select 1 from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+     where t.line_id = $1 and t.user_id = $2 and (t.state = 'unsure' or t.state = 'you' and t.friend_id <> all($3::uuid[]))`,
+    [line.id, userId, [...named.friendIds, ...named.unsure.flatMap((u) => u.friendIds)]],
+  );
+  if (answered.rowCount !== 0) return;
+  await db.query(
+    `insert into note_tags (note_id, user_id, line_id, state, said, person) values ($1, $2, $3, 'unsure', $4, $5)
+     on conflict (line_id, user_id) where friend_id is null do nothing`,
+    [line.noteId, userId, line.id, first.said, first.person],
+  );
 }
 
 // The older facts the line replaces (spec decision 22), checked by code: only while the line is in What Nudge knows,

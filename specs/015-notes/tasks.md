@@ -27,7 +27,7 @@ Server
   gives 2 dates.
 - [x] **S5. The reading call** (0026 `read_lines`). Shows, with a fake AI: a new line read once, not again until its
   words change; a line about nobody never sent again, not even as context; crisis lines never sent; a label not on
-  the list ignored; "she" unclear gives "Who?" with the likely friends, and none likely gives no "Who?"; answering
+  the list ignored; "she" unclear gives "Who?" with the likely friends; answering
   "Who?" on one line answers the page's lines with the same person; nothing sent without Allow, then read once Allow
   is given; one call a minute, 100 a day. Eval
   cases written for "Reading a line" and "Lasting or not".
@@ -121,3 +121,11 @@ K2 and K3 merge after the new Notes pages.
 - [x] **K3. The fields** (`allowed`, `wholeNote`, `wontUse`, `by`). Shows: B can't mark A's line; an app that sends
   `removed` as today gets what it always did.
 - [ ] **K4. The phone**: the mark in the note and the list, the ⋯ menu, × in What Nudge knows, Undo.
+
+"Who?" with no guess (spec, '"Who?" with no guess'; Tim, 2026-12-26)
+- [x] **U1. The table** (0044) **and every reader.** Shows: only an `unsure` or `removed` tag has no friend, at most one a
+  line; the page sends it with no `friendIds`, and never once it's `removed`.
+- [x] **U2. Asking and answering.** Shows, with a fake AI: one a line, the first word; none beside a "Who?" with guesses, nor
+  for a friend already on the line; a pick and Not a friend reach the page's lines about the same person, and hold after an
+  edit; two accounts' lines with the same id each have their own.
+- [ ] **U3. The iPhone's tray**, titled 'Who is "he"?', with Not a friend first.
