@@ -330,7 +330,12 @@ extension TodayStore {
         let answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
         }
-        if case .saved(let reminder) = answer { savedReminder(reminder) }
+        if case .saved(let reminder) = answer {
+            savedReminder(reminder)
+        } else if reminder.regularId != nil {
+            // Its new day goes first, and can have saved when the rest didn't.
+            await load()
+        }
         return answer
     }
 

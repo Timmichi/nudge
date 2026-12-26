@@ -223,12 +223,14 @@ extension RegularCalls {
         guard change.isEveryDates else { return .saved(shown) }
         var answer = await send(api, id: id, change.body)
         if case .saved(let regular) = answer, change.before != change.after {
-            // Changed on the repeat's own list: one made after a ping had passed doesn't have that ping.
+            // Only what changed, on the repeat's own list: this date can lack one of its pings, or still have one that
+            // rang before it was taken off.
             let own = regular.remind.pings?.map { Ping(daysBefore: $0.daysBefore, time: $0.time) }
             let pings = Set(own ?? regular.time.map { [Ping(daysBefore: 0, time: $0)] } ?? [])
-                .subtracting(change.before).union(change.after)
+                .subtracting(change.before.subtracting(change.after)).union(change.after.subtracting(change.before))
                 .sorted { ($1.daysBefore, $0.time) < ($0.daysBefore, $1.time) }
             answer = await send(api, id: id, .init(remind: .init(on: !pings.isEmpty, pings: pings)))
+            shown.pings = fields.pings ?? shown.pings
         }
         // Until Today is read again.
         shown.what = change.body.text ?? shown.what

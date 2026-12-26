@@ -46,6 +46,44 @@ import Testing
             ])
     }
 
+    // A ping you took off after it rang is still on today's date, and stays off the others. The answer has the new ping,
+    // so the phone can ask to send notifications. Break: 6 AM back every day, or a first ping that never rings.
+    @Test func aPingTakenOffStaysOff() async throws {
+        let (store, server) = try await store(then: [Self.rule, Self.rule])
+        var row = try #require(store.board?.reminders.first)
+        row.pings = [.init(day: Self.today, time: "06:00", sent: true)]
+        var due = DuePicking(row, today: Self.today)
+        due.open(nil)
+        due.ping?.time = "20:00"
+        due.keepPing()
+        var fields = ReminderDraft(what: row.what, happensOn: row.day)
+        due.save(to: &fields)
+        guard case .saved(let saved) = await store.sendChange(row, to: fields) else {
+            Issue.record("not saved")
+            return
+        }
+        #expect(
+            server.changes.last
+                == #"PATCH /v1/regulars/g1 {"remind":{"on":true,"pings":[{"daysBefore":0,"time":"07:00"},{"daysBefore":0,"time":"09:00"},{"daysBefore":0,"time":"20:00"}]}}"#
+        )
+        #expect(saved.pings.contains(.init(day: Self.today, time: "20:00")))
+    }
+
+    // The day saves and the rest doesn't: Today shows the day it has now. Break: an error on the card, and Today still
+    // on the old day once you close it.
+    @Test func aDayThatSavedAloneShows() async throws {
+        let gone = FakeServer.Answer.json(.notFound, #"{"error":"not_found"}"#)
+        let (store, _) = try await store(then: [Self.moved, gone, Self.board(day: "2036-12-24")])
+        let row = try #require(store.board?.reminders.first)
+        let fields = ReminderDraft(
+            what: row.what, friendId: "sam", happensOn: "2036-12-24", pings: [.init(day: "2036-12-24", time: "09:00")])
+        guard case .refused = await store.sendChange(row, to: fields) else {
+            Issue.record("not refused")
+            return
+        }
+        #expect(store.board?.reminders.first?.day == "2036-12-24")
+    }
+
     // Rule 7: words, details and who it's for go to the repeat, each alone. Break: changed for this date only, so
     // tomorrow's still says the old words.
     @Test func wordsDetailsAndTheFriendAreEveryDates() async throws {
@@ -144,10 +182,10 @@ import Testing
             + #""repeat":{"words":"Every day","regularId":"g1"},"done":false}"#
     }
 
-    private static func board(rang: Bool = false) -> FakeServer.Answer {
+    private static func board(day: String = today, rang: Bool = false) -> FakeServer.Answer {
         .json(
             .ok,
             #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(today)","name":"Mon","bubbles":[],"#
-                + #""friends":[],"done":0,"total":0}],"reminders":[\#(vitamins(day: today, rang: rang))]}"#)
+                + #""friends":[],"done":0,"total":0}],"reminders":[\#(vitamins(day: day, rang: rang))]}"#)
     }
 }

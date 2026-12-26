@@ -141,6 +141,21 @@ import Testing
         #expect(due.detail == "Mon, Dec 14 · was no day yet")
     }
 
+    /// One that repeats, at 2:10 AM while today is still Monday: a new ping starts at 9 AM, for its other dates. Moved to
+    /// Thursday, its ping a week before has gone by, so the pill says the one that day. Break: 3:10 AM on Tuesday, a time
+    /// its repeat can't have, or a pill with a ping last week.
+    @Test func aRepeatKeepsPingsThatPassed() throws {
+        let night = try #require(ReminderWords.moment(.init(day: "2026-12-15", time: "02:10")))
+        var row = picking(today, [Ping(day: "2026-12-07", time: "18:00"), Ping(day: today, time: "09:00")]).reminder
+        row.regularId = "g1"
+        var due = DuePicking(row, today: today, now: night)
+        due.open(nil, now: night)
+        #expect(due.ping?.ping(day: today) == Ping(day: today, time: "09:00"))
+        due.ping = nil
+        due.pick("2026-12-17", now: night)
+        #expect(due.pill?.detail == "Pings you Thu at 9 AM")
+    }
+
     /// A time gone by isn't kept: the ping's page stays and says so, also when it passed while the tray was open
     /// (the server refuses it). ✓ replaces the ping it opened on, and no other. Break: a ping lost or sent late.
     @Test func aTimeGoneByOpensAgain() {

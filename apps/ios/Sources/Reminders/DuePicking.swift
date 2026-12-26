@@ -115,7 +115,7 @@ struct DuePicking {
         guard changed else { return nil }
         guard moved else { return (plan.toCome.first { !before.contains($0) }.map(pingsYou) ?? "Ping removed", nil) }
         let day = plan.day.map { $0 == today ? "today" : ReminderWords.happens($0) } ?? "No day yet"
-        return ("Moved to \(day)", plan.toCome.first.map(pingsYou))
+        return ("Moved to \(day)", plan.next.map(pingsYou))
     }
 
     /// "Pings you Wed at 6 PM".
