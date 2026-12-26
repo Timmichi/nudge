@@ -292,7 +292,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           description:
             "A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 " +
             "otherwise), titled \"Caught up\" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's " +
-            "last catch-up the later of what it was and that day. The same id again: the one already made (200). " +
+            "last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that " +
+            "day, as if you had told Nudge then. The same id again: the one already made (200). " +
             "404 for an id that isn't one of your friends; 409 id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -341,6 +342,10 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const result = await bubbles.undo(request.userId, moment, request.params.id, request.body.changeId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
+        // The Undo is saved by then, so this failing costs a celebration too many, never the answer.
+        await checkIns.fellWithUndo(account, moment).catch((error: unknown) => {
+          request.log.error({ err: error }, "reading the streak after an Undo failed");
+        });
         return present(result.bubble, todayFor(account, moment));
       },
     );
