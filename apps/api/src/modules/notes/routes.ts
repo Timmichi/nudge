@@ -29,11 +29,12 @@ const NewLines = z.object({
 });
 const SavedLines = z.object({ lines: z.array(NoteLine) });
 const NotSaved = z.object({ error: z.enum(["note_full", "in_recently_deleted"]) });
-// Today's page is in Recently deleted: the app asks you to restore it first.
+// Not sent since each save makes its own note (spec 015, "One running list"). It goes with the routes by day, once no
+// app asks for them.
 const InRecentlyDeleted = z.object({ error: z.literal("in_recently_deleted") });
 const Crisis = z.object({ error: z.literal("crisis") });
 
-// Lines on today's note (specs/007-hold-drop, "The API"). Needs your account.
+// Notes saved for today (specs/007-hold-drop, "The API"). Needs your account.
 // `readSoon` asks for Notes' reading call after a line is saved.
 export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
@@ -42,14 +43,13 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
       {
         schema: {
           operationId: "addNoteLines",
-          summary: "Save as a note: every line on today's note, or none",
+          summary: "Save as a note: every line as one new note, or none",
           description:
             "For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every " +
             "character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) " +
             "answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app " +
-            "shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 " +
-            "characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted " +
-            "(restore it first): nothing is saved. 400 when a friend isn't yours.",
+            "shows the crisis screen, and nothing is saved. 409 note_full when they're over a note's 20,000 " +
+            "characters: nothing is saved. 400 when a friend isn't yours.",
           security: [{ bearerAuth: [] }],
           body: NewLines,
           response: { 200: SavedLines, 201: SavedLines, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSaved, 422: Crisis },
@@ -63,7 +63,7 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
         if (soundsLikeCrisis(lines.map((l) => l.text).join(" "))) return reply.code(422).send({ error: "crisis" });
         const result = await notes.rememberAll(account.id, todayFor(account, clock()).date, lines);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
-        if (result.status === "note_full" || result.status === "in_recently_deleted") return reply.code(409).send({ error: result.status });
+        if (result.status === "note_full") return reply.code(409).send({ error: result.status });
         if (result.status === "saved") readSoon(account.id);
         return reply.code(result.status === "saved" ? 201 : 200).send({ lines: result.lines });
       },
@@ -74,12 +74,11 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
       {
         schema: {
           operationId: "addNoteLine",
-          summary: "Add a line to today's note, tagged to friends",
+          summary: "Save a line as a new note for today, tagged to friends",
           description:
-            "\"Anything to remember about Noah?\": the line (1 to 500 characters) goes on today's note (made if " +
-            "there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the " +
-            "line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently " +
-            "deleted (restore it first). 400 when a friend isn't yours.",
+            "\"Anything to remember about Noah?\": the line (1 to 500 characters) as a note of its own, " +
+            "tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already " +
+            "saved (200) and saves nothing. 400 when a friend isn't yours.",
           security: [{ bearerAuth: [] }],
           body: NewLine,
           response: { 200: NoteLine, 201: NoteLine, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: InRecentlyDeleted },
@@ -92,7 +91,6 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
         const today = todayFor(account, clock()).date;
         const result = await notes.remember(account.id, today, actionId, friendIds, text);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
-        if (result.status === "in_recently_deleted") return reply.code(409).send({ error: "in_recently_deleted" });
         if (result.status === "saved") readSoon(account.id);
         return reply.code(result.status === "saved" ? 201 : 200).send(result.line);
       },
