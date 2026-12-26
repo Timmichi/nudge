@@ -134,7 +134,7 @@ import Testing
         #"{"regular":{"id":"g1","friendIds":[],"text":"Take vitamins","details":"","countsAs":null,"place":null,"#
             + #""time":null,"repeat":{"every":"day","interval":1,"startsOn":"2036-12-20"},"words":"Every day","#
             + #""next":"2036-12-23","remind":{"on":true,"pings":[{"daysBefore":0,"time":"07:00"},"#
-            + #"{"daysBefore":0,"time":"09:00"}]},"endedAt":null,"recent":null}}"#)
+            + #"{"daysBefore":0,"time":"09:00"}]},"endedAt":null,"recent":null},"dates":[]}"#)
 
     private static let moved = FakeServer.Answer.json(.ok, vitamins(day: "2036-12-24", rang: false))
 

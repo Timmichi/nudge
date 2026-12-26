@@ -130,7 +130,7 @@ extension TodayStore {
             what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: reminder.pings)
         dropBeforeChange(of: reminder.id)
-        return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api] in
+        return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api, before] in
             await ReminderCalls.change(api, before, to: fields)
         } then: { [weak self] in
             self?.savedReminder($0)
