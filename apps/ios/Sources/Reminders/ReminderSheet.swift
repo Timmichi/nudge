@@ -56,6 +56,9 @@ struct ReminderSheet: View {
     /// Whose face is on it; `draft.friendId` is what Save sends.
     @State private var face: ReminderFace
     @State private var plan: ReminderCardPlan
+    @State private var repeating: ReminderCardRepeat
+    /// The sheet was short before Repeats' tray opened.
+    @State private var wasShort = false
     @State private var page: ReminderPage?
     @State private var pingEdit: PingEdit?
     /// ✓ on a ping whose time has passed.
@@ -97,6 +100,7 @@ struct ReminderSheet: View {
         _draft = State(initialValue: opened)
         _face = State(initialValue: ReminderFace(friendId: friendId))
         _plan = State(initialValue: ReminderCardPlan(day: start, pings: []))
+        _repeating = State(initialValue: ReminderCardRepeat())
         _showsDetails = State(initialValue: !details.isEmpty)
     }
 
@@ -124,6 +128,9 @@ struct ReminderSheet: View {
         _plan = State(
             initialValue: ReminderCardPlan(
                 day: reminder.day, pings: reminder.pings, repeats: reminder.regularId != nil))
+        _repeating = State(
+            initialValue: ReminderCardRepeat(
+                saved: reminder.repeats, history: reminder.regularId.flatMap { store.repeats[$0]?.history }))
         _page = State(initialValue: page)
         _showsDetails = State(initialValue: !reminder.details.isEmpty)
     }
@@ -145,11 +152,46 @@ struct ReminderSheet: View {
                         pingEdit
                     } set: {
                         self.pingEdit = $0
-                    }, day: day, today: today, repeats: editing?.regularId != nil,
+                    }, day: day, today: today, repeats: plan.repeats,
                     problem: pingProblem, cancel: cancelPing, keep: keepPing, remove: removePing
                 )
                 .ignoresSafeArea(edges: .bottom)
                 .transition(.move(edge: .bottom))
+            }
+        }
+        // Under Repeats' tray the card only shows what's picked.
+        .allowsHitTesting(repeating.tray == nil).accessibilityHidden(repeating.tray != nil)
+        .overlay(alignment: .bottom) {
+            if let tray = repeating.tray {
+                RepeatTray(
+                    edit: Binding {
+                        repeating.tray ?? tray
+                    } set: {
+                        if repeating.tray != nil { repeating.tray = $0 }
+                    }, api: store.api, cancel: { showRepeats(nil) }, keep: keepRepeats
+                )
+                .ignoresSafeArea(edges: .bottom)
+                .transition(.move(edge: .bottom))
+            }
+        }
+        // Dragged down with the tray open: back up, or it would cover the card.
+        .onChange(of: repeating.tray != nil && expanded?.wrappedValue == false) { _, short in
+            if short { expanded?.wrappedValue = true }
+        }
+        // The day changed what it repeats on: the row in the server's words.
+        .task(id: repeating.picked?.asked?.sent(from: day ?? today)) {
+            guard let read = await repeating.picked?.read(store.api), !Task.isCancelled else { return }
+            repeating.answered(read)
+            syncDraft()
+        }
+        .nudgeSheet(isPresented: $repeating.stopping) {
+            if let editing {
+                StopRepeatingReminderSheet(reminder: editing, today: today) {
+                    close()
+                    Task { await store.stopRepeating(editing) }
+                } keep: {
+                    repeating.stopping = false
+                }
             }
         }
         .task {
@@ -169,7 +211,7 @@ struct ReminderSheet: View {
         // ＋ Reminder opens ready to type (Tim, 2026-12-21), with the new promise's motion (Tim, 2026-12-22).
         // Not if a page or the ping tray opened meanwhile, or Details has the keyboard (from /code-review).
         .opensReadyToType(editing == nil && opened.what.isEmpty, typing: $whatTyping) {
-            page == nil && pingEdit == nil && !detailsTyping
+            page == nil && pingEdit == nil && repeating.tray == nil && !detailsTyping
         }
     }
 
@@ -182,13 +224,15 @@ struct ReminderSheet: View {
                 details: $draft.details,
                 day: day.map { ReminderCardPings.dayRow($0, today: today, done: editing?.done ?? false) },
                 pings: plan.toCome(with: pingEdit).map { ReminderCardPings.line($0, day: day ?? today, today: today) },
-                lit: pingEdit?.index, who: who, showsDetails: showsDetails, detailsTyping: $detailsTyping,
+                lit: pingEdit?.index, who: who, showsDetails: showsDetails,
+                // Remind me instead answers one nudge, so it comes once.
+                repeats: draft.fromBubbleId == nil ? repeating.line : nil, detailsTyping: $detailsTyping,
                 changeDay: { open(.day) }, changePing: { openTray(plan.edit($0)) },
                 addPing: { openTray(plan.edit(nil)) }, removeWho: removeFriend,
                 addDetails: {
                     showsDetails = true
                     detailsTyping = true
-                })
+                }, changeRepeats: openRepeats)
         } footer: {
             if let problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
@@ -203,10 +247,10 @@ struct ReminderSheet: View {
         .sheetTitleReturn(.done, typing: $whatTyping, action: returned)
         // Saving, the card can't be closed: a failure would go unseen, or a late success close another sheet.
         .disabled(saving)
-        .nudgeSheetStaysOpen(saving || draft != opened || pingEdit != nil)
+        .nudgeSheetStaysOpen(saving || draft != opened || pingEdit != nil || repeating.tray != nil)
     }
 
-    private var canSave: Bool { draft.canSave && !saving && pingEdit == nil }
+    private var canSave: Bool { draft.canSave && !saving && pingEdit == nil && repeating.tray == nil }
 
     /// Return in the title saves, once it has words (Tim, 2026-12-21); before, it does nothing and the keyboard stays.
     private func returned() {
@@ -239,7 +283,9 @@ struct ReminderSheet: View {
 
     private var dayPage: some View {
         ReminderDayPage(
-            start: day ?? today, today: today, isTaken: store.daysTaken(for: editing), back: back,
+            start: day ?? today, today: today,
+            // One that repeats always has a day.
+            isTaken: store.daysTaken(for: editing) ?? (plan.repeats ? { _ in false } : nil), back: back,
             done: { picked in
                 moveDay(to: picked)
                 shut()
@@ -250,13 +296,63 @@ struct ReminderSheet: View {
     /// pings").
     private func moveDay(to picked: String?) {
         plan.move(to: picked)
+        if let picked { repeating.moved(to: picked) }
         syncDraft()
     }
 
-    /// What Save sends: the day as WHEN IT HAPPENS, and its pings.
+    /// What Save sends: the day as WHEN IT HAPPENS, its pings, and how it repeats.
     private func syncDraft() {
         draft.happensOn = day
         draft.pings = plan.saved
+        draft.repeats = repeating.picked?.sent
+    }
+
+    private func openRepeats() {
+        // Tapped twice while it's read: the second would open it again over what you picked.
+        guard !repeating.loading else { return }
+        SheetKeyboard.putAway()
+        whatTyping = false
+        detailsTyping = false
+        problem = nil
+        let times = Set(plan.saved.map(\.time)).sorted()
+        if let picked = repeating.picked { return showRepeats(picked.opened(times: times)) }
+        // A repeat can't start on a day gone by.
+        let start = max(day ?? today, today)
+        guard let id = editing?.regularId, let saved = repeating.saved else {
+            return showRepeats(RepeatEdit(nil, day: start, startsOn: start, times: times))
+        }
+        closeTray()
+        repeating.loading = true
+        Task {
+            defer { repeating.loading = false }
+            guard let edit = await store.repeatEdit(of: id, words: saved, day: editing?.day ?? start, times: times)
+            else {
+                problem = "Couldn't load how it repeats. Try again."
+                return
+            }
+            // Something else opened meanwhile, or Save was tapped.
+            if page == nil, pingEdit == nil, !saving { showRepeats(edit) }
+        }
+    }
+
+    /// Opens Repeats' tray as the sheet grows to full height, or closes it as the sheet goes back to how it was. A ping
+    /// being changed is left as it was.
+    private func showRepeats(_ edit: RepeatEdit?) {
+        if edit != nil { wasShort = expanded?.wrappedValue == false }
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
+            if edit != nil || wasShort { expanded?.wrappedValue = edit != nil }
+            pingEdit = nil
+            repeating.tray = edit
+        }
+    }
+
+    private func keepRepeats() {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
+            if wasShort { expanded?.wrappedValue = false }
+            repeating.keep()
+            plan.setRepeats(repeating.repeats, today: today)
+            syncDraft()
+        }
     }
 
     private func openTray(_ edit: PingEdit?) {
@@ -326,14 +422,16 @@ struct ReminderSheet: View {
         saving = true
         problem = nil
         let fields = draft
-        // A new id only when you changed the card: a retry is still the same reminder.
-        if let sentDraft, sentDraft != draft { actionId = UUID().uuidString }
-        sentDraft = draft
+        let again = sending()
         // Remind me instead: the nudge's own changes go first, so none lands on it after it's Skipped.
         if let nudge = draft.fromBubbleId { await store.inPlace[nudge]?.settle() }
         let made = await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, actionId, fields] in
-            await ReminderCalls.make(api, actionId: actionId, fields)
+            if let repeats = fields.repeats {
+                return await RegularCalls.makeReminder(
+                    api, actionId: actionId, fields, repeats: repeats, again: again)
+            }
+            return await ReminderCalls.make(api, actionId: actionId, fields)
         }
         saving = false
         switch made {
@@ -341,7 +439,7 @@ struct ReminderSheet: View {
             // Held before the card closes: a closed sheet's environment may read nil.
             let push = push
             close()
-            if fields.fromBubbleId == nil {
+            if fields.fromBubbleId == nil, fields.repeats == nil {
                 store.askToPromise(reminder, friend: friends.all.first { $0.id == reminder.friendId })
             }
             await store.reminderSaved(reminder)
@@ -363,12 +461,22 @@ struct ReminderSheet: View {
         }
     }
 
-    /// Sends what you changed (nothing changed, it just closes). Changing it again sends the same again: no id needed.
+    /// Notes what's on its way. A retry is still the same reminder, and one you changed since is a new one, unless it
+    /// repeats: an earlier try may have made that repeat, which then changes instead. Answers whether it may have.
+    private func sending() -> Bool {
+        let again = sentDraft?.repeats != nil && draft.repeats != nil
+        if let sentDraft, sentDraft != draft, !again { actionId = UUID().uuidString }
+        sentDraft = draft
+        return again
+    }
+
+    /// Sends what you changed (nothing changed, it just closes). Changing it again sends the same again.
     private func change(_ reminder: ReminderItem) async {
         guard draft != opened else { return close() }
         saving = true
         problem = nil
-        let changed = await store.sendChange(reminder, to: draft)
+        let again = sending()
+        let changed = await store.sendChange(reminder, to: draft, repeatId: actionId, again: again)
         saving = false
         switch changed {
         case .saved(let reminder):

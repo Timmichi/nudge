@@ -213,6 +213,8 @@ struct HomeView: View {
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     .onChange(of: friends.changes) { refresh += 1 }
+                    // Known before a card opens, so its Repeats row never grows.
+                    .onChange(of: comingUp.repeats) { _, now in today.repeats = now }
                     .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
                     // tabs open on what's there (specs/005-promises, decision 5). Opening a tab doesn't load it again.

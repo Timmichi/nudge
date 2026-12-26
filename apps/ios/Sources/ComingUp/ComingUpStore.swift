@@ -111,6 +111,8 @@ struct ComingUpMonth: Identifiable, Equatable {
     private(set) var noDayYet: [ReminderItem] = []
     /// Everything that repeats and still has a date to come, soonest first (spec 016, rule 9).
     private(set) var repeating: [RepeatItem] = []
+    /// The same, by id, as the cards read them.
+    private(set) var repeats: [String: PromiseCalls.RepeatDates] = [:]
     private let api: Client
     /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
     private var readsStarted = 0
@@ -142,6 +144,7 @@ struct ComingUpMonth: Identifiable, Equatable {
             readShown = read
             noDayYet = body.noDayYet.map(ReminderCalls.item)
             repeating = (body.repeating ?? []).compactMap(RepeatItem.init)
+            repeats = PromiseCalls.plans(body).repeats
             // A day left with nothing this build shows isn't listed, and a month counts what it shows.
             state = .loaded(
                 days: body.days.map(Self.day).filter { !$0.rows.isEmpty },
