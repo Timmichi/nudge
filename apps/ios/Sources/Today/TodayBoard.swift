@@ -166,7 +166,7 @@ struct TodayBoard: Equatable, Sendable {
                                 friends: bubble.friends.filter { $0.state == .open }.map {
                                     Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId)
                                 },
-                                promise: renewing(
+                                promise: asTodayReads(
                                     PromiseItem(
                                         id: bubble.id, isPromise: bubble.kind == .promise, text: bubble.text,
                                         details: bubble.details, countsAs: bubble.countsAs.rawValue, day: bubble.day,
@@ -206,9 +206,8 @@ struct TodayBoard: Equatable, Sendable {
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
 
-    private static func renewing(_ promise: PromiseItem?, _ bubble: Payload) -> PromiseItem? {
+    private static func asTodayReads(_ promise: PromiseItem?, _ bubble: Payload) -> PromiseItem? {
         guard var promise else { return nil }
-        promise.renewsRhythmFor = bubble.renewsRhythmFor?.map(\.friendId) ?? []
         promise.reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
         promise.sentence = bubble.sentence
         promise.repeats = bubble._repeat.map { PromiseItem.Repeats($0.value1) }
