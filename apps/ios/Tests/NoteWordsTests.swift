@@ -18,7 +18,8 @@ import Testing
         let board = try #require(UIPasteboard(name: UIPasteboard.Name("note-\(UUID())"), create: true))
         let long = String(repeating: "Long call with Noah tonight. ", count: 30)
         NoteListRow(
-            day: "Today", lines: [long, "He got the job"], tags: [], dates: [], cardEdge: 0, open: {}, edit: {},
+            day: "Today", lines: [long, "He got the job"], tags: [], dates: [], cardEdge: 0,
+            uncovered: .constant(false), tap: {}, open: {}, edit: {},
             delete: {}
         )
         .copy(to: board)

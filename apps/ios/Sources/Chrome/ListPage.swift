@@ -84,10 +84,8 @@ struct ListTabsHeader: View {
     var body: some View {
         let tab = chrome.listTab
         let shown = chrome.tab != .today
-        // Notes' pill sits beside the menu, where the name is: the name makes way for it.
-        let underPill = tab == .notes && !chrome.toasts.isEmpty
         let collapse = shown ? HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0) : 0
-        PageHeaderBar(title: underPill ? "" : tab.rawValue, collapse: collapse, onMenu: onMenu) {
+        PageHeaderBar(title: tab.rawValue, collapse: collapse, onMenu: onMenu) {
             if shown && tab == .friends {
                 Chip(systemImage: "person.badge.plus", label: "Add a friend", action: onAddFriend)
                     // In and out with the page, not on the tab bar's spring.
@@ -97,7 +95,6 @@ struct ListTabsHeader: View {
         // On a tab change the name and the frost come in with the page, not on the tab bar's spring.
         .animation(nil, value: tab)
         .animation(nil, value: collapse)
-        .animation(NudgeMotion.settle, value: underPill)
         .animation(nil) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
         .accessibilityHidden(true, isEnabled: !shown)

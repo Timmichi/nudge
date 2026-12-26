@@ -154,7 +154,7 @@ struct HomeView: View {
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
                             // Under Today's strip, or under a list's filters.
-                            let top = pill.tab == .today ? underStrip : NudgeSpace.xxl * 4
+                            let top = pill.tab == .today ? underStrip : NudgeChrome.underHeader
                             TodayPill(pill: pill, store: today)
                                 .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.
