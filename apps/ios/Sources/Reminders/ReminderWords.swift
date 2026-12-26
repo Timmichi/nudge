@@ -57,20 +57,22 @@ enum ReminderWords {
     }
 
     /// Under "Done" for one that repeats (specs/016-repeats, rule 3): "Next one tomorrow at 9 AM", "Next one Tuesday at
-    /// 9 AM" up to a week ahead, then "Next one Tue, Jan 5 at 9 AM"; no time without a ping on its day. nil when it has
-    /// ended. `done` is the server's answer to Done.
+    /// 9 AM" up to a week ahead, then "Next one Tue, Jan 5 at 9 AM"; no time without a ping on its day. A ping before 3 AM
+    /// is on the next day by the clock, and said by that day. nil when it has ended. `done` is the server's answer to Done.
     static func nextOne(_ done: ReminderItem, today: String) -> String? {
         guard let next = done.next else { return nil }
-        let day =
-            if next == LocalDay.adding(1, to: today) {
-                "tomorrow"
-            } else if next > today, next <= LocalDay.adding(7, to: today) {
-                LocalDay.words(next, .dateTime.weekday(.wide))
-            } else {
-                happens(next)
-            }
-        let ping = done.pings.first { NudgeDay.of(ping: $0) == done.day }
-        return "Next one \(day)" + (ping.map { " at \(PromiseItem.clock($0.time))" } ?? "")
+        guard let ping = done.pings.first(where: { NudgeDay.of(ping: $0) == done.day }) else {
+            return "Next one \(nextDay(next, today: today, isTomorrow: next == LocalDay.adding(1, to: today)))"
+        }
+        let day = ping.day == done.day ? next : LocalDay.adding(1, to: next)
+        let isTomorrow = isTomorrow(.init(day: day, time: ping.time), today: today)
+        return "Next one \(nextDay(day, today: today, isTomorrow: isTomorrow)) at \(PromiseItem.clock(ping.time))"
+    }
+
+    private static func nextDay(_ day: String, today: String, isTomorrow: Bool) -> String {
+        if isTomorrow { return "tomorrow" }
+        let near = day > today && day <= LocalDay.adding(7, to: today)
+        return near ? LocalDay.words(day, .dateTime.weekday(.wide)) : happens(day)
     }
 
     /// "6 PM" for a ping today, "Wed 6 PM" on another day.

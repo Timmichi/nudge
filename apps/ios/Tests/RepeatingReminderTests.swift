@@ -30,8 +30,8 @@ import Testing
             ("2026-12-15", "09:00", "Next one tomorrow at 9 AM"),
             ("2026-12-15", nil, "Next one tomorrow"),
             ("2026-12-15", "18:00 before", "Next one tomorrow"),
-            // 1 AM is still its own day, which ends at 3 AM.
-            ("2026-12-15", "01:00 after", "Next one tomorrow at 1 AM"),
+            // Tuesday's 1 AM rings on Wednesday by the clock (specs/012-reminders, item 4). Break: "Tuesday", or "tomorrow".
+            ("2026-12-15", "01:00 after", "Next one Wednesday at 1 AM"),
             ("2026-12-21", "09:00", "Next one Monday at 9 AM"),
             ("2027-01-05", "09:00", "Next one Tue, Jan 5 at 9 AM"),
             (nil, "09:00", nil),
