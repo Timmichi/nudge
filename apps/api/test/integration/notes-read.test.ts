@@ -578,6 +578,37 @@ describe("readLines", () => {
     expect(await shown()).toEqual(answered);
   });
 
+  // From /code-review. Break: "Sam" asked about on a line you tagged to both Sams, or the answer about a "she" Nudge couldn't
+  // place given to another line about the "she" it could.
+  it("asks about two friends on the line only for the words that are unclear", async () => {
+    const jess = await friend(a, "Jess");
+    const sams = [await friend(a, "Sam"), await friend(a, "Sam")];
+    const [name, two, clear] = [line("Dinner with both of them. Sam paid"), line("Priya and Jess ran. She won and she fell"), line("She called")];
+    await save(a, [name, two, clear]);
+    await call(a, "PATCH", `/v1/notes/lines/${name.id}`, { tags: { add: sams } });
+    answerFor = (sent) => {
+      const [p, j] = [friendRef(sent, "Priya"), friendRef(sent, "Jess")];
+      const both = sent.friends.filter((f) => f.name === "Sam").map((f) => f.ref);
+      return [
+        { ref: ref(sent, name.text), who: ["unsure"], unsure: [{ said: "Sam", likely: both, person: "p1" }] },
+        {
+          ref: ref(sent, two.text),
+          who: ["unsure"],
+          unsure: [
+            { said: "She", likely: [p], person: "p2" },
+            { said: "she", likely: [p, j], person: "p3" },
+          ],
+        },
+        { ref: ref(sent, clear.text), who: ["unsure"], unsure: [{ said: "She", likely: [p], person: "p2" }] },
+      ];
+    };
+    await read(a);
+    const asked = async () => (await page(a)).lines.map((l) => l.unsure);
+    expect(await asked()).toEqual([[], [{ said: "She", friendIds: [] }], [{ said: "She", friendIds: [priya] }]]);
+    expect((await call(a, "PATCH", `/v1/notes/lines/${two.id}`, { who: { said: "She", answer: jess } })).statusCode).toBe(200);
+    expect(await asked()).toEqual([[], [], [{ said: "She", friendIds: [priya] }]]);
+  });
+
   // From /code-review. Break: "She" asked again after every edit, because the line's words name the friend picked too.
   it("keeps the answer when the line also names the friend picked", async () => {
     const job = line("Priya got the job. She starts Monday");

@@ -157,6 +157,7 @@ export const WHO_CASES: WhoCase[] = [
   // One friend all the way through, however many sentences (Tim, 2026-12-26).
   quiet("same-he", "Sam got the job. He's also moving to New York, and he's running a marathon.", ["Sam"]),
   quiet("same-she", "Jess got the job. She's also moving to New York. She's running a marathon.", ["Jess"]),
+  quiet("both-they", "Priya and Jess came over. They stayed until midnight.", ["Priya", "Jess"]),
   { ...quiet("above", "She starts on Monday.", ["Priya"]), above: "Priya got the job" },
   { ...quiet("recipe", "Need to try that lemon pasta recipe.", []), group: "Lines about nobody" },
   quiet("me", "I'm away Jan 3 to 10.", ["me"]),
