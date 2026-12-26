@@ -10,26 +10,28 @@ extension ChatStore {
         let part: ChatPromisePart
         /// The card as it was, for ×.
         let before: ProposedCard
+        /// What the "How it repeats" tray holds, while that part is open.
+        var repeats: RepeatEdit? = nil
 
-        /// The words and Details are typed in the chat's box; the day, the time and who are picked on a tray.
+        /// The words and Details are typed in the chat's box; the day, the time, the repeat and who are picked on a tray.
         var typed: Bool { part == .what || part == .details }
     }
 
     /// The card being changed, as it shows now.
-    var editedCard: ProposedCard? { edit.flatMap { openPromise($0.cardId) } }
+    var editedCard: ProposedCard? { edit.flatMap { openCard($0.cardId, for: $0.part) } }
 
     /// Opens `part` of the card `id` to change by hand. Another open part is left first, as a tap outside it would
-    /// leave it. Only a promise Nudge proposed and not saved, not while it's saving, and not while Nudge is answering
-    /// (its answer could change the same card under your hands).
+    /// leave it. Only a promise Nudge proposed and not saved (or how its reminder repeats), not while it's saving, and
+    /// not while Nudge is answering (its answer could change the same card under your hands).
     func startEditing(_ id: UUID, _ part: ChatPromisePart) {
-        // How it repeats has no tray here yet.
-        guard !busy, part != .repeats else { return }
+        guard !busy else { return }
         if let edit {
             guard edit.cardId != id || edit.part != part else { return }
             leave()
         }
-        guard let card = openPromise(id), !saving.contains(id) else { return }
+        guard let card = openCard(id, for: part), !saving.contains(id) else { return }
         edit = Edit(cardId: id, part: part, before: card)
+        if part == .repeats { pick(repeats: repeatEdit(card)) }
         editWords = part == .details ? card.details : card.what
     }
 
@@ -51,11 +53,19 @@ extension ChatStore {
         if fitted != editWords { editWords = fitted }
     }
 
-    /// A day tapped on the day tray: the card shows it at once; only ✓ keeps it.
+    /// A day tapped on the day tray: the card shows it at once; only ✓ keeps it. A repeat starts there: Every week goes
+    /// with the day, and Custom's days stay.
     func pick(day: String) {
-        guard edit?.part == .day else { return }
+        guard let edit, edit.part == .day else { return }
         change { card in
-            card.day = day
+            if let was = edit.before.day,
+                let pick = RepeatPicker.pick(edit.before.repeats?.pick, day: was, movedTo: day)
+            {
+                card = edit.before
+                start(&card, pick, from: day)
+            } else {
+                card.day = day
+            }
             card.makeYours(.day)
         }
     }
@@ -120,7 +130,7 @@ extension ChatStore {
     func keepEdit() {
         guard let edit else { return }
         defer { finishEdit() }
-        guard var card = openPromise(edit.cardId) else { return }
+        guard var card = openCard(edit.cardId, for: edit.part) else { return }
         card.what = card.what.trimmingCharacters(in: .whitespacesAndNewlines)
         card.details = card.details.trimmingCharacters(in: .whitespacesAndNewlines)
         if card.what.isEmpty { card.what = edit.before.what }
@@ -183,16 +193,19 @@ extension ChatStore {
 
     // MARK: Helpers
 
-    private func openPromise(_ id: UUID) -> ProposedCard? {
+    private func openPromise(_ id: UUID) -> ProposedCard? { openCard(id, for: nil) }
+
+    /// The card `id` while `part` of it can change by hand: any part of a promise, and how a reminder repeats.
+    private func openCard(_ id: UUID, for part: ChatPromisePart?) -> ProposedCard? {
         guard let item = items.first(where: { $0.id == id }), case .card(let card, nil) = item.body,
-            card.kind == .promise
+            card.kind == .promise || (card.kind == .reminder && part == .repeats)
         else { return nil }
         return card
     }
 
     /// The card being changed, changed by `update`, shown at once.
-    private func change(_ update: (inout ProposedCard) -> Void) {
-        guard let edit, var card = openPromise(edit.cardId) else { return }
+    func change(_ update: (inout ProposedCard) -> Void) {
+        guard let edit, var card = openCard(edit.cardId, for: edit.part) else { return }
         update(&card)
         replace(edit.cardId, with: card)
     }

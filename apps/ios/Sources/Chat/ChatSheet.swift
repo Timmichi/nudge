@@ -260,7 +260,8 @@ struct ChatSheet: View {
             }
             // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as the card's
             // foot, its button included, needs to stay in sight (spec 010, "No jumping"). At most the card's title and
-            // What go under the header for it, never the row being changed: a card too tall for that shows from its top.
+            // What go under the header for it, never the row being changed: a card too tall for that shows from its top,
+            // or with its middle in sight for how often it repeats, the row there.
             // A turn later: iOS drops a scroll asked for as the chat changes size.
             .onChange(of: viewport) { before, _ in
                 // Opens at the newest, again: only now has the newest exchange its height. Before, a short history fit
@@ -273,6 +274,8 @@ struct ChatSheet: View {
                     withAnimation(NudgeMotion.settle) {
                         if fits {
                             scroll.scrollTo(Self.foot(card))
+                        } else if store.edit?.part == .repeats {
+                            scroll.scrollTo(card, anchor: .center)
                         } else {
                             scroll.scrollTo(Self.head(card), anchor: .top)
                         }
@@ -459,7 +462,8 @@ struct ChatSheet: View {
             cancel: { leaveEdit(toBox: true, store.putBack) }, keep: { leaveEdit(toBox: true, store.keepEdit) })
     }
 
-    /// The day, time or who tray, in the keyboard's place: the chips', the box's and the keyboard's height together.
+    /// The day, time, repeat or who tray, in the keyboard's place: the chips', the box's and the keyboard's height
+    /// together.
     @ViewBuilder private var tray: some View {
         if let edit = store.edit, !edit.typed, let card = store.editedCard {
             ChatCardTray(

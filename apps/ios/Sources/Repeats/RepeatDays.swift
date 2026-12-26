@@ -53,6 +53,14 @@ extension RepeatPick {
         if days == [1, 2, 3, 4, 5] { return "Weekdays" }
         return days.count == 1 ? "Every \(names)" : names
     }
+
+    /// The first day it comes on, from `day` on: within the week, or the month for a date.
+    func first(from day: String) -> String {
+        var pick = self
+        pick.endsOn = nil
+        let dates = PromiseCalls.RepeatDates(time: nil, pick: pick, startsOn: day)
+        return (0...31).map { LocalDay.adding($0, to: day) }.first(where: dates.comesOn) ?? day
+    }
 }
 
 extension TodayStore {
