@@ -62,7 +62,7 @@ struct BubbleViewTests {
         let board = { (promised: Bool) in
             TodayView(
                 board: TodayBoard(hasFriends: true, days: [day]), photos: ContactPhotos(), stars: 0, onMenu: {},
-                pill: nil, pips: { _ in nil }, asking: (item("asked"), promised)
+                pill: nil, asking: (item("asked"), promised)
             ).bubbles
         }
         #expect(board(false).map(\.id) == ids + (open < 4 ? ["asked"] : []))

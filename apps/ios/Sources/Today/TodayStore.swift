@@ -92,16 +92,18 @@ import SwiftUI
     private(set) var starTotal: Int?
     /// This week's stars (Monday 3 AM to Monday 3 AM), from Today; nil until it has said.
     private(set) var weekStars: Int?
-    /// The week's limit (main spec F7), and where the stars chip starts showing the week against it ("770 / 800").
-    static let weekLimit = 800
-    static let weekShownFrom = 700
+    /// The most stars a week pays, from Today; nil until it has said.
+    private(set) var weekLimit: Int?
+    /// The stars chip shows the week against its limit ("370 / 400") within this many of it (specs/008-stars-streak).
+    static let weekShownWithin = 50
     /// The week for the stars chip, with no stars flying.
-    var chipWeek: Int? { Self.chipWeek(weekStars, flying: 0) }
+    var chipWeek: (stars: Int, limit: Int)? { Self.chipWeek(weekStars, limit: weekLimit, flying: 0) }
 
-    /// The week for the stars chip: `week` without the stars still flying to it, from 700 and never past the limit
+    /// The week for the stars chip: `week` without the stars still flying to it, near the limit and never past it
     /// (even while a done is on its way); nil for the total.
-    static func chipWeek(_ week: Int?, flying: Int) -> Int? {
-        week.map { $0 - flying }.flatMap { $0 >= weekShownFrom ? min($0, weekLimit) : nil }
+    static func chipWeek(_ week: Int?, limit: Int?, flying: Int) -> (stars: Int, limit: Int)? {
+        guard let week, let limit, week - flying >= limit - weekShownWithin else { return nil }
+        return (min(week - flying, limit), limit)
     }
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
@@ -309,6 +311,7 @@ import SwiftUI
             starTotal = stars.total
             weekStars = stars.week
         }
+        if let limit = board.stars?.weekLimit { weekLimit = limit }
         serverBoard = board
         redraw()
         // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
@@ -392,19 +395,12 @@ import SwiftUI
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
 
-    /// The moment after the check-in has shown for `day` (POST /check-in/finished/seen): it and every earlier day's
-    /// won't play again, on any phone. False when it didn't get through: then it plays again on a later open.
-    /// The streak's full screen has shown `days` (POST /streak/seen): it ends `wentUp` on Today. False when it didn't
-    /// get through; the screen only plays from the check-in's moment, which has its own seen, so it's left at that.
+    /// The flame has shown `days` (POST /streak/seen): it ends `wentUp` on Today, on every phone. False when it didn't
+    /// get through: then the flame rolls up again the next time the app opens.
     @discardableResult func streakShown(_ days: Int) async -> Bool {
         guard case .noContent = try? await api.streakSeen(body: .json(.init(days: days, lostOn: nil))) else {
             return false
         }
-        return true
-    }
-
-    @discardableResult func finishedShown(_ day: String) async -> Bool {
-        guard case .noContent = try? await api.checkInFinishedSeen(body: .json(.init(day: day))) else { return false }
         return true
     }
 
