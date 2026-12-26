@@ -2,7 +2,7 @@
 // the due day, when "Catch up with Leo" (the rhythm nudge) shows, a rhythm change (5a), and what a catch-up or a "Sam
 // cancelled" does. Pure: plain values in, no database and no
 // clock. Days are Nudge days (YYYY-MM-DD) in your time zone (day.ts).
-import { addDays, dayNumber } from "./today.js";
+import { addDays } from "./today.js";
 
 export interface RhythmFriend {
   // Empty is rhythm None: never due.
@@ -70,9 +70,6 @@ export function afterBreak(
   if (nudge.dueOn === stretch.dueOn && nudge.day >= stretch.start) return null;
   return { day: latest([today, stretch.dueOn]) ?? today, dueOn: stretch.dueOn };
 }
-
-export const daysOverdue = (stretch: Stretch, today: string): number =>
-  Math.max(0, dayNumber(today) - dayNumber(stretch.dueOn));
 
 // Whether an open promise with them stands in for "Catch up with Leo" until its day: one dated from today to the due
 // day. It never moves the due day, so one for a later day changes nothing.
