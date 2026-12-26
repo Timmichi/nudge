@@ -20,11 +20,11 @@ let a: Signed;
 let sam: string;
 let priya: string;
 
-// Your notes as they're stored: each day's title and lines in order (note_lines, spec 015), and every tag.
+// Your notes as they're stored: each day's lines in order (note_lines, spec 015), and every tag.
 const notesOf = async (who: Signed) =>
   (
-    await pool.query<{ day: string; title: string; lines: unknown }>(
-      `select n.day::text as day, n.title,
+    await pool.query<{ day: string; lines: unknown }>(
+      `select n.day::text as day,
               coalesce(json_agg(json_build_object('id', l.id, 'text', l.text, 'writtenOn', l.written_on::text)
                                 order by l.position) filter (where l.id is not null), '[]') as lines
        from notes n left join note_lines l on l.note_id = n.id
@@ -68,12 +68,10 @@ describe("POST /v1/notes/today/lines", () => {
     expect(await notesOf(a)).toEqual([
       {
         day: "2026-12-15",
-        title: "Tue, Dec 15",
         lines: [{ id: first, text: "He has an interview coming up", writtenOn: "2026-12-15" }],
       },
       {
         day: "2026-12-15",
-        title: "Tue, Dec 15",
         lines: [
           { id: second, text: "Both want to try the new ramen place", writtenOn: "2026-12-15" },
         ],
