@@ -19,8 +19,7 @@ export interface RhythmBefore {
   nudge: { bubbleId: string; dueOn: string | null; day?: string; did: "closed" | "redated" } | null;
   // How many rhythm-sheet changes (friend_changes, kind rhythm) the friend had when the catch-up renewed them, so Undo
   // can tell one made since. A count, not the newest row: rows are only ever added, and a count doesn't depend on
-  // which transaction's clock stamped them. Catch-ups only (a "Sam cancelled" has no Undo); change rows saved before
-  // it was kept are past Undo's 10 seconds.
+  // which transaction's clock stamped them. Change rows saved before it was kept are past Undo's 10 seconds.
   rhythmChanges?: number;
 }
 
@@ -112,7 +111,7 @@ export async function renewRhythms(
       rhythmDueOn: row.rhythm_due_on,
       nextRhythmDays: row.next_rhythm_days,
       nudge: null,
-      ...(kind === "catch_up" ? { rhythmChanges: await rhythmChangesOf(db, userId, row.id) } : {}),
+      rhythmChanges: await rhythmChangesOf(db, userId, row.id),
     };
     before.push(kept);
     // last_caught_up_on is the caller's to write (it already did before F5); the rest of the rhythm is written here.
