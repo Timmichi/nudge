@@ -16159,7 +16159,7 @@
       "post": {
         "operationId": "answerCheckIn",
         "summary": "Answer one row of the check-in; it counts at once",
-        "description": "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
+        "description": "A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today. Another answer replaces it for 6 days. The older words, going once no app in use sends them: Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16190,7 +16190,20 @@
                       "yes",
                       "no",
                       "move_to_today",
-                      "skip"
+                      "skip",
+                      "not_yet"
+                    ]
+                  },
+                  "countsAs": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "call",
+                      "think_of_them",
+                      "play",
+                      "give",
+                      "help",
+                      "meet_up"
                     ]
                   },
                   "after": {
@@ -16260,7 +16273,8 @@
                             "yes",
                             "no",
                             "move_to_today",
-                            "skip"
+                            "skip",
+                            "not_yet"
                           ]
                         },
                         "after": {
