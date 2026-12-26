@@ -24,6 +24,12 @@ const remember = async (who: Signed, friendIds: string[], text: string): Promise
   await call(who, "POST", "/v1/notes/today/lines", { actionId: id, friendIds, text });
   return id;
 };
+// Several lines in one note.
+const rememberAll = async (who: Signed, lines: { friendIds: string[]; text: string }[]): Promise<string[]> => {
+  const sent = lines.map((l) => ({ ...l, actionId: randomUUID() }));
+  await call(who, "POST", "/v1/notes/today/lines/batch", { lines: sent });
+  return sent.map((l) => l.actionId);
+};
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
@@ -50,8 +56,10 @@ describe("GET /v1/notes/:day", () => {
   // Plan: each line with its tags, "Sam?", Me and dates; a date's "?" only on a guess (Tim, 2026-12-21). Break: a
   // line out of order, a removed tag sent, "Sam?" split into two, or a guessed date shown as sure.
   it("answers the page's lines in order, with tags, Sam?, Me and dates", async () => {
-    const job = await remember(a, [priya], "Priya got the Figma job, starts Jan 4");
-    const tent = await remember(a, [noah], "Sam said he'd bring the tent next week");
+    const [job, tent] = await rememberAll(a, [
+      { friendIds: [priya], text: "Priya got the Figma job, starts Jan 4" },
+      { friendIds: [noah], text: "Sam said he'd bring the tent next week" },
+    ]);
     const [samKim, samOrtiz] = [await friend(a, "Sam"), await friend(a, "Sam")];
     await pool.query("update note_tags set state = 'removed' where line_id = $1", [tent]);
     // A millisecond apart, as the save path puts them, so they read back in this order.
@@ -113,8 +121,10 @@ describe("GET /v1/notes", () => {
   it("lists your pages newest first, with first words and the friends tagged", async () => {
     for (const day of ["2026-12-19", "2026-12-20"]) {
       accounts.clock.now = la(`${day}T10:00:00`);
-      await remember(a, [noah], `Noah on ${day}`);
-      await remember(a, [priya, noah], "Priya too");
+      await rememberAll(a, [
+        { friendIds: [noah], text: `Noah on ${day}` },
+        { friendIds: [priya, noah], text: "Priya too" },
+      ]);
     }
     expect((await call(a, "GET", "/v1/notes")).json()).toEqual({
       days: [
