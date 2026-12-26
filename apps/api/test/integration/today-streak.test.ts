@@ -96,6 +96,18 @@ describe("GET /v1/today: the streak and stars chips", () => {
     expect(await late()).toEqual([{ friendId: mia, daysLate: 1, reason: "due_day" }]);
   });
 
+  // "After 6 days the miss is final", and any catch-up ends it. Break: asking on day 7 for an answer you can't give any
+  // more, or on day 6 saying a call is enough.
+  it("asks for the promise for 6 days, then for any catch-up", async () => {
+    await promise(a, "2026-12-12", [sam]);
+    onDay("2026-12-18");
+    expect((await today(a)).streak.late).toEqual([{ friendId: sam, daysLate: 6, reason: "promise" }]);
+    onDay("2026-12-19");
+    expect((await today(a)).streak.late).toEqual([{ friendId: sam, daysLate: 7, reason: "due_day" }]);
+    await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call" });
+    expect((await today(a)).streak.late).toEqual([]);
+  });
+
   // Dec 24 is the due day. Break: a save offered a day early, gone once used, or next month's day in the wrong month.
   it("can be saved on the third day, says so once it is, and until when the next one is away", async () => {
     await done(a, await promise(a, "2026-12-10", [sam]));

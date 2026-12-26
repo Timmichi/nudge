@@ -16,7 +16,8 @@ the founder" lists them. Where another spec disagrees with this file, this file 
 3. **Late starts the day after.** Leo is due Wednesday and nothing happened: on Thursday Leo is 1 day late.
 4. **A missed promise makes you late the same way,** from the promise's day, even when that friend's own due day is weeks
    away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts, and it's
-   the reason Today gives: a missed due day needs a catch-up, a missed promise needs its own answer.
+   the reason Today gives: a missed due day needs a catch-up, a missed promise needs its own answer. After 6 days a
+   promise can't be answered any more and any catch-up ends it, so Today gives it as a missed due day.
 5. **A promise never moves a due day.** Leo is due Wednesday and you promise a call on Friday: Leo is late on Thursday,
    and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
    for the due bubble until its day, and one missed day is never two misses.

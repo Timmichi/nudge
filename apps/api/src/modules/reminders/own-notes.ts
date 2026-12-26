@@ -29,7 +29,7 @@ import { rhythmFriends } from "../nudges/renew.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { bubbleSentences } from "../promises/shape.js";
 import { countFriends } from "../streak/count.js";
-import { flameNow, lateOn, type LateFriend } from "../streak/flame-now.js";
+import { flameNow, lateOn } from "../streak/flame-now.js";
 import type { Apns } from "./apns.js";
 import { toPhones } from "./pings.js";
 
@@ -122,9 +122,13 @@ const flameNote =
   async (db, person, day) => {
     const flame = await flameNow(db, person.id, addDays(day, person.daysAhead));
     if (flame.flame !== "paused" || flame.days === 0 || !flame.late.some((l) => l.daysLate === daysLate)) return null;
-    const named = (reason: LateFriend["reason"]) =>
-      namesOf(db, person.id, flame.late.filter((l) => l.daysLate >= daysLate && l.reason === reason).map((l) => l.friendId));
-    return write({ catchUp: await named("due_day"), promised: await named("promise") }, flame.days);
+    const named = (promised: boolean) =>
+      namesOf(
+        db,
+        person.id,
+        flame.late.filter((l) => l.daysLate >= daysLate && flame.promiseOpen.includes(l.friendId) === promised).map((l) => l.friendId),
+      );
+    return write({ catchUp: await named(false), promised: await named(true) }, flame.days);
   };
 
 const ownOf = (person: Person): Own[] => [

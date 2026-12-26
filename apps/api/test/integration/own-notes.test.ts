@@ -145,7 +145,7 @@ describe("who is due", () => {
   });
 
   // From /code-review: Leo and Mom are both due today, and Leo is already late because of a promise for Saturday. Break:
-  // "a call is enough" for Leo, which doesn't end the promise.
+  // "a call is enough" for Leo, which doesn't end the promise, or two that disagree about what's enough.
   it("isn't about a friend who is already late because of a promise", async () => {
     const { who, got } = await person();
     const [leo, mom] = [await friend(who, "Leo"), await friend(who, "Mom")];
@@ -154,7 +154,10 @@ describe("who is due", () => {
     await make(who, { friendIds: [leo], day: "2026-12-12" });
     accounts.clock.now = new Date("2026-12-14T15:00:00Z");
     await notes(at("2026-12-14T23:00:20Z"));
-    expect(got()).toEqual([{ title: "Mom is due today", body: "A call or a text is enough.", open: "today" }]);
+    expect(got()).toEqual([
+      { title: "Mom is due today", body: "A call or a text is enough.", open: "today" },
+      { title: "Today is the last day to save your 6-day flame", body: "Do what you promised Leo to save it.", open: "today" },
+    ]);
   });
 
   // Spec 9 changed what 6 PM is about. Break: a promise of today's, or an empty day, still sending one.
@@ -247,6 +250,20 @@ describe("the flame's two", () => {
     await call(who, "POST", `/v1/bubbles/${promise.id}/done`, { actionId: randomUUID() });
     const { streak } = (await call(who, "GET", "/v1/today")).json<{ streak: unknown }>();
     expect(streak).toMatchObject({ days: 5, flame: "paused", save: { savedToday: true } });
+  });
+
+  // From /code-review: Leo's due day, Friday, was missed first, then a promise for Saturday. Break: "catch up with Leo", as
+  // the call uses the save and the flame still goes out on Tuesday, three days after the promise.
+  it("ask for a promise missed after the due day too", async () => {
+    const { who, leo, got } = await withLeoLate();
+    accounts.clock.now = new Date("2026-12-10T15:00:00Z");
+    const promise = (await make(who, { friendIds: [leo], day: "2026-12-12" })).json<{ id: string }>();
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    await notes(at("2026-12-13T23:00:20Z"));
+    await notes(at("2026-12-14T15:00:20Z"));
+    expect(got().map((n) => n.body)).toEqual(["Do what you promised Leo to save it.", "Do what you promised Leo today and it stays at 5."]);
+    await call(who, "POST", `/v1/bubbles/${promise.id}/done`, { actionId: randomUUID() });
+    expect((await call(who, "GET", "/v1/today")).json<{ streak: unknown }>().streak).toMatchObject({ days: 5, late: [], save: { savedToday: true } });
   });
 
   // From /code-review: Monday is Leo's third day late, with the save unused, and Mom's second. Leaving Mom out would put

@@ -322,7 +322,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   - 6 PM: "Leo is due today" / "A call or a text is enough."
   - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "A call or a text to Leo is enough."
   - 10 AM, third day late: "Your flame is going out" / "Catch up with Leo today and it stays at 22."
-  - Both of the flame's, when it waits on a missed promise, which a call doesn't end (Tim, 2026-12-26):
+  - Both of the flame's, for a friend with a missed promise still to answer, which a call doesn't end (Tim, 2026-12-26),
+    also when their due day was missed first:
     "Do what you promised Mom to save it." and "Do what you promised Mom today and it stays at 22."
 
 ## Not in F11

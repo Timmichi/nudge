@@ -227,9 +227,21 @@ export function lateDays(friend: FriendHistory, today: string): LateDays {
   };
 }
 
+const openOn = (miss: Miss, day: string): boolean => miss.day < day && (miss.ended === null || miss.ended.on > day);
+
+// Whether only the promise's own answer ends this miss on `day`, and a call doesn't.
+const needsAnswer = (miss: Miss, day: string): boolean =>
+  miss.reason === "promise" && miss.dueDayOnly !== true && daysLateFrom(miss.day, day) <= ANSWER_DAYS;
+
+// What ends being late from `miss` on `day`: any catch-up for a due day, its own answer for a promise.
+export const reasonOn = (miss: Miss, day: string): Miss["reason"] => (needsAnswer(miss, day) ? "promise" : "due_day");
+
+// Whether a missed promise still needs its answer on `day`, also one missed after the day you're late from.
+export const promiseOpenOn = (misses: Miss[], day: string): boolean => misses.some((m) => openOn(m, day) && needsAnswer(m, day));
+
 // The missed day you're late from as a day ends (or right now, for today): the one waiting longest, or null.
 export function lateFrom(misses: Miss[], day: string): string | null {
-  return misses.find((m) => m.day < day && (m.ended === null || m.ended.on > day))?.day ?? null;
+  return misses.find((m) => openOn(m, day))?.day ?? null;
 }
 
 // The same as a day starts, at 3 AM, before anything you did on it.
