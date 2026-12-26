@@ -944,7 +944,9 @@ is reported to Sentry by name.
   ping or a reminder's day already past is left off, and a reminder left with no day, or with a time the user gave lost this way, asks "When do you want the
   reminder?", so one past ping never costs the whole answer (a reminder with a day and no time has no ping and
   asks nothing). The card shows the day it chose ("Today", "Sun 27",
-  "Sat, Jan 3").
+  "Sat, Jan 3"). Words for a repeat ("every Tuesday") are read the same way (`specs/016-repeats`, "Tell Nudge"): the
+  card has the repeat and its first date, and asks "How often should it repeat?" when the two differ or the server can't
+  read them.
 - **Times in another place** (Tim, staging 2026-12-22: in California, calling Rachel in Philly "before 12 AM for her").
   Code knows the time zones of the places people name most (`rules/places.ts`: US cities and regions, "Eastern time",
   "ET", and some big cities abroad; only places with one time zone).
