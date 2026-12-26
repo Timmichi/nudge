@@ -3279,7 +3279,7 @@ internal struct Client: APIProtocol {
     }
     /// We caught up: something you did with a friend, already done
     ///
-    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that day, as if you had told Nudge then. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
     ///
     /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
