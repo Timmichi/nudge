@@ -86,17 +86,24 @@ struct ReminderPingPage: View {
 }
 
 /// The day a reminder is for, on a page slid in over the card: "When is it due?" and the month. Nothing changes on
-/// the card until "Choose Sat"; "No day yet" takes the day off, and its pings with it.
+/// the card until "Choose Sat"; "No day yet" takes the day off, and its pings with it. One date of a repeat always has a
+/// day, and another date's days are faded.
 struct ReminderDayPage: View {
     let today: String
+    /// nil for one that doesn't repeat.
+    let isTaken: ((String) -> Bool)?
     let back: String
     /// The day picked, or nil for No day yet.
     let done: (String?) -> Void
     let close: () -> Void
     @State private var day: String
 
-    init(start: String, today: String, back: String, done: @escaping (String?) -> Void, close: @escaping () -> Void) {
+    init(
+        start: String, today: String, isTaken: ((String) -> Bool)? = nil, back: String,
+        done: @escaping (String?) -> Void, close: @escaping () -> Void
+    ) {
         self.today = today
+        self.isTaken = isTaken
         self.back = back
         self.done = done
         self.close = close
@@ -110,10 +117,10 @@ struct ReminderDayPage: View {
                     day
                 } set: {
                     if $0 >= today { day = $0 }
-                }, today: today, plans: [:])
+                }, today: today, plans: [:], isTaken: isTaken ?? { _ in false })
         } footer: {
             NudgeButton("Choose \(MoveCost.words(day, today: today))", systemImage: "calendar") { done(day) }
-            NudgeButton("No day yet", kind: .quiet) { done(nil) }
+            if isTaken == nil { NudgeButton("No day yet", kind: .quiet) { done(nil) } }
         }
     }
 }

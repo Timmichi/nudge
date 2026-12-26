@@ -546,8 +546,9 @@ struct NudgeUISnapshotTests {
 
     /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
     /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
-    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings.
-    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none])
+    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings. On one date of a
+    /// repeat (specs/016-repeats), a day another of its dates is on is faded, and there is no No day yet.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none, .repeating])
     func reminderDueFields(_ scheme: ColorScheme, _ part: ReminderDueFieldsStates.Part) async throws {
         try await assertSnapshot(
             ReminderDueFieldsStates(part), named: "reminder-due-fields-\(part)-\(scheme == .dark ? "dark" : "light")",

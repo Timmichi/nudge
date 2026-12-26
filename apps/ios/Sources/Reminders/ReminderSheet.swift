@@ -156,6 +156,8 @@ struct ReminderSheet: View {
             if friends.all.isEmpty { await friends.load() }
             readFriend()
         }
+        // The day page fades the days of what it repeats on.
+        .task { if editing?.regularId != nil { await store.readRepeats() } }
         .onChange(of: draft.what) { face.typed(draft.what, friends: friends.all) }
         // Once typing pauses, so "Samantha" doesn't show Sam on the way.
         .task(id: draft.what) {
@@ -237,7 +239,7 @@ struct ReminderSheet: View {
 
     private var dayPage: some View {
         ReminderDayPage(
-            start: day ?? today, today: today, back: back,
+            start: day ?? today, today: today, isTaken: store.daysTaken(for: editing), back: back,
             done: { picked in
                 moveDay(to: picked)
                 shut()

@@ -77,6 +77,8 @@ struct RowPickerView: View {
     /// Your friends, for who it's for.
     let friends: [FriendItem]
     let photos: ContactPhotos
+    /// The days another date of its repeat is on; nil for one that doesn't repeat.
+    let isTaken: ((String) -> Bool)?
     let cancel: () -> Void
     let keep: () -> Void
 
@@ -88,7 +90,7 @@ struct RowPickerView: View {
                     if case .due(let now) = picking { now } else { due }
                 } set: {
                     picking = .due($0)
-                }, what: what, cancel: cancel, keep: keep)
+                }, what: what, isTaken: isTaken, cancel: cancel, keep: keep)
         case .who(let reminder, let friendId):
             PickerTray(
                 title: "Changing who it's for", detail: "Was \(name(reminder.friendId))",
