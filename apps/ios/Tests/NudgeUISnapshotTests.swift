@@ -470,6 +470,22 @@ struct NudgeUISnapshotTests {
             PickerTrayStates(withDay: false), named: "picker-tray-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Who is "he"? (spec 015, "Who?" with no guess; drawing "Tray", approved 2026-12-26): nothing picked, Noah picked,
+    /// Not a friend picked. Break: Not a friend not first, on one line or cut short, its x lost, or the ring and check
+    /// missing from the pick.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func whoNoGuess(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WhoNoGuessStates(scrolls: false), named: "who-no-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: "Not a friend" cut short or broken inside a word at the largest text size, or the title losing its "he".
+    @Test func whoNoGuessLargestText() async throws {
+        try await assertSnapshot(
+            WhoNoGuessStates(scrolls: false, names: ["Noah"]), named: "who-no-guess-largest-text", .light,
+            typeSize: .accessibility5)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.

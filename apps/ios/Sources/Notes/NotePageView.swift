@@ -230,6 +230,9 @@ struct NotePageView: View {
             if case .pickWho(let replacing)? = asks.first {
                 typing = false
                 tray = .who(lines: [id], replacing: replacing)
+            } else if case .pickAnswer(let said)? = asks.first {
+                typing = false
+                tray = .answer(line: id, said: said)
             } else if let first = places.first {
                 typing = false
                 tray = .day(
@@ -256,6 +259,17 @@ struct NotePageView: View {
                         lines.compactMap { line in
                             store.saved(line).picked(picked, replacing: replacing).map { .init(line: line, change: $0) }
                         })
+                case .answer(let line, let said):
+                    let tag = NotePage.Line.unsureTag(said)
+                    Task {
+                        // Words changed behind the tray are saved first: the "Who?" may have gone with them.
+                        _ = await store.saveAll()
+                        let saved = store.saved(line)
+                        guard saved.ask(.answer(tag)) != nil, let change = saved.picked(picked, replacing: tag) else {
+                            return
+                        }
+                        send([.init(line: line, change: change)])
+                    }
                 case .day(let dates, _):
                     send(
                         dates.map {

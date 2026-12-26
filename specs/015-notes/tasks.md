@@ -128,4 +128,5 @@ K2 and K3 merge after the new Notes pages.
 - [x] **U2. Asking and answering.** Shows, with a fake AI: one a line, the first word; none beside a "Who?" with guesses, nor
   for a friend already on the line; a pick and Not a friend reach the page's lines about the same person, and hold after an
   edit; two accounts' lines with the same id each have their own.
-- [ ] **U3. The iPhone's tray**, titled 'Who is "he"?', with Not a friend first.
+- [x] **U3. The iPhone's tray**, titled 'Who is "he"?', with Not a friend first. Shows: a "Who?" with guesses keeps its
+  menu; × or ✓ with nothing picked changes nothing; at the largest text neither the question nor Not a friend is cut.

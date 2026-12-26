@@ -141,6 +141,7 @@ public struct ComponentsGallery: View {
                 EditBarStates()
                 Text("Picker tray").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PickerTrayStates()
+                WhoNoGuessStates()
                 Text("Due day and pings").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 ReminderDueFieldsStates()

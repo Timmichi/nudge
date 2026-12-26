@@ -52,6 +52,22 @@ import Testing
         #expect(line.picked("noah", replacing: "noah") == nil)
     }
 
+    // Break: a "Who?" with no guess opening the tray that offers Me, asking about a line whose words a save just changed,
+    // Not a friend sent as a friend's id, or "He" keeping its capital inside the title. Spec 015, "\"Who?\" with no guess".
+    @Test func aWhoWithNoGuessIsAnsweredInTheTray() {
+        let line = Self.line(unsure: [.init(said: "He", friendIds: [])])
+        #expect(line.ask(.answer("unsure:He")) == .pickAnswer(said: "He"))
+        #expect(Self.line().ask(.answer("unsure:He")) == nil)
+        #expect(line.picked("noah", replacing: "unsure:He") == .init(who: .init(said: "He", answer: "noah")))
+        #expect(
+            line.picked("not_a_friend", replacing: "unsure:He") == .init(who: .init(said: "He", answer: "not_a_friend"))
+        )
+        let title = { NoteLineTray.Pick.answer(line: "a", said: $0).title }
+        #expect(title("He") == "Who is \"he\"?")
+        #expect(title("Her sister") == "Who is \"her sister\"?")
+        #expect(title("Hero") == "Who is \"Hero\"?")
+    }
+
     // Break: a chip for a day the line says twice changing only one of them, so it comes straight back; or a save that
     // numbered the dates anew making No date take the other one off.
     @Test func aDatesChipIsEveryDateThatReadsTheSame() {

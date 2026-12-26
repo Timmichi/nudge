@@ -16,18 +16,32 @@ public struct FacePicker: View {
         }
 
         public let id: String
-        /// nil is you ("Me").
+        /// nil is you ("Me"), or Not a friend.
         public let person: Bubble.Person?
         public let state: State
+        let name: String
+        var isNotAFriend = false
 
         /// - Parameter person: the friend, or nil for you.
         public init(id: String, person: Bubble.Person?, state: State) {
             self.id = id
             self.person = person
             self.state = state
+            name = person?.calledBy ?? "Me"
         }
 
-        var name: String { person?.calledBy ?? "Me" }
+        /// The first spot when the words may mean someone who isn't a friend (spec 015, "Who?" with no guess).
+        public static func notAFriend(id: String, state: State) -> Face {
+            Face(notAFriend: id, state: state)
+        }
+
+        private init(notAFriend id: String, state: State) {
+            self.id = id
+            person = nil
+            self.state = state
+            name = "Not a friend"
+            isNotAFriend = true
+        }
     }
 
     let faces: [Face]
@@ -36,6 +50,8 @@ public struct FacePicker: View {
     var scrolls = true
 
     static let size: CGFloat = 56
+    /// "Not a friend" is on two lines. Its room grows with the text, so it breaks at the same place at every size.
+    @ScaledMetric(relativeTo: .caption) private var twoLines = Self.size
 
     public init(faces: [Face], onTap: @escaping (String) -> Void) {
         self.faces = faces
@@ -62,9 +78,10 @@ public struct FacePicker: View {
                             .foregroundStyle(
                                 face.state == .picked || face.state == .ringed ? NudgeColor.maroon : NudgeColor.ink
                             )
-                            .lineLimit(1)
+                            .lineLimit(face.isNotAFriend ? 2 : 1)
+                            .multilineTextAlignment(face.isNotAFriend ? .center : .leading)
                     }
-                    .frame(width: Self.size)
+                    .frame(width: face.isNotAFriend ? max(Self.size, twoLines) : Self.size)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -84,6 +101,19 @@ public struct FacePicker: View {
         return picker
     }
 
+    /// You, or with a small x for Not a friend.
+    @ViewBuilder private func icon(notAFriend: Bool) -> some View {
+        let person = Image(systemName: "person").font(.system(size: 22, weight: .semibold))
+        if notAFriend {
+            person.overlay(alignment: .trailing) {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).offset(x: 8)
+            }
+            .offset(x: -3)
+        } else {
+            person
+        }
+    }
+
     private func photo(_ face: Face) -> some View {
         let ringed = face.state == .picked || face.state == .ringed
         return ZStack(alignment: .bottomTrailing) {
@@ -91,7 +121,7 @@ public struct FacePicker: View {
                 if let person = face.person {
                     PersonPhoto(name: person.name, photo: person.photo, size: Self.size)
                 } else {
-                    Image(systemName: "person").font(.system(size: 22, weight: .semibold))
+                    icon(notAFriend: face.isNotAFriend)
                         .foregroundStyle(NudgeColor.maroon)
                         .frame(width: Self.size, height: Self.size)
                         .background(NudgeColor.maroon.opacity(0.12), in: Circle())
