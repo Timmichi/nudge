@@ -104,6 +104,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/friends/{id}/restore`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/restore/post(restoreFriend)`.
     func restoreFriend(_ input: Operations.restoreFriend.Input) async throws -> Operations.restoreFriend.Output
+    /// What happened with one friend, newest first
+    ///
+    /// 30 at a time. `kind` is did (a nudge or a catch-up you did), kept or kept_late (a promise kept by its day, or after it), late (a due day that passed), missed (a promise with no answer), let_go, they_cancelled or called_off. `next` when there are older ones: ask again with it as `after`. 404 when the friend isn't yours.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/history`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/history/get(getFriendHistory)`.
+    func getFriendHistory(_ input: Operations.getFriendHistory.Input) async throws -> Operations.getFriendHistory.Output
     /// Today and the next 6 days, in your time zone
     ///
     /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.
@@ -848,6 +855,23 @@ extension APIProtocol {
     ) async throws -> Operations.restoreFriend.Output {
         try await restoreFriend(Operations.restoreFriend.Input(
             path: path,
+            headers: headers
+        ))
+    }
+    /// What happened with one friend, newest first
+    ///
+    /// 30 at a time. `kind` is did (a nudge or a catch-up you did), kept or kept_late (a promise kept by its day, or after it), late (a due day that passed), missed (a promise with no answer), let_go, they_cancelled or called_off. `next` when there are older ones: ask again with it as `after`. 404 when the friend isn't yours.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/history`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/history/get(getFriendHistory)`.
+    internal func getFriendHistory(
+        path: Operations.getFriendHistory.Input.Path,
+        query: Operations.getFriendHistory.Input.Query = .init(),
+        headers: Operations.getFriendHistory.Input.Headers = .init()
+    ) async throws -> Operations.getFriendHistory.Output {
+        try await getFriendHistory(Operations.getFriendHistory.Input(
+            path: path,
+            query: query,
             headers: headers
         ))
     }

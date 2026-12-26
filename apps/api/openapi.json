@@ -13,193 +13,6 @@
       }
     },
     "schemas": {
-      "FriendInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "middleName": {
-            "nullable": true,
-            "type": "string"
-          },
-          "lastName": {
-            "nullable": true,
-            "type": "string"
-          },
-          "shortName": {
-            "type": "string"
-          },
-          "contactId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "rhythmDays": {
-            "nullable": true,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "birthday": {
-            "nullable": true,
-            "type": "object",
-            "properties": {
-              "month": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 12
-              },
-              "day": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 31
-              },
-              "year": {
-                "nullable": true,
-                "type": "integer",
-                "minimum": 1900,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "month",
-              "day",
-              "year"
-            ]
-          },
-          "pronouns": {
-            "nullable": true,
-            "type": "string",
-            "enum": [
-              "she",
-              "he",
-              "they"
-            ]
-          },
-          "pips": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lastCaughtUpOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "onBreak": {
-            "nullable": true,
-            "type": "object",
-            "properties": {
-              "since": {
-                "type": "string"
-              },
-              "until": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "since",
-              "until"
-            ]
-          },
-          "status": {
-            "type": "string"
-          },
-          "nudgesADay": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "birthdayNudges": {
-            "type": "boolean"
-          },
-          "rhythmDueOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "nextRhythm": {
-            "nullable": true,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "standing": {
-            "type": "object",
-            "properties": {
-              "tag": {
-                "type": "string",
-                "enum": [
-                  "caught_up",
-                  "due",
-                  "drifting",
-                  "far_away",
-                  "on_break"
-                ]
-              },
-              "daysLate": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "dueOn": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "tag",
-              "daysLate",
-              "dueOn"
-            ]
-          },
-          "onTime": {
-            "type": "object",
-            "properties": {
-              "good": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "of": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "good",
-              "of"
-            ]
-          },
-          "stars": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "id",
-          "firstName",
-          "middleName",
-          "lastName",
-          "shortName",
-          "contactId",
-          "rhythmDays",
-          "birthday",
-          "pronouns",
-          "pips",
-          "lastCaughtUpOn",
-          "onBreak",
-          "status",
-          "nudgesADay",
-          "birthdayNudges",
-          "rhythmDueOn",
-          "nextRhythm"
-        ]
-      },
       "RepeatOfOneInput": {
         "type": "object",
         "properties": {
@@ -475,6 +288,193 @@
           "makesUpForBubbleId",
           "friends",
           "reminder"
+        ]
+      },
+      "FriendInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "middleName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "contactId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rhythmDays": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "birthday": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31
+              },
+              "year": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": 1900,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "month",
+              "day",
+              "year"
+            ]
+          },
+          "pronouns": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "she",
+              "he",
+              "they"
+            ]
+          },
+          "pips": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lastCaughtUpOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "onBreak": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "since": {
+                "type": "string"
+              },
+              "until": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "since",
+              "until"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "nudgesADay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "birthdayNudges": {
+            "type": "boolean"
+          },
+          "rhythmDueOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "nextRhythm": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "standing": {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "type": "string",
+                "enum": [
+                  "caught_up",
+                  "due",
+                  "drifting",
+                  "far_away",
+                  "on_break"
+                ]
+              },
+              "daysLate": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dueOn": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "daysLate",
+              "dueOn"
+            ]
+          },
+          "onTime": {
+            "type": "object",
+            "properties": {
+              "good": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "good",
+              "of"
+            ]
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "middleName",
+          "lastName",
+          "shortName",
+          "contactId",
+          "rhythmDays",
+          "birthday",
+          "pronouns",
+          "pips",
+          "lastCaughtUpOn",
+          "onBreak",
+          "status",
+          "nudgesADay",
+          "birthdayNudges",
+          "rhythmDueOn",
+          "nextRhythm"
         ]
       },
       "TrayReminderInput": {
@@ -1076,193 +1076,6 @@
           "changeId"
         ]
       },
-      "Friend": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "middleName": {
-            "nullable": true,
-            "type": "string"
-          },
-          "lastName": {
-            "nullable": true,
-            "type": "string"
-          },
-          "shortName": {
-            "type": "string"
-          },
-          "contactId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "rhythmDays": {
-            "nullable": true,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "birthday": {
-            "nullable": true,
-            "type": "object",
-            "properties": {
-              "month": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 12
-              },
-              "day": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 31
-              },
-              "year": {
-                "nullable": true,
-                "type": "integer",
-                "minimum": 1900,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "month",
-              "day",
-              "year"
-            ]
-          },
-          "pronouns": {
-            "nullable": true,
-            "type": "string",
-            "enum": [
-              "she",
-              "he",
-              "they"
-            ]
-          },
-          "pips": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lastCaughtUpOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "onBreak": {
-            "nullable": true,
-            "type": "object",
-            "properties": {
-              "since": {
-                "type": "string"
-              },
-              "until": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "since",
-              "until"
-            ]
-          },
-          "status": {
-            "type": "string"
-          },
-          "nudgesADay": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
-          "birthdayNudges": {
-            "type": "boolean"
-          },
-          "rhythmDueOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "nextRhythm": {
-            "nullable": true,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "standing": {
-            "type": "object",
-            "properties": {
-              "tag": {
-                "type": "string",
-                "enum": [
-                  "caught_up",
-                  "due",
-                  "drifting",
-                  "far_away",
-                  "on_break"
-                ]
-              },
-              "daysLate": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "dueOn": {
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "tag",
-              "daysLate",
-              "dueOn"
-            ]
-          },
-          "onTime": {
-            "type": "object",
-            "properties": {
-              "good": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "of": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "good",
-              "of"
-            ]
-          },
-          "stars": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "id",
-          "firstName",
-          "middleName",
-          "lastName",
-          "shortName",
-          "contactId",
-          "rhythmDays",
-          "birthday",
-          "pronouns",
-          "pips",
-          "lastCaughtUpOn",
-          "onBreak",
-          "status",
-          "nudgesADay",
-          "birthdayNudges",
-          "rhythmDueOn",
-          "nextRhythm"
-        ]
-      },
       "RepeatOfOne": {
         "type": "object",
         "properties": {
@@ -1538,6 +1351,193 @@
           "makesUpForBubbleId",
           "friends",
           "reminder"
+        ]
+      },
+      "Friend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "middleName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "contactId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rhythmDays": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "birthday": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31
+              },
+              "year": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": 1900,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "month",
+              "day",
+              "year"
+            ]
+          },
+          "pronouns": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "she",
+              "he",
+              "they"
+            ]
+          },
+          "pips": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lastCaughtUpOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "onBreak": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "since": {
+                "type": "string"
+              },
+              "until": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "since",
+              "until"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "nudgesADay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "birthdayNudges": {
+            "type": "boolean"
+          },
+          "rhythmDueOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "nextRhythm": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "standing": {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "type": "string",
+                "enum": [
+                  "caught_up",
+                  "due",
+                  "drifting",
+                  "far_away",
+                  "on_break"
+                ]
+              },
+              "daysLate": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dueOn": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "daysLate",
+              "dueOn"
+            ]
+          },
+          "onTime": {
+            "type": "object",
+            "properties": {
+              "good": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "good",
+              "of"
+            ]
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "middleName",
+          "lastName",
+          "shortName",
+          "contactId",
+          "rhythmDays",
+          "birthday",
+          "pronouns",
+          "pips",
+          "lastCaughtUpOn",
+          "onBreak",
+          "status",
+          "nudgesADay",
+          "birthdayNudges",
+          "rhythmDueOn",
+          "nextRhythm"
         ]
       },
       "TrayReminder": {
@@ -3736,6 +3736,145 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Friend"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/history": {
+      "get": {
+        "operationId": "getFriendHistory",
+        "summary": "What happened with one friend, newest first",
+        "description": "30 at a time. `kind` is did (a nudge or a catch-up you did), kept or kept_late (a promise kept by its day, or after it), late (a due day that passed), missed (a promise with no answer), let_go, they_cancelled or called_off. `next` when there are older ones: ask again with it as `after`. 404 when the friend isn't yours.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}\\.\\d{1,15}\\.[0-9a-z-]{1,40}$"
+            },
+            "in": "query",
+            "name": "after",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "day": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "countsAs": {
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "call",
+                              "think_of_them",
+                              "play",
+                              "give",
+                              "help",
+                              "meet_up"
+                            ]
+                          },
+                          "stars": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "day"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ]
                 }
               }
             }
