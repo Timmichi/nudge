@@ -946,11 +946,11 @@ private struct SheetHeight<Sheet: View>: View {
             NudgeSheet(
                 eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
                 title: "Call off this promise?",
-                message: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
+                message: "It's today, so calling it off puts out your flame. If Jeun cancelled, it doesn't."
             ) {
                 NudgeButton("Keep the promise") {}
                 NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
-                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
             }
         }
 }

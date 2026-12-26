@@ -62,6 +62,16 @@ import UIKit
         }
     }
 
+    // Today read the flame as out, then you caught up on another phone: the page reads a new number. Break: "Out since
+    // Tue, Dec 22" under 41.
+    @Test(arguments: [(41, "41 day flame"), (0, "Your flame is out since Tue, Dec 22")])
+    func onlyAFlameAtZeroSaysItsOut(days: Int, says: String) async throws {
+        let json = Self.streakAndStars.replacingOccurrences(of: #"{"days":41"#, with: #"{"days":\#(days)"#)
+        let sheet = StreakAndStarsSheet(
+            api: api(json), today: "2026-12-26", flame: Flame(state: .out, outOn: "2026-12-22"))
+        try await VoiceOver.onScreen(sheet) { view in _ = try await VoiceOver.find(says, in: view) }
+    }
+
     // Break: a page as tall as the side that shows, so a tap on a tile makes the sheet jump.
     @Test(arguments: [(100.0, 300.0), (300.0, 100.0)])
     func thePageIsAsTallAsItsTallerSide(streakSide: Double, starsSide: Double) {

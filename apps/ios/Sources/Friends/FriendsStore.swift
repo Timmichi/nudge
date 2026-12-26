@@ -50,7 +50,7 @@ struct FriendItem: Identifiable, Equatable {
     let pips: Int
     /// On a break today: the day they're back ("YYYY-MM-DD"), or nil for "Until I'm ready". nil when not on a break.
     let onBreak: Break?
-    /// The row's one line, worked out by the server in your time zone ("Rhythm 3 days overdue").
+    /// The row's one line, worked out by the server in your time zone ("Caught up Dec 3").
     let status: String
     /// Their tag, days late and due day; nil from a server that doesn't send them yet.
     var standing: FriendStanding? = nil

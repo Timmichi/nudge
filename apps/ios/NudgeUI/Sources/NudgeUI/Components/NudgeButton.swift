@@ -33,8 +33,8 @@ public struct NudgeButton: View {
     let action: () -> Void
 
     /// - Parameters:
-    ///   - detail: a small second line under the title, saying what the choice costs ("Counts as broken", "No
-    ///     penalty"). The button grows to fit it.
+    ///   - detail: a small second line under the title, saying what the choice costs ("Puts out your flame",
+    ///     "Costs nothing"). The button grows to fit it.
     public init(
         _ title: String, detail: String? = nil, systemImage: String? = nil, kind: Kind = .main,
         isLoading: Bool = false, action: @escaping () -> Void
@@ -197,7 +197,7 @@ struct NudgeSheetActions: View {
         NudgeButton("Keep it as it was", kind: .soft) {}
         NudgeButton("Make it a reminder instead", kind: .quiet) {}
         NudgeSheetActions()
-        NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+        NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
         NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
         NudgeButton("Just Tue Nov 24", detail: "Dec 1 and later stay at 6 PM", kind: .choice) {}
         NudgeButton("Stop repeating", kind: .stop) {}

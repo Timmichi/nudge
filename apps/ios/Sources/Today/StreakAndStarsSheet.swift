@@ -102,8 +102,10 @@ struct StreakAndStarsSheet: View {
     var body: some View {
         NudgeSheet {
             if let read {
+                // Today can be older than the number read here: a flame with days isn't out.
+                let state = read.streak.days > 0 && flame?.state == .out ? .going : flame?.state
                 StreakStarsPage(
-                    streak: read.streak.days, stars: read.stars.total, flame: flame?.state, outSince: flame?.outSince
+                    streak: read.streak.days, stars: read.stars.total, flame: state, outSince: flame?.outSince
                 ) {
                     month(read.streak)
                     let card = (flame ?? Flame(state: .going)).card(today: today, promised: promised, name: name)
