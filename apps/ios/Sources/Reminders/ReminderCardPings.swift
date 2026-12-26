@@ -127,7 +127,7 @@ struct ReminderCardPlan {
     let sent: [ReminderItem.Ping]
     private let openedOn: String?
     /// One that repeats: its pings are every date's, so one whose time has passed today still counts.
-    private let repeats: Bool
+    private(set) var repeats: Bool
     /// Changed by hand on another day, where the sent pings showed as new ones: what's left there is what you kept.
     private var sentTakenOver = false
     private var countedFrom: (day: String?, pings: [ReminderItem.Ping])
@@ -151,16 +151,24 @@ struct ReminderCardPlan {
         toCome = ReminderCardPings.moved(countedFrom.pings, from: from, to: picked, now: passed(now))
     }
 
+    /// Repeats set on the card, or taken off again. The sent ones are then every date's too, and one whose day has gone
+    /// by, or with none, starts today.
+    mutating func setRepeats(_ on: Bool, today: String, now: Date = .now) {
+        guard on != repeats else { return }
+        repeats = on
+        move(to: on ? max(day ?? today, today) : day, now: now)
+    }
+
     /// A ping added, changed or removed on the card.
     mutating func set(_ pings: [ReminderItem.Ping]) {
         toCome = ReminderCardPings.sorted(Array(Set(pings)))
-        if day != openedOn { sentTakenOver = true }
+        if repeats || day != openedOn { sentTakenOver = true }
         countedFrom = (day, toCome + (sentTakenOver ? [] : sent))
     }
 
     /// What's sent when it's saved: the sent ones stay as they rang. With No day yet, none at all: sent as they were,
     /// the server would give the reminder the day of its last one.
-    var saved: [ReminderItem.Ping] { day == nil ? [] : sent + toCome }
+    var saved: [ReminderItem.Ping] { day == nil ? [] : (repeats ? [] : sent) + toCome }
 
     /// The ping at `index` opened to be changed, or with nil a new one; nil with No day yet.
     func edit(_ index: Int?, now: Date = .now) -> PingEdit? {

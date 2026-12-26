@@ -20,6 +20,8 @@ struct RepeatEdit: Equatable {
     private(set) var words: String
     private(set) var first: String
     private(set) var line: String?
+    /// The words for `pick` haven't come yet.
+    private var waiting = false
     /// ✓ is saving, or why it couldn't.
     var saving = false
     var problem: String?
@@ -76,12 +78,17 @@ struct RepeatEdit: Equatable {
     mutating func choose(_ pick: RepeatPick?) {
         self.pick = pick
         problem = nil
+        waiting = true
         // Never needs no answer from the server.
         if pick == nil { answered(nil) }
     }
 
+    /// ✓ before the server's words came: the pill's own until they do, so the row never says Never for one that repeats.
+    mutating func settle() { if waiting { answered(nil) } }
+
     /// The server's words for what was asked; nil when they couldn't be read, and the pill's own do.
     mutating func answered(_ preview: RegularCalls.Preview?) {
+        waiting = false
         words = preview?.words ?? (changed ? RepeatPicker.words(pick, day: day) : wasWords)
         first = preview?.firstDay ?? day
         // On its last date the next one is past its end, which the picker would take off: not before you change it.

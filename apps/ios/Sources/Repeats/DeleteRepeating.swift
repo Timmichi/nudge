@@ -63,6 +63,27 @@ struct DeleteRepeatingSheet: View {
     }
 }
 
+/// "Stop repeating “Take vitamins”?" over the reminder's card, as a promise's (`StopRepeatingSheet`): Never in its tray.
+/// Kept, the card is as you left it.
+struct StopRepeatingReminderSheet: View {
+    let reminder: ReminderItem
+    let today: String
+    let stop: () -> Void
+    let keep: () -> Void
+
+    var body: some View {
+        NudgeSheet(
+            title: "Stop repeating “\(reminder.what)”?",
+            message: DeleteQuestion(reminder, rule: nil, today: today).goes + "."
+        ) {
+            VStack(spacing: NudgeSheetSpace.buttonGap) {
+                NudgeButton("Stop repeating", kind: .stop, action: stop)
+                NudgeButton("Keep it", kind: .choice, action: keep)
+            }
+        }
+    }
+}
+
 extension TodayStore {
     /// Before a delete, from anywhere: one that repeats asks first. Answers whether it's asking, so the row stays.
     func asksToDelete(_ reminder: ReminderItem) -> Bool {
