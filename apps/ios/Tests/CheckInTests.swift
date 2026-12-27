@@ -41,6 +41,20 @@ import Testing
         #expect(store.shown)
     }
 
+    // What waits for the check-in (the flame's full screens) goes on when it can't be read; it still opens at the next
+    // read. Break: a check-in that didn't load holding back Today's own screens all day.
+    @Test func aFailedReadEndsItsTurn() async {
+        let server = CheckInServer([.leo])
+        let store = store(server)
+        #expect(store.mayOpen)
+        server.rows = nil
+        await store.read()
+        #expect(!store.mayOpen && !store.shown)
+        server.rows = [.leo]
+        await store.read()
+        #expect(store.shown && !store.mayOpen)
+    }
+
     // Break: an empty sheet in the way of Today every morning.
     @Test func nothingToAskDoesntOpenIt() async {
         #expect(await !opened([]).0.shown)

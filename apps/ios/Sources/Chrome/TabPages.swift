@@ -12,6 +12,7 @@ struct TodayTab: View, Equatable {
     let today: TodayStore
     let friends: FriendsStore
     let checkIn: CheckInStore
+    let flameScreens: FlameScreens
     let chrome: ChromeState
     let photos: ContactPhotos
     /// Bumped by HomeView to load Today again.
@@ -27,13 +28,15 @@ struct TodayTab: View, Equatable {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
                 addFriend("")
             },
-            checkInOpen: checkIn.shown
+            checkInOpen: checkIn.shown, checkInFirst: checkIn.goesFirst, flameScreens: flameScreens,
+            friendName: { id in friends.all.first { $0.id == id }?.firstName }
         )
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.today === b.today && a.friends === b.friends && a.checkIn === b.checkIn && a.chrome === b.chrome
-            && a.photos === b.photos && a.refresh == b.refresh && a.reduceMotion == b.reduceMotion
+        a.today === b.today && a.friends === b.friends && a.checkIn === b.checkIn
+            && a.flameScreens === b.flameScreens && a.chrome === b.chrome && a.photos === b.photos
+            && a.refresh == b.refresh && a.reduceMotion == b.reduceMotion
     }
 }
 

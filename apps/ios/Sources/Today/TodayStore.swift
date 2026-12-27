@@ -207,6 +207,12 @@ import SwiftUI
     /// Allow is on its way to the server: the sheet's spinner shows.
     var allowingRoll = false
     private var saved: Set<String> = []
+    /// Reads of Today that follow an answer, still on their way.
+    private var readsAfterAnswer = 0
+    /// An answer, or the read after it, is on its way: what it does to the flame isn't known yet.
+    var settling: Bool { unanswered > 0 || readsAfterAnswer > 0 }
+    /// The board was read since you opened Nudge and since the check-in closed: the flame's full screens go by it.
+    private(set) var fresh = false
 
     /// - Parameters:
     ///   - clock: what times the pill and the pauses between retries (a fake one in tests).
@@ -246,9 +252,16 @@ import SwiftUI
         showUps.clear()
     }
 
+    /// What shows may no longer be so: only a read started after this makes it `fresh` again.
+    func outdated() {
+        fresh = false
+        readShown = readsStarted
+    }
+
     /// Nudge went to the background. Only a Show up now whose sheet is still open is waiting: one closed since (the
     /// call cancelled at "Call Noah?", say) is forgotten, so leaving Nudge later for something else asks nothing.
     func wentAway() {
+        outdated()
         guard var waiting = showUps.read() else { return }
         guard case .showUp(waiting.bubbleId)? = sheet else {
             if !waiting.left { showUps.clear() }
@@ -262,6 +275,8 @@ import SwiftUI
     /// never left for (the call cancelled at "Call Noah?", which only covers Nudge for a moment): it's forgotten, so
     /// switching apps later for something else asks nothing.
     func cameBack(now: Date = .now) {
+        // An answer that finished in the background read Today then.
+        outdated()
         if let waiting = showUps.read(), !waiting.left { showUps.clear() }
         askWelcomeBack(now: now)
     }
@@ -324,6 +339,7 @@ import SwiftUI
         }
         if let limit = board.stars?.weekLimit { weekLimit = limit }
         serverBoard = board
+        fresh = true
         redraw()
         // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
         // would be empty, so it closes.
@@ -880,9 +896,11 @@ import SwiftUI
             // Its pill shows where the save started. One that couldn't save shows on the tab showing (below), so
             // Try again is always in sight.
             answerTab = startedOn
+            readsAfterAnswer += 1
             then(value)
             answerTab = nil
             await load()
+            readsAfterAnswer -= 1
             // Not waited for, so a slow Coming up read never holds back the next save on Try again.
             if let afterSave { Task { await afterSave() } }
             return true
@@ -977,8 +995,8 @@ enum TodaySheet {
     case dayTaken(PromiseItem, day: String)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
-    /// The pill at the top of Today: the streak and stars page.
-    case streak
+    /// The pill at the top of Today: the streak and stars page, open on the side that was tapped.
+    case streak(StreakStarsSide)
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// Pick a day, on the question after a new reminder.
