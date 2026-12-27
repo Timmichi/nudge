@@ -98,8 +98,9 @@ you catch up. The name "On time" isn't confirmed by Tim.
   about the new job", with Another idea (the reroll) and your own words. Popping the bubble with anything counts.
 - **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
   Skip and no Not today.
-- **Notifications (waiting 2),** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
-  the due day if you haven't caught up; 6 PM on the second day late, before the flame goes out. Several friends share one.
+- **Notifications** (Tim, 2026-12-26), never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on the due
+  day if you haven't caught up and aren't already late with them; 6 PM on the second day late, before the flame goes out; 10 AM on the third day late, if you
+  can still save it. Several friends share one. Their words are in `specs/012-reminders`, spec 9.
 
 ## The morning check-in
 
