@@ -25,7 +25,7 @@
 |---|---|
 | Friend | Someone the user keeps up with. |
 | Bubble | One thing to do for a friend, or for yourself (a promise to yourself). Every bubble is a nudge or a promise. |
-| Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; leaving it costs nothing) and rhythm ("Catch up with Leo", on Leo's due day when Leo has no other bubble). |
+| Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; leaving it costs nothing) and rhythm ("Catch up with Leo", on Leo's due day, unless you've promised Leo something). |
 | Due day | A friend's last catch-up plus their rhythm. From the day after, you're late with them; a missed promise makes you late too. |
 | Tag | How a friend is doing now: Caught up, Due, Drifting (1 or 2 days late), Far away (3 or more), On a break. |
 | Streak | Days in a row that nobody was late, shown as the flame. Paused while a friend is 1 or 2 days late, out on the third. |

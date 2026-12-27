@@ -50,7 +50,9 @@ struct TodaySheetView: View {
             StreakAndStarsSheet(
                 api: store.api, today: store.board?.days.first?.date ?? "", flame: store.board?.flame,
                 promised: store.board?.latePromises ?? [],
-                name: { id in friends.all.first { $0.id == id }?.name }, opensOn: side)
+                noRhythms: !friends.all.isEmpty && friends.all.allSatisfy { $0.rhythmDays == nil },
+                name: { id in friends.all.first { $0.id == id }?.name ?? store.board?.name(ofFriend: id) },
+                opensOn: side, onNext: { store.startANewFlame($0) })
         case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,
