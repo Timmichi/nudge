@@ -40,7 +40,7 @@ extension TodayBoard.Item {
         guard kind == .rhythm, dueLabel(on: today) != nil, let friend = friends.first.map({ plainName($0.shortName) })
         else { return nil }
         return daysLate == nil
-            ? "\(friend) is due \(pastMidnight ? "tonight" : "today"), so \(friend) would be late first."
+            ? "\(friend) is due \(pastMidnight ? "tonight" : "today") and would be late until then."
             : "\(friend) stays late until then."
     }
 
