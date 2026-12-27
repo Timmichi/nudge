@@ -77,3 +77,6 @@ export const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z
 // The local date `days` after `date`.
 export const addDays = (date: string, days: number): string =>
   new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+
+// The 1st of the month after `date`'s.
+export const nextMonth = (date: string): string => `${addDays(`${date.slice(0, 7)}-01`, 31).slice(0, 7)}-01`;
