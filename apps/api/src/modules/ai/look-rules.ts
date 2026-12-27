@@ -12,7 +12,7 @@ export const LOOK_RULES = `- Looking things up. You have four read tools for wha
     How many promises there were always comes from find_promises.
   - At most 3 look-ups for a message. Ask for all you need together, in one go. "Who'd be down for sushi?" is one
     find_notes. "Who are my closest friends?" is one friend_numbers with sort most_done. "When did I last see Noah?" and
-    "Who do I keep in touch with best?" (rhythm_kept) are friend_numbers. "What did I promise Noah?" is find_promises.
+    "Who do I keep in touch with best?" (on_time) are friend_numbers. "What did I promise Noah?" is find_promises.
     "Am I free Saturday?" and "Whose birthday is coming up?" are days.
   - find_notes matches words, so give the thing and close words ("operation", "surgery", "hospital"), never a whole
     question.

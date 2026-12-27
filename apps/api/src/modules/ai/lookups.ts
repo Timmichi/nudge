@@ -62,7 +62,7 @@ const inputs = {
     friends: friends.describe(ALL_FRIENDS),
     pronouns: z.array(z.enum(pronounFilters)).describe("Only friends the user gave these pronouns, or [] for all. not_set: no pronouns given."),
     days: numberFrom(7, 365).describe("How many days back to count, 7 to 365. 90 unless the user says."),
-    sort: z.enum(["most_done", "most_met_up", "rhythm_kept", "longest_since"]).describe("Which friends come first. longest_since: the longest since the user did something with them."),
+    sort: z.enum(["most_done", "most_met_up", "on_time", "longest_since"]).describe("Which friends come first. on_time: the most on time. longest_since: the longest since the user did something with them."),
     most: numberFrom(1, 20).describe("How many friends to list, 1 to 20. 10 unless the user says."),
     count_by: z.enum(["none", "pronouns"]).describe("pronouns: also count the friends by the pronouns the user gave them."),
   }),
@@ -82,8 +82,8 @@ notes about nobody or notes in Recently deleted.`,
 many promises they made, kept, called off or broke, with whom, or what they promised someone. It gives back the counts for
 everything that matches and up to 20 promises, newest first. It doesn't have nudges, reminders, or a promise's place or
 details.`,
-  friend_numbers: `Counts what the user did with each friend: how often, how often they met up, how many days they kept
-the friend's rhythm, the last time, and promises. Use it to compare friends, such as who they see most or haven't seen in a
+  friend_numbers: `Counts what the user did with each friend: how often, how often they met up, the last time, and
+promises. It also has what the friend's page shows: their tag, and onTime, how much was on time since onTimeSince. Use it to compare friends, such as who they see most or haven't seen in a
 while, or how things are going with one friend. It counts only what was marked in Nudge, never texts or calls outside it.
 It can also count friends by the pronouns the user gave them.`,
   days: `Lists what's on some days, past or ahead: promises, reminders, friends' birthdays, and today's open nudges, at
@@ -124,7 +124,7 @@ export type Lookup =
       friendIds: string[];
       pronouns: PronounFilter[];
       days: number;
-      sort: "most_done" | "most_met_up" | "rhythm_kept" | "longest_since";
+      sort: "most_done" | "most_met_up" | "on_time" | "longest_since";
       most: number;
       countBy: "none" | "pronouns";
     }

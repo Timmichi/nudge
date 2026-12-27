@@ -46,10 +46,11 @@ const row = (bubbleId: string, userId: string, friendId: string, nudgeKey: strin
   );
 
 describe("the nudge tables", () => {
-  // Break: the due-day check missing or one-sided (a rhythm nudge with no due day, or a promise keeping one).
-  it("want a due day exactly on a rhythm nudge", async () => {
+  // Break: the due-day check missing (a promise or a birthday nudge keeping one). A rhythm nudge may have none: "Catch
+  // up with Mom" after you let go of a promise with her.
+  it("allow a due day only on a rhythm nudge", async () => {
     await expect(rhythmNudge()).resolves.toBeDefined();
-    await expect(bubble({})).rejects.toThrow(/bubbles_due_on/);
+    await expect(bubble({})).resolves.toBeDefined();
     await expect(bubble({ kind: "promise", dueOn: "2026-12-14" })).rejects.toThrow(/bubbles_due_on/);
     await expect(bubble({ nudgeType: "birthday", dueOn: "2026-12-19" })).rejects.toThrow(/bubbles_due_on/);
   });

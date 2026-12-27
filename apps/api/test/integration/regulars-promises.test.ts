@@ -138,7 +138,8 @@ describe("the hourly job, for a promise", () => {
     await Promise.all([1, 2].map(() => pool.query("select pg_sleep(0.05)")));
     await Promise.all([job(a, "2026-12-15T15:00:00Z"), job(a, "2026-12-15T15:00:00Z")]);
     accounts.clock.now = new Date("2026-12-17T15:00:00Z");
-    expect(await days(a)).toEqual(december(22));
+    // Tuesday's was never ticked off, so it's still on Today, late.
+    expect(await days(a)).toEqual(december(15, 22));
   });
 
   // Spec: deleting a friend takes them off, and only a promise left with nobody stops; while everyone on it is in
@@ -153,9 +154,9 @@ describe("the hourly job, for a promise", () => {
     await call(a, "DELETE", `/v1/friends/${noah}`);
     await job(a, "2026-12-16T15:00:00Z");
     accounts.clock.now = new Date("2026-12-16T15:00:00Z");
-    expect(await on()).toEqual([["2026-12-22", [june]]]);
+    expect(await on()).toEqual([["2026-12-15", [june]], ["2026-12-22", [june]]]);
     await call(a, "POST", `/v1/friends/${noah}/restore`);
-    expect(await on()).toEqual([["2026-12-22", [noah, june]]]);
+    expect(await on()).toEqual([["2026-12-15", [noah, june]], ["2026-12-22", [noah, june]]]);
     // Both deleted: nothing for Dec 29. June back: it goes on from that day.
     for (const id of [noah, june]) await call(a, "DELETE", `/v1/friends/${id}`);
     await job(a, "2026-12-23T15:00:00Z");
@@ -168,7 +169,7 @@ describe("the hourly job, for a promise", () => {
     await wipe(noah);
     await job(a, "2026-12-30T15:00:00Z");
     accounts.clock.now = new Date("2026-12-30T15:00:00Z");
-    expect(await on()).toEqual([["2027-01-05", [june]]]);
+    expect(await on()).toEqual([["2026-12-29", [june]], ["2027-01-05", [june]]]);
     await wipe(june);
     await job(a, "2027-01-06T15:00:00Z");
     expect((await pool.query("select 1 from regulars where user_id = $1", [a.id])).rows).toEqual([]);

@@ -58,8 +58,8 @@ reminders tray and Nudge's own notifications.
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
    won't come) (Tim, 2026-12-16; the title says why the question came up, Tim, 2026-12-22). The tray
-   is on Today only, and reminders never count toward the streak or Today's count. Being built next: "The day's bonus
-   and Anytime" below changes where No day yet reminders sit and what the button counts.
+   is on Today only, and reminders never count toward the streak or Today's count. Being built next: "Today's and
+   Anytime" below changes where No day yet reminders sit and what the button counts.
 5. **"Still need it?"** A reminder still unticked 3 days after its day changes its row in the tray to "Send Sam the
    photos · 3 days late" with "Still need it? New day · Done · Delete" (Tim, 2026-12-16). No notification: Nudge
    doesn't nag. Each tap acts at once, with the Undo toast; there is no Submit, and it's not the check-in.
@@ -89,13 +89,15 @@ reminders tray and Nudge's own notifications.
    day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16); Remind me in the
    check-in, after a call-off and after a rhythm renewal makes one for today. Their "Soon" tags go. A reminder's menu
    in the tray offers "Make it a promise".
-9. **Nudge's own three notifications.** The evening before (8 PM), one lists tomorrow's promises, while moving or
-   calling one off still won't count against you. At 6 PM, one if something on Today is still open. About an hour
-   before a check-in closes, "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam and 2 more from
-   Monday"). After 3 days without opening Nudge, the first two go quiet until the next open; your reminders keep
-   pinging.
-10. **Choose them in Settings › Notifications.** Each of the three has its own switch, and the first two their own
-    time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings. A time
+9. **Nudge's own notifications** (Tim, 2026-12-26). At 8 PM, tomorrow's promises, and who is due tomorrow. At 6 PM, who
+   is due today, if you haven't caught up, but nobody already late: a call may not be enough for them. Two are about the
+   flame (`specs/008-stars-streak`): at 6 PM on the second day someone is late, naming everyone late by two days or more,
+   and at 10 AM on the third while this month's save is unused, naming those on their third. Several friends share one.
+   A friend you have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
+   opening Nudge, the first two go quiet until the next open. The flame's still come, since those 3 days are when it
+   goes out, and your reminders keep pinging. The check-in never closes, so it has none.
+10. **Choose them in Settings › Notifications.** Three switches: Evening review, Due today, and Last day for your flame,
+    which is for both of the flame's. The first two have their own time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings. A time
     switched off stays in place, greyed, so nothing on the page moves; while iOS Settings blocks Nudge, a card on top
     says so with "Turn on in iOS Settings", and the rows stay as chosen, dimmed, and can still be changed (Tim
     approved the board, 2026-12-20).
@@ -105,22 +107,17 @@ Wording (F11): a title names the friend and the thing and fits on one line; the 
 emoji, for the activity; never "free" or "cost" ("won't count against you").
 
 
-## The day's bonus and Anytime
+## Today's and Anytime
 
-DECIDED (Tim, 2026-12-23), not built; how it looks still needs his OK. The bonus is its own kind of row in the star
-ledger (`star_events`, reason `reminders`, no bubble and no friend), at most one a day (Tim, 2026-12-23).
+DECIDED (Tim, 2026-12-23); how it looks still needs Tim's OK. The ★10 for finishing a day's reminders was dropped on
+2026-12-26 ("drop the reminder stars"): reminders earn no stars.
 
 - **Two parts in one tray, no new tab.** On top, today's: every reminder there for its day or its ping, late ones
   included, soonest first. Below a line, **Anytime**: the No day yet ones. Given a day, one moves up when that day
   comes. "Done · N" stays last. The button counts today's only.
-- **One bonus a day, ★10,** the same for one reminder or ten, when the last of today's is finished. At least one has
-  to be done that day: moving or deleting them all earns nothing. The top then says "All done for today ★ +10".
-- **What counts as today's:** reminders whose day is today, and late ones. One that is only there early, for a ping
-  before its day, doesn't hold the bonus back, and nor does Anytime. A late one does, until it's done, moved or deleted.
-- **It never touches the streak,** pips or any friend's stars for the day. It counts in the week's 800.
-- **Undo, or a new reminder for today after the bonus:** Undo of a Done that leaves one of today's open takes the
-  bonus back, and finishing again pays it again. A reminder added later that day doesn't take it back, and the day
-  never pays twice.
+- **What counts as today's:** reminders whose day is today, late ones, and ones there early for a ping. When the last is
+  done the top says "All done for today", with no stars.
+- **It never touches the streak.** Ticking off one about a friend can count as catching up ("Does it count?" below).
 
 ## Acceptance criteria
 
@@ -139,8 +136,9 @@ ledger (`star_events`, reason `reminders`, no bubble and no friend), at most one
   12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
 - Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
   they were.
-- The evening review lists tomorrow's promises at the time set, once; the 6 PM one comes only with something open;
-  neither comes after 3 days without an open, and both come back on the next open.
+- The evening review lists tomorrow's promises and due friends at the time set, once; the 6 PM one comes only while
+  someone due today is waiting; neither comes after 3 days without an open, and both come back on the next open. The
+  flame's come all the same, each once.
 - Two accounts: B can't read, change, tick, move, delete or restore A's reminders (404, per route), and a device
   token sends only its owner's pings.
 - Retrying any call makes nothing twice: one reminder, one set of pings, one notification per ping.
@@ -207,7 +205,10 @@ and details he can see at a glance.
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
   Reminder opens over the tray, so it's still open when the card closes; ＋ Promise and Make it a promise do the same.
 
-## Promise it? (Tim, 2026-12-22)
+## Promise it? (Tim, 2026-12-22; widened 2026-12-26)
+
+Since 2026-12-26 it asks for anything that fits one of the seven kinds (text, call, think of them, play, give, help, meet up),
+and for a reminder that repeats too, where a yes promises every date.
 
 Board "Exploring · one job each" (DECIDED). A reminder about a friend is sometimes a promise, so Nudge may ask, on
 Today, right after a reminder is saved by hand. The app decides from the words, with no AI, only when a friend is on the
@@ -221,6 +222,13 @@ reminder, and asks once per reminder.
 - **Any other words get no question.**
 - **How it looks:** a small card in place of the ＋ chips, and a faint bubble on Today marked "PROMISE?". Tapped, the
   bubble fills in and the pill says "Promised for today · Undo". × or doing nothing leaves the reminder as it is.
+
+## Does it count? (Tim, 2026-12-26)
+
+Ticking off a reminder with a friend on it asks "Count this as catching up with Mom?", with the kind already picked from the words.
+Yes is a catch-up: that kind's stars, Mom's next due day, and never Kept your word. No only finishes the reminder. A
+repeating reminder asks each time, because each Sunday is its own catch-up. The tick is saved before the question, so
+closing it without an answer is a No.
 
 ## The day and its pings (design A, Tim, 2026-12-22)
 
@@ -303,12 +311,20 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   pings, sent ones too (Tim, 2026-12-22: spec 2's "Send Sam the photos" is in the tray after Friday's ping and can
   still get Sunday). No reminder needs a ping still to come.
 - A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
-- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow; the check-in warning
-  opens the check-in. The evening review is not sent when nothing is on tomorrow.
+- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow, or on today when it only
+  says who is due, since a later day shows its promises alone; the others open Today. The evening review is not sent with
+  nothing on tomorrow and nobody due.
 - A ping more than an hour late (the server was down) isn't sent: it's already in the tray.
 - Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
-- Starting copy, to tune: the evening review "Tomorrow: Dinner with Noah, and 2 more plans" / "Moving or calling one off
-  tonight won't count against you."; the 6 PM one "Basketball with Sam is still open" / "and 1 more · answer by 3 AM".
+- The words (Tim, 2026-12-26):
+  - 8 PM: "Tomorrow: Basketball with Sam, and Leo is due" / "Moving or calling off a promise tonight won't count against
+    you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts."
+  - 6 PM: "Leo is due today" / "A call or a text is enough."
+  - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "A call or a text to Leo is enough."
+  - 10 AM, third day late: "Your flame is going out" / "Catch up with Leo today and it stays at 22."
+  - Both of the flame's, for a friend with a missed promise still to answer, which a call doesn't end (Tim, 2026-12-26),
+    also when their due day was missed first:
+    "Do what you promised Mom to save it." and "Do what you promised Mom today and it stays at 22."
 
 ## Not in F11
 

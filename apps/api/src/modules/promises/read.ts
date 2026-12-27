@@ -164,6 +164,5 @@ export const fingerprint = (b: YourBubble): string =>
 export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   firstDay: bubble.firstDay,
   moved: bubble.movedAt !== null,
-  promisedCountsAs: bubble.promisedCountsAs,
   countsAs: bubble.countsAs,
 });

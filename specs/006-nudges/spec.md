@@ -4,6 +4,12 @@ Status: DRAFT; the founder answered every question, A to I and sections 1 to 8, 
 `nudge-rebuild-spec.md` F5 and F5b (and F2, F4, F7 where they touch rhythm); this file only adds what building
 needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises`). Decisions: "Decided" near the end.
 
+**Changed 2026-12-26** (`specs/008-stars-streak/spec.md` wins where this file differs): a rhythm nudge shows from the due day on,
+unless a promise stands in for it; it has no Not today; "Covering" is gone, because a promise never moves a due
+day (one dated from today to the due day stands in for the bubble until its day), and so is the move-past-due-day
+warning below; overdue is now "late", with no pips; an idea for a friend who is due is a suggestion on the
+rhythm nudge; and a just-in-time nudge expires at the end of its day with nothing to answer.
+
 ## What you can do when F5 is done
 
 1. **Wake up to Nudge's nudges.** Overnight, before your day starts, Nudge adds:
@@ -41,7 +47,7 @@ just-in-time nudge Nudge "noticed" needs notes to notice it in), Remind me inste
 |---|---|---|
 | `written_by` | `nudge` or `you`, `you` by default | Whose words the title is. Nudge's idea until you edit it or make it yourself; a reroll makes it `nudge` again. Only your own words get "Still want to do this?" when another catch-up renews the rhythm. Replaces section 6's "source". |
 | `rerolls_left` | 0 to 3, or empty | 3 on a new rhythm nudge; empty on everything else. |
-| `due_on` | date, or empty | A rhythm nudge's due day ("DUE MON", "1 DAY OVERDUE"); required on one, empty on everything else. Until now F3 kept it in `day`; the migration copies it across and F3's words and order read `due_on`. |
+| `due_on` | date, or empty | A rhythm nudge's due day ("DUE MON", "1 DAY OVERDUE"); empty on everything else, and on "Catch up with Mom" after a promise you let go of (specs/008-stars-streak rule 6). Until now F3 kept it in `day`; the migration copies it across and F3's words and order read `due_on`. |
 
 **`day` now means the board a bubble is on, for every bubble** (decided 2026-12-09, 2a): a promise's day, a nudge's
 first day on Today. An open nudge stays on Today after its day (F3). Not today sets a rhythm nudge's `day` to
