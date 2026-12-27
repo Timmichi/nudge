@@ -211,7 +211,7 @@ public struct ChatPromiseFields: View {
                     Button {
                         pickCountsAs(kind)
                     } label: {
-                        Label(kind.title, systemImage: kind == countsAs ? "checkmark" : kind.systemImage)
+                        Label(kind.choice, systemImage: kind == countsAs ? "checkmark" : kind.systemImage)
                     }
                 }
             } label: {

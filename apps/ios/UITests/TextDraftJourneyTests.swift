@@ -23,7 +23,7 @@ final class TextDraftJourneyTests: XCTestCase {
         app.descendants(matching: .any)["sheet-title-field"].typeText("Wish him luck before Thursday")
         app.buttons["keyboard-strip-hide"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Counts as'")).firstMatch.tap()
-        app.buttons["Text"].firstMatch.tap()
+        app.buttons["Text · 10 stars"].firstMatch.tap()
         app.buttons["Promise it"].tap()
         // The tab is found once the sheet has gone: found while it closes, the Today buttons change under the tap.
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it and close")
