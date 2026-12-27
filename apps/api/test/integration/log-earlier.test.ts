@@ -7,7 +7,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // Logging an earlier day (specs/008-stars-streak "Logging an earlier day" and its eight effects). Every expected answer
 // is the spec's worked example: the flame is at 20 on Mon, Dec 28, and Leo, due Wed, Dec 30, is missed, so it waits at
-// 22 on Thursday and Friday and is out on Saturday. Mia is caught up with on the same first day and not due for weeks.
+// 22 on Thursday and Friday, and Saturday is its last day. Mia is caught up with on the same first day and not due for weeks.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -90,8 +90,8 @@ describe.each([
     late.at("2027-01-02");
     const before = await late.all();
     expect(before).toMatchObject({
-      flame: "out",
-      days: 0,
+      flame: "paused",
+      days: 22,
       misses: [{ day: "2026-12-30", ended_on: null }],
       standing: { tag: "far_away", daysLate: 3 },
       leoOnToday: true,
