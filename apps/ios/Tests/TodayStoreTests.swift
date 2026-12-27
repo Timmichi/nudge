@@ -349,6 +349,42 @@ import Testing
         #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
     }
 
+    // specs/008-stars-streak: a late promise is a missed one, and letting go of it puts the flame out, so calling it off
+    // asks first, as on its day. Break: yesterday's promise called off at once, taking the flame with it.
+    @Test func callingOffALatePromiseAsksFirst() async throws {
+        let (store, transport) = await store(then: [])
+        store.startCallOff(try basketball(store), today: "2026-12-09")
+        #expect(store.sheet?.id == "cant-p1")
+        #expect(sent(transport, to: "/v1/bubbles/p1/call-off").isEmpty)
+    }
+
+    // openapi.json: once its day has passed, call-off and friend-cancelled answer 409; letting go is /let-go, and a
+    // friend's cancelling is the check-in's `cancelled`. Break: a late promise neither answer gets rid of.
+    @Test func aLatePromiseIsLetGoAndACancelledOneIsTheCheckInsAnswer() async throws {
+        let letGo = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"changeId":"change-3"}"#)
+        let cancelled = FakeServer.Answer.json(
+            .ok,
+            #"""
+            {"changeId":"c1","row":{"bubbleId":"p1","friendId":"sam","day":"2026-12-07","answer":"cancelled",
+             "after":null,"doneOn":null,"newDay":null},
+             "stars":{"kind":0,"keptYourWord":0,"noneBecause":null,"weekFull":false},
+             "starsNow":{"total":340,"week":240},"closed":[],"dayAnswered":true,"standing":"quiet"}
+            """#)
+        let (store, transport) = await store(then: [letGo, Self.today([]), cancelled, Self.today([])])
+        let today = try basketball(store)
+        let late = PromiseItem(
+            id: today.id, text: today.text, details: "", countsAs: today.countsAs, day: "2026-12-07", time: nil,
+            place: nil, keptYourWord: false, state: "open", friends: today.friends)
+        #expect(await store.callOff(late, onItsDay: true))
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-3"))
+        #expect(sent(transport, to: "/v1/bubbles/p1/let-go").count == 1)
+        #expect(await store.friendCancelled(late, friend: try #require(today.friends.first)))
+        let answer = try #require(sent(transport, to: "/v1/check-in/answers").first)
+        #expect(answer["answer"] as? String == "cancelled")
+        #expect(answer["day"] as? String == "2026-12-07")
+        #expect(answer["friendId"] as? String == "sam")
+    }
+
     // specs/012-reminders, spec 8: Make it a reminder instead sends the promise to make-reminder with an action id (a
     // resend makes one reminder), the promise leaves Today, and the pill names the reminder. Break: the answer misread
     // as a refusal, so the pill says Couldn't save though the promise is now a reminder.

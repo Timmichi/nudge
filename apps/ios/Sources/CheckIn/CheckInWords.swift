@@ -59,10 +59,18 @@ extension CheckInQuestion {
         }
     }
 
-    /// What letting go costs, before you save: "This puts out your 22-day flame, and Mom shows Drifting." `flame` is
-    /// its days while it burns or is paused, else 0.
+    /// What letting go costs, before you save.
     func letGoWarning(flame: Int) -> String {
-        let shows = friends.count == 1 ? "\(who) shows Drifting" : "\(who) show Drifting"
+        LetGoWords.cost(flame: flame, names: friends.map { plainName($0.name) })
+    }
+}
+
+/// Letting go of a promise, in the check-in or by calling it off on its day or later.
+enum LetGoWords {
+    /// "This puts out your 22-day flame, and Mom shows Drifting." `flame` is its days while it burns or is paused,
+    /// else 0.
+    static func cost(flame: Int, names: [String]) -> String {
+        let shows = "\(CheckInQuestion.joined(names)) \(names.count == 1 ? "shows" : "show") Drifting"
         return flame > 0 ? "This puts out your \(flame)-day flame, and \(shows)." : "\(shows) until you catch up."
     }
 }
