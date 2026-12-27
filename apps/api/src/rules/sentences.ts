@@ -51,10 +51,10 @@ const ENDING = /(?:[\s.!?…]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200
 const WORD = /\p{L}[\p{L}\p{M}'’]*/gu;
 
 // "Sam", "Sam & Priya", "Sam, Priya & Leo".
-const joined = (names: string[]): string =>
+export const joined = (names: string[]): string =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} & ${names.at(-1) ?? ""}`;
 // One line's worth: two names, or the first and how many more ("Sam +2").
-const shortened = (names: string[]): string => (names.length <= 2 ? joined(names) : `${names[0] ?? ""} +${String(names.length - 1)}`);
+export const shortened = (names: string[]): string => (names.length <= 2 ? joined(names) : `${names[0] ?? ""} +${String(names.length - 1)}`);
 
 // The first letter in capitals when its word is all lower case ("text Jeun" is "Text Jeun"; "iPhone" stays).
 function capitalised(line: string): string {

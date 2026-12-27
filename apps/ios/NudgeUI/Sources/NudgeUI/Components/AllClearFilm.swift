@@ -19,6 +19,7 @@ public struct AllClearFilm: View {
     let onEnd: () -> Void
     @State private var step: Step
     @State private var player: AVPlayer?
+    @State private var calls = FilmCalls()
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,7 +63,7 @@ public struct AllClearFilm: View {
         .clipped()
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .onTapGesture(perform: onEnd)
+        .onTapGesture(perform: end)
         .task { await play() }
         .onDisappear { player?.pause() }
         .accessibilityElement(children: .ignore)
@@ -103,24 +104,33 @@ public struct AllClearFilm: View {
         .fixedSize()
     }
 
+    private func start() {
+        if calls.start() { onStart() }
+    }
+
+    /// A tap or the film's own end, whichever comes first. The film stays up while the app fades it.
+    private func end() {
+        if calls.end() { onEnd() }
+    }
+
     /// Closing the screen cancels this, so nothing more plays after it's gone.
     private func play() async {
         guard !still else { return }
         if reduceMotion {
-            onStart()
+            start()
             withAnimation(.easeInOut(duration: A.fade)) { step = .landed }
             guard (try? await Task.sleep(for: .seconds(A.stillHold))) != nil else { return }
-            return onEnd()
+            return end()
         }
         guard let film = await Self.load(dark: dark) else {
-            if !Task.isCancelled { onEnd() }
+            if !Task.isCancelled { end() }
             return
         }
         player = film.player
         do {
             // A turn for the first picture to be drawn before the bubble shows it.
             try await Task.sleep(for: .milliseconds(80))
-            onStart()
+            start()
             withAnimation(A.swell) { step = .swelling }
             try await Task.sleep(for: .seconds(A.fillsAt))
             withAnimation(.easeInOut(duration: A.fill)) { step = .filling }
@@ -130,7 +140,7 @@ public struct AllClearFilm: View {
             step = .landed
             try await Task.sleep(for: .seconds((film.length - A.wordsFilm) / A.rate + A.stays))
         } catch { return }
-        onEnd()
+        end()
     }
 
     /// The film for light or dark, ready to play; nil when it's missing or takes too long.
@@ -149,6 +159,27 @@ public struct AllClearFilm: View {
             else { return nil }
         }
         return (player, item.duration.seconds)
+    }
+}
+
+/// Lets the film say it started and ended once each, and never that it started after it ended: a tap leaves the film
+/// on screen while it fades, with its own timer still running.
+public struct FilmCalls {
+    private var started = false
+    private var ended = false
+
+    public init() {}
+
+    public mutating func start() -> Bool {
+        guard !started, !ended else { return false }
+        started = true
+        return true
+    }
+
+    public mutating func end() -> Bool {
+        guard !ended else { return false }
+        ended = true
+        return true
     }
 }
 
