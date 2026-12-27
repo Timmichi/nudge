@@ -139,9 +139,11 @@ export async function keepRows(
     [bubble.id, kept],
   );
   const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
-  const keptMissed = bubble.kind === "promise" && bubble.day !== null && bubble.day < today;
+  const missedPromise = bubble.kind === "promise" && bubble.day !== null && bubble.day < today;
+  // "Catch up with Mom" after you let go of a promise has no due day.
+  const heldIdeas = missedPromise || (bubble.nudgeType === "rhythm" && bubble.dueOn === null);
   // Read before last_caught_up_on moves, so the rules see each friend as they were.
-  const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, day, "catch_up", today, keptMissed);
+  const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, day, "catch_up", today, heldIdeas);
   await db.query(
     `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
      where user_id = $1 and id = any($2::uuid[])`,

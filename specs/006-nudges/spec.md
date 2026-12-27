@@ -47,7 +47,7 @@ just-in-time nudge Nudge "noticed" needs notes to notice it in), Remind me inste
 |---|---|---|
 | `written_by` | `nudge` or `you`, `you` by default | Whose words the title is. Nudge's idea until you edit it or make it yourself; a reroll makes it `nudge` again. Only your own words get "Still want to do this?" when another catch-up renews the rhythm. Replaces section 6's "source". |
 | `rerolls_left` | 0 to 3, or empty | 3 on a new rhythm nudge; empty on everything else. |
-| `due_on` | date, or empty | A rhythm nudge's due day ("DUE MON", "1 DAY OVERDUE"); required on one, empty on everything else. Until now F3 kept it in `day`; the migration copies it across and F3's words and order read `due_on`. |
+| `due_on` | date, or empty | A rhythm nudge's due day ("DUE MON", "1 DAY OVERDUE"); empty on everything else, and on "Catch up with Mom" after a promise you let go of (specs/008-stars-streak rule 6). Until now F3 kept it in `day`; the migration copies it across and F3's words and order read `due_on`. |
 
 **`day` now means the board a bubble is on, for every bubble** (decided 2026-12-09, 2a): a promise's day, a nudge's
 first day on Today. An open nudge stays on Today after its day (F3). Not today sets a rhythm nudge's `day` to

@@ -14,7 +14,9 @@ import { reread } from "../promises/store.js";
 import { lockYou } from "./answers.js";
 import { endIdeas, openIdeas, withIdea } from "./ideas.js";
 import { RECENT, rhythmNotes } from "./night.js";
+import { rhythmFriends } from "./renew.js";
 import { todayFor } from "../../rules/day.js";
+import { stretchOf } from "../../rules/rhythm.js";
 import { NO_NOTES } from "../notes/for-ai.js";
 
 // How to roll: `kind` comes with make_it, `words` (what you typed) with tell. `actionId` is the app's id for this
@@ -73,15 +75,14 @@ async function resent(db: Db, userId: string, id: string, actionId: string): Pro
 // What Claude is told about the nudge's friend (question B): their short name, rhythm, the due day, and the last 10
 // other bubbles with them; their notes are added before the call (rhythmNotes). null when there's no rhythm to roll
 // for (cleared since the nudge came).
-async function friendOf(db: Db, userId: string, bubble: YourBubble): Promise<FriendToWrite | null> {
+async function friendOf(db: Db, userId: string, bubble: YourBubble, today: string): Promise<FriendToWrite | null> {
   const friend = bubble.rows.find((r) => r.friend !== null)?.friend;
-  if (friend == null || bubble.dueOn == null) return null;
-  const rhythm = await db.query<{ rhythm_days: number | null }>(
-    "select rhythm_days from friends where user_id = $1 and id = $2",
-    [userId, friend.id],
-  );
-  const rhythmDays = rhythm.rows[0]?.rhythm_days ?? null;
-  if (rhythmDays === null) return null;
+  if (friend == null) return null;
+  const rhythm = (await rhythmFriends(db, userId, [friend.id])).get(friend.id);
+  const rhythmDays = rhythm?.rhythmDays ?? null;
+  // One that's there because you let go of a promise has no due day: the friend's next one, then.
+  const dueOn = bubble.dueOn ?? (rhythm === undefined ? null : (stretchOf(rhythm, today)?.dueOn ?? null));
+  if (rhythmDays === null || dueOn === null) return null;
   const recent = await db.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [
     userId,
     [friend.id],
@@ -90,7 +91,7 @@ async function friendOf(db: Db, userId: string, bubble: YourBubble): Promise<Fri
   return {
     shortName: friend.shortName,
     rhythmDays,
-    dueOn: bubble.dueOn,
+    dueOn,
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
     notes: NO_NOTES,
   };
@@ -110,7 +111,7 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
       const found = await rerollable(pool, user.id, id, false);
       // The first try may have saved (and used the last roll) just now.
       if (!("bubble" in found)) return (await resentNow(user.id, id, request.actionId)) ?? found;
-      const rolling = await friendOf(pool, user.id, found.bubble);
+      const rolling = await friendOf(pool, user.id, found.bubble, today);
       if (rolling === null) return { status: "not_rhythm" };
       // As the night's rhythm nudge reads them, counted from your real day.
       const friendId = found.bubble.rows.find((r) => r.friend !== null)?.friend?.id ?? "";
@@ -136,7 +137,7 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         if (bubble.text !== text || bubble.details !== details || bubble.countsAs !== countsAs) {
           return { status: "nudge_unavailable" };
         }
-        if ((await friendOf(db, user.id, bubble)) === null) return { status: "not_rhythm" };
+        if ((await friendOf(db, user.id, bubble, today)) === null) return { status: "not_rhythm" };
         await db.query(
           `update bubbles set text = $2, details = $3, counts_as = $4, written_by = 'nudge', rerolls_left = rerolls_left - 1
            where id = $1`,
