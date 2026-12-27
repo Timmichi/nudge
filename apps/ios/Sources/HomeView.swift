@@ -281,10 +281,11 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 .environment(\.crisisShown, crisisShown)
-                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close. One that
+                // closed for the crisis screen waits for the chat too.
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.sheet != nil && flameScreens.showing == nil && !crisisShown
+                        today.sheet != nil && flameScreens.showing == nil && !crisisShown && !chatShown
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
@@ -399,7 +400,13 @@ struct HomeView: View {
                     if friends.all.isEmpty { await friends.load() }
                     await chat.checkForHelp()
                 }
-                .nudgeSheet(isPresented: $addFriendShown, height: .full) {
+                .nudgeSheet(
+                    isPresented: Binding {
+                        addFriendShown && !crisisShown
+                    } set: {
+                        if !$0 { addFriendShown = false }
+                    }, height: .full
+                ) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)
                     ) { addFriendShown = false }
@@ -563,7 +570,8 @@ struct HomeView: View {
         settingsShown = false
         notificationsShown = false
         notificationsWaitForSettings = false
-        chatShown = false
+        // Except the crisis screen, which shows over the chat: only its Close puts it away.
+        chatShown = chat.crisisShown
         addFriendShown = false
         flameScreens.close()
         today.sheet = nil
