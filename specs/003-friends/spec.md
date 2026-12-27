@@ -231,6 +231,10 @@ added any, its stars with this friend:
 - **A promise you didn't keep:** "Missed: call Leo" until you answer it, "Let go: call Leo" once you let it go.
 - **A promise that cost nothing:** "Leo cancelled: dinner", "Called off: dinner", on the promise's day.
 
+Tapping "13 of 16" on the page scrolls down to this list and opens it past the latest 5, back through all 90 days, with
+late and missed ones in amber. There's no separate list of the ones you missed. With nothing in the list, the number
+isn't a button.
+
 A thing done with several friends is on each one's page, with that friend's stars. Undone, deleted and wiped things don't
 show, nor do nudges you skipped or let pass, because they were only suggestions (decision 2026-12-06, as in
 `nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer

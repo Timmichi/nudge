@@ -122,6 +122,15 @@ extension FriendHistoryItem {
         }
     }
 
+    /// Older pages, until it shows everything since this day.
+    func readBack(to day: String) async {
+        while let last = items.last, last.day >= day, let after = next {
+            await more()
+            // It couldn't be read: what shows stays, with "Show more" under it.
+            guard next != after else { return }
+        }
+    }
+
     private func page(after: String?) async throws -> (items: [FriendHistoryItem], next: String?) {
         let page = try await api.getFriendHistory(path: .init(id: friendId), query: .init(after: after)).ok.body.json
         return (page.items.compactMap(FriendHistoryItem.init), page.next)

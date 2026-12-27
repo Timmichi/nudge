@@ -60,7 +60,7 @@ Everything outside that loop is scope that has to earn its place.
 | Due day | The day a friend's rhythm runs to: their last catch-up plus the rhythm. |
 | Late | The day after a due day with no catch-up, or after a promise's day when it wasn't kept, and every day until that's put right. |
 | Tag | One word for how a friend is doing now: Caught up, Due, Drifting (1 or 2 days late), Far away (3 or more) or On a break. Replaced pips (Tim, 2026-12-26). |
-| On time | Of the promises and catch-ups with a friend in the last 90 days, how many weren't late ("13 of 16"). The name isn't confirmed. |
+| On time | Of the promises and catch-ups with a friend in the last 90 days, how many weren't late ("13 of 16"). |
 | Streak | Days in a row that nobody was late, shown as the flame. It pauses while a friend is 1 or 2 days late and goes out on the third (F7). |
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Day strip | The row of days under the title on Today: today as a wide card with its people's contact photos and "done / total", the next days as pills with who is on them (Q24). |

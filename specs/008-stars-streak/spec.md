@@ -59,7 +59,8 @@ The flame counts days in a row that nobody was late. "Three strikes and you're o
 One number on each friend's page, "13 of 16". The second number is every promise whose day came, every other day you
 caught up, and every due day missed. The first is how many of those weren't late. A missed promise and a late catch-up
 count the same. Called off before its day, or cancelled by the friend, counts in neither. A miss stays for 90 days after
-you catch up. The name "On time" isn't confirmed by Tim.
+you catch up. Tapping the number goes to "With Leo", the list of everything you did, late and missed ones
+included (`specs/003-friends/spec.md`, "Friend history").
 
 ## Stars
 

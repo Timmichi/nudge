@@ -128,6 +128,24 @@ import Testing
         #expect(history.next == nil)
     }
 
+    // Break: "13 of 16" reading everything there ever was, or asking again and again without a connection.
+    @Test func readsBackOnlyAsFarAsAsked() async {
+        let late = #"{"id":"b2","kind":"late","day":"2026-09-30"}"#
+        let pages = [Self.page(Self.called("b1"), next: "2026-12-16.1.b1"), Self.page(late, next: "2026-09-30.1.b2")]
+        let server = FakeServer(pages)
+        let history = store(server)
+        await history.load()
+        await history.readBack(to: "2026-10-01")
+        #expect(history.items.map(\.id) == ["b1", "b2"])
+        #expect(server.requests.count == 2)
+
+        let offline = store(FakeServer([pages[0], .offline]))
+        await offline.load()
+        await offline.readBack(to: "2026-10-01")
+        #expect(offline.items.map(\.id) == ["b1"])
+        #expect(offline.problem == "Couldn't reach Nudge. Check your connection, then try again.")
+    }
+
     /// "Show more", once this many rows show.
     private func showMore(after count: Int, in view: UIView) async throws -> NSObject {
         #expect(await eventually { calls(in: view) == count })
