@@ -58,6 +58,11 @@ struct TimeOfDayTests {
             ([("2026-12-27", "09:00")], "2027-01-03", "Reminds you tomorrow at 9 AM"),
             // Before 3 AM it's the next date by the clock, and said so.
             ([("2026-12-31", "00:30")], "2026-12-30", "Reminds you Thu at 12:30 AM"),
+            // Soonest first, so that one comes last.
+            (
+                [("2026-12-30", "17:00"), ("2026-12-31", "00:30")], "2026-12-30",
+                "Reminds you at 5 PM, and Thu at 12:30 AM"
+            ),
         ] as [([(String, String)], String, String)])
     func theLineSaysWhen(_ pings: [(String, String)], _ day: String, _ words: String) {
         let toCome = pings.map { ReminderItem.Ping(day: $0.0, time: $0.1) }

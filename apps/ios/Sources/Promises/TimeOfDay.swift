@@ -32,16 +32,21 @@ enum TimeOfDay {
     /// with none. A ping on the promise's own weekday in another week always has its date, so "Tue" is never misread.
     static func reminds(_ toCome: [ReminderItem.Ping], day: String, today: String) -> String {
         guard !toCome.isEmpty else { return "No reminder" }
-        let onTheDay = toCome.filter { $0.day == day }.map { PromiseItem.clock($0.time) }
-        var when = toCome.filter { $0.day != day }.map { ping in
-            if let dated = ReminderWords.onSameWeekday(ping, as: day, today: today) { return dated }
-            // "Today · 9 AM", "Wed, Dec 30 · 9 AM"
-            return ReminderWords.ping(ping, today: today).replacingOccurrences(of: " · ", with: " at ")
-                .replacingOccurrences(of: "To", with: "to")
+        let words = { (pings: [ReminderItem.Ping]) in
+            pings.map { ping in
+                if let dated = ReminderWords.onSameWeekday(ping, as: day, today: today) { return dated }
+                // "Today · 9 AM", "Wed, Dec 30 · 9 AM"
+                return ReminderWords.ping(ping, today: today).replacingOccurrences(of: " · ", with: " at ")
+                    .replacingOccurrences(of: "To", with: "to")
+            }
         }
+        var when = words(toCome.filter { $0.day < day })
+        let onTheDay = toCome.filter { $0.day == day }.map { PromiseItem.clock($0.time) }
         if !onTheDay.isEmpty {
             when.append("at \(list(onTheDay, last: " and "))" + (when.isEmpty ? "" : " on the day"))
         }
+        // One after midnight is on the next date.
+        when += words(toCome.filter { $0.day > day })
         return "Reminds you " + list(when, last: ", and ")
     }
 
