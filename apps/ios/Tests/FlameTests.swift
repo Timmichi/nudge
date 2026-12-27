@@ -13,9 +13,9 @@ import Testing
         Flame(state: state, late: late.map { .init(friendId: $0.0, daysLate: $0.1) })
     }
 
-    private func board(streak: String, bubbles: [String] = []) async throws -> TodayBoard {
+    private func board(streak: String, bubbles: [String] = [], hasFriends: Bool = true) async throws -> TodayBoard {
         let json =
-            #"{"hasFriends":true,"rerollsPaused":false,"stars":{"total":340,"week":240},"#
+            #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"stars":{"total":340,"week":240},"#
             + #""days":[{"date":"2026-12-31","name":"Today","bubbles":[\#(bubbles.joined(separator: ","))],"friends":[],"done":0,"total":0}],"#
             + #""streak":\#(streak)}"#
         let api = APIClient.make(
@@ -111,11 +111,44 @@ import Testing
         let second = card(flame(.paused, [("leo", 2)]), "2027-01-01")
         #expect(second.title == "Leo is 2 days late")
         #expect(second.words == rule + " Catch up by Fri, Jan 1 to keep it.")
+        // Sat, Jan 2 with this month's save left: today is the day.
+        #expect(
+            card(flame(.paused, [("leo", 3)]), "2027-01-02").words == rule + " Catch up by Sat, Jan 2 to keep it.")
         #expect(card(flame(.out, [("leo", 3)]), "2027-01-02") == ("Leo is 3 days late", rule))
         #expect(card(flame(.going), "2026-12-30") == ("How your flame grows", rule))
         // Only Leo has to be caught up with by today; Mia has a day more.
         let two = card(flame(.paused, [("leo", 2), ("mia", 1)]), "2027-01-01")
         #expect(two.title == "Leo and Mia are late")
         #expect(two.words == rule + " Catch up with Leo by Fri, Jan 1 to keep it.")
+    }
+
+    /// The flame page's card for a paused flame, from what the server sends.
+    private func pausedCard(
+        late: String = "", saved: Bool = false, hasFriends: Bool = true
+    ) async throws -> (title: String, words: String) {
+        let save = saved ? #"{"open":false,"savedToday":true,"nextOn":"2027-02-01"}"# : "null"
+        let today = try await board(
+            streak: #"{"days":22,"flame":"paused","save":\#(save),"late":[\#(late)],"state":"at_risk","#
+                + #""monthRing":false,"wentUp":null,"lost":null}"#, hasFriends: hasFriends)
+        return try #require(today.flame).card(today: "2027-01-02") { names[$0] }
+    }
+
+    // The words Tim agreed. Break: the rule alone the day you saved it, or a friend who is late again left out.
+    @Test func theDayYouSavedItTheCardSaysSo() async throws {
+        #expect(
+            try await pausedCard(saved: true)
+                == ("You saved your flame", "It grows again tomorrow if nobody is late."))
+        let late = try await pausedCard(late: #"{"friendId":"leo","daysLate":1}"#, saved: true)
+        #expect(late.title == "Leo is 1 day late")
+    }
+
+    // Break: a flame that never grows, and nothing says a rhythm is missing; or that said to someone with no friends.
+    @Test func withNoRhythmsTheCardSaysToSetOne() async throws {
+        #expect(
+            try await pausedCard()
+                == (
+                    "Your flame is paused", "None of your friends has a rhythm. Set one and your flame can grow again."
+                ))
+        #expect(try await pausedCard(hasFriends: false).title == "How your flame grows")
     }
 }

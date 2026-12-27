@@ -24,7 +24,8 @@ import UIKit
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
-        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find(says, in: view)
             #expect(pill.accessibilityHint == "Opens your streak and stars")
@@ -208,7 +209,8 @@ import UIKit
     @Test func anEmptyTodayStillShowsTheFlameThatWentOut() async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: false, streak: 0, flame: "out")))
         await store.load()
-        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find("Your flame is out, 12400 stars", in: view)
             #expect(pill.accessibilityActivate())
