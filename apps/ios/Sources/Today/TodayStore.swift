@@ -158,8 +158,8 @@ import SwiftUI
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
     private(set) var saving: Set<String> = []
-    /// Times an answer given here took the last open bubble off Today: the all-clear moment plays for these, not for a
-    /// board read again with nothing left (a new day, another phone).
+    /// Times an answer given here finished today, Nudge's optional bubbles aside: the all-clear moment plays for these,
+    /// not for a board read again with nothing left (a new day, another phone).
     private(set) var clears = 0
     /// Today was just cleared here and answers are still on their way: the all-clear moment waits for them, since they
     /// bring the done pills and Kept your word, which play first (spec F3). Every answer, not only the last bubble's: an
@@ -803,10 +803,11 @@ import SwiftUI
     ) async -> Bool {
         let startedOn = tab
         if let hiding {
-            let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
+            let answered = board?.days.first?.open.first { $0.id == hiding }
             saving.insert(hiding)
             redraw()
-            if wasOnToday, board?.days.first?.open.isEmpty == true {
+            // An optional one finishes the day only as the last thing on it.
+            if let answered, let today = board?.days.first, answered.counts ? today.finished : today.open.isEmpty {
                 clears += 1
                 clearing = true
             }
@@ -1018,12 +1019,19 @@ enum TodaySheet {
 }
 
 extension TodayBoard {
-    /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
+    /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read, apart
+    /// from an optional one's, which may have been skipped: its friend isn't shown as done until the server says so.
     func hiding(_ ids: Set<String>) -> TodayBoard {
         var board = self
         board.days = days.map { day in
-            Day(
-                date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
+            let optional = day.open.filter { ids.contains($0.id) && !$0.counts }
+            let faces = day.faces.map { face in
+                Day.Face(
+                    friendID: face.friendID, name: face.name, contactId: face.contactId,
+                    count: face.count - optional.filter { $0.friends.contains { $0.id == face.friendID } }.count)
+            }
+            return Day(
+                date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: faces,
                 done: day.done, total: day.total)
         }
         // A reminder ticked, moved or deleted leaves the tray the same way.

@@ -74,7 +74,7 @@ struct PromiseDaySheet: View {
             let friend = item.friends.first
             NudgeSheet {
                 FriendSheetTop(
-                    item.bubbleTitle, detail: item.dueDetail(on: today.date), name: friend?.shortName ?? "",
+                    item.sheetTitle, detail: item.dueDetail(on: today.date), name: friend?.shortName ?? "",
                     photo: photos.photo(for: friend?.contactId))
                 PromiseDayRow(item: item, today: today.date, store: store, title: "Promise a day")
             } footer: {

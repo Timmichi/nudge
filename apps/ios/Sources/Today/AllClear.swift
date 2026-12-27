@@ -16,6 +16,10 @@ struct AllClearView: View {
     let justCleared: Bool
     /// The answer for that last bubble is still on its way: it brings the done pill, and Kept your word if earned.
     var answering = false
+    /// Nudge's optional bubbles are still on the board: the moment plays without the quiet words, which would sit under
+    /// them.
+    var bubblesLeft = false
+    @Binding var playing: Bool
     /// Today's done moments: when the last answer earned Kept your word, the moment waits for its gold pill too.
     let effects: DoneEffects
     var memory = AllClearMemory()
@@ -34,7 +38,7 @@ struct AllClearView: View {
             if let start {
                 TimelineView(.animation) { timeline in
                     Moment(
-                        faces: Array(faces.prefix(6)), heard: Self.heard(faces.map { plainName($0.name) }),
+                        faces: Array(faces.prefix(6)), heard: heard,
                         t: timeline.date.timeIntervalSince(start))
                 }
                 .overlay {
@@ -46,7 +50,10 @@ struct AllClearView: View {
                     }
                 }
                 .transition(.opacity)
-            } else if quiet {
+            } else if playing {
+                // With Reduce Motion, over the bubbles left: the moment's own last words, held as long.
+                Words(title: "All clear", detail: heard, big: true).transition(.opacity)
+            } else if quiet && !bubblesLeft {
                 Words(
                     title: "All clear for today",
                     detail: "Nothing else today. The strip above holds the rest of the week."
@@ -85,10 +92,17 @@ struct AllClearView: View {
                 haptic = DoneHaptics.shared.play(.allClear)
                 guard !reduceMotion else {
                     memory.remember(day)
+                    if bubblesLeft {
+                        withAnimation(NudgeMotion.settle) { playing = true }
+                        defer { withAnimation(NudgeMotion.settle) { playing = false } }
+                        try await Task.sleep(for: A.hold)
+                    }
                     withAnimation(NudgeMotion.settle) { quiet = true }
                     return
                 }
                 start = .now
+                playing = true
+                defer { playing = false }
                 try await Task.sleep(for: .seconds(A.blink))
                 blinked = true
                 memory.remember(day)
@@ -107,6 +121,8 @@ struct AllClearView: View {
             }
         }
     }
+
+    private var heard: String? { Self.heard(faces.map { plainName($0.name) }) }
 
     /// "Noah, Priya, Mom and Leo heard from you today." (nil with no one).
     static func heard(_ names: [String]) -> String? {
