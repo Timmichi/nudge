@@ -82,7 +82,7 @@ struct NudgeDetailsSheet: View {
                 trailing: words.fixed ? .link("Fixed") : .none)
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
-                    Button(kind.title, systemImage: kind.systemImage) {
+                    Button(kind.choice, systemImage: kind.systemImage) {
                         var next = draft
                         next.countsAs = kind
                         change(next)

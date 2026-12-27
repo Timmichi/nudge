@@ -10,11 +10,11 @@ public enum FlameState: Sendable {
     case out
 
     /// What VoiceOver says ("22 day flame, paused").
-    func spoken(days: Int) -> String {
+    func spoken(days: Int, outSince: String? = nil) -> String {
         switch self {
         case .going: "\(days) day flame"
         case .paused: "\(days) day flame, paused"
-        case .out: "Your flame is out"
+        case .out: outSince.map { "Your flame is out since \($0)" } ?? "Your flame is out"
         }
     }
 }
@@ -30,8 +30,13 @@ public struct FlameStates: View {
         case paused
         /// The page on Leo's second late day, the last to keep the flame.
         case lastDay
-        /// The page once the flame went out, with a long name late.
+        /// The page once the flame went out, with Leo late, then with two late.
         case out
+        case outForTwo
+        /// The same with the longest name, and a flame that got far.
+        case outLongName
+        /// Out because you let a promise go: nobody is late, so nothing to tap.
+        case outNobodyLate
     }
 
     let part: Part
@@ -63,22 +68,57 @@ public struct FlameStates: View {
                 streak: 22, flame: .paused, today: 31, late: "Leo is 1 day late",
                 words: Self.rule + " Catch up by Fri, Jan 1 to keep it."
             ) { day in
-                day < 7 ? .out : [19, 20, 31].contains(day) ? .paused : .grew
+                day < 7 ? .notSettled : [19, 20, 31].contains(day) ? .paused : .grew
             }
         case .lastDay:
             page(
                 streak: 22, flame: .paused, daysLate: 2, today: 31, late: "Leo is 2 days late",
                 words: Self.rule + " Catch up by Thu, Dec 31 to keep it."
             ) { day in
-                day < 7 ? .out : [30, 31].contains(day) ? .paused : .grew
+                day < 7 ? .notSettled : [30, 31].contains(day) ? .paused : .grew
             }
         case .out:
-            page(
-                streak: 0, flame: .out, today: 22, late: "Christopher-James Montgomery is 3 days late", words: Self.rule
-            ) { day in
-                day == 22 ? .out : day > 22 ? .notSettled : day > 19 ? .paused : .grew
-            }
+            out(
+                "It got to 22 days, then Leo was 3 days late. Catch up with Leo and a new one starts at 1.",
+                button: "Catch up with Leo")
+        case .outForTwo:
+            out(
+                "It got to 22 days, then Leo and Mom were 3 days late. Catch up with Leo and Mom and a new one starts "
+                    + "at 1.", button: "See who’s late")
+        case .outLongName:
+            out(
+                "It got to 365 days, then Christopher-James Montgomery was 3 days late. Catch up with "
+                    + "Christopher-James Montgomery and a new one starts at 1.",
+                button: "Catch up with Christopher-James Montgomery", best: "365 days")
+        case .outNobodyLate:
+            out("It got to 22 days. A new one starts at 1 on the next day nobody is late.", button: nil)
         }
+    }
+
+    /// Out since Tue, Dec 22, on Thu, Dec 24.
+    private func out(_ words: String, button: String?, best: String = "41 days") -> some View {
+        StreakStarsPage(streak: 0, stars: 370, flame: .out, outSince: "Tue, Dec 22") {
+            december(today: 24) { day in
+                switch day {
+                case 20, 21: .paused
+                case 22...24: .out
+                case 25...: .notSettled
+                default: .grew
+                }
+            }
+            FlameOutCard("It went out on Tue, Dec 22", words: words, button: button) {}
+            StatTiles([.init("Best flame", best), .init("Next milestone", "3 days")])
+        } starsSide: {
+            EmptyView()
+        }
+    }
+
+    private func december(today: Int, _ result: @escaping (Int) -> StreakDay.Result) -> some View {
+        StreakMonth(
+            name: "December", legend: true, weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
+            days: (1...31).map {
+                StreakDay(id: "2026-12-\($0)", number: $0, result: result($0), isToday: $0 == today)
+            })
     }
 
     private func page(
@@ -86,13 +126,9 @@ public struct FlameStates: View {
         result: @escaping (Int) -> StreakDay.Result
     ) -> some View {
         StreakStarsPage(streak: streak, stars: 370, flame: flame, daysLate: daysLate) {
-            StreakMonth(
-                name: "December", legend: true, weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
-                days: (1...31).map {
-                    StreakDay(id: "2026-12-\($0)", number: $0, result: result($0), isToday: $0 == today)
-                })
+            december(today: today, result)
             RuleCard(late, words: words, systemImage: "flame", tint: NudgeColor.maroon)
-            StatTiles([.init("Best flame", "41 days"), .init("Next milestone", streak > 6 ? "30 days" : "7 days")])
+            StatTiles([.init("Best flame", "41 days"), .init("Next milestone", "30 days")])
         } starsSide: {
             EmptyView()
         }
@@ -108,6 +144,12 @@ public struct FlameStates: View {
 }
 #Preview("Flame on its last day") { ScrollView { FlameStates(.lastDay).padding() }.nudgeSoftPage() }
 #Preview("Flame out") { ScrollView { FlameStates(.out).padding() }.nudgeSoftPage() }
+#Preview("Flame out, dark") {
+    ScrollView { FlameStates(.out).padding() }.nudgeSoftPage().preferredColorScheme(.dark)
+}
+#Preview("Flame out, two late") { ScrollView { FlameStates(.outForTwo).padding() }.nudgeSoftPage() }
+#Preview("Flame out, long name") { ScrollView { FlameStates(.outLongName).padding() }.nudgeSoftPage() }
+#Preview("Flame out, nobody late") { ScrollView { FlameStates(.outNobodyLate).padding() }.nudgeSoftPage() }
 #Preview("Flame paused, large text") {
     ScrollView { FlameStates(.paused).padding() }.nudgeSoftPage().dynamicTypeSize(.accessibility2)
 }

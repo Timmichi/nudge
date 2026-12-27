@@ -11,7 +11,7 @@ struct EmptyTodayView: View {
     var week: (stars: Int, limit: Int)?
     var flame: FlameState?
     var daysLate = 0
-    /// Today's date; moves on at midnight while the app stays open.
+    /// Read again at midnight ("Tonight") and at 3 AM (the next day) while the app stays open.
     @State private var now = Date()
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
@@ -57,17 +57,24 @@ struct EmptyTodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in now = Date()
         }
+        .task(id: now) {
+            guard let end = NudgeDay.end(after: now) else { return }
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
+            if !Task.isCancelled { now = Date() }
+        }
     }
 
     /// The box for typing to Nudge, or the reminder tray, is open over Today.
     private var covered: Bool { chrome?.boxOpen == true || chrome?.trayOpen == true }
 
-    private var date: String { now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+    private var date: String {
+        NudgeDay.isPastMidnight(now) ? "Tonight" : TodayView.headerDate(NudgeDay.of(now))
+    }
 
     /// The next three days, with no one on them yet.
     private var nextDays: [StripDay] {
         (1...3).compactMap { offset in
-            Calendar.current.date(byAdding: .day, value: offset, to: now).map { day in
+            Calendar.current.date(byAdding: .day, value: offset, to: NudgeDay.date(at: now)).map { day in
                 StripDay(id: "\(offset)", name: day.formatted(.dateTime.weekday(.abbreviated)), faces: [])
             }
         }

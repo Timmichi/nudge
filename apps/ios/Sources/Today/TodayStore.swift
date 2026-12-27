@@ -212,7 +212,7 @@ import SwiftUI
         self.showUps = showUps
         // A check-in tap that paid or took back stars moves the chip at once (specs/008-stars-streak, "Each tap
         // counts"). The observer holds this store weakly, so it outlives nothing.
-        NotificationCenter.default.addObserver(forName: CheckInStore.starsMoved, object: nil, queue: .main) {
+        NotificationCenter.default.addObserver(forName: StarsNow.moved, object: nil, queue: .main) {
             [weak self] note in
             guard let stars = note.object as? StarsNow else { return }
             MainActor.assumeIsolated { self?.checkInMoved(stars) }

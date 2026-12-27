@@ -34,6 +34,10 @@ import Testing
                 + #""monthRing":false,"wentUp":null,"lost":null}"#)
         #expect(paused.streak == 22)
         #expect(paused.flame == flame(.paused, [("leo", 1)]))
+        let out = try await board(
+            streak: #"{"days":0,"flame":"out","outOn":"2026-12-29","late":[{"friendId":"leo","daysLate":5}],"#
+                + #""state":"none","monthRing":false,"wentUp":null,"lost":null}"#)
+        #expect(out.flame?.outSince == "Tue, Dec 29")
         let up = try await board(
             streak: #"{"days":31,"flame":"going","late":[],"state":"going","monthRing":false,"#
                 + #""wentUp":{"from":28,"to":31,"milestone":30},"lost":null}"#)
@@ -82,21 +86,81 @@ import Testing
         #expect(card.words.hasSuffix("third. Keep your promise to Leo by Fri, Jan 1 to save it."))
     }
 
+    private func bubble(_ friend: String, late: Int?, nudge: Bool = false) -> String {
+        #"{"id":"\#(friend)-\#(nudge ? "nudge" : "promise")-\#(late ?? 0)","kind":"\#(nudge ? "nudge" : "promise")","#
+            + #""nudgeType":\#(nudge ? #""rhythm""# : "null"),"text":"Dinner","details":"","countsAs":"meet_up","#
+            + #""stars":40,"day":"2026-12-29","time":null,"state":"open","label":"Promise","#
+            + #""line":"","place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
+            + #""makesUpForBubbleId":null,"writtenBy":"you","friends":[{"id":"\#(friend)","shortName":"\#(friend)","#
+            + #""state":"open","doneOn":null}]\#(late.map { #","daysLate":\#($0)"# } ?? "")}"#
+    }
+
+    // The flame page's button opens what's waiting for Leo. Break: it opens another friend's, a promise that isn't late,
+    // or nothing.
+    @Test func theButtonOpensWhatLeoIsWaitingFor() async throws {
+        let late =
+            #"{"days":0,"flame":"out","outOn":"2026-12-29","late":[{"friendId":"leo","daysLate":3}],"#
+            + #""state":"none","monthRing":false,"wentUp":null,"lost":null}"#
+        let due = try await board(
+            streak: late,
+            bubbles: [bubble("mia", late: 4), bubble("leo", late: nil), bubble("leo", late: 3, nudge: true)])
+        guard case .nudge("leo-nudge-3") = due.sheet(forLate: "leo") else {
+            Issue.record("It should open Leo's late bubble, not \(String(describing: due.sheet(forLate: "leo")))")
+            return
+        }
+        // Both 3 days late: only keeping the promise ends that.
+        let both = try await board(
+            streak: late, bubbles: [bubble("leo", late: 3, nudge: true), bubble("leo", late: 3)])
+        guard case .card(.edit(let promise)) = both.sheet(forLate: "leo") else {
+            Issue.record("It should open the missed promise")
+            return
+        }
+        #expect(promise.id == "leo-promise-3")
+        #expect(both.sheet(forLate: "sam") == nil)
+    }
+
     // Break: a promise for today, or one missed after the friend's due day, taken for what puts the flame out.
     @Test func onlyThePromiseTheFriendIsLateFromCounts() async throws {
-        let promise = { (friend: String, late: Int?) in
-            #"{"id":"\#(friend)-\#(late ?? 0)","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
-                + #""countsAs":"meet_up","stars":40,"day":"2026-12-29","time":null,"state":"open","label":"Promise","#
-                + #""line":"","place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
-                + #""makesUpForBubbleId":null,"writtenBy":"you","friends":[{"id":"\#(friend)","shortName":"\#(friend)","#
-                + #""state":"open","doneOn":null}]\#(late.map { #","daysLate":\#($0)"# } ?? "")}"#
-        }
         let today = try await board(
             streak: #"{"days":22,"flame":"paused","late":[{"friendId":"leo","daysLate":2},"#
                 + #"{"friendId":"mia","daysLate":2},{"friendId":"sam","daysLate":1}],"state":"at_risk","#
                 + #""monthRing":false,"wentUp":null,"lost":null}"#,
-            bubbles: [promise("leo", 2), promise("mia", 1), promise("sam", nil)])
+            bubbles: [bubble("leo", late: 2), bubble("mia", late: 1), bubble("sam", late: nil)])
         #expect(today.latePromises == ["leo"])
+        // Once it's out a new flame waits for Mia's promise too, though they were late before it was.
+        let out = try await board(
+            streak: #"{"days":0,"flame":"out","outOn":"2026-12-29","late":[{"friendId":"mia","daysLate":4}],"#
+                + #""state":"none","monthRing":false,"wentUp":null,"lost":null}"#,
+            bubbles: [bubble("mia", late: 4, nudge: true), bubble("mia", late: 1), bubble("sam", late: nil)])
+        #expect(out.latePromises == ["mia"])
+        guard case .card(.edit(let promise)) = out.sheet(forLate: "mia") else {
+            Issue.record("It should open the missed promise, which a catch-up wouldn't keep")
+            return
+        }
+        #expect(promise.id == "mia-promise-1")
+    }
+
+    // Break: a button that does nothing when Leo's old promise has left Today, or that leaves you on Friday's board.
+    @Test func theButtonAlwaysGoesSomewhere() async throws {
+        let json =
+            #"{"hasFriends":true,"rerollsPaused":false,"stars":{"total":340,"week":240},"#
+            + #""days":[{"date":"2026-12-31","name":"Today","bubbles":[\#(bubble("mia", late: 3))],"friends":[],"#
+            + #""done":0,"total":1}],"streak":{"days":0,"flame":"out","outOn":"2026-12-29","#
+            + #""late":[{"friendId":"leo","daysLate":8},{"friendId":"mia","daysLate":3}],"#
+            + #""state":"none","monthRing":false,"wentUp":null,"lost":null}}"#
+        let store = TodayStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+                accessToken: { realToken }))
+        await store.load()
+        store.startANewFlame(.friend("mia"))
+        #expect(store.sheet != nil)
+        #expect(store.friendPage == nil)
+        store.startANewFlame(.friend("leo"))
+        #expect(store.sheet == nil)
+        #expect(store.friendPage == "leo")
+        store.startANewFlame(.today)
+        #expect(store.goToDay == 0)
     }
 
     // Leo was due Wed, Dec 30. On Thu, Dec 31 and Fri, Jan 1 the day to keep it by is Fri, Jan 1. Break: a day off,
@@ -150,5 +214,70 @@ import Testing
                     "Your flame is paused", "None of your friends has a rhythm. Set one and your flame can grow again."
                 ))
         #expect(try await pausedCard(hasFriends: false).title == "How your flame grows")
+    }
+
+    // Leo was due Wed, Dec 30, so a flame of 22 went out on Sat, Jan 2 (spec 008, "Screens").
+    // Break: the wrong person blamed, someone who also has to be caught up with left out, or a button with no
+    // one behind it.
+    @Test func onceItsOutThePageSaysWhyAndWhoStartsANewOne() throws {
+        func out(
+            _ late: [(String, Int)], _ today: String, _ promised: Set<String>, _ noRhythms: Bool = false
+        ) throws -> FlameOut {
+            var flame = flame(.out, late)
+            flame.outOn = "2027-01-02"
+            flame.gotTo = 22
+            return try #require(flame.out(today: today, promised: promised, noRhythms: noRhythms) { names[$0] })
+        }
+        let leo = try out([("leo", 3)], "2027-01-02", [])
+        #expect(leo.title == "It went out on Sat, Jan 2")
+        #expect(
+            leo.words == "It got to 22 days, then Leo was 3 days late. Catch up with Leo and a new one starts at 1.")
+        #expect(leo.button?.title == "Catch up with Leo")
+        #expect(leo.button?.next == .friend("leo"))
+        // Two days on Leo is 5 days late; it still went out on the third.
+        #expect(try out([("leo", 5)], "2027-01-04", []).words == leo.words)
+        let two = try out([("leo", 3), ("mia", 3)], "2027-01-02", [])
+        #expect(
+            two.words
+                == "It got to 22 days, then Leo and Mia were 3 days late. Catch up with Leo and Mia and a new one "
+                + "starts at 1.")
+        #expect(two.button?.title == "See who’s late")
+        #expect(two.button?.next == .today)
+        // Mia came due after it went out: not why, but a new one waits for them too.
+        #expect(
+            try out([("leo", 5), ("mia", 1)], "2027-01-04", []).words
+                == "It got to 22 days, then Leo was 3 days late. Catch up with Leo and Mia and a new one starts at 1.")
+        // Leo is late because of a missed promise: another catch-up doesn't end that.
+        let promise = try out([("leo", 3)], "2027-01-02", ["leo"])
+        #expect(
+            promise.words == "It got to 22 days, then Leo was 3 days late. Keep your promise to Leo and a new one "
+                + "starts at 1.")
+        #expect(promise.button?.title == "Keep your promise to Leo")
+        #expect(
+            try out([("leo", 3), ("mia", 3)], "2027-01-02", ["leo"]).words
+                == "It got to 22 days, then Leo and Mia were 3 days late. Catch up with Mia, keep your promise to Leo, "
+                + "and a new one starts at 1.")
+        // A server that doesn't say how far it got.
+        var short = flame(.out, [("leo", 3)])
+        short.outOn = "2027-01-02"
+        #expect(
+            short.out(today: "2027-01-02") { names[$0] }?.words
+                == "Leo was 3 days late. Catch up with Leo and a new one starts at 1.")
+        // You let a promise go: nobody is late, so there's no one to open.
+        let letGo = try out([], "2027-01-02", [])
+        #expect(letGo.words == "It got to 22 days. A new one starts at 1 on the next day nobody is late.")
+        #expect(letGo.button == nil)
+        #expect(
+            try out([], "2027-01-02", [], true).words
+                == "It got to 22 days. None of your friends has a rhythm. Set one and a new flame can start.")
+        // Zoe's name hasn't loaded: still late, so nobody is told that they aren't.
+        let unknown = try out([("leo", 3), ("zoe", 3)], "2027-01-02", [])
+        #expect(
+            unknown.words == "It got to 22 days, then Leo was 3 days late. Catch up with everyone who’s late and a new "
+                + "one starts at 1.")
+        #expect(unknown.button?.next == .today)
+        #expect(try out([("zoe", 3)], "2027-01-02", []).button?.next == .today)
+        // Today's server doesn't say which day: the page keeps its rule.
+        #expect(flame(.out, [("leo", 3)]).out(today: "2027-01-02") { names[$0] } == nil)
     }
 }
