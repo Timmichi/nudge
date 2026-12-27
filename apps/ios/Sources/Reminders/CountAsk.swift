@@ -114,8 +114,7 @@ struct CountAskSheet: View {
         } footer: {
             NudgeButton("Yes, count it") {
                 guard let kind else { return }
-                store.sheet = nil
-                Task { await store.countCatchUp(asked, with: friend, as: kind) }
+                store.logOrAsk(kind, with: [friend.id]) { await store.countCatchUp(asked, with: friend, as: kind) }
             }
             .disabled(kind == nil)
             NudgeButton("No, just the reminder", kind: .choice) { store.sheet = nil }
