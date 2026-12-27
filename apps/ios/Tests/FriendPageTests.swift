@@ -94,23 +94,49 @@ import Testing
         VoiceOver.read(in: view).contains { $0.hasPrefix("Late catch-up") }
     }
 
+    // Break: "Caught up" on the page keeping its pill to itself, so it's gone, and Undo with it, once the page is left.
+    @Test func caughtUpShowsItsPillHereAfterLeavingTooAndUndoTakesItBack() async throws {
+        let server = RepeatsLater()
+        let friends = await store(server)
+        let first = page(friends)
+        try await VoiceOver.onScreen(first) { view in
+            _ = try await VoiceOver.find("More about Noah", in: view)
+            first.caughtUp(.init(bubbleId: "b1", changeId: "c1", kind: .call, stars: 20), with: "Noah")
+            _ = try await VoiceOver.find("Undo", in: view)
+        }
+        try await VoiceOver.onScreen(page(friends)) { view in
+            let undo = try await VoiceOver.find("Undo", in: view)
+            #expect(undo.accessibilityActivate())
+            #expect(await eventually { friends.pill == nil })
+        }
+        for _ in 0..<200 where await server.undone.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await server.undone == ["/v1/bubbles/b1/undo"])
+    }
+
     private func showsSettings(_ view: UIView) -> Bool {
         VoiceOver.read(in: view).contains { $0.hasPrefix("Take a break from Noah") }
     }
 
     /// Noah's page, opened after Coming up read a repeat with Noah and one with Priya.
     private func page(_ server: RepeatsLater) async -> some View {
+        page(await store(server)).environment(\.scenePhase, .active)
+    }
+
+    private func store(_ server: RepeatsLater) async -> FriendsStore {
         let friends = FriendsStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
                 accessToken: { realToken }))
         await friends.load()
-        return FriendPage(
+        return friends
+    }
+
+    private func page(_ friends: FriendsStore) -> FriendPage {
+        FriendPage(
             id: "f1", store: friends, photos: ContactPhotos(),
             repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")],
             flame: FlameNow()
         )
-        .environment(\.scenePhase, .active)
     }
 
     /// What repeats once the page is up, while Noah's own answer is still on its way.
@@ -144,6 +170,7 @@ import Testing
 private actor RepeatsLater: ClientTransport {
     private var repeats: (HTTPResponse.Status, String)?
     private(set) var answered = false
+    private(set) var undone: [String] = []
     private var holdsHistory: Bool
 
     private let history: String
@@ -175,6 +202,10 @@ private actor RepeatsLater: ClientTransport {
                 + #""status":"Rhythm due Dec 20","onTime":{"good":13,"of":16},"nudgesADay":1,"birthdayNudges":true}]},"#
                 + #"{"group":"taking_a_break","friends":[]}]}"#
         )
+        if let path = request.path, path.hasSuffix("/undo") {
+            undone.append(path)
+            json = #"{"ok":true}"#
+        }
         if operationID == "getFriendHistory" {
             while holdsHistory { try await Task.sleep(for: .milliseconds(5)) }
             json =
