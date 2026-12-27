@@ -96,7 +96,11 @@ import Testing
         FriendPage(
             id: "f1", store: friends, photos: ContactPhotos(),
             repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")],
-            flame: FlameNow()
+            flame: FlameNow(),
+            today: TodayStore(
+                api: APIClient.make(
+                    config: appConfig(apiBaseURL: "https://api.example.com"), transport: FailingTransport(),
+                    accessToken: { realToken }))
         )
     }
 
