@@ -126,6 +126,26 @@ import UIKit
         }
     }
 
+    // Spec 008, "Stars": the 100 to start count toward no week, and the page explains them until you earn anything else.
+    // Break: the card staying once you've earned something (this week, or in one that's over), or showing before there's
+    // a friend.
+    @Test(arguments: [(100, 0, true), (110, 0, false), (110, 10, false), (100, 10, false), (0, 0, false)])
+    func theStartIsExplainedUntilYouEarnMore(total: Int, week: Int, explained: Bool) {
+        #expect(StarsRead.onlyTheStart(total: total, week: week) == explained)
+    }
+
+    // Break: the rule right and the page not asking it, or passing it the wrong numbers.
+    @Test(arguments: [(100, 0, true), (110, 0, false)])
+    func thePageSaysWhatTheFirst100AreFor(total: Int, week: Int, explained: Bool) async throws {
+        let json = Self.streakAndStars.replacing(
+            #""total":12400,"week":320"#, with: #""total":\#(total),"week":\#(week)"#)
+        try await VoiceOver.onScreen(sheet(json, opensOn: .stars)) { view in
+            _ = try await VoiceOver.find("This week, \(week) of 400 stars", in: view)
+            let card = "100 stars to start, For adding your first friend."
+            #expect(VoiceOver.read(in: view).contains(card) == explained)
+        }
+    }
+
     // Break: a page with a 0 for the stars when only the streak could be read.
     @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
         let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#

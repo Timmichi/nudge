@@ -119,6 +119,19 @@ extension NudgeUISnapshotTests {
             StarsPageStates(.underTiles), named: "stars-page-large-text", .light, typeSize: .accessibility2)
     }
 
+    /// Break: the 100 to start with no word of what they're for, or the card anywhere but under "This week".
+    @Test(arguments: [ColorScheme.light, .dark])
+    func starsToStart(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            StarsPageStates(.start), named: "stars-to-start-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: the card's words cut short.
+    @Test func starsToStartLargeText() async throws {
+        try await assertSnapshot(
+            StarsPageStates(.startUnderTiles), named: "stars-to-start-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// Break: a picked answer looking like the others, what you did missing under Yes, or the "to answer" pill gone.
     @Test(arguments: [ColorScheme.light, .dark])
     func checkInYes(_ scheme: ColorScheme) async throws {
