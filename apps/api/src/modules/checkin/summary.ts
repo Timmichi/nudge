@@ -5,12 +5,11 @@ import { inTransaction } from "../../db.js";
 import { ANSWERED_WAIT_ON_TODAY_MS } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { WEEK_LIMIT, weekOf } from "../../rules/stars.js";
-import { streakOf, wentUp, type Settled, type StreakState } from "../../rules/streak.js";
+import { wentUp, type StreakState } from "../../rules/streak.js";
 import { addDays } from "../../rules/today.js";
 import type { Db } from "../promises/read.js";
 import { flameNow, type FlameNow } from "../streak/flame-now.js";
-import { brokenOn, settledDays, todayRows, waitingRows } from "./settle.js";
-import { doneFor } from "./settle-pips.js";
+import { waitingRows } from "./settle.js";
 import { lock, settleDueIn, type Person } from "./store.js";
 
 // All your stars, and this week's (Monday to Sunday).
@@ -31,31 +30,6 @@ export interface Summary {
   stars: StarTotals & { weekLimit: number };
   // What waits in the check-in: how many rows, and when the soonest closes once the check-in has shown it.
   toSettle: { count: number; closesAt: Date | null } | null;
-}
-
-// Today as settling will judge it, if nothing changes before 3 AM (spec "Before 3 AM"): every row on it that needs an
-// answer is answered, nothing broke, and something was done for someone. Provisional: an Undo takes it back down.
-async function clearedToday(db: Db, you: { id: string; timeZone: string }, today: string): Promise<boolean> {
-  const open = (await todayRows(db, you, today)).filter((r) => r.required);
-  if (open.length > 0) return false;
-  if (((await brokenOn(db, you, today)).rowCount ?? 0) > 0) return false;
-  return (await doneFor(db, you, today, today)).size > 0;
-}
-
-// The streak now, after settling what's due (inside the caller's transaction, under the lock): settled days, plus today
-// once it's cleared, and whether a row that must be answered still waits (the streak "on hold"). An answer reads it
-// without settling (settle false): answering a bubble never settles another day; Today and the sheets do that.
-export async function streakNow(db: Db, person: Person, now: Date, settle = true) {
-  if (settle) await settleDueIn(db, person, now);
-  const today = todayFor(person, now).date;
-  const you = { id: person.id, timeZone: person.timeZone };
-  const waiting = await waitingRows(db, you, today);
-  // Only a row that must be answered holds the streak; a day with optional rows only settles as it stands.
-  const onHold = waiting.some((r) => r.required);
-  const settled = await settledDays(db, you);
-  const todayCounts = !onHold && (await clearedToday(db, you, today));
-  const counted: Settled[] = todayCounts ? [...settled, { day: today, result: "showed_up" }] : settled;
-  return { today, waiting, onHold, settled, todayCounts, streak: streakOf(counted) };
 }
 
 export async function starsOf(db: Db, userId: string, today: string): Promise<StarTotals> {

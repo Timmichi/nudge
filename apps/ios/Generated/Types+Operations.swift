@@ -37258,9 +37258,9 @@ internal enum Operations {
             }
         }
     }
-    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    /// Your streak, best, days showed up, the next milestone, and a month of its days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
@@ -37323,6 +37323,73 @@ internal enum Operations {
                         internal struct monthPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/day`.
                             internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/change`.
+                            internal enum changePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case grew = "grew"
+                                case paused = "paused"
+                                case out = "out"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/change`.
+                            internal var change: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.changePayload?
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/latePayload`.
+                            internal struct latePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/latePayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/latePayload/daysLate`.
+                                internal var daysLate: Swift.Int
+                                /// Creates a new `latePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - daysLate:
+                                internal init(
+                                    friendId: Swift.String,
+                                    daysLate: Swift.Int
+                                ) {
+                                    self.friendId = friendId
+                                    self.daysLate = daysLate
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case daysLate
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/late`.
+                            internal typealias latePayload = [Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.latePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/late`.
+                            internal var late: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.latePayload?
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy`.
+                            internal struct outByPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy/friendId`.
+                                internal var friendId: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy/why`.
+                                internal enum whyPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case far_away = "far_away"
+                                    case let_go = "let_go"
+                                    case _break = "break"
+                                    case removed = "removed"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy/why`.
+                                internal var why: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload.whyPayload
+                                /// Creates a new `outByPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - why:
+                                internal init(
+                                    friendId: Swift.String? = nil,
+                                    why: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload.whyPayload
+                                ) {
+                                    self.friendId = friendId
+                                    self.why = why
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case why
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy`.
+                            internal var outBy: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload?
                             /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/result`.
                             internal enum resultPayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case showed_up = "showed_up"
@@ -37367,19 +37434,31 @@ internal enum Operations {
                             ///
                             /// - Parameters:
                             ///   - day:
+                            ///   - change:
+                            ///   - late:
+                            ///   - outBy:
                             ///   - result:
                             ///   - leftOpen:
                             internal init(
                                 day: Swift.String,
+                                change: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.changePayload? = nil,
+                                late: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.latePayload? = nil,
+                                outBy: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload? = nil,
                                 result: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.resultPayload,
                                 leftOpen: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.leftOpenPayload
                             ) {
                                 self.day = day
+                                self.change = change
+                                self.late = late
+                                self.outBy = outBy
                                 self.result = result
                                 self.leftOpen = leftOpen
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case day
+                                case change
+                                case late
+                                case outBy
                                 case result
                                 case leftOpen
                             }

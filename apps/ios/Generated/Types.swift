@@ -571,9 +571,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/stars`.
     /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
     func getStars(_ input: Operations.getStars.Input) async throws -> Operations.getStars.Output
-    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    /// Your streak, best, days showed up, the next milestone, and a month of its days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
@@ -1870,9 +1870,9 @@ extension APIProtocol {
     internal func getStars(headers: Operations.getStars.Input.Headers = .init()) async throws -> Operations.getStars.Output {
         try await getStars(Operations.getStars.Input(headers: headers))
     }
-    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    /// Your streak, best, days showed up, the next milestone, and a month of its days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.

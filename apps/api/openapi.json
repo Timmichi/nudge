@@ -16427,8 +16427,8 @@
     "/v1/streak": {
       "get": {
         "operationId": "getStreak",
-        "summary": "Your streak, best, days showed up, the next milestone, and a month's settled days",
-        "description": "month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.",
+        "summary": "Your streak, best, days showed up, the next milestone, and a month of its days",
+        "description": "month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.",
         "parameters": [
           {
             "schema": {
@@ -16482,6 +16482,57 @@
                             "type": "string",
                             "format": "date",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "grew",
+                              "paused",
+                              "out"
+                            ]
+                          },
+                          "late": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "friendId": {
+                                  "type": "string"
+                                },
+                                "daysLate": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "friendId",
+                                "daysLate"
+                              ]
+                            }
+                          },
+                          "outBy": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "friendId": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "far_away",
+                                  "let_go",
+                                  "break",
+                                  "removed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "friendId",
+                              "why"
+                            ]
                           },
                           "result": {
                             "type": "string",

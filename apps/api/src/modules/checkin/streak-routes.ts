@@ -21,16 +21,28 @@ const StarsSheet = z.object({
   yourself: z.int(),
 });
 const StreakSheet = z.object({
-  // Today counts once it's cleared, as on GET /v1/today.
+  // As on GET /v1/today.
   days: z.int(),
   best: z.int(),
+  // Every day the flame grew, ever.
   daysShowedUp: z.int(),
   nextMilestone: z.int(),
   month: z.array(
     z.object({
       day: Day,
+      // grew: nobody was late. paused: someone was 1 or 2 days late. out: from the third day, or a let go, until nobody
+      // was. Always sent (optional so the app's fixtures keep building), like late and outBy.
+      change: z.enum(["grew", "paused", "out"]).optional(),
+      // Who was late that day, longest first.
+      late: z.array(z.object({ friendId: z.string(), daysLate: z.int() })).optional(),
+      // On an out day, whose lateness put it out and why; friendId is null once they're deleted for good.
+      outBy: z
+        .object({ friendId: z.string().nullable(), why: z.enum(["far_away", "let_go", "break", "removed"]) })
+        .nullable()
+        .optional(),
+      // Going: change in the TestFlight app's words.
       result: z.enum(["showed_up", "quiet", "missed"]),
-      // On a missed day, what was left unanswered or broke.
+      // Going: always empty.
       leftOpen: z.array(z.object({ title: z.string(), how: z.enum(["unanswered", "broken"]) })),
     }),
   ),
@@ -69,10 +81,9 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
       {
         schema: {
           operationId: "getStreak",
-          summary: "Your streak, best, days showed up, the next milestone, and a month's settled days",
-          description: "month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, " +
-            "provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day " +
-            "still waiting in the check-in, or before you joined.",
+          summary: "Your streak, best, days showed up, the next milestone, and a month of its days",
+          description: "month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last " +
+            "6 days can still change: logging an earlier day, or an Undo, counts them again.",
           security: [{ bearerAuth: [] }],
           querystring: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }),
           response: { 200: StreakSheet, 400: BadRequest, 401: Unauthorized, 404: NotFound },
