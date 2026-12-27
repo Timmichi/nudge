@@ -240,6 +240,14 @@ tile you picked moves: tap the flame in the pill and the page opens on the flame
 stars, where the big star tilts a little and glints. With Reduce Motion on nothing moves. The month shows a flame on
 each day it grew, a small pause mark on a paused day, and the date alone on a day it was out.
 
+Three full screens for the flame (board `CFrlT`, Tim, 2026-12-26). The first and last have Catch up and Not now; a tap closes
+the middle one:
+- **Your flame is going out:** Nudge in homemade wings, trying. "Catch up with Leo today and it stays at 22. You can save
+  your flame once a month."
+- **You saved your flame:** the halo lights up. "Your next save is on Feb 1."
+- **Your flame went out:** a sad Nudge and a short film of the flame dying, then the words. "It got to 22 days. Catch up
+  with Leo and a new one starts at 1." With Reduce Motion on it's a still picture and the words are there at once.
+
 ## Questions for the founder
 
 1. Can a promise be kept on a day before you made it, when you log an earlier day? Built as no.

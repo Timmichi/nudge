@@ -38,6 +38,9 @@ public struct ComponentsGallery: View {
                 StreakMilestoneStates()
                 Text("All clear").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 AllClearFilmStates()
+                Text("Flame going out, saved and out").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.top, NudgeSpace.l)
+                FlameScreenStates()
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Morning check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
