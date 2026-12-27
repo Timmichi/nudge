@@ -176,15 +176,19 @@ import Testing
         #expect(PromiseRemindMe.shown(onToday: nil, saved: nil, opened: onToday) == opened)
     }
 
-    // The frame's row: "6 PM" on the promise's own day, "Sat 9 AM" another day. Break: a ping on another day shown
-    // with no day, so it reads as the promise's day.
+    // The frame's row: "6 PM" on the promise's own day, "Sat 9 AM" another day, with its date too when it's the
+    // same weekday as the promise. Break: a ping on another day shown with no day, so it reads as the promise's day.
     @Test func aPingNamesItsDayUnlessItIsThePromisesDay() {
         let today = "2026-12-14"
         #expect(
             ReminderWords.onPromise(.init(day: "2026-12-19", time: "18:00"), day: "2026-12-19", today: today) == "6 PM")
         #expect(
-            ReminderWords.onPromise(.init(day: "2026-12-19", time: "09:00"), day: "2026-12-26", today: today)
+            ReminderWords.onPromise(.init(day: "2026-12-19", time: "09:00"), day: "2026-12-24", today: today)
                 == "Sat 9 AM")
+        // For a promise on Tue, Jan 5. Break: "Tue 9 AM" for Dec 29, which reads as the promise's own day.
+        #expect(
+            ReminderWords.onPromise(.init(day: "2026-12-29", time: "09:00"), day: "2027-01-05", today: "2026-12-26")
+                == "Tue, Dec 29 at 9 AM")
         #expect(
             ReminderWords.onPromise(.init(day: "2026-12-15", time: "09:00"), day: "2026-12-26", today: today)
                 == "Tomorrow 9 AM")

@@ -50,7 +50,8 @@ public struct RemindMeRow: View {
                                 .foregroundStyle(NudgeColor.maroon)
                                 .padding(.horizontal, 10).frame(minHeight: 30)
                                 .background(NudgeColor.openRow, in: RoundedRectangle(cornerRadius: NudgeRadius.small))
-                                .frame(minHeight: 44).contentShape(Rectangle())
+                                // Keeps two pills apart when large text makes them taller than 44.
+                                .padding(.vertical, 2).frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Reminder at \(ping)")
