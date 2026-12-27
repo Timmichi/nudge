@@ -150,30 +150,25 @@ extension TodayBoard {
 
     /// This board with one nudge as the promise it becomes, where it sits: `made` once the server has made it. Until
     /// then it has no card, so there's nothing to open or answer.
-    func promising(_ id: String, _ text: String, _ countsAs: CountsAs, made: PromiseItem? = nil) -> TodayBoard {
+    func promising(_ id: String, _ sent: PromiseCalls.Fields, made: PromiseItem?) -> TodayBoard {
         changing(id) { item, _ in
             Item(
-                id: id, kind: .promise, label: "Promise", title: text, line: nil, stars: item.stars,
-                countsAs: countsAs, friends: item.friends, promise: made, renewsRhythmFor: item.renewsRhythmFor)
+                id: id, kind: .promise, label: "Promise", title: made?.text ?? sent.text, line: nil, stars: item.stars,
+                countsAs: made?.countsAs ?? sent.countsAs, friends: item.friends, promise: made,
+                renewsRhythmFor: item.renewsRhythmFor)
         }
-    }
-
-    /// This board with `nudge` back where its promise is.
-    func with(_ nudge: Item) -> TodayBoard {
-        changingAny(nudge.id) { _ in nudge }
     }
 
     /// This board with `id` changed, while it's still a nudge.
     private func changing(_ id: String, _ change: (Item, Nudge) -> Item) -> TodayBoard {
-        changingAny(id) { item in item.nudge.map { change(item, $0) } ?? item }
-    }
-
-    private func changingAny(_ id: String, _ change: (Item) -> Item) -> TodayBoard {
         var board = self
         board.days = days.map { day in
             Day(
-                date: day.date, name: day.name, open: day.open.map { $0.id == id ? change($0) : $0 }, faces: day.faces,
-                done: day.done, total: day.total)
+                date: day.date, name: day.name,
+                open: day.open.map { item in
+                    guard item.id == id, let nudge = item.nudge else { return item }
+                    return change(item, nudge)
+                }, faces: day.faces, done: day.done, total: day.total)
         }
         return board
     }
