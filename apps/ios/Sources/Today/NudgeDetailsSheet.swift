@@ -14,7 +14,7 @@ struct NudgeDetailsSheet: View {
     let friends: FriendsStore
     /// A text field has the keyboard: the words wait for it to go before they're saved.
     @State private var typing = false
-    /// Why a roll didn't go through ("More rerolls at 3 AM").
+    /// Why a roll didn't go through ("More nudges at 3 AM").
     @State private var problem: String?
 
     var body: some View {

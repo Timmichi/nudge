@@ -7,7 +7,7 @@ struct NudgeDice: View {
     /// The friend's name, for the menu's words.
     let name: String
     let left: Int
-    /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
+    /// At the daily limit (Today's `rerollsPaused`): "More nudges at 3 AM".
     let paused: Bool
     let rolling: Bool
     /// Sends again a roll whose answer was lost (`TodayStore.pendingRoll`); nil when there's none.
@@ -66,7 +66,7 @@ struct NudgeDice: View {
         .disabled(rolling)
         .alert("Tell Nudge what you want", isPresented: $telling) {
             TextField("A walk this weekend", text: $told)
-            Button("Reroll") { roll(.tell(told)) }
+            Button("Another nudge") { roll(.tell(told)) }
                 .disabled(told.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
