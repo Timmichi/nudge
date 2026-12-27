@@ -33,17 +33,12 @@ struct FriendsView: View {
     /// The friend whose page is open.
     @State private var opened: String?
 
-    struct DonePill: Equatable {
-        let made: FriendsStore.CaughtUp
-        let name: String
-    }
-
     /// What's typed in search at the bottom (spec 009). Only the tab showing filters by it, so a hidden list keeps its
     /// rows and its scroll.
     private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
-        ListPage(tab: .friends, pinned: { donePill }) {
+        ListPage(tab: .friends, pinned: { CaughtUpPill(done: $done, problem: $problem, store: store) }) {
             if search.isEmpty {
                 HStack(spacing: NudgeSpace.s) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
@@ -88,41 +83,6 @@ struct FriendsView: View {
             sheet != nil
         } set: {
             if !$0 { sheet = nil }
-        }
-    }
-
-    /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
-    @ViewBuilder private var donePill: some View {
-        if let done {
-            pills(done)
-                .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .task(id: done.made.changeId) {
-                    try? await Task.sleep(for: NudgeMotion.undoWindow)
-                    if !Task.isCancelled && self.done == done { withAnimation(NudgeMotion.settle) { self.done = nil } }
-                }
-        }
-    }
-
-    private func pills(_ done: DonePill) -> ToastStack {
-        let stars = done.made.stars > 0 ? done.made.stars : nil
-        // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
-        if done.made.earlier {
-            return ToastStack(
-                Toast(
-                    done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage, stars: stars),
-                message: done.made.changeId)
-        }
-        return DoneToast(done.made.kind, with: done.name, stars: stars, weekFull: done.made.weekFull) { undo(done) }
-            .stack(message: done.made.changeId)
-    }
-
-    private func undo(_ shown: DonePill) {
-        withAnimation(NudgeMotion.settle) { done = nil }
-        Task {
-            problem =
-                await store.undo(shown.made)
-                ? nil : "Couldn't undo catching up with \(shown.name). It's still saved."
         }
     }
 
