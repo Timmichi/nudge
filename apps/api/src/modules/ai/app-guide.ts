@@ -44,10 +44,10 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     gives you ${n(FIRST_FRIEND_STARS)} once, outside that limit. They don't buy anything yet.
   - Late: from the day after a catch-up was due or a promise was missed, until you catch up. A missed promise also needs an
     answer: you kept it, they cancelled, or you let it go.
-  - Streak, the flame: it grows by 1 every day nobody is late, also on days you do nothing. It pauses while anyone is 1 or
-    2 days late and goes out on the third day; once nobody is late it starts again at 1. Letting go of a missed promise puts
-    it out, and so does a break from a friend who is due or late. The 5 small bars under a friend's name are all full while
-    you're caught up or due, down to 2 when they're 1 or 2 days late, and down to 1 from the third day.
+  - Streak, the flame: it grows by 1 every day nobody is late, even on idle days. It pauses while anyone is 1 or 2 days
+    late and goes out on the third day; once nobody is late it starts again at 1. Once a month, catching up on that
+    third day saves its number. Letting go of a missed promise or a break from a due or late friend ends it. The 5 small
+    bars under a friend's name are all full while you're caught up or due, down to 2 when 1 or 2 days late, then 1.
   - Days end at ${n(DAY_ENDS_AT)} AM. Then the check-in asks about a missed promise or catch-up; after ${n(ANSWER_DAYS)} days a question goes away.
   - This chat can talk things over, look up what you saved, suggest ideas, and fill in promises, reminders and notes for
     you to save with a tap. It can't change, call off or delete what's saved, save a birthday, or text anyone.

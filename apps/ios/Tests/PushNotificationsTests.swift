@@ -9,8 +9,8 @@ import UserNotifications
 /// and when the tray says "Notifications are off".
 struct PushNotificationsTests {
     // The server's `open` (plan.md, S6 and S7): "tray" for a ping, "tomorrow" for the evening review, "today" for
-    // "still open", "check_in" for the check-in warning; one this build doesn't know opens Today. Break: "check_in"
-    // read as its Swift name and sent to Today, or a ping's tap not opening the tray.
+    // who is due and the flame's two, "check_in" for a check-in warning from before; one this build doesn't
+    // know opens Today. Break: "check_in" read as its Swift name and sent to Today, or a ping's tap not opening the tray.
     @Test func aTappedNotificationOpensWhatItSays() {
         #expect(PushNotifications.open(["open": "tray"]) == .tray)
         #expect(PushNotifications.open(["open": "tomorrow"]) == .tomorrow)
