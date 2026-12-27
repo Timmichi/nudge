@@ -92,7 +92,7 @@ you catch up. The name "On time" isn't confirmed by Tim.
 | Next morning | Nudge asks | Gone | Nudge asks; the bubble stays |
 
 - **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble **(waiting 1)**: "Ask
-  about the new job", with Another nudge (the reroll) and your own words. Popping the bubble with anything counts.
+  about the new job", with Try another idea (the reroll) and your own words. Popping the bubble with anything counts.
 - **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
   Skip and no Not today.
 - **Notifications (waiting 2),** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on

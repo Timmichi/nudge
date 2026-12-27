@@ -52,7 +52,7 @@ Status values in the database may use a standard backend word where the screen w
 
 Every word a person reads (screens, notifications, the agent's fixed lines, the plain part of PRs and specs) follows `docs/copy.md`: what happened and what to do, in everyday words, and nothing that sounds like AI.
 
-Let it go is back since 2026-12-26, only as the answer that ends a missed promise. Retired words: Not today, pips, strike, never miss twice, cleared day, overdue (now late), idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
+Let it go is back since 2026-12-26, only as the answer that ends a missed promise. Idea is back since 2026-12-27, for what Nudge suggests; the dice say it. Retired words: Not today, pips, strike, never miss twice, cleared day, overdue (now late), reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
 
 ## Run and test
 
