@@ -19,8 +19,16 @@ struct HoldActionTests {
     /// Breaks if a drop on Show up now takes the bubble off Today: like Promise, it floats home and its sheet opens, and
     /// the bubble stays until that sheet finishes it (spec F6).
     @Test func showUpNowKeepsTheBubble() {
-        #expect(!HoldAction.showUpNow.leavesTheBoard)
-        #expect(HoldAction.showedUp.leavesTheBoard)
+        #expect(!HoldAction.showUpNow.leavesTheBoard(.promise))
+        #expect(HoldAction.showedUp.leavesTheBoard(.promise))
+    }
+
+    /// Spec 008 "Bubbles": tapping "Catch up with Leo" offers what you did, so Did it can't guess: the bubble floats home
+    /// and its sheet opens. Breaks if a drop there takes it off Today, or a plain nudge's Did it starts asking.
+    @Test func didItOnADueFriendKeepsTheBubble() {
+        #expect(!HoldAction.didIt.leavesTheBoard(.rhythm))
+        #expect(HoldAction.didIt.leavesTheBoard(.justInTime))
+        #expect(HoldAction.didIt.leavesTheBoard(.birthday))
     }
 
     /// Tim, 2026-12-15: on a later day a promise has only Already showed up and Call it off (Show up now is about

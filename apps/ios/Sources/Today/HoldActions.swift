@@ -19,8 +19,10 @@ enum HoldAction: Equatable, CaseIterable {
     }
 
     /// Dropped here, the bubble goes (done or set aside); Promise, Show up now and Call it off send it home first, and
-    /// open their sheet.
-    var leavesTheBoard: Bool { ![.promise, .showUpNow, .callOff].contains(self) }
+    /// open their sheet. So does Did it on "Catch up with Leo", whose sheet asks what you did.
+    func leavesTheBoard(_ kind: Bubble.Kind) -> Bool {
+        ![.promise, .showUpNow, .callOff].contains(self) && !(self == .didIt && kind == .rhythm)
+    }
 
     var title: String {
         switch self {

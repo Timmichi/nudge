@@ -1,16 +1,16 @@
 import NudgeUI
 import SwiftUI
 
-/// A nudge's details sheet (specs/006-nudges "Screens": the final `Sheet/details · rhythm nudge` and
-/// `Sheet/details · nudge`, with the colours of board "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what
-/// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Skip
-/// (never on a rhythm nudge), and a last row that opens "Nudges about Noah" on the friend's page. Its words
-/// are the title, changed in place and saved by themselves (specs/013-edit-in-place); a rhythm nudge's dice, after the
-/// pencil, roll a new idea. It reads the bubble from Today's board by its id, so it closes by itself once the bubble is
-/// answered elsewhere.
+/// A nudge's details sheet (specs/006-nudges "Screens": the final `Sheet/details · nudge`, with the colours of board
+/// "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what and details, why it's here (the birthday), its day,
+/// then Did it, Show up now, Promise and Skip, and a last row that opens "Nudges about Noah" on the friend's page. Its
+/// words are the title, changed in place and saved by themselves (specs/013-edit-in-place). "Catch up with Leo" has a
+/// sheet of its own (`DueSheet`). It reads the bubble from Today's board by its id, so it closes by itself once the
+/// bubble is answered elsewhere.
 struct NudgeDetailsSheet: View {
     let id: String
     let store: TodayStore
+    let photos: ContactPhotos
     let friends: FriendsStore
     /// A text field has the keyboard: the words wait for it to go before they're saved.
     @State private var typing = false
@@ -28,11 +28,17 @@ struct NudgeDetailsSheet: View {
         } else if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
             let nudge = item.nudge
         {
-            sheet(item, nudge: nudge, today: today.date)
-                .onKeyboard { up in
-                    typing = up
-                    edits?.typing = up
-                }
+            if item.kind == .rhythm {
+                DueSheet(
+                    item: item, nudge: nudge, today: today.date, store: store, photos: photos, friends: friends,
+                    problem: $problem)
+            } else {
+                sheet(item, nudge: nudge, today: today.date)
+                    .onKeyboard { up in
+                        typing = up
+                        edits?.typing = up
+                    }
+            }
         }
     }
 
@@ -61,27 +67,9 @@ struct NudgeDetailsSheet: View {
                 change(next)
             }
         }
-        // A rhythm nudge's dice follow the pencil after the title's last word (Tim, 2026-12-16). Nothing changes while
-        // a roll is out, so the words it replaces are what you see.
-        let dice = nudge.rerollsLeft.map { left in
-            AnyView(
-                NudgeDice(
-                    name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
-                    rolling: rolling,
-                    resend: store.pendingRoll.flatMap { lost in
-                        lost.id == item.id ? { roll(item.id, lost.how) } : nil
-                    }
-                ) {
-                    roll(item.id, $0)
-                } refused: {
-                    problem = $0
-                } stillPaused: {
-                    await store.stillPaused()
-                })
-        }
         return NudgeSheet(
             eyebrow: words.eyebrow, eyebrowEnd: words.eyebrowEnd, editableTitle: field(\.text),
-            titlePrompt: "What to do", titleButtons: dice, saveLine: saveLine
+            titlePrompt: "What to do", saveLine: edits?.saveLine
         ) {
             if !words.renews.isEmpty { RenewsRhythmLine(names: words.renews) }
             NudgeField("Details") {
@@ -89,12 +77,9 @@ struct NudgeDetailsSheet: View {
             }
             .disabled(rolling)
             if let why = words.why { WhyNudge(title: why.title, text: why.text) }
-            // A rhythm nudge's day is picked in its PROMISE FOR row, its due day marked there (2026-12-15).
-            if item.kind != .rhythm {
-                FieldRow(
-                    systemImage: "calendar", value: words.day(today: today),
-                    trailing: words.fixed ? .link("Fixed") : .none)
-            }
+            FieldRow(
+                systemImage: "calendar", value: words.day(today: today),
+                trailing: words.fixed ? .link("Fixed") : .none)
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
                     Button(kind.title, systemImage: kind.systemImage) {
@@ -121,14 +106,12 @@ struct NudgeDetailsSheet: View {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
             answers(item, nudge: nudge, today: today)
-            // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). It opens the reminder
-            // card in this sheet's place, with the words as the sheet shows them (frame Sheet/details · nudge).
-            if item.kind != .rhythm {
-                NudgeButton("Remind me instead", systemImage: "bell", kind: .quiet) {
-                    store.remindInstead(
-                        of: item.id, friendId: item.friends.first?.id, what: draft.text, details: draft.details,
-                        day: nudge.day)
-                }
+            // It opens the reminder card in this sheet's place, with the words as the sheet shows them (frame
+            // Sheet/details · nudge).
+            NudgeButton("Remind me instead", systemImage: "bell", kind: .quiet) {
+                store.remindInstead(
+                    of: item.id, friendId: item.friends.first?.id, what: draft.text, details: draft.details,
+                    day: nudge.day)
             }
             if let friend = friend(item) {
                 Button {
@@ -142,7 +125,7 @@ struct NudgeDetailsSheet: View {
         }
     }
 
-    /// Did it and Show up now, then a rhythm nudge's PROMISE FOR row, or Promise and Skip.
+    /// Did it and Show up now, then Promise and Skip.
     @ViewBuilder private func answers(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let answering = item.answering(on: today)
         HStack(spacing: NudgeSheetSpace.buttonGap) {
@@ -155,49 +138,28 @@ struct NudgeDetailsSheet: View {
                 store.sheet = .showUp(item.id)
             }
         }
-        if item.kind == .rhythm {
-            PromiseDayRow(
-                item: item, today: today, due: friend(item)?.rhythmDueOn, store: store, disabled: rolling)
-        } else {
-            HStack(spacing: NudgeSheetSpace.buttonGap) {
-                // One tap, for its own day (specs/011-one-tap-promise).
-                NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                    store.sheet = nil
-                    Task { await store.promise(item, on: nudge.day ?? today, today: today) }
-                }
-                NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
-                    guard let answering else { return }
-                    store.sheet = nil
-                    Task { await store.skip(answering) }
-                }
+        HStack(spacing: NudgeSheetSpace.buttonGap) {
+            // One tap, for its own day (specs/011-one-tap-promise).
+            NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
+                store.sheet = nil
+                Task { await store.promise(item, on: nudge.day ?? today, today: today) }
+            }
+            NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
+                guard let answering else { return }
+                store.sheet = nil
+                Task { await store.skip(answering) }
             }
         }
     }
 
     /// What can be changed on a nudge, as the promise card's fields, so a save sends only what changed.
-    private static func fields(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> PromiseCalls.Fields {
+    static func fields(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> PromiseCalls.Fields {
         PromiseCalls.Fields(
             text: item.title, details: nudge.details, countsAs: item.editableCountsAs, day: nudge.day ?? today,
             time: nil, place: "", friendIds: item.friends.map(\.id))
     }
 
-    /// "Saved · Undo" or "Couldn't save · Try again" on the top line.
-    private var saveLine: SheetSaveLine? {
-        switch edits?.line {
-        case .saved: .saved { edits?.undo() }
-        case .failed: .failed { edits?.tryAgain() }
-        case nil: nil
-        }
-    }
-
-    /// A roll replaces the words, yours included.
-    private func roll(_ id: String, _ how: NudgeCalls.Reroll) {
-        guard !rolling else { return }
-        problem = nil
-        Task { problem = await store.reroll(id, how) }
-    }
-
-    /// A roll on its way (`TodayStore.rolling`), from this sheet or a resend: the words stay locked until it answers.
+    /// A roll on its way (`TodayStore.rolling`), from a due friend's sheet: the words stay locked until it answers.
     private var rolling: Bool { store.rolling != nil }
 
     /// The friend the nudge is about, as Friends has them (their rhythm, Nudges a day).
@@ -216,17 +178,16 @@ struct NudgeWords {
     /// The friend's name: Friends' copy, or the bubble's own short name before Friends has loaded.
     var name: String? { (friend?.name ?? item.friends.first?.shortName).map(plainName) }
 
-    /// What the label says after its kind: "due Fri", "9 days overdue", "Dec 19", "today only".
+    /// What the label says after its kind: "Dec 19", "today only".
     var when: String? {
         guard let range = item.label.range(of: " · ") else { return nil }
         return String(item.label[range.upperBound...])
     }
 
-    /// "Rhythm nudge · Noah", then `eyebrowEnd` "· due Fri", which always shows whole; the sheet shows it in capitals.
+    /// "Birthday nudge · Noah", then `eyebrowEnd` "· Dec 19", which always shows whole; the sheet shows it in capitals.
     var eyebrow: String {
         let kind =
             switch item.kind {
-            case .rhythm: "Rhythm nudge"
             case .birthday, .birthdayToday: "Birthday nudge"
             default: "Nudge"
             }
@@ -235,40 +196,25 @@ struct NudgeWords {
 
     var eyebrowEnd: String? { when.map { "· \($0)" } }
 
-    /// Who doing it renews the rhythm of ("Noah"): the friends the server says any bubble renews (`renewsRhythmFor`,
-    /// as on a promise's sheet), and a rhythm nudge's own friend, as it is their rhythm (Tim, 2026-12-16).
+    /// Who doing it renews the rhythm of ("Noah"): the friends the server says any bubble renews (`renewsRhythmFor`),
+    /// as on a promise's sheet (Tim, 2026-12-16).
     var renews: [String] {
-        let ids = item.kind == .rhythm ? item.friends.map(\.id) : item.renewsRhythmFor
-        return item.friends.filter { ids.contains($0.id) }.map { plainName($0.shortName) }
+        item.friends.filter { item.renewsRhythmFor.contains($0.id) }.map { plainName($0.shortName) }
     }
 
-    /// A rhythm nudge's day comes from the rhythm, and a birthday's from the birthday: only Promise picks another.
+    /// A birthday nudge's day comes from the birthday: only Promise picks another.
     var fixed: Bool { nudge.day != nil }
 
-    /// "Due Fri, from your rhythm"; "Today"; "No day yet".
+    /// "Today"; "Sat, Dec 19"; "No day yet".
     func day(today: String) -> String {
-        if item.kind == .rhythm, let when {
-            return "\(when.prefix(1).uppercased())\(when.dropFirst()), from your rhythm"
-        }
         guard let day = nudge.day else { return "No day yet" }
         return day == today ? "Today" : LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    /// Why it's here: the rhythm ("Every 2 weeks with Noah. Last caught up Nov 13. Any catch-up with Noah by Fri renews
-    /// it.") or the birthday ("Noah's birthday is Dec 19. Noah turns 30."). nil for a nudge with nothing to say yet.
+    /// Why it's here ("Noah's birthday is Dec 19. Noah turns 30."). nil for a nudge with nothing to say yet.
     var why: (title: String, text: String)? {
         guard let name else { return nil }
         switch item.kind {
-        case .rhythm:
-            var text = friend.map { "\(Rhythm.words($0.rhythmDays)) with \(name)." } ?? ""
-            if let last = friend?.lastCaughtUpOn {
-                text += " Last caught up \(LocalDay.words(last, .dateTime.month(.abbreviated).day()))."
-            }
-            // The server's line: "This, or any catch-up by Fri" (today, or none once overdue).
-            if let line = item.line, let range = line.range(of: "any catch-up") {
-                text += " Any catch-up with \(name)\(line[range.upperBound...]) renews it."
-            }
-            return ("Your rhythm", text.trimmingCharacters(in: .whitespaces))
         case .birthday, .birthdayToday:
             var text = when == "today" ? "It's \(name)'s birthday today." : "\(name)'s birthday is \(when ?? "soon")."
             if let line = item.line { text += " \(name) \(line.prefix(1).lowercased())\(line.dropFirst())." }

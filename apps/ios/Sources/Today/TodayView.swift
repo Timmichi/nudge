@@ -637,6 +637,9 @@ private struct BoardClip: Shape {
                 today.bubbles = Array(today.bubbles.prefix(count))
             }
             let later = Set(today.nextDays.flatMap { $0.bubbles.map(\.id) })
+            let kinds = Dictionary(
+                (today.bubbles + today.nextDays.flatMap(\.bubbles)).map { ($0.id, $0.kind) },
+                uniquingKeysWith: { a, _ in a })
             let stars = Dictionary(
                 (today.bubbles + today.nextDays.flatMap(\.bubbles)).map { ($0.id, $0.stars) },
                 uniquingKeysWith: { a, _ in a })
@@ -647,7 +650,7 @@ private struct BoardClip: Shape {
             today.total += laterDone
             today.moment = moment
             today.onDrop = { id, action in
-                if action.leavesTheBoard { answered.insert(id) }
+                if let kind = kinds[id], action.leavesTheBoard(kind) { answered.insert(id) }
                 if action.role == .done, let won = stars[id] {
                     earned += won
                     doneMore += 1
