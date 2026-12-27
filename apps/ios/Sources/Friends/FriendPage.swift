@@ -45,6 +45,7 @@ struct FriendPage: View {
     @State private var left: String?
     /// Finding the note of the fact tapped last.
     @State private var finding: Task<Void, Never>?
+    @State private var goingBack: Task<Void, Never>?
     @Environment(\.notePages) private var notePages
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -117,6 +118,7 @@ struct FriendPage: View {
         }
         .onDisappear {
             finding?.cancel()
+            goingBack?.cancel()
             notePages?.chrome.boxWaits = false
         }
         .navigationDestination(item: $opened) { note in
@@ -200,7 +202,8 @@ struct FriendPage: View {
     private func goToHistory(_ page: ScrollViewProxy) {
         historyVisits += 1
         // "Last 90 days", today included.
-        Task { await history.readBack(to: LocalDay.adding(-89, to: NudgeDay.of(.now))) }
+        goingBack?.cancel()
+        goingBack = Task { await history.readBack(to: LocalDay.adding(-89, to: NudgeDay.of(.now))) }
         withAnimation(reduceMotion ? nil : NudgeMotion.settle) { page.scrollTo(Self.historyStop, anchor: .top) }
     }
 
