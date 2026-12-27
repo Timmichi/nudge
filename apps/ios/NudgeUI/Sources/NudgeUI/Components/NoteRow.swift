@@ -73,7 +73,7 @@ public struct NoteRow: View {
             switch tag.kind {
             case .friend(let person, _): person.calledBy
             case .me: "you"
-            case .unsure(let said, _), .who(let said, _): "\(said), not sure who"
+            case .unsure(let said, _), .who(let said, _), .whoNoGuess(let said): "\(said), not sure who"
             }
         }
         return ((about.isEmpty ? [] : ["About \(about.formatted())"]) + dates.map(\.shown)).joined(separator: ", ")
@@ -107,7 +107,7 @@ struct NoteFaces: View {
         let sure = tags.filter { tag in
             switch tag.kind {
             case .friend, .me: true
-            case .unsure, .who: false
+            case .unsure, .who, .whoNoGuess: false
             }
         }
         if !sure.isEmpty {
