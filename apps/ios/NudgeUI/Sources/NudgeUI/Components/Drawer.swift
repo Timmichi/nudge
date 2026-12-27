@@ -109,7 +109,7 @@ struct FlameChip: View {
         if streak > 0 || flame == .out {
             let late = flame == .paused ? daysLate : 0
             Chip(
-                text: "\(streak)", label: flame?.spoken(days: streak) ?? "\(streak) day streak",
+                text: "\(streak)", label: (flame ?? .going).spoken(days: streak),
                 fade: flame == .out ? 0.6 : LateFlame(daysLate: Double(late)).number
             ) {
                 StreakFlame(days: streak, daysLate: late, grey: flame == .out)

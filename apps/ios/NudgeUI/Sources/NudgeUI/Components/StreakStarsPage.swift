@@ -6,7 +6,7 @@ public enum StreakStarsSide: Sendable {
 }
 
 /// The streak and stars page (specs/008-stars-streak, item 6; Tim, 2026-12-23: "the stars are not obvious at all"): two
-/// equal tiles, the flame with "41 day streak" and the star with "12.4k stars", and under them what's behind the picked
+/// equal tiles, the flame with "41 day flame" and the star with "12.4k stars", and under them what's behind the picked
 /// one. Only the picked one's art moves. Both sides are always laid out, one of them unseen, so the page is as tall as the taller one and a tap on a
 /// tile moves nothing. The screen gives the numbers and the two sides.
 public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
@@ -21,7 +21,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
 
     /// - Parameters:
     ///   - flame: how the flame is doing (spec 008): "22 day flame", or lower and paler over "22 days, paused". Nil is
-    ///     the streak before those rules ("41 day streak").
+    ///     no flame yet, before your first catch-up: "0 day flame", grey.
     ///   - daysLate: how many days it has been paused, 1 or 2. Read only while `flame` is paused.
     ///   - opensOn: the tile that's picked when the page opens.
     public init(
@@ -42,7 +42,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
             HStack(spacing: 10) {
                 CountTile(
                     "\(streak)", words,
-                    spoken: flame?.spoken(days: streak) ?? "\(streak) day streak", picked: side == .streak
+                    spoken: (flame ?? .going).spoken(days: streak), picked: side == .streak
                 ) {
                     side = .streak
                 } art: {
@@ -72,9 +72,8 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     /// The words under the flame's number.
     private var words: String {
         switch flame {
-        case nil: "day streak"
         case .paused: streak == 1 ? "day, paused" : "days, paused"
-        case .going, .out: "day flame"
+        case nil, .going, .out: "day flame"
         }
     }
 
@@ -97,7 +96,7 @@ private struct CountTile<Art: View>: View {
     let action: () -> Void
     let art: Art
 
-    /// - Parameter spoken: what VoiceOver says ("41 day streak").
+    /// - Parameter spoken: what VoiceOver says ("41 day flame").
     init(
         _ number: String, _ caption: String, spoken: String, picked: Bool, action: @escaping () -> Void,
         @ViewBuilder art: () -> Art
@@ -129,7 +128,7 @@ private struct CountTile<Art: View>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(picked ? .isSelected : [])
-        // Past this size "day streak" no longer fits half the phone.
+        // Past this size "day flame" no longer fits half the phone.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
