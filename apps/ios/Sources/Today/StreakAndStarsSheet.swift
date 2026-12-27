@@ -106,7 +106,7 @@ struct StreakAndStarsSheet: View {
             if let read {
                 StreakStarsPage(
                     streak: read.streak.days, stars: read.stars.total, flame: flame?.state,
-                    daysLate: flame?.daysLate ?? 1, opensOn: opensOn
+                    daysLate: flame?.daysLate ?? 0, opensOn: opensOn
                 ) {
                     month(read.streak)
                     let card = (flame ?? Flame(state: .going)).card(today: today, promised: promised, name: name)

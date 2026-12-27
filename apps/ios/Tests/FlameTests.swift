@@ -49,6 +49,16 @@ import Testing
         #expect(old.streak == 4 && old.flame == nil)
     }
 
+    // A day when no friend has a rhythm pauses the flame too, with nobody late. Break: it burning low, as if someone were a
+    // day late.
+    @Test func aPauseWithNobodyLateLeavesTheFlameAsItWas() async throws {
+        let paused = try await board(
+            streak:
+                #"{"days":22,"flame":"paused","late":[],"state":"going","monthRing":false,"wentUp":null,"lost":null}"#)
+        #expect(paused.flame?.state == .paused && paused.flame?.daysLate == 0 && paused.streak == 22)
+        #expect(flame(.paused, [("leo", 2), ("mia", 1)]).daysLate == 2)
+    }
+
     // On the second late day only. Break: the card on the first late day, after the flame is out, or naming someone who
     // has a day left as if they'd save it.
     @Test func theLastDayNamesWhoSavesTheFlame() {

@@ -41,8 +41,8 @@ struct TodayScreen: View {
             case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(
                     streak: board.streak, stars: store.starTotal ?? 0,
-                    week: store.chipWeek, onMenu: onMenu,
-                    onStreak: { store.sheet = .streak($0) }, onAddFriend: onAddFriend)
+                    week: store.chipWeek, flame: board.flame?.state, daysLate: board.flame?.daysLate ?? 0,
+                    onMenu: onMenu, onStreak: { store.sheet = .streak($0) }, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars,
@@ -276,7 +276,7 @@ extension TodayView {
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state
-        self.daysLate = board.flame?.daysLate ?? 1
+        self.daysLate = board.flame?.daysLate ?? 0
         let names = Dictionary(
             (today?.open ?? []).flatMap(\.friends).map { ($0.id, $0.shortName) },
             uniquingKeysWith: { first, _ in first })

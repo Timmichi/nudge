@@ -9,6 +9,8 @@ struct EmptyTodayView: View {
     var streak = 0
     var stars = 0
     var week: (stars: Int, limit: Int)?
+    var flame: FlameState?
+    var daysLate = 0
     /// Today's date; moves on at midnight while the app stays open.
     @State private var now = Date()
     /// ≡: opens the drawer.
@@ -22,9 +24,12 @@ struct EmptyTodayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TodayHeader(streak: streak, stars: stars, week: week, onMenu: onMenu, onStreak: onStreak)
-                .padding(.top, 2)
-                .nudgeFadesUnderGlass()
+            TodayHeader(
+                streak: streak, stars: stars, week: week, onMenu: onMenu, onStreak: onStreak, flame: flame,
+                daysLate: daysLate
+            )
+            .padding(.top, 2)
+            .nudgeFadesUnderGlass()
             DayStrip(date: date, todayFaces: [], done: 0, total: 0, days: nextDays)
                 .nudgeFadesUnderGlass()
             Spacer()

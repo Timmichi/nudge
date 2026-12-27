@@ -203,10 +203,28 @@ import UIKit
         }
     }
 
-    private static func today(hasFriends: Bool, streak: Int) -> String {
-        #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
+    // Your only friend was late and you deleted them, so the flame went out. Break: the empty Today's pill without the
+    // flame the menu shows, or opening on the stars.
+    @Test func anEmptyTodayStillShowsTheFlameThatWentOut() async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: false, streak: 0, flame: "out")))
+        await store.load()
+        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
+        try await VoiceOver.onScreen(screen) { view in
+            let pill = try await VoiceOver.find("Your flame is out, 12400 stars", in: view)
+            #expect(pill.accessibilityActivate())
+        }
+        guard case .streak(.streak) = store.sheet else {
+            Issue.record("The pill should open the flame, not \(String(describing: store.sheet))")
+            return
+        }
+    }
+
+    private static func today(hasFriends: Bool, streak: Int, flame: String? = nil) -> String {
+        let flame = flame.map { #""flame":"\#($0)","late":[],"# } ?? ""
+        return
+            #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
             + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":12400,"week":0},"#
-            + #""streak":{"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
+            + #""streak":{\#(flame)"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
             + #""toSettle":null}"#
     }
 }
