@@ -334,6 +334,10 @@ struct HomeView: View {
                             chatShown = false
                             today.friendPage = id
                         },
+                        openPromise: { promise in
+                            chatShown = false
+                            today.sheet = .card(.edit(promise))
+                        },
                         close: { chatShown = false })
                 }
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
@@ -371,6 +375,9 @@ struct HomeView: View {
                     }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
                     chat.afterSave = { refresh += 1 }
+                    chat.alreadyPromised = { [today] card in
+                        card.day.flatMap { today.alreadyPromised(card.kindOfPromise, with: card.friendIds, on: $0) }
+                    }
                     #if DEBUG
                         if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
                     #endif

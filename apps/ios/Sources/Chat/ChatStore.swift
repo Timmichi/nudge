@@ -36,10 +36,21 @@ import Observation
     private var usualPings: [String: [ProposedCard.Ping]] = [:]
     /// Why a card's save didn't go through, shown on it.
     private(set) var problems: [UUID: String] = [:]
+    /// "You already promised to call Mom on Fri.", asked before a promise card is saved.
+    var secondPromise: SecondPromise?
+    /// The save ids of promises sent: a resend may find the promise its first try made, so it never asks about it.
+    private var sent: Set<String> = []
     /// The part of a card being changed by hand, while it is (`ChatEditing.swift`).
     var edit: Edit?
     /// The words or Details as they're typed in the box while it's the card's editor.
     var editWords = ""
+
+    /// The card that waits for the question's answer.
+    struct SecondPromise {
+        let cardId: UUID
+        let savedWords: String
+        let asked: AlreadyPromised
+    }
 
     /// A message sent and not answered yet: Try again resends it with the same action id.
     struct Waiting: Equatable, Codable {
@@ -73,6 +84,8 @@ import Observation
     private let clock: any Clock<Duration>
     /// Your friends' names by id, for the cards and the change lines.
     var name: (String) -> String = { _ in "a friend" }
+    /// A promise of a card's kind you already have open with one of its friends.
+    var alreadyPromised: (ProposedCard) -> AlreadyPromised? = { _ in nil }
     /// Whether they're still your friend: the server refuses a message that picks someone who isn't.
     var isFriend: (String) -> Bool = { _ in true }
     /// Today's date on the server, for "Today" and "Sat 28".
@@ -805,8 +818,9 @@ import Observation
     }
 
     /// The card's one button: saved through the same route as by hand, then the card shrinks to its one line. Each
-    /// call carries the card's save id, so a retry never saves it twice.
-    func save(_ id: UUID, savedWords: String) async {
+    /// call carries the card's save id, so a retry never saves it twice. `another` is the answer to a second promise of
+    /// one kind.
+    func save(_ id: UUID, savedWords: String, another: Bool = false) async {
         guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body,
             card.ready, !saving.contains(id), edit == nil
         else { return }
@@ -815,6 +829,14 @@ import Observation
             problems[id] = ChatWords.alreadyPromised
             return
         }
+        // Not once that has warned: it's the same question.
+        if card.kind == .promise, !another, problems[id] != ChatWords.alreadyPromised, !sent.contains(card.saveId),
+            let asked = alreadyPromised(card)
+        {
+            secondPromise = SecondPromise(cardId: id, savedWords: savedWords, asked: asked)
+            return
+        }
+        sent.insert(card.saveId)
         saving.insert(id)
         problems[id] = nil
         let api = api
