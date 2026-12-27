@@ -144,8 +144,9 @@ import Testing
     @Test func theButtonAlwaysGoesSomewhere() async throws {
         let json =
             #"{"hasFriends":true,"rerollsPaused":false,"stars":{"total":340,"week":240},"#
-            + #""days":[{"date":"2026-12-31","name":"Today","bubbles":[\#(bubble("mia", late: 3))],"friends":[],"#
-            + #""done":0,"total":1}],"streak":{"days":0,"flame":"out","outOn":"2026-12-29","#
+            + #""days":[{"date":"2026-12-31","name":"Today","#
+            + #""bubbles":[\#(bubble("mia", late: 4, nudge: true)),\#(bubble("mia", late: 3))],"friends":[],"#
+            + #""done":0,"total":2}],"streak":{"days":0,"flame":"out","outOn":"2026-12-29","#
             + #""late":[{"friendId":"leo","daysLate":8},{"friendId":"mia","daysLate":3}],"#
             + #""state":"none","monthRing":false,"wentUp":null,"lost":null}}"#
         let store = TodayStore(
@@ -161,6 +162,22 @@ import Testing
         #expect(store.friendPage == "leo")
         store.startANewFlame(.today)
         #expect(store.goToDay == 0)
+        // The flame screen's button goes to the same places, once nothing is over Today (from /code-review). Break: it
+        // takes the place of the check-in, open by then.
+        store.friendPage = nil
+        store.covered = true
+        store.catchUp(with: "mia")
+        #expect(store.sheet == nil && store.friendPage == nil)
+        store.covered = false
+        store.catchUp(with: "leo")
+        #expect(store.sheet == nil && store.friendPage == "leo")
+        store.catchUp(with: "mia")
+        // "Do what you promised Mia". Break: it opens their nudge, which is later but doesn't keep the promise.
+        guard case .card(.edit(let promise)) = store.sheet else {
+            Issue.record("It should open the promise, not \(String(describing: store.sheet))")
+            return
+        }
+        #expect(promise.id == "mia-promise-3")
     }
 
     // Leo was due Wed, Dec 30. On Thu, Dec 31 and Fri, Jan 1 the day to keep it by is Fri, Jan 1. Break: a day off,

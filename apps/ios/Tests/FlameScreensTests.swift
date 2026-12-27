@@ -24,6 +24,16 @@ import Testing
         _ flame: String, on day: String = "2027-01-02", late: [String] = ["leo"], promised: [String] = [],
         outOn: String? = nil, gotTo: Int? = nil, save: String = "null"
     ) async throws -> TodayBoard {
+        let json = today(flame, on: day, late: late, promised: promised, outOn: outOn, gotTo: gotTo, save: save)
+        let api = api(StubTransport(json: json))
+        guard case .loaded(let board) = await TodayBoard.load(from: api) else { throw CocoaError(.coderReadCorrupt) }
+        return board
+    }
+
+    private func today(
+        _ flame: String, on day: String = "2027-01-02", late: [String] = ["leo"], promised: [String] = [],
+        outOn: String? = nil, gotTo: Int? = nil, save: String = "null"
+    ) -> String {
         let bubbles = promised.enumerated().map { at, friend in
             #"{"id":"\#(friend)-\#(3 + at)","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
                 + #""countsAs":"meet_up","stars":40,"day":"2026-12-30","time":null,"state":"open","label":"Promise","#
@@ -34,18 +44,13 @@ import Testing
         let lates = late.map {
             #"{"friendId":"\#($0)","daysLate":3,"reason":"\#(promised.contains($0) ? "promise" : "due_day")"}"#
         }
-        let json =
+        return
             #"{"hasFriends":true,"rerollsPaused":false,"stars":{"total":340,"week":240},"days":[{"date":"\#(day)","#
             + #""name":"Today","bubbles":[\#(bubbles.joined(separator: ","))],"friends":[],"done":0,"total":0}],"#
             + #""streak":{"days":\#(flame == "out" ? 0 : 22),"flame":"\#(flame)","#
             + #""outOn":\#(outOn.map { "\"\($0)\"" } ?? "null"),"gotTo":\#(gotTo.map(String.init) ?? "null"),"#
             + #""save":\#(save),"late":[\#(lates.joined(separator: ","))],"state":"at_risk","monthRing":false,"#
             + #""wentUp":null,"lost":null}}"#
-        let api = APIClient.make(
-            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
-            accessToken: { realToken })
-        guard case .loaded(let board) = await TodayBoard.load(from: api) else { throw CocoaError(.coderReadCorrupt) }
-        return board
     }
 
     private static let open = #"{"open":true,"savedToday":false,"nextOn":null}"#
@@ -136,15 +141,7 @@ import Testing
     // The screens go by a board read since you came back, or since the check-in's answers were saved. Break: yesterday's
     // board, or one read before those answers, opening one.
     @Test func onlyABoardReadSinceCounts() async {
-        let store = TodayStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"),
-                transport: StubTransport(
-                    json:
-                        #"{"hasFriends":true,"rerollsPaused":false,"stars":{"total":0,"week":0},"days":[{"date":"2027-01-02","#
-                        + #""name":"Today","bubbles":[],"friends":[],"done":0,"total":0}],"#
-                        + #""streak":{"days":0,"state":"going","monthRing":false,"wentUp":null,"lost":null}}"#),
-                accessToken: { realToken }))
+        let store = TodayStore(api: api(StubTransport(json: today("going", late: []))))
         #expect(!store.fresh)
         await store.load()
         #expect(store.fresh)
@@ -152,5 +149,42 @@ import Testing
         #expect(!store.fresh)
         await store.load()
         #expect(store.fresh)
+        // An answer saved as you put the phone away reads Today in the background, and it's morning when you're back.
+        store.cameBack()
+        #expect(!store.fresh)
+    }
+
+    enum Busy: CaseIterable { case question, held }
+
+    // Nothing of the flame's opens over what you're doing, and it's there once you're done (from /code-review). Break: a
+    // full screen over "Also promise ...?" or a bubble in your hand.
+    @Test(arguments: Busy.allCases) func theFlameWaitsForWhatYouAreDoing(busy: Busy) async throws {
+        let transport = StubTransport(json: today("paused", late: ["mom"], promised: ["mom"], save: Self.open))
+        let (store, chrome, screens) = (TodayStore(api: api(transport)), ChromeState(), screens())
+        await store.load()
+        switch busy {
+        case .question:
+            let mom = FriendItem(
+                id: "mom", name: "Mom", firstName: "Mom", middleName: nil, lastName: nil, contactId: nil,
+                rhythmDays: nil, birthday: nil, pips: 0, onBreak: nil, status: "")
+            let call = ReminderItem(
+                id: "r1", friendId: "mom", what: "Call Mom", details: "", happensOn: nil, day: "2027-01-02", pings: [])
+            store.question = PromiseQuestion(call, friend: mom)
+        case .held: chrome.staged = true
+        }
+        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, flameScreens: screens)
+        try await VoiceOver.onScreen(screen.environment(chrome)) { _ in
+            try await Task.sleep(for: .seconds(1))
+            #expect(screens.showing == nil)
+            store.question = nil
+            chrome.staged = false
+            for _ in 0..<50 where screens.showing == nil { try await Task.sleep(for: .milliseconds(100)) }
+            #expect(screens.showing?.kind == .goingOut(days: 22))
+        }
+    }
+
+    private func api(_ transport: StubTransport) -> Client {
+        APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport, accessToken: { realToken })
     }
 }

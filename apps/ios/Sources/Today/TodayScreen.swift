@@ -30,6 +30,7 @@ struct TodayScreen: View {
     /// The all-clear moment is on the screen: the flame rolls up after it.
     @State private var clearPlaying = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(ChromeState.self) private var chrome: ChromeState?
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
     /// A drop on Promise, Show up now or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
@@ -162,12 +163,8 @@ struct TodayScreen: View {
         afterDrop = Task {
             try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
             catchingUp = false
-            guard !Task.isCancelled, store.sheet == nil, let board = store.board else { return }
-            if let bubble = board.lateBubble(for: friendId) {
-                if let sheet = board.sheet(for: bubble.id) { store.sheet = sheet }
-            } else {
-                store.friendPage = friendId
-            }
+            guard !Task.isCancelled else { return }
+            store.catchUp(with: friendId)
         }
     }
 
@@ -240,10 +237,10 @@ struct TodayScreen: View {
 
     private var flameDue: FlameScreens.Screen? { flameScreens.due(store.board, name: friendName) }
 
-    /// The check-in has had its turn, the board was read since, and nothing covers Today.
+    /// The check-in has had its turn, the board was read since, nothing covers Today, and no bubble is in your hand.
     private var screenReady: Bool {
         inSight && store.fresh && !store.settling && !store.covered && !checkInFirst && flame.milestone == nil
-            && !clearPlaying
+            && !clearPlaying && store.question?.promised != false && chrome?.staged != true
     }
 
     private var fullScreen: Bool { flame.milestone != nil || flameScreens.showing != nil }
