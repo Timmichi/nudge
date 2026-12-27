@@ -25,6 +25,7 @@ describe("the guide to Nudge", () => {
     ["the week's stars (008 \"Stars\")", "400 stars a week"],
     ["the first friend's stars (008 \"Stars\")", "Your first friend gives you 100 once, outside that limit"],
     ["the flame (008 \"The streak\")", "The flame pauses while anyone is 1 or 2 days late and goes out on the third day"],
+    ["saving it (008 \"The streak\")", "Once a month, catching up on that third day saves its number"],
     ["the flame again (008 \"The streak\")", "starts again at 1"],
     ["the check-in (008 \"The check-in\")", "after 6 days a question goes away"],
     ["the word under a name (008 \"The tag\")", "Caught up, Due, Drifting when they're 1 or 2 days late, Far away from the third day"],

@@ -152,6 +152,25 @@ describe("GET /v1/today", () => {
     expect([after?.done, after?.total]).toEqual([1, 3]);
   });
 
+  // Break: a nudge you promised still counted as optional, so the day reads "1 / 1" with a promise left to keep.
+  it("counts Nudge's own bubble from the moment you promise it", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const mia = await friend(a.authorization, "Mia");
+    const left = { kind: "nudge", nudgeType: "just_in_time", text: "Ask how the interview went", day: "2026-12-08", at: 1 } as const;
+    const nudge = await bubble(a.id, mia, left);
+
+    const res = await accounts.app.inject({
+      method: "POST",
+      url: `/v1/bubbles/${nudge}/promise`,
+      headers: { authorization: a.authorization },
+      payload: { actionId: randomUUID(), day: "2026-12-08" },
+    });
+    expect(res.statusCode).toBe(200);
+    const [day] = (await today(a.authorization)).days;
+    expect([day?.done, day?.total]).toEqual([0, 1]);
+  });
+
   // Break: a wrong filter (a later promise or yesterday's done bubble on today's board), done bubbles left out of the
   // count, a day missing, or the server's order not reaching the answer.
   it("shows each of the 7 days in order, what you did today, and the strip's counts", async () => {

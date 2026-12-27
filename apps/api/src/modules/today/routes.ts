@@ -6,7 +6,7 @@ import { renewsRhythm, standsIn, stretchOf, type RhythmFriend } from "../../rule
 import { addDays, boardOrder, daysLateOf, isOnBoard } from "../../rules/today.js";
 import { birthdayWords, type Now } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { openToday } from "../nudges/due-bubble.js";
+import { isIdea, openToday } from "../nudges/due-bubble.js";
 import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
@@ -85,13 +85,20 @@ const Today = z.object({
   streak: z.object({
     // Days in a row nobody was late, today counted as soon as nobody is.
     days: z.int(),
-    // paused while someone is 1 or 2 days late; out from the third day, or a let go, until nobody is; none before your
-    // first catch-up. Always sent (optional so the app's fixtures keep building), like outOn and late.
+    // paused while someone is 1 or 2 days late, or 3 and it can be or was saved; out from the third day, or a let go, until
+    // nobody is; none before your first catch-up. Always sent (optional so the app's fixtures keep building), like outOn
+    // and late.
     flame: z.enum(["going", "paused", "out", "none"]).optional(),
     // The day it went out, while it's out.
     outOn: z.string().nullable().optional(),
-    // Who is late, longest first.
-    late: z.array(z.object({ friendId: z.string(), daysLate: z.int() })).optional(),
+    // The number it got to before it went out, while it's out ("It got to 22 days"). Always sent, like save.
+    gotTo: z.int().nullable().optional(),
+    // Once a calendar month you can save it. open: today's the last day, and it's kept once everyone in late who is 3
+    // days late is caught up with, or has their missed promise answered. nextOn: this month's is used, so the first of next month.
+    save: z.object({ open: z.boolean(), savedToday: z.boolean(), nextOn: z.string().nullable() }).optional(),
+    // Who is late, longest first, and what for: a missed due_day ends with any catch-up, a missed promise with its own
+    // answer (kept, cancelled or let go) while it can still be answered. Always sent.
+    late: z.array(z.object({ friendId: z.string(), daysLate: z.int(), reason: z.enum(["due_day", "promise"]).optional() })).optional(),
     // Going: flame in the TestFlight app's words. at_risk is paused, none is out; on_hold is no longer sent.
     state: z.enum(["going", "at_risk", "on_hold", "none"]),
     // Going: always false.
@@ -274,8 +281,8 @@ export function todayRoutes(
           );
           const done = i === 0 ? doneToday : [];
           const shown = [...open, ...done];
-          // A just-in-time nudge is optional, so it joins the count only once it's done (specs/004-today, flow 2).
-          const optional = open.filter((b) => b.nudgeType === "just_in_time");
+          // A just-in-time nudge is optional, so it joins the count only once it's done or promised (specs/004-today, flow 2).
+          const optional = open.filter(isIdea);
           return {
             date,
             name: dayName(date),

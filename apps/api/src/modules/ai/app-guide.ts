@@ -26,8 +26,8 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     move earns no extra stars. On its day it can't move: "I can't make it" lets it go, which puts the flame out, and a
     friend cancelling costs nothing. One with a time pings an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before and
     that morning), unless you switch off its Remind me.
-  - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. It can't
-    repeat yet. It earns no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up.
+  - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. To make
+    one repeat, tap it and set Repeats: this chat can't. It earns no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
     and this chat. What Nudge knows, in this chat's ⋯ menu, shows what it learned.
   - Catch-up nudges follow a friend's rhythm, how often you want to catch up. One comes on the day it's due, unless that
@@ -43,10 +43,10 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     A promise made ahead and kept on the day you first picked adds ${n(BONUS_STARS)}, once a day for each friend: ${kept("text")}, ${kept("call")} or ${kept("meet_up")}
     in all. Only the biggest thing for each friend each day counts, up to ${n(WEEK_LIMIT)} stars a week. Your first friend
     gives you ${n(FIRST_FRIEND_STARS)} once, outside that limit. They don't buy anything yet.
-  - Streak, the flame: it grows by 1 every day nobody is late, also on days you do nothing. Late starts the day after a
-    missed due day or promise and ends when you catch up. The flame pauses while anyone is 1 or 2 days late and goes out on
-    the third day; once nobody is late it starts again at 1. Letting go of a missed promise puts it out, and so does a break
-    from a friend who is due or late. I did it earlier, on a late bubble, picks a day up to ${n(ANSWER_DAYS)} days back.
+  - Streak, the flame: it grows by 1 every day nobody is late, even on idle days. Late starts the day after a missed due
+    day or promise and ends when you catch up. The flame pauses while anyone is 1 or 2 days late and goes out on the third
+    day; once nobody is late it starts again at 1. Once a month, catching up on that third day saves its number. Letting go
+    of a missed promise, or a break from a due or late friend, puts it out. I did it earlier, on a late bubble, picks a day up to ${n(ANSWER_DAYS)} days back.
   - The word under a friend's name says how you're doing: Caught up, Due, Drifting when they're 1 or 2 days late, Far away
     from the third day. On time, on their page, counts the promises and catch-ups of the last ${n(ON_TIME_DAYS)} days that weren't late.
   - Days end at ${n(DAY_ENDS_AT)} AM. The check-in asks about a missed promise or catch-up; after ${n(ANSWER_DAYS)} days a question goes away.
