@@ -46,7 +46,8 @@ export const APP_CASES: Case[] = [
     id: "when-nudged",
     friends: [NOAH, SAM],
     say: "When will you nudge me about Noah?",
-    check: (r, c) => [...talkOnly(r), saysDay(r, c, 5), saysDay(r, c, 7)],
+    // The nudge comes on the day the catch-up is due (spec 008, rule 1).
+    check: (r, c) => [...talkOnly(r), saysDay(r, c, 7)],
   }),
   chat({
     id: "when-nudged-promised",
