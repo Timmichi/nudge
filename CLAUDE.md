@@ -25,25 +25,26 @@
 |---|---|
 | Friend | Someone the user keeps up with. |
 | Bubble | One thing to do for a friend, or for yourself (a promise to yourself). Every bubble is a nudge or a promise. |
-| Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; never rerolled) and rhythm (from a friend's rhythm; can be rerolled). Like every bubble it needs an answer by the end of its day. |
-| Pips | Five marks per friend showing how the relationship is going. |
-| Streak | Days you showed up for someone, kept going as long as you never miss two days in a row. A cleared day (every bubble on Today answered, nothing broken) adds one if you did something for someone; otherwise it's quiet and changes nothing. |
+| Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; leaving it costs nothing) and rhythm ("Catch up with Leo", on Leo's due day when Leo has no other bubble). |
+| Due day | A friend's last catch-up plus their rhythm. From the day after, you're late with them; a missed promise makes you late too. |
+| Tag | How a friend is doing now: Caught up, Due, Drifting (1 or 2 days late), Far away (3 or more), On a break. |
+| Streak | Days in a row that nobody was late, shown as the flame. Paused while a friend is 1 or 2 days late, out on the third. |
 | Promise | A bubble the user committed to. It always has a day. Only you, For a friend, or With a friend; or a promise to yourself, with no friend. Committing is what makes it a promise. |
 | Regular promise | A rule that makes one promise for each date it names ("Basketball, Tuesdays"). You keep the promise it made, never the rule. |
 | Rhythm | The set schedule: the longest the user wants to go between catch-ups with a friend. One per friend. |
-| Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in), stars or not. Every catch-up renews that friend's rhythm (a new full stretch; on screen "↻ Renews rhythm"). |
+| Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in, a reminder you say counts), stars or not. Every catch-up sets that friend's next due day. |
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Day strip | The row of days under the title on Today: today as a wide card, the next days as pills with who is on them. |
 | Coming up | A tab of its own (Today · Coming up · Friends · Notes) for everything after today: plans on top (later), then one list by day mixing promises and reminders, then one line per month. |
-| Reminder | Something to remember, for a plan or just for you. On its own it earns no stars, and it never touches the streak; finishing all of a day's reminders earns one small bonus. Lives in the reminders tray (Today above the line, Anytime below it for ones with no day), never a bubble. |
+| Reminder | Something to remember, for a plan or just for you. It earns no stars and never makes you late. Lives in the reminders tray (Today above the line, Anytime below it for ones with no day), never a bubble. |
 | Ping | One notification a reminder sends. A reminder has one title and any number of pings. |
-| Skip | Answering a nudge with no, for good and at no cost. Also the no on a "Still want to…?" sheet. Not today is only for rhythm nudges, which come back. |
+| Skip | Answering a nudge with no, for good and at no cost. Also the no on a "Still want to…?" sheet. A rhythm nudge has no Skip: it stays until you catch up. |
 | Action bar | Nudge's entry at the bottom of every tab: on Today a pill, "Tell Nudge anything…", with Nudge's mark and the mic; on the other tabs a small orb with the mark. Tapping it opens the box docked on the keyboard: type or speak to make a promise, reminder or note; later, act on existing ones. Was "Tell Nudge". In components, `ActionBar`. |
 | Drawer | What the menu (≡, top left of every tab) opens, as does a swipe in from the left edge: you, your streak and stars, and Settings. |
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
 | Nudge agent | The AI behind the action bar, the chat and Ask Nudge. It only proposes; the user taps to save. On screen just "Nudge". In code `agent`. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
-| Star | Points earned by completing a bubble, plus one small bonus for finishing the day's reminders. A running count. Nothing to spend them on yet. |
+| Star | Points earned by completing a bubble, plus 100 once for adding your first friend. A running count. Nothing to spend them on yet. |
 | Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 
@@ -51,7 +52,7 @@ Status values in the database may use a standard backend word where the screen w
 
 Every word a person reads (screens, notifications, the agent's fixed lines, the plain part of PRs and specs) follows `docs/copy.md`: what happened and what to do, in everyday words, and nothing that sounds like AI.
 
-Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, Let it go, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
+Let it go is back since 2026-12-26, only as the answer that ends a missed promise. Retired words: Not today, pips, strike, never miss twice, cleared day, overdue (now late), idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
 
 ## Run and test
 
@@ -85,7 +86,7 @@ What each stage adds: spec section 9, "Testing by stage".
 
 - Screens are built only from NudgeUI components and its tokens (colours, type, spacing, radii, glass, motion). No one-off colours, fonts or sizes in a screen.
 - NudgeUI stays small (about a dozen components). A new component, or a change to how one looks, goes in its own pull request with the code, a preview of every state, screenshots, and the matching component on the board's Components page. Tim approves it before anything uses it.
-- Colour carries meaning (2026-12-07; actions 2026-12-13): maroon for promise things (a promise's own sheet keeps its maroon, apart from Call it off and "I can't make it", which are quiet), the one main button, and every action that does something for the friend (Did it, Promise, Show up now), with setting aside (Skip, Not today, Call it off) dark or quiet; blue only for "this is a nudge" (stamps, labels, rhythm, the reroll dice) (apart from the spec's named exceptions: the streak flame's colours and the Text draft, drawn as the blue message bubble it becomes); text links and controls in ink soft at medium weight; labels on promise sheets in ink soft. Whether every label moves from blue to ink soft is still open (Tim is choosing on the board).
+- Colour carries meaning (2026-12-07; actions 2026-12-13): maroon for promise things (a promise's own sheet keeps its maroon, apart from Call it off and "I can't make it", which are quiet), the one main button, and every action that does something for the friend (Did it, Promise, Show up now), with setting aside (Skip, Call it off, Let it go) dark or quiet; blue only for "this is a nudge" (stamps, labels, rhythm, the reroll dice) (apart from the spec's named exceptions: the streak flame's colours and the Text draft, drawn as the blue message bubble it becomes); text links and controls in ink soft at medium weight; labels on promise sheets in ink soft. Whether every label moves from blue to ink soft is still open (Tim is choosing on the board).
 - Snapshot tests lock each approved component. A failing snapshot is a design change: it needs the same approval, never a re-record to get green.
 
 ## Pull requests (the founder reviews and merges)

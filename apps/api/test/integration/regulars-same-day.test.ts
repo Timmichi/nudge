@@ -41,7 +41,8 @@ interface Shown {
 }
 const shown = async (who: Signed): Promise<Shown[]> =>
   (await call(who, "GET", "/v1/today")).json<{ days: { bubbles: Shown[] }[] }>().days.flatMap((day) => day.bubbles);
-const days = async (who: Signed) => (await shown(who)).map((bubble) => Number(bubble.day.slice(8)));
+// Gym's days: a Gym called off on its day also leaves "Catch up with June" on Today (specs/008-stars-streak).
+const days = async (who: Signed) => (await shown(who)).filter((bubble) => bubble.text === "Gym").map((bubble) => Number(bubble.day.slice(8)));
 const idOn = async (who: Signed, day: number) => (await shown(who)).find((bubble) => bubble.day === dec(day))?.id ?? "";
 const move = (who: Signed, id: string, day: number, more: object = {}) =>
   call(who, "PATCH", `/v1/bubbles/${id}`, { day: dec(day), actionId: randomUUID(), ...more });
@@ -171,26 +172,5 @@ describe("two dates of one repeating promise on the same day", () => {
     const fridays = { every: "week", weekdays: [5], startsOn: "2026-12-14" };
     expect((await call(a, "PATCH", `/v1/regulars/${id}`, { repeat: fridays })).statusCode).toBe(200);
     expect(await days(a)).toEqual([18]);
-  });
-
-  // The check-in makes one make-up per friend. Break: June's on Thursday's day, Noah's refused because June's is on
-  // Friday too, or June's first answer lost with the one that was refused.
-  it("does the same from the check-in", async () => {
-    const a = await signedUp("America/New_York");
-    const [june, noah] = [await friend(a, "June"), await friend(a, "Noah")];
-    await gym(a, [june, noah]);
-    await morningOf(15);
-    const tuesday = await idOn(a, 15);
-    await morningOf(16);
-    const no = (friendId: string, day: number) =>
-      call(a, "POST", "/v1/check-in/answers", {
-        actionId: randomUUID(), bubbleId: tuesday, friendId, day: dec(15), answer: "no", after: "new_day", newDay: dec(day),
-      });
-    const refused = await no(june, 17);
-    expect([refused.statusCode, refused.json()]).toEqual([400, { error: "bad_request" }]);
-    expect((await no(june, 18)).statusCode).toBe(200);
-    expect((await no(noah, 18)).statusCode).toBe(200);
-    expect((await no(june, 17)).statusCode).toBe(400);
-    expect(await days(a)).toEqual([17, 18, 18, 22]);
   });
 });

@@ -13,37 +13,26 @@ import {
   starsOf,
   type PromiseFacts,
 } from "./promises.js";
-import { starsFor } from "./stars.js";
 import { addDays } from "./today.js";
 import { localThreeAM } from "../../test/support/local-time.js";
 
-// Every expected answer below is the spec's (specs/005-promises "The rules", nudge-rebuild-spec F4 and F7), written
+// Every expected answer below is the spec's (specs/005-promises "The rules", specs/008-stars-streak "Stars"), written
 // out by hand. Its day as first set is Sat Dec 12, 2026.
 const firstDay = "2026-12-12";
-const basketball: PromiseFacts = { firstDay, moved: false, promisedCountsAs: "meet_up", countsAs: "meet_up" };
-
-describe("stars", () => {
-  // Break: a value left at the old (halved) amount.
-  it("are doubled: Text 10, think of them 20, call, play and give 40, help and meet up 80", () => {
-    expect(["text", "think_of_them", "call", "play", "give", "help", "meet_up"].map((k) => starsFor(k as never))).toEqual([
-      10, 20, 40, 40, 40, 80, 80,
-    ]);
-  });
-});
+const basketball: PromiseFacts = { firstDay, moved: false, countsAs: "meet_up" };
 
 describe("Kept your word", () => {
-  // Break: any of the four conditions (made ahead, on its first day, done on that day, the smaller kind) dropped.
+  // Break: any of the three conditions (made ahead, on its first day, done on that day) dropped, or the bonus following
+  // the kind (half of it, as it was before).
   it.each([
-    ["made ahead, kept on its day", basketball, "2026-12-10", firstDay, { kind: 80, keptYourWord: 40 }],
+    ["made ahead, kept on its day", basketball, "2026-12-10", firstDay, { kind: 40, keptYourWord: 10 }],
     // Tim, 2026-12-16: only on its day.
-    ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 80, keptYourWord: 0 }],
-    ["made on its day, or a friend added on its day (their part)", basketball, firstDay, firstDay, { kind: 80, keptYourWord: 0 }],
-    ["moved (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 80, keptYourWord: 0 }],
-    ["done after its first day", basketball, "2026-12-10", "2026-12-13", { kind: 80, keptYourWord: 0 }],
-    // Promised Meet up, did a Text: 10 + 5.
-    ["counts as changed on its day", { ...basketball, countsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 5 }],
-    // Promised a Text, made it Meet up on its day: 80, plus half of the Text's 10.
-    ["counts as raised on its day", { ...basketball, promisedCountsAs: "text" }, "2026-12-10", firstDay, { kind: 80, keptYourWord: 5 }],
+    ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 40, keptYourWord: 0 }],
+    ["made on its day, or a friend added on its day (their part)", basketball, firstDay, firstDay, { kind: 40, keptYourWord: 0 }],
+    ["moved (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 40, keptYourWord: 0 }],
+    ["done after its first day", basketball, "2026-12-10", "2026-12-13", { kind: 40, keptYourWord: 0 }],
+    ["a text", { ...basketball, countsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 10 }],
+    ["a call", { ...basketball, countsAs: "call" }, "2026-12-10", firstDay, { kind: 20, keptYourWord: 10 }],
   ] as const)("%s", (_case, facts, promisedOn, doneOn, stars) => {
     expect(starsOf(facts, { promisedOn, doneOn })).toEqual(stars);
   });

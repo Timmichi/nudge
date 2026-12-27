@@ -237,6 +237,9 @@ describe("calling off a promise and its reminder", () => {
   });
 });
 
+const answer = (who: Signed, bubbleId: string, friendId: string, word: "yes" | "let_go") =>
+  call(who, "POST", "/v1/check-in/answers", { actionId: randomUUID(), bubbleId, friendId, day: "2026-12-14", answer: word });
+
 describe("a Yes in the check-in and the promise's reminder", () => {
   // Plan: "done marks it done when no ping is left", however it's kept. Monday's dinner at 7 PM pinged at 6 PM; kept
   // with Yes on Tuesday, nothing is left to ping. Break: the check-in's keep leaving it not done, so a kept promise's
@@ -247,8 +250,7 @@ describe("a Yes in the check-in and the promise's reminder", () => {
     const p = (await make(a, { friendIds: [sam], day: "2026-12-14", time: "19:00" })).json<Bubble>();
     accounts.clock.now = new Date("2026-12-15T15:00:00Z");
     try {
-      await call(a, "GET", "/v1/check-in");
-      const answered = await call(a, "POST", "/v1/check-in", { actionId: randomUUID(), answers: [{ bubbleId: p.id, friendId: sam, answer: "yes" }] });
+      const answered = await answer(a, p.id, sam, "yes");
       expect(answered.statusCode).toBe(200);
       const done = await pool.query("select done_at is not null as done from reminders where promise_id = $1", [p.id]);
       expect(done.rows).toEqual([{ done: true }]);
@@ -270,22 +272,17 @@ describe("the promise's reminder after other answers (from /code-review)", () =>
     expect(cancelled.json<Bubble>().reminder).toMatchObject({ on: false, pings: [] });
   });
 
-  // The check-in answers rows one by one; Ann's Yes before Zoe's No still ends the dinner, and its reminder is done
-  // (plan.md: "done marks it done when no ping is left"). Break: the reminder checked at Ann's Yes, while Zoe's part
-  // was still open, and never again.
-  it("a Yes and a No in one check-in", async () => {
+  // The check-in answers rows one by one; Zoe's Let it go and then Ann's Yes end the dinner, and its reminder is done
+  // (plan.md: "done marks it done when no ping is left"). Break: a dinner let go in part never counting as over.
+  it("a Let it go and a Yes in one check-in", async () => {
     const a = await signedUp("America/New_York");
     const ann = (await call(a, "POST", "/v1/friends", { firstName: "Ann", rhythmDays: 14 })).json<{ id: string }>().id;
     const zoe = (await call(a, "POST", "/v1/friends", { firstName: "Zoe", rhythmDays: 14 })).json<{ id: string }>().id;
     const p = (await make(a, { friendIds: [ann, zoe], day: "2026-12-14", time: "19:00" })).json<Bubble>();
     accounts.clock.now = new Date("2026-12-15T15:00:00Z");
     try {
-      await call(a, "GET", "/v1/check-in");
-      const answers = [
-        { bubbleId: p.id, friendId: ann, answer: "yes" },
-        { bubbleId: p.id, friendId: zoe, answer: "no" },
-      ];
-      expect((await call(a, "POST", "/v1/check-in", { actionId: randomUUID(), answers })).statusCode).toBe(200);
+      expect((await answer(a, p.id, zoe, "let_go")).statusCode).toBe(200);
+      expect((await answer(a, p.id, ann, "yes")).statusCode).toBe(200);
       const done = await pool.query("select done_at is not null as done from reminders where promise_id = $1", [p.id]);
       expect(done.rows).toEqual([{ done: true }]);
     } finally {

@@ -52,6 +52,12 @@ public struct Bubble: Identifiable, Sendable {
     /// A promise Nudge is asking about, not made yet: "Promise?" on an empty white ring. Turned off, it fills in where it
     /// is, at the same size (Tim, 2026-12-22; board `one-job-each-v2`).
     public var asking = false
+    /// Its day is today or gone by ("Due today", "1 day late"): a maroon label in place of the small line (spec 008;
+    /// board "Flame rules, every step"). A nudge wearing one drops its stamp; a promise keeps its handshake. The small
+    /// line's time and bell go with it, so a promise with a time says it here.
+    public var label: String?
+    /// The stars depend on what you end up doing, so they read "Up to 40".
+    public var starsUpTo = false
 
     public init(
         id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, people: [Person],
@@ -106,10 +112,13 @@ public struct BubbleView: View {
     private var accessibilityText: String {
         if bubble.asking { return "Not promised yet: \(bubble.title)" }
         let person = bubble.people.isEmpty ? "" : bubble.people.map(\.name).joined(separator: ", ") + ", "
-        let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
-        let stars = bubble.stars > 0 ? ", \(bubble.stars) stars" : ""
         let bell = bubble.reminds ? ", reminder on" : ""
-        return "\(person)\(bubble.eyebrow)\(bell), \(bubble.title)\(subline)\(stars)"
+        // On a nudge the label says all the small line did; a promise is still called one.
+        let label = bubble.label.map { "\($0), " } ?? ""
+        let eyebrow = bubble.label != nil && bubble.kind != .promise ? "" : "\(bubble.eyebrow)\(bell), "
+        let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
+        let stars = bubble.stars > 0 ? ", \(bubble.starsUpTo ? "up to " : "")\(bubble.stars) stars" : ""
+        return "\(person)\(label)\(eyebrow)\(bubble.title)\(subline)\(stars)"
     }
 
     public var body: some View {
@@ -121,7 +130,10 @@ public struct BubbleView: View {
                 PersonChip(bubble.people)
             }
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
-            if bubble.kind != .birthdayToday {
+            // One Nudge is still asking about keeps its "Promise?".
+            if let label = bubble.label, !bubble.asking {
+                BubbleLabel(label).nudgeFadesUnderGlass()
+            } else if bubble.kind != .birthdayToday {
                 BubbleEyebrow(text: bubble.eyebrow, reminds: bubble.reminds)
                     // Past the line's end, so taking it away moves nothing.
                     .overlay(alignment: .trailing) {
@@ -136,15 +148,20 @@ public struct BubbleView: View {
                 .opacity(bubble.asking ? 0.8 : 1)
                 .nudgeFadesUnderGlass()
             if let subline = bubble.subline {
-                Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
-                    .foregroundStyle(lines)
-                    .nudgeFadesUnderGlass()
+                if bubble.label != nil {
+                    BubbleSuggestion(subline).nudgeFadesUnderGlass()
+                } else {
+                    Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
+                        .foregroundStyle(lines)
+                        .nudgeFadesUnderGlass()
+                }
             }
             // A bubble that would add nothing shows no number at all, never "★ 0" (Tim, 2026-12-15).
             if bubble.stars > 0 {
                 HStack(spacing: NudgeCount.bubbleGap) {
                     RainbowStar(size: 13, relativeTo: .caption)
-                    Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
+                    Text(bubble.starsUpTo ? "Up to \(bubble.stars)" : "\(bubble.stars)").foregroundStyle(
+                        NudgeColor.maroon)
                 }
                 .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
                 // Keeps its room while asking, so the bubble fills in at the size it has.
@@ -162,7 +179,9 @@ public struct BubbleView: View {
             GeometryReader { geo in
                 // On the circle at 45° top right: half over the edge.
                 let r = geo.size.width / 2
-                Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
+                if bubble.label == nil || bubble.kind == .promise {
+                    Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
+                }
             }
             .opacity(bubble.asking ? 0 : 1)
         }

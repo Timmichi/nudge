@@ -25,7 +25,7 @@ extension NoteListStore {
 }
 
 extension View {
-    /// Notes' pills, under the title, where Coming up and Friends show theirs. Only on the Notes tab.
+    /// Notes' pills, right under the title, as Notes has no filters. Only on the Notes tab.
     /// - Parameter today: what the microphone and the bottom say while Notes shows ("Couldn't hear anything").
     func notesPill(
         _ store: NoteListStore, today: TodayStore? = nil, chrome: ChromeState, onOpen: @escaping (NotePageStore) -> Void

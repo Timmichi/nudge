@@ -50,7 +50,7 @@ export function nudgeAnswerRoutes(bubbles: BubbleStore, users: UserStore, clock:
           description:
             "A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or " +
             "lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a " +
-            "rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered " +
+            "rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered " +
             "or on no board today (a later day's, or a friend's you're taking a break from).",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -66,19 +66,17 @@ export function nudgeAnswerRoutes(bubbles: BubbleStore, users: UserStore, clock:
       {
         schema: {
           operationId: "notTodayNudge",
-          summary: "Not today: a rhythm nudge goes to tomorrow",
+          summary: "Going: Not today, which no nudge takes any more",
           description:
-            "A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on " +
-            "its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other " +
-            "bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with " +
-            "the same actionId changes nothing.",
+            "Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until " +
+            "something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: Answer,
           response: { 200: Answered, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotRhythm },
         },
       },
-      answer((...args) => bubbles.notToday(...args)),
+      answer((userId, _today, _moment, id) => bubbles.notToday(userId, id)),
     );
   };
 }
