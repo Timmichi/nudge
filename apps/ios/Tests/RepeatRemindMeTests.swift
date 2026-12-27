@@ -85,6 +85,21 @@ import Testing
             ])
     }
 
+    // The time you picked went by before the card closed. The server refuses to switch on a reminder with none to come
+    // (`no_ping`). Break: "Couldn't save your change" once it was saved.
+    @Test func aPickGoneByIsntSwitchedOn() async throws {
+        let none = Self.reminder.replacingOccurrences(of: #""on":true"#, with: #""on":false"#)
+            .replacingOccurrences(of: #"[{"day":"2036-12-28","time":"17:00","sent":false}]"#, with: "[]")
+        let noPing = FakeServer.Answer.json(.badRequest, #"{"error":"no_ping"}"#)
+        let (store, server) = await StopRepeatingTests.store(
+            Self.board, then: [.json(.ok, none), noPing, Self.board], clock: clock)
+        var change = RemindChange(pings: [.init(day: "2020-12-28", time: "12:00")])
+        change.on = true
+        let opened = try #require(store.board?.days.last?.open.first?.promise?.reminder)
+        #expect(await store.changeReminder(of: "p1", to: change, opened) == .saved(changeId: nil))
+        #expect(server.changes == [#"PATCH /v1/reminders/rem1 {"pings":[]}"#])
+    }
+
     // "Every Tuesday from now": the pings go counted in days before, with the switch as it is. The switch alone goes
     // with the repeat's own pings, as leaving them out would put the default back. This date's own follows, as the
     // server leaves it alone when the repeat already said so. Break: times picked and then switched off reminding you

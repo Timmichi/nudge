@@ -103,22 +103,34 @@ enum TimeOfDay {
     static func expected(
         _ reminder: ReminderItem, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields, now: Date
     ) -> ReminderItem {
-        alike(before, after) ? reminder : moved(reminder, from: before, to: after, now: now)
+        alike(before, after) ? reminder : moved(reminder, through: [before, after], now: now)
     }
 
-    /// A promise's reminder once its day, time or part of the day goes from `before` to `after`, as the server moves it
-    /// (`movePromiseReminder`): a new time of day brings its default pings, and so does a new day with a part; one you
-    /// picked stays as it is, and else goes with the day and the minutes.
-    static func moved(
+    /// A promise's reminder once its day and time of day go through `fields`, one save each: off when nothing is to come
+    /// after the last.
+    static func moved(_ reminder: ReminderItem, through fields: [PromiseCalls.Fields], now: Date) -> ReminderItem {
+        var (next, moves) = (reminder, false)
+        for (before, after) in zip(fields, fields.dropFirst()) {
+            guard let saved = moved(next, from: before, to: after, now: now) else { continue }
+            (next, moves) = (saved, true)
+        }
+        if moves { next.on = next.on && next.pings.contains { !$0.sent } }
+        return next
+    }
+
+    /// One of those saves, as the server moves the reminder (`movePromiseReminder`), nil when it leaves it: a new time of
+    /// day brings its default pings, and so does a new day with a part; one you picked stays as it is, and else goes
+    /// with the day and the minutes.
+    private static func moved(
         _ reminder: ReminderItem, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields, now: Date
-    ) -> ReminderItem {
+    ) -> ReminderItem? {
         let alike = alike(before, after)
-        guard !alike || before.day != after.day || before.time != after.time else { return reminder }
+        guard !alike || before.day != after.day || before.time != after.time else { return nil }
         let toCome = PromiseRemindMe.toCome(reminder)
         // A date not made yet is made within the week, so it gets no ping 7 days before.
         let today = reminder.isNotMade ? after.day : NudgeDay.of(now)
         let hasPart = before.partOfDay != nil || after.partOfDay != nil
-        guard hasPart || !toCome.isEmpty else { return reminder }
+        guard hasPart || !toCome.isEmpty else { return nil }
         let was =
             usual(before) + expected(before, today: today, now: now)
             + (before.time.map { [start(before.day, $0)] } ?? [])
@@ -127,17 +139,17 @@ enum TimeOfDay {
         var next = reminder
         next.pings.removeAll { !$0.sent }
         if alike, !(hasPart && isDefault) {
-            guard !toCome.isEmpty else { return reminder }
+            guard !toCome.isEmpty else { return nil }
             next.pings += RemindChange.moved(toCome, from: .init(before), to: .init(after))
         } else if isDefault {
             next.pings += expected(after, today: today, now: now)
-            // Unless you switched it: off with no ping at all is only its time gone by.
-            if reminder.pings.isEmpty || reminder.on == before.remindsByDefault { next.on = after.remindsByDefault }
+            // Unless you switched it. Off with no ping to come may be that or its time gone by, and the server doesn't say
+            // which, so it stays off: no reminder is said that may not come.
+            if reminder.on == before.remindsByDefault { next.on = after.remindsByDefault }
         } else {
-            return reminder
+            return nil
         }
         next.pings.removeAll { !$0.sent && !isAfter($0, now) }
-        next.on = next.on && next.pings.contains { !$0.sent }
         return next
     }
 
