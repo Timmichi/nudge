@@ -157,16 +157,21 @@ promised, Nudge asks whether that was the promise.
 **Worked example.** You promised to call Mom today, made on Monday, and "Catch up with Mom" is on Today too. Tap Call there.
 Yes: 20 for the call and 10 for Kept your word, once. No: 20 for the call, and the promise is still open.
 
-## A second promise of the same kind (Tim, 2026-12-26)
+## A second promise of the same kind (Tim, 2026-12-26, same day only since 2026-12-27)
 
-- **When it asks:** you're about to make a promise for a friend who already has one of that kind open, on any day. "You already
-  promised to call Mom on Fri."
+- **When it asks:** you're about to make a promise for a friend who already has one of that kind open on the same day. "You
+  already promised to call Mom on Fri."
 - **Change that one** opens that promise to edit, and nothing new is made. **Make another** makes the new one.
 - **Never both questions.** When the words match one already on that day, "You already have 'Go for a run' on Tue" shows
   (`specs/005-promises`) and this one doesn't.
-- **It never asks** about another date of the same repeating promise, or when a promise is moved, edited, made up with Pick a
-  new day or made to repeat.
-- Several that fit: it names the one on the new promise's day, else the soonest.
+- **It never asks** about a promise on another day, a late one included, about another date of the same repeating promise, or
+  when a promise is moved, edited, made up with Pick a new day or made to repeat.
+- **A new promise that repeats** asks when you already promised the same kind on any of its dates, and names the first. A
+  repeating promise you already have counts on the dates made so far, 7 days ahead (`specs/016-repeats`, rule 5). (The
+  builder's reading, for Tim to check.)
+
+**Worked example.** "Dinner with Noah" is on Monday. Promise Noah a movie on Saturday and it doesn't ask. Promise them a walk
+on Monday and it asks "You already promised to meet up with Noah on Mon."
 
 ## Groups
 
