@@ -147,7 +147,7 @@ export async function undoIn(db: Db, userId: string, now: Date, id: string, chan
   if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {
     return { status: "too_late" };
   }
-  await putBack(db, userId, bubble, change, now);
+  await putBack(db, userId, bubble, { ...change, id: changeId }, now);
   await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);
   return { status: "undone", bubble: await reread(db, userId, bubble.id) };
 }
@@ -160,7 +160,7 @@ export async function putBack(
   db: Db,
   userId: string,
   bubble: YourBubble,
-  change: { kind: string; old: Before; new: After; created_at: Date },
+  change: { id: string; kind: string; old: Before; new: After; created_at: Date },
   now: Date,
 ): Promise<void> {
   const { rows, friendIds } = change.old;
@@ -193,7 +193,7 @@ export async function putBack(
     await forgetStars(db, { userId, bubbleId: bubble.id, friendId: row.friendId });
   }
   await recatchUp(db, userId, change.new.caughtUp ?? []);
-  if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
+  if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change, change.old.rhythm ?? []);
   // Every row done after it this week pays again from what's left: the meet-up after an undone text goes back
   // to 40, a call stopped by the week's 400 pays.
   if (week !== null) await repayAfterUndo(db, userId, week, (rows ?? []).map((r) => `${bubble.id} ${r.friendId?.toLowerCase() ?? ""}`));

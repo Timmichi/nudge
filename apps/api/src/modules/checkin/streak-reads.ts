@@ -30,6 +30,9 @@ export interface StreakReads {
   // After an answer: the flame when today counts, else null. A resend (same actionId) answers the same; wentUp ends once
   // the app has shown the number (POST /streak/seen).
   cleared(person: Person, now: Date): Promise<{ days: number; wentUp: Summary["streak"]["wentUp"] } | null>;
+  // After an Undo: a flame that fell by days with it (it went out and started again before the catch-up undone) counts as
+  // shown at its number now, or the app would celebrate a new start.
+  fellWithUndo(person: Person, now: Date): Promise<void>;
 }
 
 export function streakReads(pool: pg.Pool): StreakReads {
@@ -56,6 +59,13 @@ export function streakReads(pool: pg.Pool): StreakReads {
         const row = seen.rows[0];
         if (row === undefined) throw new Error("the account answering has no row");
         return { days: today.count, wentUp: wentUp(row.streak_seen, today.count) };
+      }),
+    fellWithUndo: (person, now) =>
+      inTransaction(pool, async (db) => {
+        await lock(db, person.id);
+        const { today } = await countStreak(db, person.id, todayFor(person, now).date);
+        if (today?.change !== "grew") return;
+        await db.query("update users set streak_seen = $2 where id = $1 and streak_seen > $2 + 1", [person.id, today.count]);
       }),
     async seen(person, days, lostOn) {
       await pool.query(

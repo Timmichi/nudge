@@ -24,7 +24,8 @@ export interface Summary {
     state: Exclude<StreakState, "on_hold">;
     monthRing: false;
     lost: null;
-    // Since the app last showed the number (POST /streak/seen).
+    // Since the app last showed the number (POST /streak/seen). Nothing while it's paused or out: a smaller number then
+    // is an Undo, never a new start.
     wentUp: { from: number; to: number; milestone: number | null } | null;
   };
   stars: StarTotals & { weekLimit: number };
@@ -62,7 +63,7 @@ export function summaryOf(pool: pg.Pool) {
           ...streak,
           state: OLD_STATE[streak.flame],
           monthRing: false,
-          wentUp: wentUp(row.streak_seen, streak.days),
+          wentUp: streak.flame === "going" ? wentUp(row.streak_seen, streak.days) : null,
           lost: null,
         },
         stars: { ...(await starsOf(db, person.id, today)), weekLimit: WEEK_LIMIT },

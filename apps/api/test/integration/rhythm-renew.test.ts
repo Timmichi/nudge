@@ -186,6 +186,7 @@ describe("a catch-up renews the rhythm", () => {
     await pool.query("update friends set next_rhythm_days = 30 where id = $1", [sam]);
     const basketball = await promiseWithSam();
     const first = await done(a, basketball);
+    accounts.clock.now = la("2026-12-10T10:00:02");
     await done(a, await promiseWithSam());
     await undo(a, basketball, first.json<{ changeId: string }>().changeId);
     expect(await nudgeState()).toBe("not_needed");

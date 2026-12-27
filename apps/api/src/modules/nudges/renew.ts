@@ -166,17 +166,25 @@ export async function rhythmChangedSince(db: Db, userId: string, before: RhythmB
   return false;
 }
 
-// Undo of a catch-up dated `on`: each friend's rhythm back as it was, and their rhythm nudge reopened (or its due day
-// put back), unless a later catch-up with them still stands (Undo never erases one, as undo.ts recatchUp says), or
-// the nudge has been answered or replaced since. Runs after last_caught_up_on has been worked out again.
-export async function restoreRhythms(db: Db, userId: string, before: RhythmBefore[], on: string): Promise<void> {
+// Undo of a catch-up: each friend's rhythm back as it was, and their rhythm nudge reopened (or its due day put back),
+// unless the nudge has been answered or replaced since. With another catch-up logged after it still standing, the
+// rhythm stays as that one left it, and undoing that one too puts back what this one kept.
+export async function restoreRhythms(
+  db: Db,
+  userId: string,
+  change: { id: string; created_at: Date },
+  before: RhythmBefore[],
+): Promise<void> {
   for (const b of before) {
-    const restored = await db.query(
-      `update friends set rhythm_days = $3, rhythm_due_on = $4, next_rhythm_days = $5
-       where user_id = $1 and id = $2 and (last_caught_up_on is null or last_caught_up_on < $6::date)`,
-      [userId, b.friendId, b.rhythmDays, b.rhythmDueOn, b.nextRhythmDays, on],
-    );
-    if (restored.rowCount === 0 || b.nudge === null) continue;
+    if (await handedOn(db, userId, change, b)) continue;
+    await db.query("update friends set rhythm_days = $3, rhythm_due_on = $4, next_rhythm_days = $5 where user_id = $1 and id = $2", [
+      userId,
+      b.friendId,
+      b.rhythmDays,
+      b.rhythmDueOn,
+      b.nextRhythmDays,
+    ]);
+    if (b.nudge === null) continue;
     // Only what renew left: a closed one still not_needed, a re-dated one still open; and no other open rhythm nudge
     // for them (the partial unique index on nudge_key).
     const reopened = await db.query(
@@ -190,6 +198,36 @@ export async function restoreRhythms(db: Db, userId: string, before: RhythmBefor
     const { bubbleId, dueOn, day } = b.nudge;
     await db.query("update bubbles set due_on = $2, day = coalesce($3::date, day) where id = $1", [bubbleId, dueOn, day ?? null]);
   }
+}
+
+// Gives `before` to the first catch-up with that friend logged after `change` and still standing, as how they were before
+// that one. False when there is none.
+async function handedOn(db: Db, userId: string, change: { id: string; created_at: Date }, before: RhythmBefore): Promise<boolean> {
+  const found = await db.query<{ id: string; rhythm: RhythmBefore[] }>(
+    `select id, old->'rhythm' as rhythm from bubble_changes
+     where user_id = $1 and id <> $2 and created_at > $3 and undone_at is null
+       and old->'rhythm' @> jsonb_build_array(jsonb_build_object('friendId', $4::text))
+     order by created_at, id limit 1`,
+    [userId, change.id, change.created_at, before.friendId],
+  );
+  const later = found.rows[0];
+  if (later === undefined) return false;
+  const rhythm = later.rhythm.map((r) => {
+    if (r.friendId !== before.friendId) return r;
+    const { rhythmDays, rhythmDueOn, nextRhythmDays } = before;
+    return { ...r, rhythmDays, rhythmDueOn, nextRhythmDays, nudge: bothDid(before.nudge, r.nudge) };
+  });
+  await db.query("update bubble_changes set old = old || jsonb_build_object('rhythm', $2::jsonb) where id = $1", [
+    later.id,
+    JSON.stringify(rhythm),
+  ]);
+  return true;
+}
+
+// The nudge as it was before the first of two catch-ups, and what the second left of it.
+function bothDid(first: RhythmBefore["nudge"], second: RhythmBefore["nudge"]): RhythmBefore["nudge"] {
+  if (first === null || second === null) return first ?? second;
+  return first.bubbleId === second.bubbleId ? { ...first, did: second.did } : second;
 }
 
 // Every friend of yours back from a break by `today`: their rhythm nudge still open from before it gets the new
