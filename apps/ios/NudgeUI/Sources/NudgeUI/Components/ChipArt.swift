@@ -220,3 +220,8 @@ private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double
     .background(NudgeColor.sky)
     .environment(\.dynamicTypeSize, .accessibility3)
 }
+
+extension Image {
+    /// A promise's mark, the handshake on its bubble, in the colour of the words beside it.
+    public static var promiseMark: Image { Image("stamp-handshake", bundle: .module) }
+}
