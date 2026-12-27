@@ -46,15 +46,14 @@ extension FriendItem {
         return standing.dueOn.map { "Due \(Self.day($0))" } ?? status
     }
 
-    /// The line under their name on their page (board "Leo's page"): "Every 2 weeks · 1 day late", "Every week · due
-    /// Tue, Jan 5".
-    var pageLine: String {
+    /// The line beside their tag on their page (spec "A friend's page"): "1 day late", "Due Tue, Jan 5", "Back Mon, Jan
+    /// 11". nil when the tag says it all.
+    var pageLine: String? {
         guard let standing else { return status }
-        let rhythm = Rhythm.words(rhythmDays)
-        if let late = standing.late { return "\(rhythm) · \(late)" }
+        if let late = standing.late { return late }
         if standing.tag == .onBreak { return breakLine }
-        if standing.tag == .due { return "\(rhythm) · due today" }
-        return standing.dueOn.map { "\(rhythm) · due \(Self.day($0))" } ?? rhythm
+        if standing.tag == .due { return "Today" }
+        return standing.dueOn.map { "Due \(Self.day($0))" }
     }
 
     /// When their break ends, also while they're waiting on you: "Back Mon, Jan 11".

@@ -40,15 +40,14 @@ import Testing
         #expect(friend(late, onBreak: .init(until: "2027-01-11")).rowLine == "2 days late")
     }
 
-    // Their page's line (board "Leo's page"). Break: how often left out, or a late friend shown a day that passed.
-    @Test func thePageSaysHowOftenAndHowLate() {
-        #expect(
-            friend(.init(tag: .drifting, daysLate: 1, dueOn: "2026-12-30"), rhythm: 14).pageLine
-                == "Every 2 weeks · 1 day late")
-        #expect(friend(.init(tag: .due, dueOn: "2026-12-31")).pageLine == "Every week · due today")
-        #expect(friend(.init(tag: .caughtUp, dueOn: "2027-01-05")).pageLine == "Every week · due Tue, Jan 5")
-        #expect(
-            friend(.init(tag: .onBreak), onBreak: .init(until: "2027-01-11")).pageLine == "Back Mon, Jan 11")
+    // Beside the tag on their page (spec "A friend's page": "Drifting · 1 day late", "Caught up · Due Sat, Jan 9").
+    // Break: a late friend shown a day that passed, or the due day left out.
+    @Test func thePageSaysHowLateOrWhenDue() {
+        #expect(friend(.init(tag: .drifting, daysLate: 1, dueOn: "2026-12-30")).pageLine == "1 day late")
+        #expect(friend(.init(tag: .due, dueOn: "2026-12-31")).pageLine == "Today")
+        #expect(friend(.init(tag: .caughtUp, dueOn: "2027-01-09")).pageLine == "Due Sat, Jan 9")
+        #expect(friend(.init(tag: .caughtUp), rhythm: nil).pageLine == nil)
+        #expect(friend(.init(tag: .onBreak), onBreak: .init(until: "2027-01-11")).pageLine == "Back Mon, Jan 11")
         #expect(friend(nil).pageLine == "Rhythm due Jan 5")
     }
 

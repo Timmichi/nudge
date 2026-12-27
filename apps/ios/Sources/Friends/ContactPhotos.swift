@@ -12,7 +12,29 @@ import os
     private(set) var photos: [String: Image] = [:]
     nonisolated private static let log = Logger(subsystem: "so.trynudge.app", category: "contacts")
 
-    func photo(for contactId: String?) -> Image? { contactId.flatMap { photos[$0] } }
+    /// Friends who show their initials instead of their contact photo, by contact id: chosen on a friend's page and kept
+    /// on this phone.
+    private(set) var showsInitials: Set<String>
+    private let defaults: UserDefaults
+    private static let initialsKey = "friends-showing-initials"
+
+    init(defaults: UserDefaults = .standard, photos: [String: Image] = [:]) {
+        self.defaults = defaults
+        self.photos = photos
+        showsInitials = Set(defaults.stringArray(forKey: Self.initialsKey) ?? [])
+    }
+
+    func photo(for contactId: String?) -> Image? {
+        contactId.flatMap { showsInitials.contains($0) ? nil : photos[$0] }
+    }
+
+    /// Whether there's a photo to show, also while their initials show instead.
+    func hasPhoto(_ contactId: String?) -> Bool { contactId.flatMap { photos[$0] } != nil }
+
+    func show(initials: Bool, for contactId: String) {
+        if initials { showsInitials.insert(contactId) } else { showsInitials.remove(contactId) }
+        defaults.set(showsInitials.sorted(), forKey: Self.initialsKey)
+    }
 
     /// Reads the photos of these contacts again, replacing what was there. Without access to Contacts (turned off in
     /// Settings) no photo shows: every friend is the ghost again.
