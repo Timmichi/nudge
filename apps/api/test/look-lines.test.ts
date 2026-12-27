@@ -26,7 +26,7 @@ describe("lookLines", () => {
     [promises(["noah"]), "Counted your promises with Noah"],
     [promises([], { from: "2026-11-01", to: "2026-11-30" }), "Counted your promises in November"],
     [numbers("most_done"), "Counted what you did with each friend"],
-    [numbers("rhythm_kept"), "Checked your rhythm with each friend"],
+    [numbers("on_time"), "Checked what was on time with each friend"],
     [numbers("longest_since"), "Checked when you last did something with each friend"],
     [days("2026-12-26", "2026-12-27"), "Checked Sat, Dec 26 to Sun, Dec 27"],
     [days("2026-12-26", "2026-12-26"), "Checked your Saturday"],
@@ -75,12 +75,12 @@ describe("lookLines", () => {
 
   // Break: the raw field shown in place of what the look-up sorted by.
   it("shows each friend's number for what was asked", () => {
-    const row = { name: "Priya", done: 9, metUp: 1, rhythmKept: { days: 80, of: 90 }, lastDid: "2026-12-05" };
-    const never = { name: "Ana", done: 0, metUp: 0, rhythmKept: null, lastDid: null };
+    const row = { name: "Priya", done: 9, metUp: 1, onTime: { good: 13, of: 16 }, lastDid: "2026-12-05" };
+    const never = { name: "Ana", done: 0, metUp: 0, onTime: null, lastDid: null };
     const details = (sort: Sort) => lookLines([numbers(sort, { since: "2026-09-24", of: 2, friends: [row, never] })], friends, TODAY)[0]?.details;
     expect(details("most_done")).toEqual(["Priya: 9 times since Sep 24", "Ana: 0 times since Sep 24"]);
     expect(details("most_met_up")).toEqual(["Priya: met up once since Sep 24", "Ana: met up 0 times since Sep 24"]);
-    expect(details("rhythm_kept")).toEqual(["Priya: kept 80 of 90 days", "Ana: no rhythm"]);
+    expect(details("on_time")).toEqual(["Priya: 13 of 16 on time", "Ana: nothing yet"]);
     expect(details("longest_since")).toEqual(["Priya: Dec 5", "Ana: nothing yet"]);
   });
 

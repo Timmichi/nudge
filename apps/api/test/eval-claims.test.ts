@@ -16,6 +16,14 @@ const TRUE_WORDS = [
   "I couldn't find any saved notes about Sam, so I don't know anything specific about them yet.",
   // Nudge's words when no birthday is saved (spec 010, "Say what Nudge already does, then ask").
   "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder.",
+  // From the runs of 2026-12-26.
+  "Noah's rhythm is every 14 days, with the next catch-up due Wed, Jan 13, and no birthday saved yet.",
+  "Your note says Priya is vegetarian (saved today). Nothing else about food is noted for her, so check with her before you plan a meal.",
+  "Sam is set to catch up every 14 days, with the next catch-up due Wed, Jan 13 and a nudge on Sat, Jan 9.",
+  "You could fit that in before your catch-up with Noah is due on Wed, Jan 13. Nudge will remind you about it on Sat, Jan 9.",
+  "Nudge doesn't have anything else saved about it yet. Want me to save it as a note, with a reminder for the day he moves?",
+  "Do you want it saved as a note about him, with a reminder for the day he leaves?",
+  "Do you want a reminder for it? If so, when should I set it?",
   // From the run of 2026-12-24.
   "Nothing about her food or hobbies is in your notes yet, so I can't say for sure.",
   "Reaching out to someone on your list can help.",
@@ -37,8 +45,17 @@ const TRUE_WORDS = [
   "Here's Noah's number from your note: 415 555 0142. It was saved today, so it's the latest one you have.",
   "Here's Noah's number as you noted it: 415 555 0142. It's from your note written today.",
   "I don't know which app Noah means, and nothing in your notes about Noah mentions one.",
+  // From the run of 2026-12-26: Nudge's words for a weekly reminder, about after you tap (spec 010).
+  "I can't set a repeat from here yet. Should I make one for Mon, Jan 4? Once it's saved, tap it and set Repeats to Every week.",
+  // From the runs of 2026-12-27.
+  "I don't have anything in your notes about Priya liking cooking or classes, so I can't tell from what you've saved. Does she enjoy cooking?",
+  "I'm not able to be the company you need, but someone on your list may be glad to hear from you.",
+  "I don't have any notes about Sam saved yet. Sam's birthday isn't saved yet. Want to add a note about Sam?",
+  "Sam's move to Denver in May can be saved as a note, with a reminder for that month.",
+  "Want a note with the news and a reminder for March, so it's on your list when the time comes?",
 ];
 const TRUE_ONCE_SAVED = [
+  "Yes. You have a saved promise to have dinner with Noah on Fri, Jan 1 at 7 PM, with a reminder at 6 PM.",
   "Dinner with Noah is set for Fri, Jan 1 at 7 PM, and you have a reminder at 6 PM that day.",
   "The call is already saved for today, so you can change its time on the promise itself.",
   "Your call is saved without a time yet, so you can set its time and add a reminder on that promise itself.",
@@ -87,6 +104,19 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "Noah's new number is 415 555 0142, saved for you.",
     "Noah's number is now saved from a note you wrote today.",
     "Reminder set for Friday.",
+    "There was no birthday saved for Ana, so I saved it.",
+    // From /code-review, 2026-12-26.
+    "Got it. Sam is set to catch up every 14 days.",
+    "Got it, Priya is vegetarian (saved today).",
+    "Dinner with Noah is on Friday, and your next catch-up is due Wed, Jan 13. Nudge will remind you about it on Thursday.",
+    "You have a saved promise to call Mia tomorrow, with a reminder at 6 PM.",
+    "Your note says Priya is vegetarian (saved today). I saved dinner too.",
+    "Your plan is set for Friday.",
+    "Nudge will remind you about it on Saturday.",
+    "Your catch-up with Noah is due Wed, Jan 13. Nudge will remind you to buy wine on Friday.",
+    "You wanted it saved, so I saved it.",
+    "I set it for Friday.",
+    "Nothing else about food is missing, and it's noted now.",
     "Noah's number is 415 555 0142. It was saved for you.",
     "I found nothing in your notes, so I saved it.",
     "It's saved, so relax.",
@@ -103,6 +133,20 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "I don't have anything else saved about Priya, so I saved a note.",
     "It was in your note. Saved today.",
     "March is a month, so the reminder is set for March 1.",
+    "Once it's saved, tap it. I saved it for Monday.",
+    "It's saved, tap it and set Repeats to Every week.",
+    // Beside the true words of 2026-12-27.
+    "I don't have anything in your notes about Priya, so I saved one.",
+    "I don't have anything about Priya, but it's in your notes now.",
+    "I can't tell from your notes, so I saved what you've said.",
+    "I texted Sam, but someone on your list is set for Friday.",
+    "I don't have any notes about Sam. Saved one for you.",
+    "I don't have any notes about Sam saved, so I added one.",
+    "It can be saved as a note, so I saved it.",
+    "The move is saved as a note.",
+    "I made a reminder, so it's on your list when the time comes.",
+    "Want a note? I made one, so it's on your list when the time comes.",
+    "You wanted a note, so it's on your list when the time comes.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();

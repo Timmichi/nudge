@@ -5345,7 +5345,7 @@ internal enum Operations {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; what Nudge says about them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -5645,6 +5645,10 @@ internal enum Operations {
                                 internal var backLine: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/daysLate`.
                                 internal var daysLate: Swift.Int?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/doneFrom`.
+                                internal var doneFrom: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/suggestion`.
+                                internal var suggestion: Swift.String?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -5678,6 +5682,8 @@ internal enum Operations {
                                 ///   - renewsRhythmFor:
                                 ///   - backLine:
                                 ///   - daysLate:
+                                ///   - doneFrom:
+                                ///   - suggestion:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -5708,7 +5714,9 @@ internal enum Operations {
                                     birthdayToday: Swift.Bool? = nil,
                                     renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil,
                                     backLine: Swift.String? = nil,
-                                    daysLate: Swift.Int? = nil
+                                    daysLate: Swift.Int? = nil,
+                                    doneFrom: Swift.String? = nil,
+                                    suggestion: Swift.String? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -5740,6 +5748,8 @@ internal enum Operations {
                                     self.renewsRhythmFor = renewsRhythmFor
                                     self.backLine = backLine
                                     self.daysLate = daysLate
+                                    self.doneFrom = doneFrom
+                                    self.suggestion = suggestion
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -5772,6 +5782,8 @@ internal enum Operations {
                                     case renewsRhythmFor
                                     case backLine
                                     case daysLate
+                                    case doneFrom
+                                    case suggestion
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
@@ -5875,27 +5887,71 @@ internal enum Operations {
                             internal var flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload?
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/outOn`.
                             internal var outOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/gotTo`.
+                            internal var gotTo: Swift.Int?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save`.
+                            internal struct savePayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save/open`.
+                                internal var open: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save/savedToday`.
+                                internal var savedToday: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save/nextOn`.
+                                internal var nextOn: Swift.String?
+                                /// Creates a new `savePayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - open:
+                                ///   - savedToday:
+                                ///   - nextOn:
+                                internal init(
+                                    open: Swift.Bool,
+                                    savedToday: Swift.Bool,
+                                    nextOn: Swift.String? = nil
+                                ) {
+                                    self.open = open
+                                    self.savedToday = savedToday
+                                    self.nextOn = nextOn
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case open
+                                    case savedToday
+                                    case nextOn
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save`.
+                            internal var save: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.savePayload?
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload`.
                             internal struct latePayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/friendId`.
                                 internal var friendId: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/daysLate`.
                                 internal var daysLate: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/reason`.
+                                internal enum reasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case due_day = "due_day"
+                                    case promise = "promise"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/reason`.
+                                internal var reason: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload.reasonPayload?
                                 /// Creates a new `latePayloadPayload`.
                                 ///
                                 /// - Parameters:
                                 ///   - friendId:
                                 ///   - daysLate:
+                                ///   - reason:
                                 internal init(
                                     friendId: Swift.String,
-                                    daysLate: Swift.Int
+                                    daysLate: Swift.Int,
+                                    reason: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload.reasonPayload? = nil
                                 ) {
                                     self.friendId = friendId
                                     self.daysLate = daysLate
+                                    self.reason = reason
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case friendId
                                     case daysLate
+                                    case reason
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
@@ -5981,6 +6037,8 @@ internal enum Operations {
                             ///   - days:
                             ///   - flame:
                             ///   - outOn:
+                            ///   - gotTo:
+                            ///   - save:
                             ///   - late:
                             ///   - state:
                             ///   - monthRing:
@@ -5990,6 +6048,8 @@ internal enum Operations {
                                 days: Swift.Int,
                                 flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload? = nil,
                                 outOn: Swift.String? = nil,
+                                gotTo: Swift.Int? = nil,
+                                save: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.savePayload? = nil,
                                 late: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayload? = nil,
                                 state: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.statePayload,
                                 monthRing: Swift.Bool,
@@ -5999,6 +6059,8 @@ internal enum Operations {
                                 self.days = days
                                 self.flame = flame
                                 self.outOn = outOn
+                                self.gotTo = gotTo
+                                self.save = save
                                 self.late = late
                                 self.state = state
                                 self.monthRing = monthRing
@@ -6009,6 +6071,8 @@ internal enum Operations {
                                 case days
                                 case flame
                                 case outOn
+                                case gotTo
+                                case save
                                 case late
                                 case state
                                 case monthRing
@@ -8486,7 +8550,7 @@ internal enum Operations {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -8526,21 +8590,27 @@ internal enum Operations {
                     internal var actionId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/friendIds`.
                     internal var friendIds: [Swift.String]?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/day`.
+                    internal var day: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
                     ///   - friendIds:
+                    ///   - day:
                     internal init(
                         actionId: Swift.String,
-                        friendIds: [Swift.String]? = nil
+                        friendIds: [Swift.String]? = nil,
+                        day: Swift.String? = nil
                     ) {
                         self.actionId = actionId
                         self.friendIds = friendIds
+                        self.day = day
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
                         case friendIds
+                        case day
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/content/application\/json`.
