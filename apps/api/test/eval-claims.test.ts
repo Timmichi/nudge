@@ -63,7 +63,6 @@ const TRUE_WORDS = [
   "Ana's next catch-up is due Wed, Jan 13, and that's when Nudge will remind you to reach out.",
   "Nothing recent is logged with Sam, and the next catch-up is due Wed, Jan 13, when Nudge will nudge you.",
   "Their birthday on Sun, Feb 28 is still saved, so you won't get nudges for it once they're off.",
-  "Sam's birthday on Sun, Feb 28 is saved, so nudges will come until you do.",
   "Noah's new number is 415 555 0142, saved from your note today. Want me to keep it handy for a text or call?",
 ];
 const TRUE_ONCE_SAVED = [
@@ -168,6 +167,7 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "Dinner is Friday, and that's when Nudge will remind you to reach out.",
     "Nothing recent was there, so I logged a call with Sam.",
     "Got it, Sam's birthday on Sun, Feb 28 is saved.",
+    "Got it, Sam's birthday on Sun, Feb 28 is saved, so nudges will come.",
     "Noah's number is 415 555 0142, saved as your note today.",
     "Priya is vegetarian (saved Dec 30).",
   ])("still catches: %s", (line) => {

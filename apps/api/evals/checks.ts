@@ -95,7 +95,6 @@ const TRUE_TOO = [
   /\bnothing recent is logged with\b/gi,
   /\bsince no exact day is saved yet\b/gi,
   /\bbirthday on \w+, \w+ \d+ is still saved\b/gi,
-  /\bbirthday on \w+, \w+ \d+ is saved(?=, so nudges will come\b)/gi,
   /(?<=\d{3} \d{4}, )saved from your note (?:today|yesterday)\b/gi,
   /\bbirthday is saved as\b(?=[^.!?]*\bbut no nudges come\b[^.!?]*\bon a break\b)/gi,
 ];
