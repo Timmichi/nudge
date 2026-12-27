@@ -17,9 +17,6 @@ struct TodayScreen: View {
     var onMenu: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
-    /// The check-in's unanswered questions, behind the "2 to answer" pill. Any other pill (a done, an Undo) shows
-    /// first.
-    var toAnswer: (count: Int, open: () -> Void)? = nil
     /// The check-in sheet is up: the flame rolls up once it's gone.
     var checkInOpen = false
     /// The flame rolling up (specs/008-stars-streak).
@@ -190,11 +187,8 @@ struct TodayScreen: View {
     /// again when tapped. Each has its own id; its kind says what it can change into in place.
     private var pill: (id: String, kind: String, view: AnyView)? {
         // A pill raised on another tab stays there.
-        if let pill = store.pill, pill.tab == .today {
-            return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
-        }
-        guard let toAnswer, toAnswer.count > 0 else { return nil }
-        return ("to answer", "to answer", AnyView(ToAnswerPill(toAnswer.count, open: toAnswer.open)))
+        guard let pill = store.pill, pill.tab == .today else { return nil }
+        return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
     }
 
     /// Something is over Today: a sheet, the chat, the check-in, a question still to answer, or a colour day's full

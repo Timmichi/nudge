@@ -85,6 +85,8 @@ enum SkySpot {
     static let sky: CGFloat = -64
     /// How far the page scrolls until the sheet is under the buttons and nothing else changes.
     static let done = open - 38
+    /// How far from the top of the screen a part scrolled to stops: under the clock and the buttons.
+    static let stop: CGFloat = 128
     /// The circle: its size, and its top with the sheet down and up.
     static let circle: CGFloat = 150
     static let circleTop: (CGFloat, CGFloat) = (148, 74)
@@ -98,6 +100,14 @@ enum SkySpot {
     static let largest: CGFloat = 0.92
     static let smallest: CGFloat = 0.21
     static let face: CGFloat = 36
+}
+
+extension View {
+    /// A part of the sheet that `ScrollViewReader` can scroll to with `anchor: .top`: it stops under the two buttons,
+    /// not behind them.
+    public func friendPageStop(_ id: some Hashable) -> some View {
+        background { Color.clear.id(id).padding(.top, -SkySpot.stop) }
+    }
 }
 
 /// The sheet stops at one end of its rise, never in between.

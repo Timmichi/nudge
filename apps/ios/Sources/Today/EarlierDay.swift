@@ -58,8 +58,9 @@ struct EarlierDaySheet: View {
         } footer: {
             NudgeButton(kind == nil ? "Pick what you did" : "Save") {
                 guard let kind else { return }
-                store.sheet = nil
-                Task { await store.caughtUp(item, by: kind, on: day) }
+                store.logOrAsk(item, as: kind, on: day) {
+                    await store.caughtUp(item, by: kind, on: day)
+                }
             }
             .disabled(kind == nil)
         }
