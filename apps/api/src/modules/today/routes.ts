@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { doneFrom } from "../../rules/late.js";
 import { renewsRhythm, standsIn, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
 import { addDays, boardOrder, daysLateOf, isOnBoard } from "../../rules/today.js";
 import { birthdayWords, type Now } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { openToday } from "../nudges/due-bubble.js";
+import { isIdea, openToday } from "../nudges/due-bubble.js";
 import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
@@ -44,6 +45,11 @@ const TodayBubble = BubbleShape.extend({
   backLine: z.string().optional(),
   // On an open promise from an earlier day, or a rhythm nudge past its due day: "1 day late".
   daysLate: z.int().optional(),
+  // On a promise that's late: the first day "I did it earlier" takes, up to 6 days back and never before you made it.
+  doneFrom: z.string().optional(),
+  // On an open rhythm nudge, the small line under "Catch up with Leo": Nudge's idea for them, or your own words. The same
+  // as its text.
+  suggestion: z.string().optional(),
   // On a promise that stands in for a friend's "Catch up with Leo" (rules/rhythm.ts standsIn), that friend's due day,
   // so the app warns before a move past it. Left out when another open promise with them stands in too. Going:
   // rhythmOverdue, always false.
@@ -59,7 +65,7 @@ const Day = z.object({
   bubbles: z.array(TodayBubble),
   // Who's on that day, first on the board first, with how many bubbles each: the strip's faces.
   friends: z.array(Face),
-  // The strip's "done / total".
+  // The strip's "done / total". An open just-in-time nudge is in neither, since you can leave it; done, it's in both.
   done: z.int(),
   total: z.int(),
 });
@@ -79,13 +85,20 @@ const Today = z.object({
   streak: z.object({
     // Days in a row nobody was late, today counted as soon as nobody is.
     days: z.int(),
-    // paused while someone is 1 or 2 days late; out from the third day, or a let go, until nobody is; none before your
-    // first catch-up. Always sent (optional so the app's fixtures keep building), like outOn and late.
+    // paused while someone is 1 or 2 days late, or 3 and it can be or was saved; out from the third day, or a let go, until
+    // nobody is; none before your first catch-up. Always sent (optional so the app's fixtures keep building), like outOn
+    // and late.
     flame: z.enum(["going", "paused", "out", "none"]).optional(),
     // The day it went out, while it's out.
     outOn: z.string().nullable().optional(),
-    // Who is late, longest first.
-    late: z.array(z.object({ friendId: z.string(), daysLate: z.int() })).optional(),
+    // The number it got to before it went out, while it's out ("It got to 22 days"). Always sent, like save.
+    gotTo: z.int().nullable().optional(),
+    // Once a calendar month you can save it. open: today's the last day, and it's kept once everyone in late who is 3
+    // days late is caught up with, or has their missed promise answered. nextOn: this month's is used, so the first of next month.
+    save: z.object({ open: z.boolean(), savedToday: z.boolean(), nextOn: z.string().nullable() }).optional(),
+    // Who is late, longest first, and what for: a missed due_day ends with any catch-up, a missed promise with its own
+    // answer (kept, cancelled or let go) while it can still be answered. Always sent.
+    late: z.array(z.object({ friendId: z.string(), daysLate: z.int(), reason: z.enum(["due_day", "promise"]).optional() })).optional(),
     // Going: flame in the TestFlight app's words. at_risk is paused, none is out; on_hold is no longer sent.
     state: z.enum(["going", "at_risk", "on_hold", "none"]),
     // Going: always false.
@@ -165,10 +178,13 @@ function presentToday(
     ...(renews.length === 0 ? {} : { renewsRhythmFor: renews }),
     ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
     ...(late === null ? {} : { daysLate: late }),
+    ...(late === null || bubble.kind !== "promise" || bubble.day === null
+      ? {}
+      : { doneFrom: doneFrom({ day: bubble.day, promisedOn: bubble.rows.flatMap((r) => (r.state === "open" ? [r.promisedOn] : [])) }, now.date) }),
     friend: friend === null ? null : personOf(friend),
     writtenBy: bubble.writtenBy,
     ...(bubble.rerollsLeft === null ? {} : { rerollsLeft: bubble.rerollsLeft }),
-    ...(rhythm ? { notToday: "locked_due_today" as const } : {}),
+    ...(rhythm ? { suggestion: bubble.text, notToday: "locked_due_today" as const } : {}),
   };
 }
 
@@ -224,8 +240,8 @@ export function todayRoutes(
           description:
             "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's " +
             "other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds " +
-            "its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that " +
-            "day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.",
+            "its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day " +
+            "stands in for it, and stays until something is done for them; what Nudge says about them is its suggestion. Today also lists what you did today, after its open bubbles.",
           security: [{ bearerAuth: [] }],
           response: { 200: Today, 401: Unauthorized, 404: NotFound },
         },
@@ -264,14 +280,16 @@ export function todayRoutes(
             date,
           );
           const done = i === 0 ? doneToday : [];
-          const counted = i === 0 ? [...open, ...done] : open;
+          const shown = [...open, ...done];
+          // A just-in-time nudge is optional, so it joins the count only once it's done or promised (specs/004-today, flow 2).
+          const optional = open.filter(isIdea);
           return {
             date,
             name: dayName(date),
-            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, coverers, stars)),
-            friends: faces(counted),
+            bubbles: shown.map((b) => presentToday(b, now, rhythms, coverers, stars)),
+            friends: faces(shown),
             done: done.length,
-            total: counted.length,
+            total: shown.length - optional.length,
           };
         });
         const { toAnswer } = summary;

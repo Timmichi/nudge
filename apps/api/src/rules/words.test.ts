@@ -52,6 +52,13 @@ describe("the words on a bubble", () => {
     });
   });
 
+  // specs/008-stars-streak: "Catch up with Mom" after a promise you let go of has no due day. Break: the words reading
+  // the day it shows from, so she'd be "due today", then "1 day late", when no day of hers has passed.
+  it("names no day for a rhythm nudge without one", () => {
+    const letGo = { ...nudge("rhythm", "2026-12-06"), dueOn: null };
+    expect(wordsOf(letGo, now)).toEqual({ label: "Rhythm", line: null });
+  });
+
   // Spec F2's words: "due tonight" from 6 pm.
   it("says tonight for a rhythm due today from 6 pm", () => {
     expect(wordsOf(nudge("rhythm", today), { date: today, hour: 18 }).label).toBe(
