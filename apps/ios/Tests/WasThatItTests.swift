@@ -165,6 +165,46 @@ import Testing
         #expect(store.board?.days.first?.open.contains { $0.id == "call" } == true)
     }
 
+    // Break: a nudge's Did it going straight through, so the call you promised is still asked of you.
+    @Test func didItOnANudgeAsks() async throws {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"))
+        store.sheet = .nudge("nudge")
+        try await VoiceOver.onScreen(Sheets(store: store)) { view in
+            try await press("Did it", in: view)
+            _ = try await VoiceOver.find("You promised to call Mom today. Was this that call?", in: view)
+        }
+        #expect(server.changes.isEmpty)
+    }
+
+    // Yes on a nudge you ticked off: the promise is kept, the nudge goes too, and Undo brings both back. Break: the nudge
+    // staying on Today, where a second Did it would save the same call again, or Undo leaving it gone.
+    @Test func yesAnswersTheNudgeYouTickedOff() async throws {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"))
+        let nudge = try #require(store.board?.days.first?.open.first { $0.id == "nudge" })
+        store.logOrAsk(nudge, as: .call) { Issue.record("saved as well") }
+        guard case .wasThatIt(let asked, _, _)? = store.sheet else { throw Missing() }
+        server.then(Self.kept)
+        server.then(Self.done("nudge", "nudge", bonus: 0))
+        await store.thatWasIt(asked)
+        #expect(await eventually { store.pill?.undo?.nudge != nil })
+        #expect(
+            server.changes.map { $0.components(separatedBy: " {")[0] } == [
+                "POST /v1/bubbles/call/done", "POST /v1/bubbles/nudge/skip",
+            ])
+        #expect(store.pill?.kind == .done(.call, "Mom", stars: 20, keptYourWord: 10))
+
+        let undo = try #require(store.pill?.undo)
+        server.then(.json(.ok, Promised().json))
+        server.then(.json(.ok, Self.nudge("just_in_time")))
+        await store.undo(undo)
+        #expect(
+            server.changes.suffix(2).map { $0.components(separatedBy: " {")[0] } == [
+                "POST /v1/bubbles/call/undo", "POST /v1/bubbles/nudge/undo",
+            ])
+    }
+
+    private struct Missing: Error {}
+
     // The promise was answered on another phone while the question was up. Break: Yes trying to keep it again, and the
     // call you logged saved nowhere.
     @Test func theQuestionClosesOnceItsPromiseIsAnswered() async throws {
