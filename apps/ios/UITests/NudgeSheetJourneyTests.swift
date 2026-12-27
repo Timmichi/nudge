@@ -14,14 +14,14 @@ final class NudgeSheetJourneyTests: XCTestCase {
         addFriends(app, ["Noah"])
         fillTodayWithSamples(app)
 
-        let bubble = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ask how the offer went'")).firstMatch
+        let bubble = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wish a happy birthday'")).firstMatch
         XCTAssertTrue(bubble.waitForExistence(timeout: 10), "The sample nudge should be on Today")
         bubble.tap()
         let title = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Tapping the nudge should open its sheet")
         sleep(2)
         attachScreenshot(named: "nudge")
-        XCTAssertEqual(title.label, "Ask how the offer went")
+        XCTAssertEqual(title.label, "Wish a happy birthday")
         XCTAssertTrue(app.buttons["title-pencil"].isHittable, "The pencil should follow the words")
         XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
 

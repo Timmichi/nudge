@@ -4,11 +4,12 @@ import XCTest
 /// "The streak"), run by hand with the "Nudge Journeys" scheme against `pnpm dev`, like the other journeys.
 final class StarsJourneyTests: XCTestCase {
     /// "The biggest thing per friend per day earns", and "a bubble shows live what it would still add, never ★ 0". With
-    /// one friend the samples are all Noah's: Basketball (meet up, 40), "Ask how the offer went" (a text, 10) and his
-    /// birthday (a text, 10). Did it on the birthday: Basketball drops to 30 and the other text to no number.
+    /// one friend the samples are all Noah's: Basketball (meet up, 40), his birthday (a text, 10) and "Catch up with
+    /// Noah", as he's late. Did it on the birthday: Basketball drops to 30 and "Catch up with Noah" goes, as anything
+    /// done for him counts.
     /// Then the pill at the top says 110 (100 for your first friend), and the page it opens lists each kind's value behind its star tile.
-    /// Break: Today not read again after a done (the old numbers stay), a bubble that would add nothing showing "★ 0",
-    /// the stars never reaching the pill, or the tile opening nothing.
+    /// Break: Today not read again after a done (the old numbers and Noah's due bubble stay), the stars never reaching
+    /// the pill, or the tile opening nothing.
     @MainActor
     func testAFriendsBubblesTakeTheirNewNumberAndThePageListsTheValues() {
         let app = XCUIApplication()
@@ -21,7 +22,7 @@ final class StarsJourneyTests: XCTestCase {
         let basketball = bubble(app, "Basketball")
         XCTAssertTrue(basketball.waitForExistence(timeout: 10), "Today should show the sample bubbles")
         XCTAssertTrue(basketball.label.hasSuffix(", 40 stars"), basketball.label)
-        XCTAssertTrue(bubble(app, "Ask how the offer went").label.hasSuffix(", 10 stars"))
+        XCTAssertTrue(bubble(app, "Catch up with Noah").exists, "Noah is late, so he has his own bubble")
         // The bubbles drift in and settle.
         sleep(2)
         let birthday = bubble(app, "Wish a happy birthday")
@@ -33,8 +34,8 @@ final class StarsJourneyTests: XCTestCase {
         let dropped = expectation(
             for: NSPredicate(format: "label ENDSWITH ', 30 stars'"), evaluatedWith: bubble(app, "Basketball"))
         wait(for: [dropped], timeout: 10)
-        let offer = bubble(app, "Ask how the offer went").label
-        XCTAssertFalse(offer.contains("stars"), "A bubble that would add nothing shows no number: \(offer)")
+        XCTAssertTrue(
+            bubble(app, "Catch up with Noah").waitForNonExistence(timeout: 5), "He's caught up, so his bubble goes")
         let pill = app.buttons.matching(NSPredicate(format: "label ENDSWITH '110 stars'")).firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "The pill should count the 10 stars on top of the 100")
         attachScreenshot(named: "1-after-the-birthday")
