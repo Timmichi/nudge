@@ -259,6 +259,20 @@ the middle one:
 - **Your flame went out:** a sad Nudge and a short film of the flame dying, then the words. "It got to 22 days. Catch up
   with Leo and a new one starts at 1." With Reduce Motion on it's a still picture and the words are there at once.
 
+When they open:
+- **Going out** opens the first time Today shows on the third late day; **went out**, the first time it shows once the
+  flame is out, that day or later. **Saved** opens on Today right after the answer that saved it.
+- **Each shows once** on a phone, kept for each account: not again when Today is read again, when you come back to
+  Nudge, or after Undo and the same save. Undo doesn't bring back "going out" either.
+- **They name everyone the flame waits for**, and ask for a missed promise in the notifications' words
+  (`specs/012-reminders`, spec 9): "Do what you promised Mom today and it stays at 22."
+- **Went out needs someone late to name.** If the only missed promise was let go, nobody is late any more and the screen
+  stays closed; it has no words for that yet.
+- **The button** asks for the first of them and opens their bubble on Today, or their page when nothing of theirs is on
+  today. "Not now" closes the screen.
+- **One at a time.** The check-in goes first, since its answers can change the flame; then the flame's screen, from Today
+  read again. "You saved your flame" goes before All clear. The flame going up waits until the screen is closed.
+
 ## Questions for the founder
 
 1. Can a promise be kept on a day before you made it, when you log an earlier day? Built as no.

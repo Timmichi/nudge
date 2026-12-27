@@ -227,7 +227,8 @@ struct TodayBoard: Equatable, Sendable {
         return Flame(
             state: state, late: (streak.late ?? []).map { .init(friendId: $0.friendId, daysLate: $0.daysLate) },
             wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) },
-            outOn: streak.outOn)
+            outOn: streak.outOn, gotTo: streak.gotTo,
+            save: streak.save.map { .init(open: $0.open, savedToday: $0.savedToday, nextOn: $0.nextOn) })
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload

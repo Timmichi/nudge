@@ -15,6 +15,14 @@ struct Flame: Equatable, Sendable {
         let milestone: Int?
     }
 
+    /// This month's save (specs/008-stars-streak, "Screens").
+    struct Save: Equatable, Sendable {
+        /// Today is the day to use it.
+        let open: Bool
+        let savedToday: Bool
+        var nextOn: String? = nil
+    }
+
     let state: FlameState
     /// Longest first.
     var late: [Late] = []
@@ -23,6 +31,7 @@ struct Flame: Equatable, Sendable {
     var outOn: String? = nil
     /// How far the flame that went out had got; nil from a server that doesn't send it.
     var gotTo: Int? = nil
+    var save: Save? = nil
 
     /// The day it went out, for under "Out" ("Tue, Dec 22").
     var outSince: String? {
@@ -38,7 +47,7 @@ struct Flame: Equatable, Sendable {
     var daysLate: Int { late.first?.daysLate ?? 0 }
 
     /// Late the longest: catching up with them is what keeps the flame, or brings it back soonest.
-    private var longest: [Late] { late.filter { $0.daysLate == late.first?.daysLate } }
+    var longest: [Late] { late.filter { $0.daysLate == late.first?.daysLate } }
 
     /// "Leo", "Leo and Mia", "Leo, Mia and Sam", as said in a sentence.
     private static func joined(_ names: [String]) -> String {
