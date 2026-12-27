@@ -7,7 +7,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // The star ledger kept in step with stars_earned (specs/008-stars-streak, "Moving to the ledger", task 1): done,
 // "We caught up" and Undo write star_events beside stars_earned; wipes keep the ledger's rows; the total is the same
-// read either way. Expected values from the spec's star table: a Text 10 (its bonus 5), a Call 40, a Meet up 80.
+// read either way. Expected values from the spec's star table: a Text 10, a Call 20, a Meet up 40, Kept your word 10.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -18,15 +18,16 @@ const undo = (who: Signed, id: string, changeId: string) => call(who, "POST", `/
 const caughtUp = (who: Signed, friendId: string, body: object = {}) =>
   call(who, "POST", `/v1/friends/${friendId}/caught-up`, { id: randomUUID(), countsAs: "call", ...body });
 
-// Your ledger rows, and both totals: the ledger's and today's (stars_from_wiped plus every row's stars_earned).
+// What your bubbles put in the ledger (the first friend's 100 has its own tests), and both totals: the ledger's and
+// today's (stars_from_wiped plus every row's stars_earned).
 async function ledger(who: Signed) {
   const rows = await pool.query<{ friend: string | null; bubble: string | null; reason: string; amount: number; kind: string; day: string }>(
     `select friend_id as friend, bubble_id as bubble, reason, amount, kind, day::text from star_events
-     where user_id = $1 order by day, reason, amount desc`,
+     where user_id = $1 and reason <> 'first_friend' order by day, reason, amount desc`,
     [who.id],
   );
   const totals = await pool.query<{ ledger: number; counter: number }>(
-    `select coalesce((select sum(amount) from star_events where user_id = u.id), 0)::int as ledger,
+    `select coalesce((select sum(amount) from star_events where user_id = u.id and reason <> 'first_friend'), 0)::int as ledger,
             (u.stars_from_wiped + coalesce((select sum(stars_earned) from bubble_members where user_id = u.id), 0))::int as counter
      from users u where u.id = $1`,
     [who.id],
@@ -62,14 +63,14 @@ describe("the star ledger", () => {
     // Kept on its day: Kept your word is only for its day (Tim, 2026-12-16).
     accounts.clock.now = new Date("2026-12-11T09:00:00Z");
     const kept = await keep(a, coffee);
-    expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
+    expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 10 }, starTotal: 100 + 20 });
     expect(await ledger(a)).toEqual({
       rows: [
-        { friend: sam, bubble: coffee, reason: "kept_your_word", amount: 5, kind: "text", day: "2026-12-11" },
+        { friend: sam, bubble: coffee, reason: "kept_your_word", amount: 10, kind: "text", day: "2026-12-11" },
         { friend: sam, bubble: coffee, reason: "kind", amount: 10, kind: "text", day: "2026-12-11" },
       ],
-      ledger: 15,
-      counter: 15,
+      ledger: 20,
+      counter: 20,
     });
     await undo(a, coffee, changeOf(kept));
     expect(await ledger(a)).toEqual({ rows: [], ledger: 0, counter: 0 });
@@ -82,10 +83,10 @@ describe("the star ledger", () => {
     await keep(a, lunch);
     const { rows, ledger: total, counter } = await ledger(a);
     expect(rows.map((r) => [r.friend, r.reason, r.amount]).sort()).toEqual([
-      [priya, "kind", 80],
-      [sam, "kind", 80],
+      [priya, "kind", 40],
+      [sam, "kind", 40],
     ].sort());
-    expect([total, counter]).toEqual([160, 160]);
+    expect([total, counter]).toEqual([80, 80]);
   });
 
   // Break: "We caught up" not in the ledger, counted on the day it was told instead of the day it happened, or its
@@ -94,9 +95,9 @@ describe("the star ledger", () => {
     const told = await caughtUp(a, sam, { day: "2026-12-08" });
     const bubble = told.json<{ bubble: { id: string } }>().bubble.id;
     expect(await ledger(a)).toEqual({
-      rows: [{ friend: sam, bubble, reason: "kind", amount: 40, kind: "call", day: "2026-12-08" }],
-      ledger: 40,
-      counter: 40,
+      rows: [{ friend: sam, bubble, reason: "kind", amount: 20, kind: "call", day: "2026-12-08" }],
+      ledger: 20,
+      counter: 20,
     });
     await undo(a, bubble, changeOf(told));
     expect(await ledger(a)).toEqual({ rows: [], ledger: 0, counter: 0 });
@@ -129,14 +130,14 @@ describe("the star ledger", () => {
     await caughtUp(a, priya);
     await call(a, "DELETE", `/v1/friends/${priya}`);
     expect((await call(a, "DELETE", `/v1/recently-deleted/friends/${priya}`)).statusCode).toBe(204);
-    // Sam's part of Lunch (80, kept early so no bonus) and the call with Priya (40), all still in the ledger.
+    // Sam's part of Lunch (40, kept early so no bonus) and the call with Priya (20), all still in the ledger.
     expect(await ledger(a)).toEqual({
       rows: [
-        { friend: sam, bubble: null, reason: "kind", amount: 80, kind: "meet_up", day: "2026-12-10" },
-        { friend: priya, bubble: null, reason: "kind", amount: 40, kind: "call", day: "2026-12-10" },
+        { friend: sam, bubble: null, reason: "kind", amount: 40, kind: "meet_up", day: "2026-12-10" },
+        { friend: priya, bubble: null, reason: "kind", amount: 20, kind: "call", day: "2026-12-10" },
       ],
-      ledger: 120,
-      counter: 120,
+      ledger: 60,
+      counter: 60,
     });
   });
 
@@ -144,7 +145,7 @@ describe("the star ledger", () => {
   it("gives your total from the ledger alone", async () => {
     await caughtUp(a, sam);
     await pool.query("update users set stars_from_wiped = stars_from_wiped + 500 where id = $1", [a.id]);
-    expect((await caughtUp(a, sam, { countsAs: "text", day: "2026-12-09" })).json()).toMatchObject({ starTotal: 50 });
+    expect((await caughtUp(a, sam, { countsAs: "text", day: "2026-12-09" })).json()).toMatchObject({ starTotal: 100 + 20 + 10 });
   });
 
   // Break: Start over leaving its bubbles' rows in the ledger (the ledger above today's total), or taking the stars
@@ -157,9 +158,9 @@ describe("the star ledger", () => {
     await caughtUp(a, sam, { countsAs: "text" });
     expect((await call(a, "POST", "/v1/debug/start-over")).statusCode).toBe(200);
     expect(await ledger(a)).toEqual({
-      rows: [{ friend: priya, bubble: null, reason: "kind", amount: 40, kind: "call", day: "2026-12-10" }],
-      ledger: 40,
-      counter: 40,
+      rows: [{ friend: priya, bubble: null, reason: "kind", amount: 20, kind: "call", day: "2026-12-10" }],
+      ledger: 20,
+      counter: 20,
     });
   });
 });

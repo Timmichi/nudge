@@ -31,8 +31,8 @@ promises, the same rules and code, built once); this file holds only the current
    each kept, called off or broken on its own. Nudge makes each date when it comes within the 7 days Today shows
    (Q27), so the day strip shows them and the check-in asks about them like any promise.
 6. **Each date counts as its own promise, decided by code, never the AI.** Keeping one earns its stars (within the
-   daily and weekly limits), counts toward the streak and pips, and renews the friend's rhythm; an open date covers
-   the rhythm, so no rhythm nudge comes while you keep it (F12). Missing one is a miss for that date only. Skipping a
+   daily and weekly limits), adds Kept your word on every date except one that falls on the day you set the
+   repeat up, and sets the friend's next due day (F7, 2026-12-26). Missing one makes you late from the next day, like any promise. Skipping a
    date before its day is free, with Undo; the second skip in a row asks "Stop repeating Gym with June?" (Stop
    repeating, Keep it), once Undo is gone. A repeating promise needs a friend, like every promise; one just for you is
    a repeating reminder.
@@ -85,7 +85,7 @@ promises, the same rules and code, built once); this file holds only the current
   nights, short months and leap years (rule tests).
 - A daily rule makes one reminder a day, pinging at 9 AM, whether the last one was done, missed or ignored for a week.
   A finished one stays finished, the tray never shows two of one rule, and Undo of Done reopens only that one.
-- A weekly promise kept, skipped and broken on three Tuesdays shows each date's own stars, streak day and pip change,
+- A weekly promise kept, skipped and broken on three Tuesdays shows each date's own stars, streak day and miss,
   the same as three promises made by hand.
 - Each date is made once, however often the job runs or a save is resent; no two dates of one rule on one day.
 - Stop repeating on a promise removes only dates after today. On a reminder it also removes today's if it's open, so
@@ -133,7 +133,6 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 - A date you deleted and then removed with Delete now comes back if you change its repeat in the same week.
 - A date you moved onto a day a new repeat names counts as that day's own from then on, so changing the repeat back
   puts it on its old day again.
-- One check-in row for several missed dates of one rule ("Call Mom · Mon, Tue, Wed").
 - Un-ticking one you finished before its repeat changed opens it with its old words; after Stop repeating it doesn't
   say it repeated, and it goes when its day ends.
 - A date you deleted, restored after its repeat changed, has its old words, time and day.

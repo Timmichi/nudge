@@ -296,7 +296,7 @@ describe("what reads a promise's changes", () => {
     accounts.clock.now = new Date("2026-12-15T15:00:00Z");
     await call(a, "GET", "/v1/today");
     const left = await pool.query(
-      `select (select count(*)::int from star_events where user_id = $1) as stars,
+      `select (select count(*)::int from star_events where user_id = $1 and reason <> 'first_friend') as stars,
               (select count(*)::int from bubble_members where user_id = $1 and state <> 'open') as answered`,
       [a.id],
     );

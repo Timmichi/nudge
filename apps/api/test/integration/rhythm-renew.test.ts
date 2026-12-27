@@ -71,6 +71,17 @@ afterAll(async () => {
 });
 
 describe("a catch-up renews the rhythm", () => {
+  // specs/008-stars-streak: promising his nudge leaves a fresh "Catch up with Sam", in Nudge's words. Break: keeping a
+  // promise you wrote yourself asking "Still want to do this?" about it, or leaving the fresh one on Today.
+  it("asks nothing after a promise made from the nudge in your own words is kept", async () => {
+    await weeklySam("you");
+    expect((await call(a, "POST", `/v1/bubbles/${rhythmNudge}/promise`, { day: "2026-12-10" })).statusCode).toBe(200);
+    const kept = await done(a, rhythmNudge);
+    expect(kept.json()).toMatchObject({ rhythmRenewed: [{ friendId: sam }], stillWant: null });
+    const left = await pool.query("select 1 from bubble_members where user_id = $1 and nudge_key = $2 and state = 'open'", [a.id, `rhythm:${sam}`]);
+    expect(left.rows).toEqual([]);
+  });
+
   // Break: keeping a promise with Sam leaving his rhythm nudge on Today, the done answer not naming his renewal or
   // giving the wrong next due day (today + 7 = Thu Dec 17), or "Still want to do this?" missing your own words.
   it("floats Sam's rhythm nudge off when a promise with him is kept, and asks about your own words", async () => {
@@ -175,6 +186,7 @@ describe("a catch-up renews the rhythm", () => {
     await pool.query("update friends set next_rhythm_days = 30 where id = $1", [sam]);
     const basketball = await promiseWithSam();
     const first = await done(a, basketball);
+    accounts.clock.now = la("2026-12-10T10:00:02");
     await done(a, await promiseWithSam());
     await undo(a, basketball, first.json<{ changeId: string }>().changeId);
     expect(await nudgeState()).toBe("not_needed");
@@ -207,24 +219,26 @@ describe("a catch-up renews the rhythm", () => {
     expect(again.json()).toMatchObject({ rhythmRenewed: [], stillWant: null });
   });
 
-  // Spec: "A backdated one that moves the clock less re-dates the open nudge instead". Sam added Nov 20, weekly: due
-  // Nov 27, overdue. Caught up Sat Dec 5: due Sat Dec 12, showing from Thu Dec 10, today, so it stays, due Sat.
-  // Break: closing it (its new stretch shows today), or leaving it overdue.
-  it("re-dates it for a backdated catch-up whose stretch already shows", async () => {
+  // Spec: "A backdated one that moves the clock less re-dates the open nudge instead". Sam added Nov 20, every 3 days:
+  // due Nov 23. Caught up Sat Dec 5: due Tue Dec 8, so he's still late, by 2 days. Break: closing it, or leaving it 17
+  // days late.
+  const everyThreeDays = async () => {
+    await pool.query("update friends set rhythm_days = 3, created_at = $2 where id = $1", [sam, la("2026-11-20T12:00:00")]);
+    await pool.query("update bubbles set day = '2026-11-23', due_on = '2026-11-23' where id = $1", [rhythmNudge]);
+  };
+  it("re-dates it for a backdated catch-up that leaves him late", async () => {
     await weeklySam("nudge");
-    await pool.query("update friends set created_at = $2 where id = $1", [sam, la("2026-11-20T12:00:00")]);
-    await pool.query("update bubbles set day = '2026-12-10', due_on = '2026-11-27' where id = $1", [rhythmNudge]);
+    await everyThreeDays();
     await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call", day: "2026-12-05" });
     expect(await nudgeState()).toBe("open");
-    expect((await onToday()).find((b) => b.id === rhythmNudge)?.label).toBe("Rhythm · due Sat");
+    expect((await onToday()).find((b) => b.id === rhythmNudge)?.label).toBe("Rhythm · 2 days late");
   });
 
   // Review of #223: Undo puts back only what the catch-up left. Break: Undo of a backdated catch-up reopening the
   // rhythm nudge you've since done.
   it("leaves a nudge answered since alone on Undo", async () => {
     await weeklySam("nudge");
-    await pool.query("update friends set created_at = $2 where id = $1", [sam, la("2026-11-20T12:00:00")]);
-    await pool.query("update bubbles set day = '2026-12-10', due_on = '2026-11-27' where id = $1", [rhythmNudge]);
+    await everyThreeDays();
     const id = randomUUID();
     const caught = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id, countsAs: "call", day: "2026-12-05" });
     expect((await done(a, rhythmNudge)).statusCode).toBe(200);
@@ -233,15 +247,15 @@ describe("a catch-up renews the rhythm", () => {
   });
 
   // Spec "Any catch-up": one dated before the clock's start moves nothing, but still starts a waiting monthly rhythm,
-  // closing the nudge if its window is then after today. Sam weekly, back from a break on Sat Dec 5 (due Sat Dec 12, showing from today); caught up Fri Dec 4: now
-  // monthly from Dec 5, due Mon Jan 4, showing from Dec 28. Break: the nudge left on Today due a month out.
+  // closing the nudge if he's then due after today. Sam every 3 days, back from a break on Sat Dec 5 (due Tue Dec 8);
+  // caught up Fri Dec 4: now monthly from Dec 5, due Mon Jan 4. Break: the nudge left on Today, late, for a month.
   it("closes the nudge when a catch-up before the clock's start pushes the due day out of view", async () => {
     await weeklySam("nudge");
     await pool.query(
-      "update friends set next_rhythm_days = 30, break_started_on = '2026-11-25', break_until = '2026-12-05' where id = $1",
+      "update friends set rhythm_days = 3, next_rhythm_days = 30, break_started_on = '2026-11-25', break_until = '2026-12-05' where id = $1",
       [sam],
     );
-    await pool.query("update bubbles set day = '2026-12-10', due_on = '2026-12-12' where id = $1", [rhythmNudge]);
+    await pool.query("update bubbles set day = '2026-12-08', due_on = '2026-12-08' where id = $1", [rhythmNudge]);
     await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call", day: "2026-12-04" });
     expect(await nudgeState()).toBe("not_needed");
   });
