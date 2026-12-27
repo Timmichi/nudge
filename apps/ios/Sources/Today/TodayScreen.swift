@@ -48,17 +48,7 @@ struct TodayScreen: View {
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars,
                     weekLimit: store.weekLimit, onMenu: onMenu,
                     onStreak: { store.sheet = .streak($0) },
-                    // A promise opens its card; a nudge its details sheet.
-                    onOpen: { id in
-                        // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
-                        // answering happens on its day, so only today's nudge opens one.
-                        guard let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id }) else { return }
-                        if let promise = item.promise {
-                            store.sheet = .card(.edit(promise))
-                        } else if item.nudge != nil, board.days.first?.open.contains(where: { $0.id == id }) == true {
-                            store.sheet = .nudge(id)
-                        }
-                    },
+                    onOpen: { id in if let sheet = board.sheet(for: id) { store.sheet = sheet } },
                     onDrop: { id, action in drop(id, on: action, board: board) },
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
