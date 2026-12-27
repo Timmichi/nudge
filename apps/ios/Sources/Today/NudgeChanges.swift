@@ -134,22 +134,39 @@ extension TodayBoard {
 
     /// This board with one nudge's words changed.
     func with(_ id: String, _ words: Words) -> TodayBoard {
+        changing(id) { item, nudge in
+            var changed = item
+            changed.title = words.text
+            changed.countsAs = words.countsAs
+            if let stars = words.stars { changed.stars = stars }
+            changed.nudge = Nudge(
+                details: words.details, day: nudge.day, yours: words.yours,
+                rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft)
+            // The server's own line has the old words in it.
+            changed.shortSentence = nil
+            return changed
+        }
+    }
+
+    /// This board with one nudge as the promise it becomes, where it sits: `made` once the server has made it. Until
+    /// then it has no card, so there's nothing to open or answer.
+    func promising(_ id: String, _ text: String, _ countsAs: CountsAs, made: PromiseItem? = nil) -> TodayBoard {
+        changing(id) { item, _ in
+            Item(
+                id: id, kind: .promise, label: "Promise", title: text, line: nil, stars: item.stars,
+                countsAs: countsAs, friends: item.friends, promise: made, renewsRhythmFor: item.renewsRhythmFor)
+        }
+    }
+
+    /// This board with `id` changed, while it's still a nudge.
+    private func changing(_ id: String, _ change: (Item, Nudge) -> Item) -> TodayBoard {
         var board = self
         board.days = days.map { day in
             Day(
                 date: day.date, name: day.name,
                 open: day.open.map { item in
                     guard item.id == id, let nudge = item.nudge else { return item }
-                    var changed = item
-                    changed.title = words.text
-                    changed.countsAs = words.countsAs
-                    if let stars = words.stars { changed.stars = stars }
-                    changed.nudge = Nudge(
-                        details: words.details, day: nudge.day, yours: words.yours,
-                        rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft)
-                    // The server's own line has the old words in it.
-                    changed.shortSentence = nil
-                    return changed
+                    return change(item, nudge)
                 }, faces: day.faces, done: day.done, total: day.total)
         }
         return board
