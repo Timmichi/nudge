@@ -18,6 +18,7 @@ public struct FlameScreen: View {
     /// The words on the film's screen wait for the flame to die; the saved one's halo lights up.
     @State private var arrived: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     /// - Parameters:
     ///   - line: what to do, or when the next save is: "Catch up with Leo today and it stays at 22."
@@ -97,7 +98,8 @@ public struct FlameScreen: View {
         VStack(spacing: 12 * k) {
             Text(title).font(NudgeFont.display(36 * max(k, 0.8), relativeTo: .largeTitle).weight(.heavy))
                 .accessibilityAddTraits(.isHeader)
-            Text(line).font(NudgeFont.body(17, .medium, relativeTo: .body)).foregroundStyle(.white.opacity(0.85))
+            Text(balanced).font(NudgeFont.body(17, .medium, relativeTo: .body)).foregroundStyle(.white.opacity(0.85))
+                .accessibilityLabel(line)
             if kind != .out {
                 Text("You can save your flame once a month.")
                     .font(NudgeFont.body(14.5, .medium, relativeTo: .subheadline)).foregroundStyle(NudgeColor.inkSoft)
@@ -105,7 +107,14 @@ public struct FlameScreen: View {
         }
         .foregroundStyle(.white).multilineTextAlignment(.center)
         .frame(maxWidth: 330).padding(.horizontal, NudgeSpace.xl)
-        .opacity(arrived || kind != .out ? 1 : 0)
+        // VoiceOver finds only what shows, so with it on the words don't wait for the film.
+        .opacity(arrived || kind != .out || voiceOver ? 1 : 0)
+    }
+
+    /// The line with its last three words kept together, so "at 22." never sits on a line of its own.
+    private var balanced: String {
+        let words = line.split(separator: " ")
+        return words.dropLast(3).map { $0 + " " }.joined() + words.suffix(3).joined(separator: "\u{00A0}")
     }
 
     private var title: String { kind == .out ? "Your flame went out" : "Your flame is\ngoing out" }
