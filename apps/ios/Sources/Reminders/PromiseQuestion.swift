@@ -22,12 +22,11 @@ struct PromiseQuestion: Equatable {
         self.ask = ask
     }
 
-    /// The promise as Today will show it, so filling in changes nothing else. The stars are what the server gives its
-    /// kind (`STARS` in the API's promises).
+    /// The promise as Today will show it, so filling in changes nothing else.
     var item: TodayBoard.Item {
-        let stars = [CountsAs.text: 10, .call: 40, .give: 40, .meetUp: 80][ask.countsAs] ?? 0
-        return TodayBoard.Item(
-            id: id, kind: .promise, label: "Promise", title: ask.text, line: nil, stars: stars, countsAs: ask.countsAs,
+        TodayBoard.Item(
+            id: id, kind: .promise, label: "Promise", title: ask.text, line: nil, stars: ask.countsAs.stars,
+            countsAs: ask.countsAs,
             friends: [.init(id: friend.id, shortName: friend.name, contactId: friend.contactId)], promise: nil)
     }
 
