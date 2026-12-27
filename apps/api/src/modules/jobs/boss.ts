@@ -15,8 +15,8 @@ export const WIPE_JOB = "wipe-recently-deleted";
 // India's half-hour zone is prepared at 2:35 its time, and a missed run is caught up by the next.
 export const NUDGES_JOB = "make-nudges";
 
-// Settling (F7), every hour at :15 UTC: each person's days whose time is up, as it stands (rules/checkin.ts). A day
-// ends at 3 AM local, so it settles within the hour after, and a check-in closes within the hour after its 12 hours.
+// Settling, every hour at :15 UTC: each person's days that have passed (modules/checkin/passed-days.ts). A day ends at
+// 3 AM local, so it's settled within the hour after.
 export const SETTLE_JOB = "settle-days";
 
 // Reminders' pings (specs/012-reminders), every minute: each run sends the pings due, so one comes within a minute of

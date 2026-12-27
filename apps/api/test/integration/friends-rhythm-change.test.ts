@@ -113,12 +113,12 @@ describe("changing the rhythm", () => {
     expect((await change(1)).json()).toMatchObject({ rhythmDueOn: "2026-12-11", status: "Rhythm 3 days overdue" });
   });
 
-  // Break: None leaving the rhythm nudge on Today, or a sooner due day not reaching it.
-  it("None ends the open rhythm nudge; more often re-dates it and leaves it on Today", async () => {
+  // Break: None leaving the rhythm nudge open, or a sooner due day not reaching it.
+  it("None ends the open rhythm nudge; more often moves it to the new due day", async () => {
     await samWith(30, "2026-11-17");
-    const nudge = await rhythmNudge("2026-12-10", "2026-12-17");
+    const nudge = await rhythmNudge("2026-12-17", "2026-12-17");
     await change(2);
-    expect(await nudgeRow(nudge)).toEqual({ state: "open", due_on: "2026-12-16", day: "2026-12-10" });
+    expect(await nudgeRow(nudge)).toEqual({ state: "open", due_on: "2026-12-16", day: "2026-12-16" });
     await change(null);
     expect(await nudgeRow(nudge)).toMatchObject({ state: "not_needed" });
     expect(await read()).toMatchObject({ rhythmDays: null, rhythmDueOn: null, nextRhythm: null });

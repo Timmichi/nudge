@@ -26,7 +26,7 @@ const Renewal = {
 };
 // What a keep paid in all, within the limits (specs/008-stars-streak "The API"): the kind's stars and the Kept your
 // word bonus for every friend on it; why nothing was added when nothing was, for the pill's second line; and
-// weekFull on the one that reached the week's 800. Those two are always sent, but optional here so the app's existing
+// weekFull on the one that reached the week's 400. Those two are always sent, but optional here so the app's existing
 // fixtures keep working until it reads them (iOS task 11).
 export const PaidStars = z.object({
   kind: z.int(),
@@ -34,9 +34,8 @@ export const PaidStars = z.object({
   noneBecause: z.enum(["friend_today", "week_full"]).nullable().optional(),
   weekFull: z.boolean().optional(),
 });
-// Set when today is cleared after this answer (specs/008-stars-streak "Before 3 AM"): the streak counting today, and
-// wentUp for the full-screen moment; provisional until 3 AM, and an Undo that reopens something takes it back. Null
-// too while an earlier day hasn't settled (GET /v1/today settles, and has it). Always
+// The flame after this answer when nobody is late (specs/008-stars-streak "The streak"), and wentUp when it's a number
+// the app hasn't shown; null while it's paused or out (GET /v1/today says which). Always
 // sent, but optional here so the app's existing fixtures keep working until it reads it (F7 iOS).
 export const ClearedStreak = {
   streak: z
@@ -67,6 +66,8 @@ const KeptShape = z.object({
 const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
 // The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
 const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() });
+// day: "I did it earlier" on a late promise, today if left out.
+const Done = Answer.extend({ day: z.iso.date().optional() });
 const UndoIt = z.object({ changeId: z.string() });
 // countsAsBroken: the app has said calling it off now breaks it (on its day).
 const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
@@ -119,13 +120,15 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           description:
             "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of " +
             "those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if " +
-            "for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is " +
-            "what this keep paid within the limits (once per friend a day, 800 a week), with " +
-            "noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
-            "in_check_in for a promise from an earlier day (F7).",
+            "for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 " +
+            "days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same " +
+            "actionId changes nothing and answers the same. stars is " +
+            "what this keep paid within the limits (once per friend a day, 400 a week), with " +
+            "noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
+            "in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
-          body: Answer,
+          body: Done,
           response: { 200: KeptShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: Conflict },
         },
       },
@@ -134,11 +137,11 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const { actionId, friendIds } = request.body;
+        const { actionId, friendIds, day } = request.body;
         if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
-        const result = await bubbles.done(request.userId, now.date, moment, request.params.id, actionId, friendIds);
+        const result = await bubbles.done(request.userId, now.date, moment, request.params.id, actionId, friendIds, day);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "bad_request" || result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "done") return reply.code(409).send({ error: result.status });
         const { stars, starTotal, changeId, rhythmRenewed, stillWant } = result;
         const streak = await streakAfter(checkIns, request, account, moment);
@@ -293,7 +296,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           description:
             "A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 " +
             "otherwise), titled \"Caught up\" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's " +
-            "last catch-up the later of what it was and that day. The same id again: the one already made (200). " +
+            "last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that " +
+            "day, as if you had told Nudge then. The same id again: the one already made (200). " +
             "404 for an id that isn't one of your friends; 409 id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -324,10 +328,10 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       {
         schema: {
           operationId: "undoChange",
-          summary: "Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast",
+          summary: "Undo a move, call-off, done, Skip or a nudge's promise, from the toast",
           description:
             "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's " +
-            "answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only " +
+            "answers and catch-ups, a promised nudge back to the same nudge. Works for about 10 s and only " +
             "on the bubble's latest change (409 too_late). Already undone: answered as it is.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -342,6 +346,10 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const result = await bubbles.undo(request.userId, moment, request.params.id, request.body.changeId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
+        // The Undo is saved by then, so this failing costs a celebration too many, never the answer.
+        await checkIns.fellWithUndo(account, moment).catch((error: unknown) => {
+          request.log.error({ err: error }, "reading the streak after an Undo failed");
+        });
         return present(result.bubble, todayFor(account, moment));
       },
     );
