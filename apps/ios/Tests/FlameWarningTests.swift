@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 
 @testable import Nudge
@@ -30,5 +31,39 @@ import Testing
         #expect(words(.init(tag: .drifting, dueOn: "2027-01-05")) == nil)
         #expect(words(.init(tag: .farAway, daysLate: 4), days: 0) == nil)
         #expect(words(nil) == nil)
+    }
+
+    // Take a break from Leo's bubble on Today, where he's late: the same warning as on his page, before the break is
+    // taken. Break: the sheet opened from Today without the flame, so it goes out with nothing said.
+    @Test func aBreakFromTodaySaysItToo() async throws {
+        let leo =
+            #"{"id":"due","kind":"nudge","nudgeType":"rhythm","text":"Ask about the new job","details":"","#
+            + #""countsAs":"text","stars":10,"day":"2026-12-29","time":null,"state":"open","#
+            + #""label":"Rhythm · 1 day late","line":null,"place":null,"firstDay":null,"keptYourWord":false,"#
+            + #""bonusStars":0,"makesUpForBubbleId":null,"daysLate":1,"writtenBy":"nudge","#
+            + #""friends":[{"id":"leo","shortName":"Leo","state":"open","doneOn":null}]}"#
+        let today =
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-30","name":"Wed","#
+            + #""bubbles":[\#(leo)],"friends":[],"done":0,"total":1}],"stars":{"total":340,"week":240,"weekLimit":400},"#
+            + #""streak":{"days":22,"flame":"paused","state":"at_risk","late":[{"friendId":"leo","daysLate":1}],"monthRing":false,"#
+            + #""wentUp":null,"lost":null},"toSettle":null}"#
+        let friend =
+            #"{"id":"leo","firstName":"Leo","shortName":"Leo","rhythmDays":14,"birthday":null,"pips":3,"#
+            + #""lastCaughtUpOn":null,"onBreak":null,"status":"1 day late","nudgesADay":1,"birthdayNudges":true,"#
+            + #""standing":{"tag":"drifting","daysLate":1,"dueOn":"2026-12-29"}}"#
+        let server = FakeServer([.json(.ok, #"{"groups":[{"group":"everyone_else","friends":[\#(friend)]}]}"#)])
+        server.today = .json(.ok, today)
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
+        let friends = FriendsStore(api: api)
+        await friends.load()
+        let store = TodayStore(api: api)
+        await store.load()
+        #expect(store.board?.streak == 22)
+        let sheet = TodaySheetView(sheet: .nudge("due"), store: store, photos: ContactPhotos(), friends: friends)
+        try await VoiceOver.onScreen(sheet) { view in
+            #expect(try await VoiceOver.find("Take a break from Leo", in: view).accessibilityActivate())
+            _ = try await VoiceOver.find("Leo is late, so this puts out your 22-day flame.", in: view)
+        }
     }
 }
