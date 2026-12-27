@@ -281,22 +281,6 @@ describe("POST /v1/agent/messages", () => {
     expect(await next("When will you nudge me about Leo?")).toBe("on Wed, Aug 20");
   });
 
-  // From /code-review; specs/008-stars-streak, "The check-in". Yesterday both were left open: Leo's was due that day, Ana's
-  // was overdue already. Break: "already on Today" for one that waits in the check-in.
-  it("says when a nudge left open waits in the check-in, and when it's still on Today", async () => {
-    const a = await consented();
-    for (const [name, dueOn] of [["Leo", "2031-08-14"], ["Ana", "2031-08-13"]] as const) {
-      const id = await friend(a, name);
-      await pool.query("update friends set rhythm_days = 7, last_caught_up_on = $2::date - 7 where id = $1", [id, dueOn]);
-      const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${id}`, day: "2031-08-14", dueOn };
-      await insertNudge(pool, a.id, id, nudge, { text: "Call", details: "", countsAs: "call" }, 0);
-    }
-    expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
-      { name: "Leo", rhythmNudge: "none for now: the one from Thu, Aug 14 is waiting in the check-in" },
-      { name: "Ana", rhythmNudge: "already on Today" },
-    ]);
-  });
-
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
   // you wrote them, then those named in the turns, newest first; two friends saved under the same name count as
   // neither. The first keeps 40 lines (specs/015-notes, "What the AI reads"), the others their newest 5, numbered

@@ -79,13 +79,14 @@ describe("GET /v1/today: the streak and stars chips", () => {
     expect((await today(a)).streak).toMatchObject({ days: 1, flame: "going", outOn: null, late: [], state: "going" });
   });
 
-  // The TestFlight app's pill. Break: yesterday's open promise not counted, or GET /today starting the check-in's 12 hours.
-  it("says what waits in the check-in, and when it closes only once the check-in has shown it", async () => {
+  // The "to answer" pill, and the same for the TestFlight app. Break: yesterday's open promise not counted, or a closing
+  // time once the check-in has been opened.
+  it("counts what the check-in asks, with no closing time", async () => {
+    expect(await today(a)).toMatchObject({ toAnswer: { count: 0 }, toSettle: null });
     await promise(a, "2026-12-10", [sam]);
     onDay("2026-12-11");
-    expect((await today(a)).toSettle).toEqual({ count: 1, closesAt: null });
     await call(a, "GET", "/v1/check-in");
-    expect((await today(a)).toSettle).toEqual({ count: 1, closesAt: "2026-12-11T21:00:00.000Z" });
+    expect(await today(a)).toMatchObject({ toAnswer: { count: 1 }, toSettle: { count: 1, closesAt: null } });
   });
 
   // Break: B seeing A's streak, who is late, or stars.

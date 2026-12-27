@@ -2,7 +2,6 @@
 // and no clock. The words follow docs/copy.md: what happened and what to do, a title of a few words.
 import { pingNudgeDay, type Ping } from "./reminders.js";
 import { addDays } from "./today.js";
-import { clockWord, onDay } from "./words.js";
 
 // Nudge's own notifications go quiet 3 days after the app last opened, until the next open (spec 9).
 export const QUIET_AFTER_HOURS = 72;
@@ -31,7 +30,7 @@ export function dueDay(at: string, now: Ping): string | null {
 type Lines = [string, ...string[]];
 
 // "Basketball with Sam, and 2 more plans": the count says what it counts, not people (docs/copy.md). `counted` is
-// "plan" or "plans" for the review; the check-in's nudges aren't plans, so it says "to answer".
+// "plan" or "plans" for the review.
 const andMore = (lines: Lines, counted: (more: number) => string): string => {
   const more = lines.length - 1;
   return more === 0 ? lines[0] : `${lines[0]}, and ${String(more)} more ${counted(more)}`;
@@ -55,11 +54,4 @@ export const stillOpenNote = (open: Lines): OwnNote => ({
   title: `${open[0]} is still open`,
   body: open.length > 1 ? `And ${String(open.length - 1)} more · answer by 3 AM` : "Answer by 3 AM",
   open: "today",
-});
-
-// About an hour before a check-in closes (`closesAt` HH:MM on your clock): what's left from that day.
-export const checkInNote = (closesAt: string, day: string, left: Lines): OwnNote => ({
-  title: `Check-in closes at ${clockWord(closesAt)}`,
-  body: `${andMore(left, () => "to answer")} from ${onDay(day, { weekday: "long" })}`,
-  open: "check_in",
 });

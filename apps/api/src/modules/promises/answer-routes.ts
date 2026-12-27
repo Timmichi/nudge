@@ -121,7 +121,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is " +
             "what this keep paid within the limits (once per friend a day, 400 a week), with " +
             "noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
-            "in_check_in for a promise from an earlier day (F7).",
+            "in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: Answer,

@@ -141,63 +141,7 @@ describe("going quiet", () => {
   });
 });
 
-describe("the check-in warning", () => {
-  // Spec 9: about an hour before a check-in closes, "Check-in closes at 10 PM" with what's left; tasks: once; spec 10:
-  // its own switch. Monday's Basketball with Sam, the check-in first shown Thursday 10 AM, closes 10 PM (12 hours).
-  // Unlike the other two it doesn't go quiet: the app last opened Monday, over 3 days before. Break: sent twice, before
-  // the hour, with the switch off, or kept quiet with the other two.
-  it("comes an hour before the check-in closes, once", async () => {
-    const on = await person();
-    const off = await person();
-    for (const { who } of [on, off]) {
-      const sam = await friend(who, "Sam");
-      await make(who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
-    }
-    await settings(off.who, { checkInWarningOn: false });
-    accounts.clock.now = new Date("2026-12-17T15:00:00Z");
-    for (const { who } of [on, off]) await call(who, "GET", "/v1/check-in");
-    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
-    await notes(at("2026-12-18T01:59:20Z"));
-    expect(on.got()).toEqual([]);
-    await notes(at("2026-12-18T02:00:20Z"));
-    await notes(at("2026-12-18T02:10:20Z"));
-    expect([on.got(), off.got()]).toEqual([
-      [{ title: "Check-in closes at 10 PM", body: "Basketball with Sam from Monday", open: "check_in" }],
-      [],
-    ]);
-  });
-});
-
 describe("after an error", () => {
-  // From /code-review and the Claude review: an error while warning one person (here the first send throws) is
-  // reported, and the others are warned in the same run. Break: every closing check-in marked warned at once, before
-  // any is sent, so the others never come; or the run stopping at the first error.
-  it("still warns the others", async () => {
-    const people = [await person(), await person()];
-    for (const { who } of people) await make(who, { text: "Basketball", day: "2026-12-14" });
-    accounts.clock.now = new Date("2026-12-17T15:00:00Z");
-    for (const { who } of people) await call(who, "GET", "/v1/check-in");
-    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
-    let thrown = false;
-    const once: Apns = {
-      ...fake,
-      send: async (...args) => {
-        if (!thrown) {
-          thrown = true;
-          throw new Error("the database went away");
-        }
-        return fake.send(...args);
-      },
-    };
-    const reported: unknown[] = [];
-    await notes(at("2026-12-18T02:00:20Z"), once, pool, (error) => reported.push(error));
-    await notes(at("2026-12-18T02:01:20Z"));
-    expect([people.flatMap((p) => p.got()).map((n) => n.title), reported]).toEqual([
-      ["Check-in closes at 10 PM"],
-      [new Error("the database went away")],
-    ]);
-  });
-
   // From the Claude review: reading one person's promises fails (a database blip). Their review isn't lost: the next
   // minute's run sends it; the other person's comes in the same run; the blip is reported. Break: the day marked sent
   // before the read, so theirs never comes; or the run stopping there, so the other's doesn't come either.

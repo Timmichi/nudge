@@ -5681,6 +5681,23 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars`.
                         internal var stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload?
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toAnswer`.
+                        internal struct toAnswerPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toAnswer/count`.
+                            internal var count: Swift.Int
+                            /// Creates a new `toAnswerPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - count:
+                            internal init(count: Swift.Int) {
+                                self.count = count
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case count
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toAnswer`.
+                        internal var toAnswer: Operations.getToday.Output.Ok.Body.jsonPayload.toAnswerPayload?
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle`.
                         internal struct toSettlePayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle/count`.
@@ -5807,6 +5824,7 @@ internal enum Operations {
                         ///   - rerollsPaused:
                         ///   - streak:
                         ///   - stars:
+                        ///   - toAnswer:
                         ///   - toSettle:
                         ///   - finished:
                         ///   - reminders:
@@ -5816,6 +5834,7 @@ internal enum Operations {
                             rerollsPaused: Swift.Bool,
                             streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload? = nil,
                             stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload? = nil,
+                            toAnswer: Operations.getToday.Output.Ok.Body.jsonPayload.toAnswerPayload? = nil,
                             toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload? = nil,
                             finished: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload? = nil,
                             reminders: [Components.Schemas.TrayReminder]? = nil
@@ -5825,6 +5844,7 @@ internal enum Operations {
                             self.rerollsPaused = rerollsPaused
                             self.streak = streak
                             self.stars = stars
+                            self.toAnswer = toAnswer
                             self.toSettle = toSettle
                             self.finished = finished
                             self.reminders = reminders
@@ -5835,6 +5855,7 @@ internal enum Operations {
                             case rerollsPaused
                             case streak
                             case stars
+                            case toAnswer
                             case toSettle
                             case finished
                             case reminders
@@ -8097,7 +8118,7 @@ internal enum Operations {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -34941,9 +34962,9 @@ internal enum Operations {
             }
         }
     }
-    /// The days waiting for your answers, oldest first
+    /// What the check-in asks, oldest day first
     ///
-    /// Every earlier day with something still open: its rows (one per friend on a bubble), each with its two answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); closesAt is when it settles as it stands. Days whose time is up are settled before this answers.
+    /// A row for each friend on a promise you didn't tick off, and for each friend whose due day passed, from the last 6 days; and the ones you answered today. Nothing closes it. days is the same in the words of builds that don't read questions, going once none is in use.
     ///
     /// - Remark: HTTP `GET /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
@@ -35570,9 +35591,9 @@ internal enum Operations {
             }
         }
     }
-    /// Answer the waiting days and settle them (Submit; builds from before each tap counted)
+    /// Going: Submit, from builds before each tap counted
     ///
-    /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.
+    /// Nothing waits for a Submit any more, so it always answers 409 not_waiting and changes nothing: read the check-in again, and answer each row with POST /v1/check-in/answers.
     ///
     /// - Remark: HTTP `POST /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
@@ -36233,7 +36254,7 @@ internal enum Operations {
     }
     /// Answer one row of the check-in; it counts at once
     ///
-    /// A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days. The older words, going once no app in use sends them: Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days, and the same actionId again answers what stands. Older words, going once no app in use sends them: no and move_to_today are not_yet; no with after another_day and doneOn is yes on that day, with friend_cancelled is cancelled. 400 when the answer doesn't fit the row; 409 not_waiting when it isn't asked any more, and for skip, new_day and remind_me, which are no longer answers: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.

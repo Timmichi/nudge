@@ -78,7 +78,7 @@ describe("POST /v1/regulars/:id/end, for a promise", () => {
     // The other one goes on, so the job still comes by.
     await job(16);
     at("2026-12-16T15:00:00Z");
-    expect(await days(a)).toEqual([16]);
+    expect(await days(a)).toEqual([14, 16]);
     expect((await call(a, "GET", `/v1/regulars?friendId=${noah}`)).json()).toMatchObject({ regulars: [{ id: other }] });
   });
 

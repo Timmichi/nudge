@@ -43,7 +43,6 @@ function nudgesWords(name: string, { birthdayNudges, toCome, onBreak }: FriendPr
 // Their next rhythm nudge, as words to go after "Noah's next rhythm nudge is", or why none comes.
 function rhythmWords(name: string, { rhythmNudge, onBreak }: FriendProfile, today: string): string {
   if ("on" in rhythmNudge) return rhythmNudge.on !== today ? `on ${dateOf(rhythmNudge.on)}` : rhythmNudge.made ? "already on Today" : "today";
-  if ("checkIn" in rhythmNudge) return `none for now: the one from ${dateOf(rhythmNudge.checkIn)} is waiting in the check-in`;
   if ("coveredBy" in rhythmNudge) return `none for now: the promise on ${dateOf(rhythmNudge.coveredBy)} covers it`;
   return rhythmNudge.none === "break" ? `none: you're on a break from ${name} ${untilWords(onBreak?.until ?? null)}` : `none: no rhythm is set for ${name}`;
 }

@@ -60,7 +60,7 @@ export type Replied =
   | {
       status: "answered";
       changeId: string;
-      row: MissedKey & { answer: Reply["answer"]; doneOn: string | null };
+      row: MissedKey & { kind: QuestionKind; answer: Reply["answer"]; doneOn: string | null };
       stars: Paid;
       starsNow: StarTotals;
       // Other rows this answer took away: a kept promise moves that friend's due day on.
@@ -170,12 +170,12 @@ async function replyIn(db: Db, person: Person, now: Date, reply: Reply): Promise
   if (!isBubbleId(key.bubbleId)) return { status: "not_waiting" };
   const answered = async (change: Pick<Change, "id" | "new">, closed: MissedKey[]): Promise<Replied> => {
     await countStreak(db, userId, today);
-    const { answer, doneOn, stars } = change.new.checkIn;
+    const { question, answer, doneOn, stars } = change.new.checkIn;
     const waiting = (await questionsFor(db, userId, today)).filter((q) => q.answered === null && q.day === key.day);
     return {
       status: "answered",
       changeId: change.id,
-      row: { ...key, answer, doneOn },
+      row: { ...key, kind: question, answer, doneOn },
       stars,
       starsNow: await starsOf(db, userId, today),
       closed,

@@ -66,7 +66,7 @@ export async function closeRows(db: Db, you: You, rows: Waiting[], today: string
   const rhythm = rows.filter((row) => row.kind === "nudge" && row.nudgeType === "rhythm");
   if (rhythm.length > 0) {
     const ids = rhythm.map((row) => row.bubble.id);
-    await redateAfterBreaks(db, you.id, today, ids);
+    await redateAfterBreaks(db, you.id, today);
     await db.query("update bubbles set day = greatest(day, $2::date), moved_at = $3 where id = any($1::uuid[])", [ids, today, at]);
   }
   for (const row of rows) {
@@ -83,7 +83,7 @@ export async function closeRows(db: Db, you: You, rows: Waiting[], today: string
 // (main spec F7). moved_at says when; a nudge's never touches its stars (Kept your word is for promises). One from
 // before a break that has ended meanwhile gets the new stretch's due day with it.
 export async function toToday(db: Db, userId: string, bubbleId: string, today: string, at: Date): Promise<void> {
-  await redateAfterBreaks(db, userId, today, [bubbleId]);
+  await redateAfterBreaks(db, userId, today);
   await db.query("update bubbles set day = $2, moved_at = $3 where id = $1", [bubbleId, today, at]);
 }
 

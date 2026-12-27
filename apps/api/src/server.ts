@@ -208,7 +208,7 @@ queue.jobs = await startJobs(
   () => checkIns.settleEveryone(new Date(), onePersonFailed("settling one person's days failed")),
   async () => {
     if (push === null) return;
-    // Pings, then Nudge's own notifications (the review, still open, the check-in warning), each on its own, so one
+    // Pings, then Nudge's own notifications (the review, still open), each on its own, so one
     // failing never stops the other (from /code-review). A phone Apple didn't take is reported once a run, with the
     // first reason.
     const now = new Date();

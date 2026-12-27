@@ -6,6 +6,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import { sentenceOf } from "../../rules/sentences.js";
 import { addDays } from "../../rules/today.js";
 import { readBubble, readBubbles, type Db, type FriendOn, type YourBubble } from "../promises/read.js";
+import type { Paid } from "../promises/star-events.js";
 import { countFriends } from "../streak/count.js";
 
 export const QUESTION_ANSWERS = ["yes", "not_yet", "cancelled", "let_go"] as const;
@@ -29,6 +30,8 @@ export interface Answered {
   answer: QuestionAnswer;
   doneOn: string | null;
   on: string;
+  // What it paid.
+  stars: Paid;
 }
 
 export interface Question extends Missed {
@@ -78,6 +81,7 @@ interface AnswerRow {
   answer: QuestionAnswer;
   done_on: string | null;
   on: string;
+  stars: Paid;
 }
 
 // The answers standing on days that can still be answered.
@@ -85,7 +89,8 @@ async function answersFrom(db: Db, userId: string, from: string): Promise<Answer
   const found = await db.query<AnswerRow>(
     `select id, bubble_id, new->'checkIn'->>'friendId' as friend_id, new->'checkIn'->>'day' as day,
             new->'checkIn'->>'question' as question, new->'checkIn'->>'answer' as answer,
-            new->'checkIn'->>'doneOn' as done_on, new->'checkIn'->>'on' as "on"
+            new->'checkIn'->>'doneOn' as done_on, new->'checkIn'->>'on' as "on",
+            new->'checkIn'->'stars' as stars
      from bubble_changes
      where user_id = $1 and undone_at is null and new->'checkIn' ? 'question' and (new->'checkIn'->>'day')::date >= $2::date
      order by created_at, id`,
@@ -112,7 +117,7 @@ export async function questionsFor(db: Db, userId: string, today: string): Promi
     // Deleted since, or its friend was.
     if (bubble === null || bubble.deletedAt !== null || friend == null) continue;
     questions.push(
-      questionOf({ kind: a.question, day: a.day, bubble, friend }, { changeId: a.id, answer: a.answer, doneOn: a.done_on, on: a.on }),
+      questionOf({ kind: a.question, day: a.day, bubble, friend }, { changeId: a.id, answer: a.answer, doneOn: a.done_on, on: a.on, stars: a.stars }),
     );
   }
   return questions.sort((a, b) => a.day.localeCompare(b.day));
