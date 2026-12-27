@@ -68,6 +68,15 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect(kept.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 } });
   });
 
+  // Break: a promise moved to Friday, missed, and done on Saturday, its first day, still paying the bonus.
+  it("ends the bonus when it's moved to an earlier day and missed there", async () => {
+    accounts.clock.now = new Date("2026-12-10T15:00:00Z");
+    await patch(a, basketball, { day: "2026-12-11", actionId: randomUUID() });
+    accounts.clock.now = saturday;
+    const late = await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
+    expect(late.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 } });
+  });
+
   // Tim, 2026-12-16: "if the original day wasn't changed, even if you move it back, it should still count as keeping
   // your word". Break: moved away and back, kept on its day, paying no bonus; or a promise kept while still moved away
   // (on the day after) paying one.

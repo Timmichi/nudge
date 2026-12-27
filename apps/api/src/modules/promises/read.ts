@@ -171,7 +171,8 @@ export const isMakeUp = (b: YourBubble): boolean =>
 
 // What the promise rules need to know about a bubble (rules/promises.ts).
 export const factsOf = (bubble: YourBubble): PromiseFacts => ({
-  firstDay: bubble.firstDay,
+  // Moved to an earlier day, it's kept by that day: missed there, its first day no longer counts.
+  keepBy: bubble.firstDay !== null && bubble.day !== null && bubble.day < bubble.firstDay ? bubble.day : bubble.firstDay,
   moved: isMakeUp(bubble) || (bubble.firstDay !== null && bubble.day !== null && bubble.day > bubble.firstDay),
   countsAs: bubble.countsAs,
   promisedCountsAs: bubble.promisedCountsAs,

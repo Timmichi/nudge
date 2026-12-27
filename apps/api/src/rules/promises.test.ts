@@ -19,7 +19,7 @@ import { localThreeAM } from "../../test/support/local-time.js";
 // Every expected answer below is the spec's (specs/005-promises "The rules", specs/008-stars-streak "Stars"), written
 // out by hand. Its day as first set is Sat Dec 12, 2026.
 const firstDay = "2026-12-12";
-const basketball: PromiseFacts = { firstDay, moved: false, countsAs: "meet_up", promisedCountsAs: "meet_up" };
+const basketball: PromiseFacts = { keepBy: firstDay, moved: false, countsAs: "meet_up", promisedCountsAs: "meet_up" };
 
 describe("Kept your word", () => {
   // Break: any of the four conditions (done after the day it was made, by its first day, not moved past it, still the kind
