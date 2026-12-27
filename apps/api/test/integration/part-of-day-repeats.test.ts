@@ -166,6 +166,21 @@ describe("a repeating promise for a part of the day", () => {
     expect((await after(c, timed, { partOfDay: "morning" })).rule).toMatchObject({ remind: { on: true, pings: [{ daysBefore: 0, time: "19:00" }] } });
   });
 
+  // A repeat made from a saved promise holds that promise's usual reminder as its own (RepeatTray). Break: Tuesday, moved
+  // to 8 PM and back to Evening for every date, still reminding at 7 PM; or Evening bringing no reminder to a promise
+  // that had no time and so was off.
+  it("counts the usual reminder a repeat was made with as the usual one", async () => {
+    const [a, b] = [await signedUp("America/New_York"), await signedUp("America/New_York")];
+    const usual = (on: boolean, time: string) => ({ remind: { on, pings: [{ daysBefore: 0, time }] } });
+    const id = await gym(a, usual(true, "17:00"));
+    const tuesday = (await shown(a))[0]?.id ?? "";
+    expect((await call(a, "PATCH", `/v1/bubbles/${tuesday}`, { time: "20:00" })).statusCode).toBe(200);
+    expect((await after(a, id, { partOfDay: "evening" })).dates).toEqual(["15 evening, on: 15 17:00", "17 evening, on: 17 17:00"]);
+
+    const untimed = await gym(b, { partOfDay: undefined, ...usual(false, "09:00") });
+    expect((await after(b, untimed, { partOfDay: "evening" })).dates).toEqual(["15 evening, on: 15 17:00", "17 evening, on: 17 17:00"]);
+  });
+
   // Break: Repeats added to an evening promise giving the first date back its old time, or later dates none.
   it("starts from a promise already made", async () => {
     const a = await signedUp("America/New_York");

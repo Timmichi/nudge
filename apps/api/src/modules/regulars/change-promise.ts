@@ -37,7 +37,7 @@ export async function changePromises(
   const timing = timingAfter(before, sent);
   // Its switch follows the time of day unless you switched it or picked its pings: on with one, off without, as on a
   // one-time promise.
-  const picked = sameTiming(timing, before) ? before.remind.pings : pickedPings(before.remind, before);
+  const picked = pickedPings(before.remind, before);
   const untouched = picked === null && before.remind.on === remindsByDefault(before);
   const on = untouched ? remindsByDefault(timing) : before.remind.on;
   const remind: Remind = { on, pings: movedWithTime({ ...before.remind, pings: picked }, timing.time), ...sent.remind, time: timing.time };

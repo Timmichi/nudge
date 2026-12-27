@@ -102,7 +102,7 @@ export function pingsOn(day: string, { time, on, pings }: Remind): Ping[] {
 // usual one, a reminder is the usual one again and moves with the next change (Tim, 2026-12-27). With neither, one you
 // switched on at 9 AM is yours.
 export function pickedPings(remind: Remind, timing: Timing): RulePing[] | null {
-  if (!remindsByDefault(timing)) return remind.pings;
+  if (remind.on && !remindsByDefault(timing)) return remind.pings;
   const day = "2000-01-01";
   const usual = defaultPromisePings("UTC", new Date("1999-12-31T12:00:00Z"), { day, ...timing });
   return isDeepStrictEqual(pingsOn(day, { ...remind, on: true }), usual) ? null : remind.pings;
