@@ -173,9 +173,11 @@ you write, with no confirm step; one tap removes a wrong one, and a removed tag 
   ("Sam?", menu 'Which Sam?', the two Sams, Someone else…, Not a friend). The AI also says when unsure words on different lines of one page
   are the same person; answering "Who?" on one line answers those lines too.
 - **One friend all the way through (Tim, 2026-12-26).** A line that names one friend and goes on with "he", "she" or
-  "they" is about that friend, however many sentences it runs, and asks nothing, unless its words show it's someone
-  else: "Jess got the job. She's also moving to New York. She's running a marathon." is all Jess. After
-  two friends, "they" is both, and asks nothing.
+  "they" is about that friend, however many sentences it runs, and asks nothing: "Jess got the job. She's also moving to
+  New York. She's running a marathon." is all Jess. A name men and women both have fits either word, so "Sam says she
+  can't make it on Friday" is Sam (Tim, 2026-12-27). A word that can't be that friend is someone else, and is asked
+  about. After two friends, "they" is both, and asks nothing. So does "she" when the line says who she is and she's no
+  friend ("My dentist says she's retiring").
 - **"Who?" with no guess (Tim, 2026-12-26).** When the AI is unsure who a word means and finds no likely friend, the line
   still shows "Who?", also on a line that names a friend ("Priya got the job. He then went to the store" asks about
   "he"). At most one a line, about the first such word, and none beside a "Who?" with guesses. A word whose only guess is
