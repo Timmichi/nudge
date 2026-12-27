@@ -153,13 +153,18 @@ struct HomeView: View {
                         }
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
-                            // Under Today's strip, or under a list's filters.
-                            let top = pill.tab == .today ? underStrip : NudgeChrome.underHeader
+                            // Under Today's strip, or under a list's filters and Friends' "Met up with ...".
+                            let underDone = pill.tab == .friends && friends.done != nil
+                            let top =
+                                pill.tab == .today
+                                ? underStrip
+                                : chrome.listHeaderHeight + chrome.pillTop(on: pill.tab, underDone: underDone)
                             TodayPill(pill: pill, store: today)
                                 .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.
                                 .id(pill.tab)
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
+                                .animation(NudgeMotion.settle, value: top)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                                 .nudgeFadesUnderGlass()
