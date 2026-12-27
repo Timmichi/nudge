@@ -1,9 +1,10 @@
 // Nudge's own notifications (specs/012-reminders, spec 9): when each is due and what it says. Plain values: no database
 // and no clock. The words follow docs/copy.md: what happened and what to do, a title of a few words.
 import { pingNudgeDay, type Ping } from "./reminders.js";
+import { joined, shortened } from "./sentences.js";
 import { addDays } from "./today.js";
 
-// Nudge's own notifications go quiet 3 days after the app last opened, until the next open (spec 9).
+// The evening review and the due-today one go quiet 3 days after the app last opened, until the next open (spec 9).
 export const QUIET_AFTER_HOURS = 72;
 
 // Within the hour after `at` (HH:MM) on your clock, `time` (HH:MM) included, across midnight too. A run missed at
@@ -25,33 +26,72 @@ export function dueDay(at: string, now: Ping): string | null {
   return pingNudgeDay({ day: dueOn, time: at });
 }
 
-// What a notification names: each promise or nudge's one-line line ("Basketball with Sam", "Gym"; docs/copy.md, "Names
-// in sentences").
-type Lines = [string, ...string[]];
-
-// "Basketball with Sam, and 2 more plans": the count says what it counts, not people (docs/copy.md). `counted` is
-// "plan" or "plans" for the review.
-const andMore = (lines: Lines, counted: (more: number) => string): string => {
-  const more = lines.length - 1;
-  return more === 0 ? lines[0] : `${lines[0]}, and ${String(more)} more ${counted(more)}`;
-};
+// What a notification names: each promise's one-line line ("Basketball with Sam"; docs/copy.md, "Names in sentences"),
+// or friends' names.
+export type Lines = [string, ...string[]];
 
 export interface OwnNote {
   title: string;
   body: string;
-  open: "today" | "tomorrow" | "check_in";
+  open: "today" | "tomorrow";
 }
 
-// The evening before: tomorrow's promises, while moving or calling one off still won't count against you.
-export const reviewNote = (tomorrow: Lines): OwnNote => ({
-  title: `Tomorrow: ${andMore(tomorrow, (more) => (more === 1 ? "plan" : "plans"))}`,
-  body: "Moving or calling one off tonight won't count against you.",
-  open: "tomorrow",
+// "Leo is due", "Leo & Mom are due": a title's one line of names; the bodies name everyone.
+const areDue = (names: Lines): string => `${shortened(names)} ${names.length === 1 ? "is" : "are"} due`;
+
+// "Basketball with Sam, 2 more plans": the count says what it counts, not people (docs/copy.md).
+const plans = ([first, ...more]: Lines): Lines =>
+  more.length === 0 ? [first] : [first, `${String(more.length)} more ${more.length === 1 ? "plan" : "plans"}`];
+
+// The evening before: tomorrow's promises, while moving or calling one off still won't count against you, and who is
+// due tomorrow. null with neither. With only people due it opens Today: a later day shows its promises alone.
+export function reviewNote(promises: Lines | null, due: Lines | null): OwnNote | null {
+  if (promises === null) {
+    return due === null ? null : { title: `${areDue(due)} tomorrow`, body: `Anything you do for ${joined(due)} counts.`, open: "today" };
+  }
+  const listed = [...plans(promises), ...(due === null ? [] : [areDue(due)])];
+  const last = listed.pop() ?? "";
+  return {
+    title: `Tomorrow: ${listed.length === 0 ? last : `${listed.join(", ")}, and ${last}`}`,
+    body: "Moving or calling off a promise tonight won't count against you.",
+    open: "tomorrow",
+  };
+}
+
+// 6 PM on the due day, for friends you haven't caught up with.
+export const dueTodayNote = (due: Lines): OwnNote => ({ title: `${areDue(due)} today`, body: "A call or a text is enough.", open: "today" });
+
+// The flame's two come at set times, with one switch in Settings, and after 3 days without an open too: those are the
+// days it goes out.
+export const LAST_DAY_AT = "18:00";
+export const SAVE_AT = "10:00";
+
+// Who the flame waits for, by name: friends a catch-up is enough for, and those with a missed promise, which needs keeping
+// (specs/008-stars-streak, "Coming back").
+export interface WaitingFor {
+  catchUp: string[];
+  promised: string[];
+}
+
+const whatToDo = ({ catchUp, promised }: WaitingFor): string => {
+  const promise = `o what you promised ${joined(promised)}`;
+  if (catchUp.length === 0) return `D${promise}`;
+  return `Catch up with ${joined(catchUp)}${promised.length === 0 ? "" : ` and d${promise}`}`;
+};
+
+// On the second day they're late: tomorrow is the third, when the flame goes out.
+export const lastDayNote = (late: WaitingFor, days: number): OwnNote => ({
+  title: `Today is the last day to save your ${String(days)}-day flame`,
+  body:
+    late.promised.length === 0
+      ? `A call or a text ${late.catchUp.length === 1 ? "to" : "each to"} ${joined(late.catchUp)} is enough.`
+      : `${whatToDo(late)} to save it.`,
+  open: "today",
 });
 
-// 6 PM, with something on Today still open: the first, and how many more, to answer before the day ends at 3 AM.
-export const stillOpenNote = (open: Lines): OwnNote => ({
-  title: `${open[0]} is still open`,
-  body: open.length > 1 ? `And ${String(open.length - 1)} more · answer by 3 AM` : "Answer by 3 AM",
+// On the third day, while this month's save is unused.
+export const saveNote = (late: WaitingFor, days: number): OwnNote => ({
+  title: "Your flame is going out",
+  body: `${whatToDo(late)} today and it stays at ${String(days)}.`,
   open: "today",
 });
