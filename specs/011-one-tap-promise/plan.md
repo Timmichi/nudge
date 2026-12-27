@@ -7,6 +7,9 @@ and the promise sheet (DECIDED)" in `nudge-explore-social.pen`; final frames `Sh
 one tap", the rhythm nudge's day row, Remind me instead, the details sheet, the sheet frame); why: `docs/history.md`,
 2026-12-15.
 
+**Changed 2026-12-27:** a rhythm nudge can't be promised (`specs/008-stars-streak/spec.md`, "Bubbles"), so its day row
+(point 2 and I2 below) is gone.
+
 ## What changes for you
 
 1. Promise on a nudge's sheet, or a drop on Promise, promises it at once for the nudge's day (today, or the day it

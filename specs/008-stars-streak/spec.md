@@ -17,8 +17,9 @@ the founder" lists them. Where another spec disagrees with this file, this file 
 4. **A missed promise makes you late the same way,** from the promise's day, even when that friend's own due day is weeks
    away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts.
 5. **A promise never moves a due day.** Leo is due Wednesday and you promise a call on Friday: Leo is late on Thursday,
-   and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
-   for the due bubble until its day, and one missed day is never two misses.
+   and "Catch up with Leo" stays on Today until you do something. The due bubble itself can't be promised: what's due
+   today can't be put off (Tim, 2026-12-27). A promise dated from today to the due day stands in for the due bubble until
+   its day, and one missed day is never two misses.
 6. **Coming back.** Any catch-up ends being late, apart from an open missed promise: that needs an answer too (kept,
    cancelled or let go). After you let go of one with Mom, she's Drifting and "Catch up with Mom" is on Today until you
    do something for her. It isn't late, and it's no new miss.
@@ -95,8 +96,12 @@ you catch up. The name "On time" isn't confirmed by Tim.
 
 - **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble **(waiting 1)**: "Ask
   about the new job", with Another idea (the reroll) and your own words. Popping the bubble with anything counts.
-- **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
-  Skip and no Not today.
+- **"Catch up with Leo" offers** what you did (the seven kinds), and once late "I did it earlier". It has no Promise, no
+  Skip and no Not today (Tim, 2026-12-27), due, late, or after you let go of a promise.
+- **To plan another day,** make a promise with ＋ Promise. While its day is after today and someone on it is due today, it
+  says "Leo is due today and would be late until then."; someone already late, "Leo stays late until then." From midnight
+  to 3 AM "today" is "tonight". With several friends it's about the one due first, and never about one who already has a
+  promise on a sooner day. It saves as usual, and "Catch up with Leo" stays on Today.
 - **Notifications (waiting 2),** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
   the due day if you haven't caught up; 6 PM on the second day late, before the flame goes out. Several friends share one.
 
