@@ -421,7 +421,10 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         },
       },
       async (request, reply) => {
-        const result = await friends.remove(request.userId, now(), request.params.id);
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = now();
+        const result = await friends.remove(request.userId, todayFor(account, moment).date, moment, request.params.id);
         if (result === "not_found") return reply.code(404).send({ error: "not_found" });
         return reply.code(204).send(null);
       },
