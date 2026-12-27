@@ -38,7 +38,7 @@ erDiagram
   a birthday (closeness is asked when adding, only to fill in the rhythm), and optional pronouns
   (She/her, He/him or They/them, only for the chat's counts; decision 2026-12-22). It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
-- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for. A promise marked "Only you" still has its
+- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); the one thing they can answer is the question on a link you sent, and that answer is kept on the invite (`specs/018-friend-links`). Their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for. A promise marked "Only you" still has its
   friend: it means nobody else is in it. Every bubble has at least one friend (Tim, 2026-12-22). A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
   history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
@@ -103,5 +103,5 @@ erDiagram
 | F10 Your avatar and celebration | the user's chosen look and celebration |
 | F11 Reminders | reminder, reminder ping, device |
 | F12 Regular promises | regular |
-| F13 Friend links | invite, link, block; the display name on user |
-| F14 Nudge a friend | on bubble: sent by, ask or hello, opened at, ends at |
+| F13 Friend links | invite (with its question and answer), link, block; the display name on user |
+| F14 Nudge a friend | on bubble: sent by, ask or hello, opened at, ends at; on bubble member: answer |
