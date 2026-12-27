@@ -4,6 +4,15 @@ import NudgeUI
 /// Which days a repeat comes on, so one date's day picker can fade the days another of its dates is on
 /// (specs/016-repeats, "Moving one date").
 extension PromiseCalls.RepeatDates {
+    /// The dates of one about to be made.
+    init?(_ sent: Components.Schemas.RepeatInput) {
+        guard let every = RepeatPick.Every(rawValue: sent.every.rawValue) else { return nil }
+        let pick = RepeatPick(
+            every: every, interval: sent.interval ?? 1, weekdays: sent.weekdays ?? [], monthDay: sent.monthDay,
+            endsOn: sent.endsOn)
+        self.init(time: nil, pick: pick, startsOn: sent.startsOn)
+    }
+
     /// Worked out as the server does (`rules/repeats.ts`): every 2 weeks counts from the week of its first date, and
     /// the 31st is a shorter month's last day.
     func comesOn(_ day: String) -> Bool {
