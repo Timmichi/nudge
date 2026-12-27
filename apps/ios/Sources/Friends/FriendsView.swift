@@ -32,10 +32,6 @@ struct FriendsView: View {
     /// Friends is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
     @State private var sheet: FriendSheet?
-    /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
-    @State private var problem: String?
-    /// The last "We caught up", shown as the done pill with Undo until `NudgeMotion.undoWindow` ends.
-    @State private var done: DonePill?
     /// The friend whose page is open.
     @State private var opened: String?
 
@@ -44,14 +40,14 @@ struct FriendsView: View {
     private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
-        ListPage(tab: .friends, pinned: { CaughtUpPill(done: $done, problem: $problem, store: store) }) {
-            if search.isEmpty {
-                HStack(spacing: NudgeSpace.s) {
+        ListPage(tab: .friends, pinned: { donePill }) {
+            if chrome.showsFilters(on: .friends) {
+                ListFilters(tab: .friends) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
                     FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
                 }
             }
-            if let problem {
+            if let problem = store.problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
             content
@@ -96,16 +92,35 @@ struct FriendsView: View {
         }
     }
 
+    /// The done pill for the last "We caught up" (F7's pill, under the filters).
+    private var donePill: some View {
+        ZStack(alignment: .top) {
+            if let pill = store.pill {
+                // A tap on its Undo reaches it with empty search open.
+                pill.toastFrame(
+                    in: chrome, shown: shown, above: chrome.pillTop(on: .friends), overTray: false
+                )
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    chrome.donePillHeight = $0
+                }
+                .padding(.horizontal, NudgeSpace.l).padding(.top, chrome.pillTop(on: .friends))
+                .animation(NudgeMotion.settle, value: chrome.pillTop(on: .friends))
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(NudgeMotion.settle, value: store.done)
+    }
+
     @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {
         let close = { sheet = nil }
         switch shown {
         case .caughtUp(let friend):
             CaughtUpSheet(
                 friend: friend, photo: photos.photo(for: friend.contactId), store: store,
-                saved: { made in
-                    problem = nil
-                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
-                }, close: close)
+                saved: { store.show($0, with: plainName(friend.name)) }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
@@ -207,7 +222,7 @@ struct FriendsView: View {
                 } else {
                     Button("End break", systemImage: "sun.max") {
                         Task {
-                            problem =
+                            store.problem =
                                 await store.endBreak(friend.id)
                                 ? nil : "Couldn't end the break with \(plainName(friend.name)). Try again."
                         }
