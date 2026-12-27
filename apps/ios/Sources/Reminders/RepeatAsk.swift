@@ -75,7 +75,7 @@ extension TodayStore {
     /// getting something ("Pick up Sam's lunch"), which stays.
     func promiseEvery(_ asked: RepeatAsk) async {
         let instead = asked.ask.kind == .instead
-        let day = asked.reminder.day ?? asked.repeats.startsOn
+        let day = asked.firstDay
         let fields = PromiseCalls.Fields(
             text: asked.ask.text, details: asked.ask.details, countsAs: asked.ask.countsAs, day: day, time: nil,
             place: "", friendIds: [asked.friend.id])
@@ -109,6 +109,9 @@ extension TodayStore {
 }
 
 extension RepeatAsk {
+    /// The first date promised.
+    var firstDay: String { reminder.day ?? repeats.startsOn }
+
     /// The pill: "Call Mom, every Sunday".
     var promised: String { ask.text + (Self.saysEvery(ask.text) ? "" : ", \(every)") }
 }
@@ -131,8 +134,9 @@ struct RepeatAskSheet: View {
             }
         } footer: {
             NudgeButton("Promise it") {
-                store.sheet = nil
-                Task { await store.promiseEvery(asked) }
+                store.promiseOrAsk(
+                    store.alreadyPromised(asked.ask.countsAs, with: [asked.friend.id], on: asked.firstDay)
+                ) { [store, asked] in await store.promiseEvery(asked) }
             }
             NudgeButton("Keep as a reminder", kind: .choice) { store.sheet = nil }
         }

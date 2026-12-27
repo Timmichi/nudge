@@ -289,6 +289,7 @@ struct HomeView: View {
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
+                    today.comingUpPromises = { [comingUp] in comingUp.promises }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
                         await checkIn.read()
