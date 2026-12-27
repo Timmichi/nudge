@@ -782,6 +782,17 @@ struct NudgeUISnapshotTests {
             named: "streak-milestone-\(days)-\(step)", .light)
     }
 
+    /// The all-clear moment's last picture, small (spec F3), as Reduce Motion shows it. Break: Nudge or the words
+    /// missing or running into each other, or the light picture in dark mode.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func allClearFilm(_ scheme: ColorScheme) async throws {
+        let small = 0.2
+        try await assertSnapshot(
+            AllClearFilm(still: true).frame(width: 402, height: 874)
+                .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
+            named: "all-clear-film-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A pill over someone's own long words, and over a line of the app's own (Tim, 2026-12-24). Break: their words
     /// wrapping again, which makes the pill taller and moves its Undo down, or the app's own line cut, so it no longer
     /// says what to do.
