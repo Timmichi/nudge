@@ -132,14 +132,21 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { friendIds: [sam], text: "Basketball at noon" })).statusCode).toBe(200);
   });
 
-  // "Kept your word is always 10." Promised a Text, made it Meet up, before its day or on it. Break: the bonus
-  // following the kind.
-  it("keeps Kept your word at 10 when the kind changes", async () => {
+  // "Kept your word is always 10", and only for the kind you promised (Tim, 2026-12-26). Break: the bonus following the
+  // kind, or the card or Today still offering it once the kind changed on its day.
+  it("keeps Kept your word at 10 before its day, and drops it for another kind on its day until it's changed back", async () => {
     const text = (await make(a, { countsAs: "text", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
     expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, bonusStars: 10 } });
     await patch(a, text, { countsAs: "text" });
     accounts.clock.now = saturday;
-    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, bonusStars: 10 } });
+    const onToday = async () =>
+      (await call(a, "GET", "/v1/today"))
+        .json<{ days: { bubbles: { id: string; stars: number; keptYourWord: boolean }[] }[] }>()
+        .days[0]?.bubbles.find((b) => b.id === text);
+    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, keptYourWord: false } });
+    expect(await onToday()).toMatchObject({ stars: 40, keptYourWord: false });
+    expect((await patch(a, text, { countsAs: "text" })).json()).toMatchObject({ bubble: { stars: 10, bonusStars: 10, keptYourWord: true } });
+    expect(await onToday()).toMatchObject({ stars: 10, keptYourWord: true, bonusStars: 10 });
   });
 
   // Break: a place left on a kind that can't have one, or remove not clearing.

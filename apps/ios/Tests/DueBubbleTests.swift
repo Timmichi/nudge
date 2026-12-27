@@ -66,6 +66,18 @@ import Testing
         #expect(try await item(label: "Rhythm · due Fri").dueDetail(on: Self.today) == "Anything you do counts.")
     }
 
+    // From midnight until the day ends at 3 AM, today's card and a friend who's due say tonight, on the bubble and its
+    // sheet (specs/004-today). Break: "Due today" at 1 AM, when the date has changed, or "1 day late" becoming tonight.
+    @Test func afterMidnightItsTonight() async throws {
+        let due = try await item()
+        #expect(due.bubbleLabel(on: Self.today, pastMidnight: true) == "Due tonight")
+        #expect(due.dueDetail(on: Self.today, pastMidnight: true) == "Due tonight. Anything you do counts.")
+        #expect(
+            due.promiseIsLate(on: Self.today, pastMidnight: true) == "Leo is due tonight, so Leo would be late first.")
+        let late = try await item(label: "Rhythm · 1 day late", daysLate: 1)
+        #expect(late.bubbleLabel(on: Self.today, pastMidnight: true) == "1 day late")
+    }
+
     // "Any other promise never moves the due day", so promising a later day says what it costs. Break: a tap on
     // tomorrow that looks as if it saves the flame.
     @Test func promisingALaterDaySaysLeoWouldBeLate() async throws {

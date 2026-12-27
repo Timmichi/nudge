@@ -73,38 +73,33 @@ struct HapticPattern: Equatable {
         events: [tap(0, NudgeMotion.Done.bonusHaptic, 0.6), tap(0.08, NudgeMotion.Done.bonusHaptic, 0.6)]
             + (0..<6).map { tap(0.2 + Double($0) * 0.035, 0.35, 1) })
 
-    /// The all-clear moment (spec F3): rising taps as the faces bloom, a low hum as they gather, a shaking swell that
-    /// tightens as they collapse, one hard hit at the blink, and a soft landing as the words settle.
-    static var allClear: HapticPattern {
+    /// The all-clear moment (spec F3): a hum that grows with the bubble, a light crisp tap as it pops, a firm low hit as
+    /// Nudge lands, then a small tick for each letter. The light and dark films pop and land at slightly different times.
+    static func allClear(dark: Bool) -> HapticPattern {
         typealias A = NudgeMotion.AllClear
-        var events = (0..<4).map { i in
-            tap(0.15 + Double(i) * A.tapSpacing, A.tapStart + (A.tapEnd - A.tapStart) * Double(i) / 3, A.tapSharpness)
+        let pop = A.time(ofFilm: A.popFilm(dark: dark))
+        let words = A.time(ofFilm: A.wordsFilm)
+        var events = [
+            hum(0, A.hum, 1, 0.1), tap(pop, A.popIntensity, 0.9),
+        ]
+        events += landing(at: A.time(ofFilm: A.landingFilm(dark: dark)))
+        events += AllClearFilm.title.enumerated().filter { $0.element != " " }.map { i, _ in
+            tap(words + A.tickAfter + Double(i) * A.letterGap, A.tickIntensity, 0.8)
         }
-        let gather = A.collapse - A.gather
-        let collapse = A.blink - A.collapse
-        events.append(hum(A.gather, gather, 1, 0.1))
-        events.append(hum(A.collapse, collapse, 1, 0.3))
-        // The shake: ticks 30 ms apart, harder and sharper as the faces close in.
-        let ticks = Int(collapse / 0.03)
-        events += (0..<ticks).map { i in
-            let k = Double(i) / Double(max(ticks - 1, 1))
-            return tap(A.collapse + Double(i) * 0.03, 0.3 + 0.6 * k, 0.5 + 0.5 * k)
-        }
-        events.append(tap(A.blink, A.blinkIntensity, A.blinkSharpness))
-        events.append(hum(A.blink, 0.12, 1, 0.6))
-        events.append(tap(A.settle, 0.45, 0.2))
         return HapticPattern(
             events: events,
             ramps: [
-                Ramp(time: A.gather, points: [Point(time: 0, value: 0.1), Point(time: gather, value: A.swellFrom)]),
-                Ramp(
-                    time: A.collapse,
-                    points: [Point(time: 0, value: A.swellFrom), Point(time: collapse, value: A.swellTo)]),
-                Ramp(
-                    control: .sharpness, time: A.collapse,
-                    points: [Point(time: 0, value: -0.2), Point(time: collapse, value: 0.5)]),
-                Ramp(time: A.blink, points: [Point(time: 0, value: 1), Point(time: 0.12, value: 0)]),
+                Ramp(time: 0, points: [Point(time: 0, value: 0.05), Point(time: A.hum, value: A.humPeak)]),
+                // The hum's strength stays set after it ends, so the rest play at their own.
+                Ramp(time: pop, points: [Point(time: 0, value: 1)]),
             ])
+    }
+
+    /// With Reduce Motion there's no film to follow: only the landing.
+    static let allClearStill = HapticPattern(events: landing(at: 0))
+
+    private static func landing(at time: Double) -> [Event] {
+        [tap(time, NudgeMotion.AllClear.landingIntensity, 0.2), hum(time, 0.12, 0.6, 0.1)]
     }
 }
 

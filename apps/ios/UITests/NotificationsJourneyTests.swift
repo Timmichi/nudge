@@ -13,23 +13,23 @@ final class NotificationsJourneyTests: XCTestCase {
         app.buttons["test-sign-in-button"].tap()
         openNotifications(app)
 
-        let stillOpen = app.switches["Still open"]
-        XCTAssertTrue(stillOpen.waitForExistence(timeout: 10), "The page should show Still open")
-        XCTAssertEqual(stillOpen.value as? String, "1", "Still open starts on (the default)")
+        let dueToday = app.switches["Due today"]
+        XCTAssertTrue(dueToday.waitForExistence(timeout: 10), "The page should show Due today")
+        XCTAssertEqual(dueToday.value as? String, "1", "Due today starts on (the default)")
         XCTAssertTrue(app.descendants(matching: .any)["Evening review time"].exists, "Evening review has its time")
         attachScreenshot(app, named: "all-on")
-        stillOpen.switches.firstMatch.tap()
-        XCTAssertEqual(stillOpen.value as? String, "0")
+        dueToday.switches.firstMatch.tap()
+        XCTAssertEqual(dueToday.value as? String, "0")
         sleep(1)
 
         app.buttons["Back"].firstMatch.tap()
         app.buttons["Notifications"].tap()
-        XCTAssertTrue(stillOpen.waitForExistence(timeout: 10))
-        XCTAssertEqual(stillOpen.value as? String, "0", "Still open stays off: the server saved it")
+        XCTAssertTrue(dueToday.waitForExistence(timeout: 10))
+        XCTAssertEqual(dueToday.value as? String, "0", "Due today stays off: the server saved it")
         attachScreenshot(app, named: "one-off")
 
         // Back on, so the next run starts from the defaults.
-        stillOpen.switches.firstMatch.tap()
+        dueToday.switches.firstMatch.tap()
         sleep(1)
     }
 
