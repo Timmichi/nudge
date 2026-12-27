@@ -333,6 +333,28 @@ import Testing
         #expect(store.moment?.kind == .keptYourWord(40))
     }
 
+    /// What an answer does to the flame is known once Today has been read after it. Break: "You saved your flame" coming
+    /// after the all-clear moment, or that read failing and the moment held back for good.
+    @Test func theFlameWaitsForTheReadAfterAnAnswer() async throws {
+        let kept = FakeServer.Held(Self.kept)
+        let read = FakeServer.Held(.offline)
+        let transport = FakeServer([Self.today(["p1"]), .held(kept), .held(read)])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock)
+        await store.load()
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        #expect(!store.settling)
+        let answer = Task { await store.keep(promise) }
+        await kept.sent()
+        #expect(store.settling)
+        kept.release()
+        await read.sent()
+        #expect(store.settling && !store.clearing)
+        read.release()
+        await answer.value
+        #expect(!store.settling)
+    }
+
     /// The same for a keep that leaves the bubble on Today: "I went anyway" for Sam is still on its way when Priya's
     /// part, the last thing left, is kept (from CodeRabbit). Break: only answers that took a bubble off Today counted.
     @Test func theAllClearWaitsForAWentAnywayOnItsWay() async throws {

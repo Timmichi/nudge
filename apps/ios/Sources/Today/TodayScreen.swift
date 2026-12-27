@@ -22,6 +22,12 @@ struct TodayScreen: View {
     var toAnswer: (count: Int, open: () -> Void)? = nil
     /// The check-in sheet is up: the flame rolls up once it's gone.
     var checkInOpen = false
+    /// The check-in may still open by itself: it goes before the flame's full screens, since its answers can change them.
+    var checkInFirst = false
+    /// The flame's full screens, HomeView's one copy.
+    let flameScreens: FlameScreens
+    /// A friend's name, for one with nothing on today.
+    var friendName: (String) -> String? = { _ in nil }
     /// The flame rolling up (specs/008-stars-streak).
     @State private var flame = FlameMoment()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,6 +35,8 @@ struct TodayScreen: View {
     @State private var attempt = 0
     /// A drop on Promise, Show up now or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
     @State private var afterDrop: Task<Void, Never>?
+    /// The flame screen's button was tapped, and what it opens is on its way.
+    @State private var catchingUp = false
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
 
@@ -48,22 +56,12 @@ struct TodayScreen: View {
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars,
                     weekLimit: store.weekLimit, onMenu: onMenu,
                     onStreak: { store.sheet = .streak($0) },
-                    // A promise opens its card; a nudge its details sheet.
-                    onOpen: { id in
-                        // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
-                        // answering happens on its day, so only today's nudge opens one.
-                        guard let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id }) else { return }
-                        if let promise = item.promise {
-                            store.sheet = .card(.edit(promise))
-                        } else if item.nudge != nil, board.days.first?.open.contains(where: { $0.id == id }) == true {
-                            store.sheet = .nudge(id)
-                        }
-                    },
+                    onOpen: { open($0, board: board) },
                     onDrop: { id, action in drop(id, on: action, board: board) },
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing, undos: store.undos,
+                    clearing: store.clearing || flameFirst, covered: fullScreen, undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
                     asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) })
             case .failed:
@@ -97,8 +95,8 @@ struct TodayScreen: View {
         // Back from a pushed page (Settings), or another tab changed to Today or away from it.
         .onAppear { follow(shown: shown) }
         .onChange(of: shown) { _, shown in follow(shown: shown) }
-        // Today's own full screen (the milestone) covers it without leaving it.
-        .onDisappear { if flame.milestone == nil { leave() } }
+        // Today's own full screens cover it without leaving it.
+        .onDisappear { if !fullScreen { leave() } }
         // Only on Today, with nothing over it. A sheet opening first makes it wait; it plays once.
         .task(id: FlameKey(wentUp: store.board?.flame?.wentUp, ready: flameReady)) {
             guard flameReady, let wentUp = store.board?.flame?.wentUp else { return }
@@ -109,8 +107,29 @@ struct TodayScreen: View {
         }
         // The flame rolling up: one medium haptic. A colour day's full screen has its own.
         .sensoryFeedback(.impact(weight: .medium), trigger: flame.shown) { _, _ in flame.milestone == nil }
-        .fullScreenCover(isPresented: .constant(flame.milestone != nil)) {
-            if let days = flame.milestone { StreakMilestone(days: days) { flame.carryOn() } }
+        .task(id: screenReady ? flameDue : nil) {
+            guard screenReady, let due = flameDue else { return }
+            // Saved comes after the stars have landed, as the all-clear moment does.
+            let wait = due.friendId == nil ? NudgeMotion.AllClear.after : FlameMoment.beat
+            guard (try? await Task.sleep(for: wait)) != nil else { return }
+            flameScreens.show(due)
+        }
+        // One left open overnight is about yesterday.
+        .onChange(of: store.board?.days.first?.date) { flameScreens.close() }
+        .fullScreenCover(isPresented: .constant(fullScreen)) {
+            if let screen = flameScreens.showing {
+                FlameScreen(screen.kind, line: screen.line, button: screen.button) {
+                    // One change, or the screen slides away.
+                    FlameMoment.still {
+                        flameScreens.close()
+                        if let id = screen.friendId { catchUp(with: id) }
+                    }
+                } onClose: {
+                    flameScreens.close()
+                }
+            } else if let days = flame.milestone {
+                StreakMilestone(days: days) { flame.carryOn() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
@@ -131,6 +150,33 @@ struct TodayScreen: View {
     private func leave() {
         afterDrop?.cancel()
         store.leftToday()
+    }
+
+    /// A promise opens its card; a nudge its details sheet. Any day's: a promise on another day opens its card too. A
+    /// nudge's sheet answers it, and answering happens on its day, so only today's nudge opens one.
+    private func open(_ id: String, board: TodayBoard) {
+        guard let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id }) else { return }
+        if let promise = item.promise {
+            store.sheet = .card(.edit(promise))
+        } else if item.nudge != nil, board.days.first?.open.contains(where: { $0.id == id }) == true {
+            store.sheet = .nudge(id)
+        }
+    }
+
+    /// The flame screen's button: once it has closed, the friend's bubble opens, or their page with nothing on today.
+    private func catchUp(with friendId: String) {
+        afterDrop?.cancel()
+        catchingUp = true
+        afterDrop = Task {
+            try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
+            catchingUp = false
+            guard !Task.isCancelled, store.sheet == nil, let board = store.board else { return }
+            if let bubble = board.lateBubble(for: friendId) {
+                open(bubble.id, board: board)
+            } else {
+                store.friendPage = friendId
+            }
+        }
     }
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes. On a later day only a promise
@@ -191,8 +237,27 @@ struct TodayScreen: View {
         return ("to answer", "to answer", AnyView(ToAnswerPill(toAnswer.count, open: toAnswer.open)))
     }
 
-    /// Today shows with nothing over it.
-    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen }
+    /// Today shows with no sheet or page over it.
+    private var inSight: Bool { shown && store.sheet == nil && store.friendPage == nil && !checkInOpen }
+
+    /// No full screen of the flame's is on its way either, nor the sheet its button opens.
+    private var flameReady: Bool { inSight && !flameFirst && !catchingUp }
+
+    private var flameDue: FlameScreens.Screen? { flameScreens.due(store.board, name: friendName) }
+
+    /// The check-in has had its turn, the board was read since, and nothing covers Today.
+    private var screenReady: Bool {
+        inSight && store.fresh && !store.settling && !store.covered && !checkInFirst && flame.milestone == nil
+    }
+
+    private var fullScreen: Bool { flame.milestone != nil || flameScreens.showing != nil }
+
+    /// "You saved your flame" goes before the all-clear moment, so that waits: also while Today, read again after the
+    /// answer, has yet to say whether it saved the flame.
+    private var flameFirst: Bool {
+        flameScreens.showing != nil || flameDue != nil
+            || store.board?.flame?.save?.open == true && store.settling
+    }
 
     /// When the flame can roll up: what it went up to, once Today shows with nothing over it.
     private struct FlameKey: Equatable {
@@ -219,7 +284,7 @@ extension TodayView {
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
-        clears: Int = 0, clearing: Bool = false,
+        clears: Int = 0, clearing: Bool = false, covered: Bool = false,
         undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
         sentAway: @escaping (String) -> Bool = { _ in false },
         asking: (item: TodayBoard.Item, promised: Bool)? = nil
@@ -270,7 +335,7 @@ extension TodayView {
             onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, onDayShown: onDayShown,
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
-            day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
+            day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered, undos: undos)
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week

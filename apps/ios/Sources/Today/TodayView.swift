@@ -45,6 +45,8 @@ struct TodayView: View {
     var clears = 0
     /// The answer that cleared Today is still on its way (`TodayStore.clearing`).
     var clearing = false
+    /// A full screen of the flame's is over Today: an all-clear moment still to play stays.
+    var covered = false
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
     /// This week's stars and the most a week pays, for the header's pill near the limit ("370 / 400"); nil when not
@@ -344,7 +346,8 @@ struct TodayView: View {
         .onChange(of: selected, initial: true) { _, day in
             onDayShown(day > 0 && day <= nextDays.count ? nextDays[day - 1].date : nil)
         }
-        .onDisappear { leave() }
+        // The flame's full screens cover Today without leaving it.
+        .onDisappear { if !covered { leave() } }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }

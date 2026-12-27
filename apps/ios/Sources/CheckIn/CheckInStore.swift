@@ -25,6 +25,10 @@ import Observation
     /// The next read that finds something waiting opens the sheet by itself: on opening the app, and each time it
     /// comes back to the front.
     var opensOnNextRead = true
+    /// The last read didn't get through.
+    private var couldntRead = false
+    /// It may still open by itself. A read that failed ends its turn, so it doesn't hold back what waits for it.
+    var mayOpen: Bool { opensOnNextRead && !couldntRead }
     private let source: any CheckInSource
     /// Goes up as each read starts and as each answer comes back. Only the newest read's answer is kept: an older one
     /// may not have an answer that has saved since.
@@ -69,7 +73,11 @@ import Observation
     private func refresh() async -> Bool {
         generation += 1
         let mine = generation
-        guard let waiting = await source.waiting(), mine == generation else { return false }
+        couldntRead = false
+        let read = await source.waiting()
+        guard mine == generation else { return false }
+        couldntRead = read == nil
+        guard let waiting = read else { return false }
         take(waiting)
         return true
     }

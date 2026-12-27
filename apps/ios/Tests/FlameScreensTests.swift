@@ -132,4 +132,25 @@ import Testing
     @Test func itWaitsForEveryName() async throws {
         #expect(due(screens(), try await board("paused", late: ["leo", "noah"], save: Self.open)) == nil)
     }
+
+    // The screens go by a board read since you came back, or since the check-in's answers were saved. Break: yesterday's
+    // board, or one read before those answers, opening one.
+    @Test func onlyABoardReadSinceCounts() async {
+        let store = TodayStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"),
+                transport: StubTransport(
+                    json:
+                        #"{"hasFriends":true,"rerollsPaused":false,"stars":{"total":0,"week":0},"days":[{"date":"2027-01-02","#
+                        + #""name":"Today","bubbles":[],"friends":[],"done":0,"total":0}],"#
+                        + #""streak":{"days":0,"state":"going","monthRing":false,"wentUp":null,"lost":null}}"#),
+                accessToken: { realToken }))
+        #expect(!store.fresh)
+        await store.load()
+        #expect(store.fresh)
+        store.wentAway()
+        #expect(!store.fresh)
+        await store.load()
+        #expect(store.fresh)
+    }
 }

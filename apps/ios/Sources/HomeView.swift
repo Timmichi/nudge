@@ -36,6 +36,8 @@ struct HomeView: View {
     @State private var notificationsWaitForSettings = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
+    /// The flame's full screens, and which have shown on this phone.
+    @State private var flameScreens: FlameScreens
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
@@ -75,6 +77,7 @@ struct HomeView: View {
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
+        _flameScreens = State(initialValue: FlameScreens(account: account))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
@@ -98,8 +101,9 @@ struct HomeView: View {
                     ZStack {
                         tabPage(.today) {
                             TodayTab(
-                                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos,
-                                refresh: refresh, reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
+                                today: today, friends: friends, checkIn: checkIn, flameScreens: flameScreens,
+                                chrome: chrome, photos: photos, refresh: refresh, reduceMotion: reduceMotion,
+                                onMenu: openDrawer, addFriend: addFriend
                             )
                             .equatable()
                         }
@@ -267,9 +271,10 @@ struct HomeView: View {
                     \.notePages,
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.sheet != nil
+                        today.sheet != nil && flameScreens.showing == nil
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
@@ -297,6 +302,7 @@ struct HomeView: View {
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
+                            && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit
@@ -522,7 +528,10 @@ struct HomeView: View {
         } else {
             sends.seal()
         }
-        if outcome == .deleted { notes.forget() }
+        if outcome == .deleted {
+            notes.forget()
+            flameScreens.forget()
+        }
         return outcome
     }
 
@@ -542,6 +551,7 @@ struct HomeView: View {
         chatShown = false
         addFriendShown = false
         checkIn.shown = false
+        flameScreens.close()
         today.sheet = nil
         today.friendPage = nil
         chrome.select(.today)
@@ -577,8 +587,11 @@ struct HomeView: View {
     /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again: an answer can move the
     /// flame, the stars and the bubbles. A tapped notification closes the sheet even while it saves.
     private func leftCheckIn() {
+        today.outdated()
         Task {
             await checkIn.finishSaving()
+            // Nor a read from before the last answer was saved.
+            today.outdated()
             refresh += 1
         }
     }
