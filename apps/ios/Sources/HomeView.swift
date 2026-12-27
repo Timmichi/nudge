@@ -285,11 +285,14 @@ struct HomeView: View {
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
                     today.comingUpPromises = { [comingUp] in comingUp.promises }
+                    today.promisedAhead = { [comingUp] in comingUp.promisedAhead }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
-                        await checkIn.read()
-                        await comingUp.load()
-                        await friends.load()
+                        // Side by side: a new promise opened right after a catch-up says who is late, from Friends.
+                        async let checkInRead: Void = checkIn.read()
+                        async let comingUpRead: Void = comingUp.load()
+                        async let friendsRead: Void = friends.load()
+                        _ = await (checkInRead, comingUpRead, friendsRead)
                     }
                 }
                 .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }

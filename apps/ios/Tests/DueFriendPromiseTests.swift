@@ -37,9 +37,11 @@ import Testing
     /// A new promise's card for `day`, with these friends on it.
     private func card(
         _ on: [String], day: String, promised: [Promised] = [], comingUp: Promised? = nil,
+        ahead: [(day: String, friendIds: [String])] = [],
         _ check: (UIView) async throws -> Void
     ) async throws {
         let (store, server) = await WasThatItTests().store(promised)
+        store.promisedAhead = { ahead }
         if let comingUp {
             let read = FakeServer.Answer.json(
                 .ok,
@@ -147,6 +149,15 @@ import Testing
     @Test func aSoonerPromiseInComingUpTakesItsPlace() async throws {
         try await card(["mom"], day: "2027-01-15", comingUp: Promised(day: "2027-01-08")) { view in
             #expect(await eventually { !VoiceOver.read(in: view).contains("Mom stays late until then.") })
+        }
+    }
+
+    // The same before the card's own read answers, or when it fails, as here: Coming up's list was read before the card
+    // opened. Break (from /code-review): the late line shown until the read lands, or for good without one.
+    @Test(arguments: [("2027-01-08", false), ("2027-01-15", true), ("2027-01-20", true)])
+    func comingUpsListIsEnough(_ promisedFor: String, says: Bool) async throws {
+        try await card(["mom"], day: "2027-01-15", ahead: [(promisedFor, ["mom"])]) { view in
+            #expect(VoiceOver.read(in: view).contains("Mom stays late until then.") == says)
         }
     }
 }

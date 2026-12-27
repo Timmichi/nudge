@@ -65,6 +65,16 @@ import Testing
         #expect(months.first?.count == 1)
     }
 
+    // "One who already has a promise on a sooner day" (specs/008-stars-streak): a promise that repeats is one before its
+    // date is made. Break (from /code-review): Priya's Gym on Jan 5 left out, or a reminder counted as a promise.
+    @Test func aRepeatNotMadeYetIsAPromiseAhead() async {
+        let store = await loaded(
+            #"{"days":[{"date":"2027-01-05","name":"Tue","items":[{"type":"repeat","repeat":\#(Self.gym)},"#
+                + #"{"type":"repeat","repeat":\#(Self.vitamins)}]}],"months":[],"noDayYet":[],"repeating":[]}"#)
+        #expect(store.promisedAhead.map(\.day) == ["2027-01-05"])
+        #expect(store.promisedAhead.map(\.friendIds) == [["priya"]])
+    }
+
     // What a repeat's question names (rule 7): its time, and the days it names. Break: a promise moved by itself
     // counted on its new day, or a date not made yet left out, so "Dec 29 and later" names another day.
     @Test func readsTheDaysARepeatNames() async throws {

@@ -131,6 +131,19 @@ struct ComingUpMonth: Identifiable, Equatable {
     /// Every promise ahead that is made.
     var promises: [PromiseItem] { items.compactMap(\.promise) }
 
+    /// Who has a promise on each day ahead, by friend id: a repeat's date not made yet counts too.
+    var promisedAhead: [(day: String, friendIds: [String])] {
+        daysAhead.flatMap { day in
+            day.rows.compactMap { row in
+                switch row {
+                case .promise(let item): (day.date, item.promise?.openFriends.map(\.id) ?? [])
+                case .notMade(let item): item.isPromise ? (day.date, item.friendIds) : nil
+                case .reminder: nil
+                }
+            }
+        }
+    }
+
     /// Every reminder ahead that is made.
     var reminders: [ReminderItem] { daysAhead.flatMap(\.reminders) }
 
