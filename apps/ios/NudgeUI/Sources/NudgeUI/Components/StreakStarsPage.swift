@@ -13,22 +13,25 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     let streak: Int
     let stars: Int
     let flame: FlameState?
+    let daysLate: Int
     let streakSide: StreakSide
     let starsSide: StarsSide
     @State private var side: StreakStarsSide
     @State private var cardRoom: CGFloat = 0
 
     /// - Parameters:
-    ///   - flame: how the flame is doing (spec 008): "22 day flame", or grey over "22 days, paused". Nil is the streak
-    ///     before those rules ("41 day streak").
+    ///   - flame: how the flame is doing (spec 008): "22 day flame", or lower and paler over "22 days, paused". Nil is
+    ///     the streak before those rules ("41 day streak").
+    ///   - daysLate: how many days it has been paused, 1 or 2. Read only while `flame` is paused.
     ///   - opensOn: the tile that's picked when the page opens.
     public init(
-        streak: Int, stars: Int, flame: FlameState? = nil, opensOn: StreakStarsSide = .streak,
+        streak: Int, stars: Int, flame: FlameState? = nil, daysLate: Int = 1, opensOn: StreakStarsSide = .streak,
         @ViewBuilder streakSide: () -> StreakSide, @ViewBuilder starsSide: () -> StarsSide
     ) {
         self.streak = streak
         self.stars = stars
         self.flame = flame
+        self.daysLate = flame == .paused ? daysLate : 0
         self.streakSide = streakSide()
         self.starsSide = starsSide()
         _side = State(initialValue: opensOn)
@@ -43,7 +46,8 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
                 ) {
                     side = .streak
                 } art: {
-                    StreakFlame(days: streak, size: 58, grey: flame == .paused || flame == .out)
+                    BreathingFlame(
+                        days: streak, size: 58, daysLate: daysLate, grey: flame == .out, moves: side == .streak)
                 }
                 CountTile(StarCount.shown(stars), "stars", spoken: "\(stars) stars", picked: side == .stars) {
                     side = .stars

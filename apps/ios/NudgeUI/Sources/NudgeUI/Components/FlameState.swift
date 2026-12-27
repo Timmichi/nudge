@@ -4,7 +4,7 @@ import SwiftUI
 public enum FlameState: Sendable {
     /// Nobody is late: it grows by one a day.
     case going
-    /// Someone is 1 or 2 days late: it keeps its number and turns grey.
+    /// Someone is 1 or 2 days late: it keeps its number and burns lower (`LateFlame`).
     case paused
     /// Someone is 3 days late or more: grey, over a 0.
     case out
@@ -26,6 +26,8 @@ public struct FlameStates: View {
         case pills
         /// The page while Leo is 1 day late.
         case paused
+        /// The page on Leo's second late day, the last to keep the flame.
+        case lastDay
         /// The page once the flame went out, with a long name late.
         case out
     }
@@ -42,8 +44,9 @@ public struct FlameStates: View {
         case .pills:
             VStack(alignment: .trailing, spacing: NudgeSpace.m) {
                 StreakPill(streak: 22, stars: 340, flame: .going)
-                StreakPill(streak: 22, stars: 340, flame: .paused)
-                StreakPill(streak: 365, stars: 370, week: (370, 400), flame: .paused)
+                StreakPill(streak: 22, stars: 340, flame: .paused, daysLate: 1)
+                StreakPill(streak: 22, stars: 340, flame: .paused, daysLate: 2)
+                StreakPill(streak: 365, stars: 370, week: (370, 400), flame: .paused, daysLate: 2)
                 StreakPill(streak: 0, stars: 340, flame: .out)
             }
         case .paused:
@@ -52,6 +55,13 @@ public struct FlameStates: View {
                 words: Self.rule + " Catch up by Fri, Jan 1 to keep it."
             ) { day in
                 day < 7 ? .out : [19, 20, 31].contains(day) ? .paused : .grew
+            }
+        case .lastDay:
+            page(
+                streak: 22, flame: .paused, daysLate: 2, today: 31, late: "Leo is 2 days late",
+                words: Self.rule + " Catch up by Thu, Dec 31 to keep it."
+            ) { day in
+                day < 7 ? .out : [30, 31].contains(day) ? .paused : .grew
             }
         case .out:
             page(
@@ -63,10 +73,10 @@ public struct FlameStates: View {
     }
 
     private func page(
-        streak: Int, flame: FlameState, today: Int, late: String, words: String,
+        streak: Int, flame: FlameState, daysLate: Int = 1, today: Int, late: String, words: String,
         result: @escaping (Int) -> StreakDay.Result
     ) -> some View {
-        StreakStarsPage(streak: streak, stars: 370, flame: flame) {
+        StreakStarsPage(streak: streak, stars: 370, flame: flame, daysLate: daysLate) {
             StreakMonth(
                 name: "December", legend: true, weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
                 days: (1...31).map {
@@ -86,6 +96,7 @@ public struct FlameStates: View {
 #Preview("Flame paused, dark") {
     ScrollView { FlameStates(.paused).padding() }.nudgeSoftPage().preferredColorScheme(.dark)
 }
+#Preview("Flame on its last day") { ScrollView { FlameStates(.lastDay).padding() }.nudgeSoftPage() }
 #Preview("Flame out") { ScrollView { FlameStates(.out).padding() }.nudgeSoftPage() }
 #Preview("Flame paused, large text") {
     ScrollView { FlameStates(.paused).padding() }.nudgeSoftPage().dynamicTypeSize(.accessibility2)
