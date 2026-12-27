@@ -23,16 +23,21 @@ struct RepeatQuestion: Equatable, Sendable {
     ) {
         var moved = before
         moved.day = after.day
-        moved.time = after.time
+        (moved.time, moved.partOfDay) = (after.time, after.partOfDay)
         // Named only when nothing else changed and there is a time to name.
-        let newTime = moved.sameAsSent(after) ? after.time.map(PromiseItem.clock) : nil
-        let ruleTime = (rule == nil ? before.time : rule?.time).map(PromiseItem.clock)
+        let newTime =
+            moved.sameAsSent(after)
+            ? after.time.map(PromiseItem.clock) ?? after.partOfDay.map { "the \($0.rawValue)" } : nil
+        // "at 6 PM", "in the evening"
+        let ruleTime =
+            (rule == nil ? before.time : rule?.time).map { "at \(PromiseItem.clock($0))" }
+            ?? (rule == nil ? before.partOfDay : rule?.partOfDay).map { "in the \($0.rawValue)" }
         let every = Self.every(repeats.words)
 
         title = newTime.map { "Move \(before.text) to \($0)?" } ?? "Change \(before.text)?"
-        message = "\(promise.sentence ?? promise.text) is \(every)" + (ruleTime.map { " at \($0)." } ?? ".")
+        message = "\(promise.sentence ?? promise.text) is \(every)" + (ruleTime.map { " \($0)." } ?? ".")
 
-        let stay = newTime == nil ? "stay as they are" : ruleTime.map { "stay at \($0)" } ?? "stay as they are"
+        let stay = newTime == nil ? "stay as they are" : ruleTime.map { "stay \($0)" } ?? "stay as they are"
         // Before a later date there are others too, so from its card they're all "the others".
         let others =
             before.day != today

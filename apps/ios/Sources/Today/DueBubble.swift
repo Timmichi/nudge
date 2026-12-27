@@ -20,11 +20,12 @@ extension TodayBoard.Item {
         return "Due \(label[due.upperBound...])"
     }
 
-    /// The small line when there's no `bubbleLabel`: "Promise · Today, 7 PM" on a promise for today. A catch-up still
+    /// The small line when there's no `bubbleLabel`: "Promise · Today, 7 PM" or "Promise · This evening" on a promise for today. A catch-up still
     /// open after you let go of a promise isn't due, so it has none.
     func bubbleEyebrow(on today: String) -> String {
         if kind == .rhythm { return "" }
         guard let promise, promise.day == today else { return label }
+        if let part = promise.partOfDay { return "Promise · This \(part.rawValue)" }
         return promise.time.map { "Promise · Today, \(PromiseItem.clock($0))" } ?? "Promise · Today"
     }
 

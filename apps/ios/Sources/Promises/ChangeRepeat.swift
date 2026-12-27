@@ -125,7 +125,9 @@ extension TodayStore {
         _ regularId: String, of id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
     ) async -> InPlaceEdits.Outcome {
         // With pings goes the switch as shown, also one that didn't change.
-        let on = after.remind.on ?? (promiseReminders[id] ?? inPlace[id]?.repeating?.reminder)?.on ?? true
+        let on =
+            (promiseReminders[id] ?? inPlace[id]?.repeating?.reminder)
+            .map { after.remind.shown(on: $0, from: before, to: after).on } ?? after.remind.on ?? true
         let remind = after.pingsForEveryDate(from: before).map { RegularCalls.Change.remindPayload(on: on, pings: $0) }
         let answer = await Saving.send("Change every date", pause: retryPause, clock: clock) { [api] in
             await RegularCalls.change(api, id: regularId, from: before, to: after, remind: remind)

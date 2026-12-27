@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import OpenAPIRuntime
 
 /// A reminder as the server has it (specs/012-reminders): one title, for a friend or Just me, and any number of pings.
@@ -84,10 +85,15 @@ struct ReminderDraft: Equatable, Sendable {
 /// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
 /// one safe to repeat.
 enum ReminderCalls {
-    /// GET /v1/reminders/default-pings for a new promise's Remind me row: an hour before its time, 9 AM on its day with
-    /// none, and 7 days before too for one more than a week ahead. nil when it can't be read.
-    static func promiseDefaults(_ api: Client, day: String, time: String?) async -> [ReminderItem.Ping]? {
-        guard let output = try? await api.defaultPings(query: .init(_for: .promise, day: day, time: time)),
+    /// GET /v1/reminders/default-pings for a new promise's Remind me row: an hour before its time, its part of
+    /// the day's own time, 9 AM on its day with neither, and 7 days before too for one more than a week ahead. nil when it
+    /// can't be read.
+    static func promiseDefaults(_ api: Client, day: String, time: String?, partOfDay: DayPart? = nil) async
+        -> [ReminderItem.Ping]?
+    {
+        let query = Operations.defaultPings.Input.Query(
+            _for: .promise, day: day, time: time, partOfDay: partOfDay.flatMap { .init(rawValue: $0.rawValue) })
+        guard let output = try? await api.defaultPings(query: query),
             case .ok(let ok) = output, case .json(let body) = ok.body
         else { return nil }
         return body.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
