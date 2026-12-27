@@ -7,6 +7,8 @@ import NudgeUI
     var rows: [CheckInRow]?
     /// What the next answers come to: saved unless set.
     var answersCome: CheckInSent?
+    /// Friends whose answer the server breaks on.
+    var breaksOn: Set<String> = []
     private(set) var sent: [CheckInSend] = []
     /// Holds the next answer until `held` is resumed, as a slow network would.
     var holdNext = false
@@ -23,6 +25,7 @@ import NudgeUI
             await withCheckedContinuation { held = $0 }
         }
         if let answersCome { return answersCome }
+        if breaksOn.contains(send.friendId) { return .serverError }
         // Didn't leaves it open, but the question doesn't come back.
         rows?.removeAll { $0.id == send.rowId }
         return .saved(stars: StarsNow(total: 400, week: 270))

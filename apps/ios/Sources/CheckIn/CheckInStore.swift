@@ -14,13 +14,15 @@ import Observation
     var shown = false
     /// Opens by itself on the next read that finds something: the first of a launch, and of each return to the app.
     var opensOnNextRead = true
+    /// Answers kept on the phone went out on a read: Today, loading at the same time, may have missed them.
+    var sentLater: (() -> Void)?
 
     private let source: any CheckInSource
     private let clock: any Clock<Duration>
     private let dayNow: () -> String
     private let unsent: UnsentAnswers
     private var reads = 0
-    private var sending: Task<Void, Never>?
+    private var sending: Task<Bool, Never>?
 
     /// - Parameters:
     ///   - account: who's signed in: the answers kept on this phone are theirs alone.
@@ -37,6 +39,10 @@ import Observation
 
     var today: String { dayNow() }
 
+    /// Today's Nudge day. Today's page may still show yesterday after a night in the background, and staging's "Next
+    /// day" puts it ahead of the clock, so the later of the two.
+    static func today(shown: String?, now: Date = .now) -> String { max(shown ?? "", NudgeDay.of(now)) }
+
     /// Every question has all that Open Today sends.
     var isAnswered: Bool {
         !questions.isEmpty && questions.allSatisfy { picks[$0.id]?.isReady(for: $0, today: today) == true }
@@ -48,7 +54,7 @@ import Observation
     func read() async {
         reads += 1
         let mine = reads
-        await sendUnsent()
+        if await sendUnsent() { sentLater?() }
         guard let waiting = await source.waiting(), mine == reads else { return }
         let onTheirWay = Set(unsent.all.map(\.rowId))
         take(CheckInQuestion.of(waiting.filter { !onTheirWay.contains($0.id) }))
@@ -147,23 +153,34 @@ import Observation
         shown = false
     }
 
-    /// Sends what's kept on the phone, in order, one at a time. It stops at the first that doesn't get through.
-    func sendUnsent() async {
+    /// Sends what's kept on the phone, in order, one at a time, and says whether any was saved. It stops at the first
+    /// that doesn't get through.
+    @discardableResult func sendUnsent() async -> Bool {
         if let sending { return await sending.value }
+        guard !unsent.all.isEmpty else { return false }
         let task = Task {
             defer { sending = nil }
-            while let next = unsent.all.first {
+            // Answered on another phone since, or too long ago to ask: the server would let this one replace it.
+            guard let waiting = await source.waiting() else { return false }
+            unsent.keep(rows: Set(waiting.map(\.id)))
+            var saved = false
+            var tried: Set<String> = []
+            while let next = unsent.all.first(where: { !tried.contains($0.actionId) }) {
+                tried.insert(next.actionId)
                 switch await source.answer(next) {
                 case .saved(let stars):
                     unsent.remove(next)
+                    saved = true
                     NotificationCenter.default.post(name: StarsNow.moved, object: stars)
                 case .refused: unsent.remove(next)
-                case .failed: return
+                case .serverError: continue
+                case .failed: return saved
                 }
             }
+            return saved
         }
         sending = task
-        await task.value
+        return await task.value
     }
 
     /// Signing out: the answers kept on this phone go.

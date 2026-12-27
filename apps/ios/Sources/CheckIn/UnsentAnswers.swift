@@ -27,6 +27,12 @@ import Foundation
         write()
     }
 
+    /// Drops the answers to rows that aren't among these.
+    func keep(rows: Set<String>) {
+        all.removeAll { !rows.contains($0.rowId) }
+        write()
+    }
+
     /// Signing out: nothing stays on the phone, and a send still on its way writes nothing back.
     func forget() {
         all = []

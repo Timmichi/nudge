@@ -123,8 +123,10 @@ enum CheckInSent: Equatable, Sendable {
     case saved(stars: StarsNow)
     /// The server won't take it, now or later: the next check-in asks again if it's still open.
     case refused
-    /// It never got there: it's sent again later.
+    /// It never got there: it's sent again later, and so is every one after it.
     case failed
+    /// The server got it and broke on it: it's sent again later, but the next one may go through now.
+    case serverError
 }
 
 /// The stars after an answer: all of them, and this week's.
