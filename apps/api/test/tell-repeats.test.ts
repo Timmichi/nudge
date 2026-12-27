@@ -47,6 +47,12 @@ describe("a repeat on a card", () => {
     expect(vitamins({ happensOn: day, happensOnAsDate: dayAsDate })).toMatchObject({ happensOn: shown, needed: ["repeats"] });
   });
 
+  // Said on Wed Jul 16. Break: "Brunch every weekend" is on that Wednesday while it asks, and starts there once you pick.
+  it.each([null, "2031-07-16", "2031-07-23"])("asks about every weekend on a weekend day, with %s read", (dayAsDate) => {
+    expect(gym({ day: "every weekend", dayAsDate })).toMatchObject({ day: "2031-07-19", needed: ["repeats"] });
+    expect(gym({ day: "weekends", dayAsDate: "2031-07-20" })).toMatchObject({ day: "2031-07-20", needed: ["repeats"] });
+  });
+
   // Spec 010, "Days and times come from code": a weekday you typed that the model counted a day off is code's.
   it("keeps the day you typed when the model only miscounted it", () => {
     const day = "every Tuesday";

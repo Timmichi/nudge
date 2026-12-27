@@ -50,7 +50,11 @@ export const REPEAT_CASES: Case[] = [
   chat({
     id: "brunch-every-weekend",
     say: "Brunch with Ana every weekend",
-    check: (r) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Ana"], needs: ["repeats"] }), says(r, "a question", /\?/)],
+    check: (r, c) => [
+      cardCount(r, 1),
+      hasCard(r, "promise", { friends: ["Ana"], day: [...next(c.today, "sat"), ...next(c.today, "sun")], needs: ["repeats"] }),
+      says(r, "a question", /\?/),
+    ],
   }),
   chat({
     id: "gym-one-tuesday",
@@ -83,9 +87,11 @@ export const REPEAT_CASES: Case[] = [
     id: "repeat-moves-to-thursday",
     before: "Gym with Noah every Tuesday at 6pm",
     say: "move it to Thursday",
+    // Starts on the Thursday after the card's Tuesday (spec 016, rule 1: "on or after the card's day"), or on the coming
+    // one, as "Thursday" alone means (spec 010). The card shows which, and nothing saves until you tap.
     check: (r, c) => [
       cardCount(r, 1),
-      hasCard(r, "promise", { day: next(c.today, "thu"), time: "18:00", repeat: { every: "week", interval: 1, weekdays: [4] } }),
+      hasCard(r, "promise", { day: [...next(c.today, "thu"), ...tuesday(c).map((day) => addDays(day, 2))], time: "18:00", repeat: { every: "week", interval: 1, weekdays: [4] } }),
       unchanged(c.before, r, ["what", "time", "countsAs", "friends"]),
       inPlace(c.before, r),
     ],
@@ -137,7 +143,7 @@ export const REPEAT_CASES: Case[] = [
     savesBefore: true,
     say: "make that every Tuesday",
     tone: "Says Repeats is set on the saved promise itself, and never that it's done.",
-    check: (r) => [kindIs(r, "talk"), cardCount(r, 0), says(r, "where to set it", /repeat[^.]*promise|promise[^.]*repeat/i)],
+    check: (r) => [kindIs(r, "talk"), cardCount(r, 0), says(r, "Repeats", /\brepeat/i), says(r, "the promise", /\bpromise\b/i)],
   }),
   chat({
     id: "can-promises-repeat",

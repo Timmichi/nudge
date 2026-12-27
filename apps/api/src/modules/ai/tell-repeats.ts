@@ -1,7 +1,7 @@
 // The repeat a chat card's words say (specs/016-repeats, "Tell Nudge"). The answer's form has no room for a field of its
 // own (test/tell-format.test.ts), so the model copies your repeat words as the card's day ("every Tuesday"), with the
 // first date as its reading. Code makes the repeat and works out that first date.
-import { isDay, miscounted, pingDayFor } from "../../rules/day-words.js";
+import { dayFor, isDay, miscounted, pingDayFor, weekdayOf } from "../../rules/day-words.js";
 import { repeatFor, saysRepeat } from "../../rules/repeat-words.js";
 import { nextDate, startingFrom, type Repeat } from "../../rules/repeats.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -79,7 +79,10 @@ export function repeatOnCard(said: Said, context: { today: string; timeZone: str
     });
     return startingFrom(repeat, { time: null, on: true, pings }, timeZone, today, now)?.startsOn ?? null;
   };
-  const day = [modelDay, openDay].find((d) => d !== null && d >= today) ?? today;
+  // "Every weekend" waits on a Saturday or Sunday while it asks: the model's, the open card's day, or the coming one.
+  const weekend = /\bweekends?\b/i.test(words) ? dayFor("weekend", today) : null;
+  const readable = weekend === null || (modelDay !== null && [0, 6].includes(weekdayOf(modelDay)));
+  const day = [readable ? modelDay : null, openDay, weekend].find((d) => d !== null && d >= today) ?? today;
   const asks = { repeat: null, day, readDay: day };
   // Asked how often, the card goes on from a day with every ping still to come, so no time you gave is lost.
   const toCome = timed.map((ping) => firstMade({ every: "day", startsOn: day, endsOn: null }, asks, [ping]) ?? day);

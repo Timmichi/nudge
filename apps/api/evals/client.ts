@@ -228,6 +228,20 @@ function openCard(card: Card & { kind: "promise" | "reminder" }) {
   };
 }
 
+// As the app does (ChatStore.place, ChatRepeatsTests "anotherChangeStillAsksHowOften"): a card that asks "Repeats?" goes
+// on asking when something else about it changes. The server can't say so, as open cards are sent without what they
+// ask. Changed in nothing else, the app takes it as "only once", so it stays as it came.
+export function stillAsking(open: Card[], got: Reply): Reply {
+  const rest = ({ what, details, day, happensOn, time, countsAs, friendIds, unknownNames, pings }: Card) =>
+    JSON.stringify([what, details, day, happensOn, time, countsAs, friendIds, unknownNames, pings ?? []]);
+  const cards = got.cards.map((card) => {
+    const before = open.find((c) => c.ref !== undefined && c.ref === card.ref);
+    const asked = before?.needed?.includes("repeats") === true && card.repeat === undefined && card.needed?.includes("repeats") !== true;
+    return before !== undefined && asked && rest(before) !== rest(card) ? { ...card, needed: [...(card.needed ?? []), "repeats"] } : card;
+  });
+  return { ...got, cards };
+}
+
 // Adds a friend as the app does, then sets what the case has on their page.
 async function addFriend(account: Account, { birthdayIn, birthdayNudges, breakFor, ...friend }: NewFriend): Promise<void> {
   const daysOn = (days: number): string => addDays(account.today(), days);
