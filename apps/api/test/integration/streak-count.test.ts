@@ -11,7 +11,7 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 })
 const store = checkInStore(pool);
 let accounts: TestAccounts;
 const { call, signedUp } = promiseHelpers(() => accounts);
-const [WED, THU, FRI, SAT] = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"];
+const [WED, THU, FRI, SAT, SUN] = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
 let a: Signed;
 let leo: string;
 
@@ -58,8 +58,8 @@ afterAll(async () => {
 describe("counting the flame", () => {
   // Break: the flame growing while someone is late, or going out a day early.
   it("grows until the due day, waits two days, and goes out on the third", async () => {
-    await settle(SAT);
-    expect(await days("2026-12-29")).toEqual([
+    await settle(SUN);
+    expect((await days("2026-12-29")).slice(0, 5)).toEqual([
       "2026-12-29 grew 7",
       `${WED} grew 8`,
       `${THU} paused 8`,
@@ -91,6 +91,96 @@ describe("counting the flame", () => {
     await pool.query("update streak_days set count = 40 where user_id = $1 and day = '2026-12-25'", [a.id]);
     await settle("2027-01-01");
     expect(await days("2026-12-25")).toEqual(expect.arrayContaining(["2026-12-25 grew 40", "2026-12-26 grew 41"]));
+  });
+});
+
+// "Once a calendar month": Saturday, Jan 2 is Leo's third day late.
+describe("saving the flame", () => {
+  const saved = async () =>
+    (await pool.query<{ day: string }>("select day::text from streak_days where user_id = $1 and saved order by day", [a.id])).rows.map((r) => r.day);
+
+  // Break: Saturday ending at midnight, or the flame out while there's still time to save it.
+  it("is still lit until 3 AM on Sunday, then out", async () => {
+    await settleAt("2027-01-03T01:59:00Z");
+    expect(await days(SAT)).toEqual([`${SAT} paused 8`]);
+    await settleAt("2027-01-03T02:00:00Z");
+    expect(await days(SAT)).toEqual([`${SAT} out 0 Leo far_away`, `${SUN} out 0 Leo far_away`]);
+    expect(await saved()).toEqual([]);
+  });
+
+  // Break: a second save in the month because the first is older than the days counted again, or none in the next month.
+  it("works once in January, however long ago, and again in February", async () => {
+    onDay(SAT);
+    await settle(SAT);
+    await caughtUp(SAT);
+    await settle(SUN);
+    expect(await days(SAT)).toEqual([`${SAT} paused 8`, `${SUN} grew 9`]);
+    // Called on time on the 9th and 16th, so due the 23rd: the 26th is the third day. Calling that day starts it at 1,
+    // and it grows until Feb 2, the next due day.
+    for (const day of ["2027-01-09", "2027-01-16"]) {
+      onDay(day);
+      await caughtUp(day);
+      await settle(day);
+    }
+    await settle("2027-01-26");
+    expect((await days("2027-01-26"))[0]).toBe("2027-01-26 out 0 Leo far_away");
+    onDay("2027-01-26");
+    await caughtUp("2027-01-26");
+    await settle("2027-02-05");
+    expect((await days("2027-02-05"))[0]).toBe("2027-02-05 paused 8");
+    onDay("2027-02-05");
+    await caughtUp("2027-02-05");
+    expect(await saved()).toEqual([SAT, "2027-02-05"]);
+  });
+
+  // Break: the save still used after Friday's call turns out to be what kept the flame, or after Undo.
+  it("comes back when an earlier call is logged, and after Undo", async () => {
+    onDay(SAT);
+    await settle(SAT);
+    const { bubble, changeId } = (await caughtUp(SAT)).json<{ bubble: { id: string }; changeId: string }>();
+    expect(await saved()).toEqual([SAT]);
+    await call(a, "POST", `/v1/bubbles/${bubble.id}/undo`, { changeId });
+    await settle(SAT);
+    expect(await saved()).toEqual([]);
+    await caughtUp(FRI);
+    await settle(SAT);
+    expect(await days(FRI)).toEqual([`${FRI} grew 9`, `${SAT} grew 10`]);
+    expect(await saved()).toEqual([]);
+  });
+
+  // From /code-review: Leo is deleted for good on the day he saved the flame. Break: Saturday counted again without him, so
+  // it grows and January's save comes back.
+  it("stays used when the friend is wiped the same day", async () => {
+    await addFriend("Mia", 30);
+    onDay(SAT);
+    await settle(SAT);
+    await caughtUp(SAT);
+    await call(a, "DELETE", `/v1/friends/${leo}`);
+    await call(a, "DELETE", `/v1/recently-deleted/friends/${leo}`);
+    await settle(SUN);
+    expect(await days(SAT)).toEqual([`${SAT} paused 8`, `${SUN} grew 9`]);
+    expect(await saved()).toEqual([SAT]);
+  });
+
+  // From /code-review: a server from before the save, during a deploy or after going back to it, counts Saturday again as
+  // out and doesn't know `saved`. The flame starts again on Sunday, so it's 21 on the 23rd, the next due day here. Break:
+  // the database refusing that write, or January's save gone though the flame went out.
+  it("isn't used by a day an older server counted again as out", async () => {
+    onDay(SAT);
+    await settle(SAT);
+    await caughtUp(SAT);
+    await pool.query("update streak_days set change = 'out', count = 0, friend_id = $2, why = 'far_away' where user_id = $1 and day = $3", [
+      a.id,
+      leo,
+      SAT,
+    ]);
+    for (const day of ["2027-01-09", "2027-01-16"]) {
+      onDay(day);
+      await caughtUp(day);
+      await settle(day);
+    }
+    await settle("2027-01-26");
+    expect((await days("2027-01-26"))[0]).toBe("2027-01-26 paused 21");
   });
 });
 
