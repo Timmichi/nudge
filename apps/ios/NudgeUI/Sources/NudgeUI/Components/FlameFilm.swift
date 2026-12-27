@@ -27,6 +27,11 @@ struct FlameFilm: View {
             RadialGradient(
                 colors: [.clear, .black], center: .bottomLeading, startRadius: 0.12 * side, endRadius: 0.3 * side)
         }
+        // The film cuts Nudge's shadow off at its left edge, so this carries it on to a soft end.
+        .background {
+            Ellipse().fill(.black.opacity(0.32)).frame(width: 0.24 * side, height: 0.1 * side)
+                .blur(radius: 0.018 * side).position(x: 0.05 * side, y: 0.773 * side)
+        }
         .accessibilityHidden(true)
     }
 
