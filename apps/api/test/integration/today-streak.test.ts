@@ -13,7 +13,7 @@ const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const at = (iso: string) => new Date(iso);
 
 interface Today {
-  streak: { days: number; flame: string; outOn: string | null; late: { friendId: string; daysLate: number }[]; state: string; wentUp: object | null };
+  streak: { days: number; flame: string; outOn: string | null; gotTo: number | null; save: object; late: { friendId: string; daysLate: number }[]; state: string; wentUp: object | null };
   stars: { total: number; week: number; weekLimit: number };
   toSettle: { count: number; closesAt: string | null } | null;
 }
@@ -74,9 +74,23 @@ describe("GET /v1/today: the streak and stars chips", () => {
     onDay("2026-12-25");
     expect((await today(a)).streak).toMatchObject({ days: 15, flame: "paused", outOn: null, late: [{ friendId: sam, daysLate: 1 }], state: "at_risk" });
     onDay("2026-12-28");
-    expect((await today(a)).streak).toMatchObject({ days: 0, flame: "out", outOn: "2026-12-27", late: [{ friendId: sam, daysLate: 4 }], state: "none" });
+    expect((await today(a)).streak).toMatchObject({ days: 0, flame: "out", outOn: "2026-12-27", gotTo: 15, late: [{ friendId: sam, daysLate: 4 }], state: "none" });
     await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call" });
     expect((await today(a)).streak).toMatchObject({ days: 1, flame: "going", outOn: null, late: [], state: "going" });
+  });
+
+  // Dec 24 is the due day. Break: a save offered a day early, gone once used, or next month's day in the wrong month.
+  it("can be saved on the third day, says so once it is, and until when the next one is away", async () => {
+    await done(a, await promise(a, "2026-12-10", [sam]));
+    const save = async () => (await today(a)).streak.save;
+    onDay("2026-12-26");
+    expect(await save()).toEqual({ open: false, savedToday: false, nextOn: null });
+    onDay("2026-12-27");
+    expect((await today(a)).streak).toMatchObject({ days: 15, flame: "paused", gotTo: null, save: { open: true, savedToday: false, nextOn: null } });
+    await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call" });
+    expect((await today(a)).streak).toMatchObject({ days: 15, flame: "paused", late: [], save: { open: false, savedToday: true, nextOn: "2027-01-01" } });
+    onDay("2026-12-28");
+    expect((await today(a)).streak).toMatchObject({ days: 16, flame: "going", save: { open: false, savedToday: false, nextOn: "2027-01-01" } });
   });
 
   // The "to answer" pill, and the same for the TestFlight app. Break: yesterday's open promise not counted, or a closing
