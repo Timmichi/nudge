@@ -165,4 +165,5 @@ export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   firstDay: bubble.firstDay,
   moved: bubble.movedAt !== null,
   countsAs: bubble.countsAs,
+  promisedCountsAs: bubble.promisedCountsAs,
 });

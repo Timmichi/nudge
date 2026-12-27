@@ -11,6 +11,9 @@ public enum NudgeColor {
     /// The soft page under Friends, Coming up and Settings (spec "The app's frame", 2026-12-14): a cool off-white, not
     /// pure white, so the chrome's glass reads as glass; Obsidian's near-black in dark. Only Today has the sky.
     public static let softPage = Color(light: 0xF5F7FA, dark: 0x0A0B0F)
+    /// A friend's name in the sky on their page, and the soft shadow that lifts it off the clouds.
+    public static let skyName = Color(light: 0xFFFFFF, dark: 0xC5CFF0)
+    public static let skyNameShadow = Color(light: 0x3F7CC4, lightAlpha: 0.4, dark: 0x0A1024, darkAlpha: 0.4)
     /// The faint wash of Today's sky over the top of the soft page (light only).
     public static let skyWash = Color(light: 0x9CC7F2, dark: 0x0A0B0F, darkAlpha: 0)
     /// A white card's edge on the soft page.
