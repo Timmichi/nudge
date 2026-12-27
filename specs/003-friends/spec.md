@@ -175,9 +175,33 @@ ALTER TABLE "friends" VALIDATE CONSTRAINT "friends_pronouns";
 Adding a column that can be empty changes no row, and the release before simply doesn't read it, so a rollback is
 safe. Prisma: `pronouns String? @map("pronouns")` on `Friend`.
 
+## A friend's page
+
+Tim, 2026-12-26, on the moving mock-up: "The friends page looks good." Decision: `docs/decisions/2026-12-26-a-friends-page.md`.
+
+- **The top is a sky** with the friend in a big glass circle: their contact photo, or their initials. Their first name
+  stands large and soft behind the circle, with the last name small under it. A long name gets smaller until it fits on
+  its line; it never wraps or gets cut.
+- **Swiping up** brings the sheet over the sky. The name moves up between the back button and ⋯, and once the sheet is
+  at the top it's their small photo and first name there. Letting go halfway settles on the nearer end. Larger text
+  makes the sheet's words larger, not the sky's name.
+- **On the sheet, in order:** the tag and when they're due ("Drifting · 1 day late", "Caught up · Due Sat, Jan 9"); four
+  actions, Caught up, Promise, Reminder and Note; Rhythm; on time and stars together; What Nudge knows; notes; what's
+  coming up; what happened with them ("Friend history", below); Birthday with its nudges switch; Take a break.
+- **What's there to see comes first, all of it one tap away:** What Nudge knows shows 2 and notes shows the newest,
+  each with a row that opens the rest ("See all 8", "All 12 notes"). A part with nothing in it isn't there. With
+  nothing known or written yet, one row says what to tell Nudge ("Tell Nudge something about Mia", "A job, a birthday,
+  a food they can't eat").
+- **Rhythm** opens the rhythm sheet, which also has Nudges a day.
+- **⋯** has Edit, Show initials (or Show photo) and Remove. The switch is only there for a friend with a contact photo.
+  It changes their face everywhere in the app and is kept on this phone, next to the photo itself; a new phone starts
+  with photos.
+
+Later: the friend's avatar standing in the sky instead of the circle, once friends are linked and have one.
+
 ## Friend history
 
-A friend's page lists what happened between you, under Rhythm ("With Leo"; Tim, 2026-12-26: "definitely list everything
+A friend's page lists what happened between you, under what's coming up ("With Leo"; Tim, 2026-12-26: "definitely list everything
 in Leo's history"). It's built from rows that already keep their dates, never copied. The latest 5 show, then the rest a
 page at a time; with nothing yet, there's no section. Newest first, by Nudge day (3 AM). Each row has a day and, when it
 added any, its stars with this friend:
@@ -263,8 +287,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - A friend typed in by hand who isn't in Contacts at all: Add a photo finds nothing to link. Offer "New contact"
   (filled in with their name) if a tester runs into it.
 - A second phone: a contact link is the identifier on the phone that made it, so another phone would show initials.
-- Contact handle; "Goes by" (a nickname shown instead of the first name); the photo-or-initials switch on a
-  friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4).
+- Contact handle; "Goes by" (a nickname shown instead of the first name); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4).
 - Friend history: note lines tagged to the friend, and changes made by hand (their rhythm, breaks).
 - The tag in the list order: Far away first, then Drifting, then soonest due (F7).
 - Pronouns: more choices (she/they, he/they, your own words) if a tester asks. The note reader using a friend's
