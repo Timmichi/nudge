@@ -32,6 +32,8 @@ struct Flame: Equatable, Sendable {
     /// How far the flame that went out had got; nil from a server that doesn't send it.
     var gotTo: Int? = nil
     var save: Save? = nil
+    /// Paused because no friend has a rhythm.
+    var noRhythms = false
 
     /// The day it went out, for under "Out" ("Tue, Dec 22").
     var outSince: String? {
@@ -81,10 +83,22 @@ struct Flame: Equatable, Sendable {
     }
 
     /// The flame page's card: who is late, over the rule and the day to catch up by while the flame can still be kept.
+    /// Paused with nobody late, it says why.
     func card(today: String, promised: Set<String> = [], name: (String) -> String?) -> (title: String, words: String) {
         let rule =
             "Your flame grows every day nobody is late. It pauses for \(Self.pausedDays) late days and goes out on the "
             + "third."
+        if state == .paused, late.isEmpty {
+            if save?.savedToday == true {
+                return ("You saved your flame", "It grows again tomorrow if nobody is late.")
+            }
+            if noRhythms {
+                return (
+                    "Your flame is paused",
+                    "None of your friends has a rhythm. Set one and your flame can grow again."
+                )
+            }
+        }
         let names = late.compactMap { name($0.friendId) }.map(plainName)
         guard let days = late.first?.daysLate, !names.isEmpty else { return ("How your flame grows", rule) }
         let title =
@@ -92,7 +106,8 @@ struct Flame: Equatable, Sendable {
             ? "\(names[0]) is \(StreakRead.days(days)) late" : "\(Self.joined(names)) are late"
         guard state == .paused else { return (title, rule) }
         let by = LocalDay.words(
-            LocalDay.adding(Self.pausedDays - days, to: today),
+            // On the third day, with a save left, it's today.
+            LocalDay.adding(max(0, Self.pausedDays - days), to: today),
             .dateTime.weekday(.abbreviated).month(.abbreviated).day()
         )
         // With several late, only the ones late the longest have to be caught up with by then.
@@ -178,6 +193,14 @@ extension Flame {
 }
 
 extension TodayStore {
+    /// The flame screen's button: what makes the friend late, else their bubble, or their page with nothing on today.
+    /// Not over what opened meanwhile (the check-in, say).
+    func catchUp(with friendId: String) {
+        guard sheet == nil, !covered, let board else { return }
+        sheet = board.sheet(forLate: friendId) ?? board.lateBubble(for: friendId).flatMap { board.sheet(for: $0.id) }
+        if sheet == nil { friendPage = friendId }
+    }
+
     /// The flame page's button once it's out.
     func startANewFlame(_ next: FlameOut.Next) {
         switch next {

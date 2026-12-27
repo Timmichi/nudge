@@ -45,7 +45,7 @@ struct TodayView: View {
     var clears = 0
     /// The answer that cleared Today is still on its way (`TodayStore.clearing`).
     var clearing = false
-    /// Something is over Today (a sheet, the check-in, the chat, a colour day's full screen): the all-clear moment waits.
+    /// Something is over Today (a sheet, the check-in, the chat, a full screen of the flame's): the all-clear moment waits.
     var covered = false
     /// The all-clear moment started or ended: the flame rolls up after it.
     var onClearPlaying: (Bool) -> Void = { _ in }
@@ -350,7 +350,7 @@ struct TodayView: View {
             // Another day opened under the all-clear moment (a notification tapped): the moment goes.
             if day > 0 { clearPlaying = false }
         }
-        // The all-clear moment's own full screen, or a colour day's, covers Today without leaving it.
+        // The all-clear moment's own full screen, or the flame's, covers Today without leaving it.
         .onDisappear { if !clearPlaying && !covered { leave() } }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)

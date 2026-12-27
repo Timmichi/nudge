@@ -19,15 +19,24 @@ struct TodayScreen: View {
     var onAddFriend: () -> Void = {}
     /// The check-in sheet is up: the flame rolls up once it's gone.
     var checkInOpen = false
+    /// The check-in may still open by itself: it goes before everything of the flame's, since its answers can change it.
+    var checkInFirst = false
+    /// The flame's full screens, HomeView's one copy.
+    let flameScreens: FlameScreens
+    /// A friend's name, for one with nothing on today.
+    var friendName: (String) -> String? = { _ in nil }
     /// The flame rolling up (specs/008-stars-streak).
     @State private var flame = FlameMoment()
     /// The all-clear moment is on the screen: the flame rolls up after it.
     @State private var clearPlaying = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(ChromeState.self) private var chrome: ChromeState?
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
     /// A drop on Promise, Show up now or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
     @State private var afterDrop: Task<Void, Never>?
+    /// The flame screen's button was tapped, and what it opens is on its way.
+    @State private var catchingUp = false
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
 
@@ -52,8 +61,8 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing, covered: covered, onClearPlaying: { clearPlaying = $0 },
-                    undos: store.undos,
+                    clearing: store.clearing || flameFirst, covered: covered,
+                    onClearPlaying: { clearPlaying = $0 }, undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
                     asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) },
                     pastMidnight: NudgeDay.isPastMidnight(.now))
@@ -88,8 +97,8 @@ struct TodayScreen: View {
         // Back from a pushed page (Settings), or another tab changed to Today or away from it.
         .onAppear { follow(shown: shown) }
         .onChange(of: shown) { _, shown in follow(shown: shown) }
-        // Today's own full screen (the milestone) covers it without leaving it.
-        .onDisappear { if flame.milestone == nil { leave() } }
+        // Today's own full screens cover it without leaving it.
+        .onDisappear { if !fullScreen { leave() } }
         // Only on Today, with nothing over it. A sheet opening first makes it wait; it plays once.
         .task(id: FlameKey(wentUp: store.board?.flame?.wentUp, ready: flameReady)) {
             guard flameReady, let wentUp = store.board?.flame?.wentUp else { return }
@@ -100,8 +109,29 @@ struct TodayScreen: View {
         }
         // The flame rolling up: one medium haptic. A colour day's full screen has its own.
         .sensoryFeedback(.impact(weight: .medium), trigger: flame.shown) { _, _ in flame.milestone == nil }
-        .fullScreenCover(isPresented: .constant(flame.milestone != nil)) {
-            if let days = flame.milestone { StreakMilestone(days: days) { flame.carryOn() } }
+        .task(id: screenReady ? flameDue : nil) {
+            guard screenReady, let due = flameDue else { return }
+            // Saved comes after the stars have landed, as the all-clear moment does.
+            let wait = due.friendId == nil ? NudgeMotion.AllClear.after : FlameMoment.beat
+            guard (try? await Task.sleep(for: wait)) != nil else { return }
+            flameScreens.show(due)
+        }
+        // One left open overnight is about yesterday.
+        .onChange(of: store.board?.days.first?.date) { flameScreens.close() }
+        .fullScreenCover(isPresented: .constant(fullScreen)) {
+            if let screen = flameScreens.showing {
+                FlameScreen(screen.kind, line: screen.line, button: screen.button) {
+                    // One change, or the screen slides away.
+                    FlameMoment.still {
+                        flameScreens.close()
+                        if let id = screen.friendId { catchUp(with: id) }
+                    }
+                } onClose: {
+                    flameScreens.close()
+                }
+            } else if let days = flame.milestone {
+                StreakMilestone(days: days) { flame.carryOn() }
+            }
         }
         // Midnight: today's card says "Tonight", and a friend who's due "Due tonight".
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
@@ -124,6 +154,18 @@ struct TodayScreen: View {
     private func leave() {
         afterDrop?.cancel()
         store.leftToday()
+    }
+
+    /// The flame screen's button: once it has closed, the friend's bubble opens, or their page with nothing on today.
+    private func catchUp(with friendId: String) {
+        afterDrop?.cancel()
+        catchingUp = true
+        afterDrop = Task {
+            try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
+            catchingUp = false
+            guard !Task.isCancelled else { return }
+            store.catchUp(with: friendId)
+        }
     }
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes. On a later day only a promise
@@ -181,14 +223,34 @@ struct TodayScreen: View {
         return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
     }
 
-    /// Something is over Today: a sheet, the chat, the check-in, a question still to answer, or a colour day's full
-    /// screen. The all-clear moment waits for it.
+    /// Something is over Today: a sheet, the chat, the check-in, a question still to answer, or a full screen of
+    /// the flame's. The all-clear moment waits for it.
     private var covered: Bool {
-        store.sheet != nil || store.covered || store.question?.promised == false || flame.milestone != nil
+        store.sheet != nil || store.covered || store.question?.promised == false || fullScreen
     }
 
-    /// Today shows with nothing over it.
-    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen && !clearPlaying }
+    /// Today shows with no sheet or page over it.
+    private var inSight: Bool { shown && store.sheet == nil && store.friendPage == nil && !checkInOpen }
+
+    /// Neither the check-in nor a full screen of the flame's is on its way either, nor the sheet its button opens.
+    private var flameReady: Bool { inSight && !checkInFirst && !flameFirst && !catchingUp && !clearPlaying }
+
+    private var flameDue: FlameScreens.Screen? { flameScreens.due(store.board, name: friendName) }
+
+    /// The check-in has had its turn, the board was read since, nothing covers Today, and no bubble is in your hand.
+    private var screenReady: Bool {
+        inSight && store.fresh && !store.settling && !store.covered && !checkInFirst && flame.milestone == nil
+            && !clearPlaying && store.question?.promised != false && chrome?.staged != true
+    }
+
+    private var fullScreen: Bool { flame.milestone != nil || flameScreens.showing != nil }
+
+    /// "You saved your flame" goes before the all-clear moment, so that waits: also while Today, read again after the
+    /// answer, has yet to say whether it saved the flame.
+    private var flameFirst: Bool {
+        flameScreens.showing != nil || flameDue != nil
+            || store.board?.flame?.save?.open == true && store.settling
+    }
 
     /// When the flame can roll up: what it went up to, once Today shows with nothing over it.
     private struct FlameKey: Equatable {

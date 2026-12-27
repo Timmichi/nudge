@@ -36,6 +36,8 @@ struct HomeView: View {
     @State private var notificationsWaitForSettings = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
+    /// The flame's full screens, and which have shown on this phone.
+    @State private var flameScreens: FlameScreens
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
@@ -79,6 +81,7 @@ struct HomeView: View {
                 CheckInStore(source: CheckInCalls(api: api), account: account) {
                     CheckInStore.today(shown: today.board?.days.first?.date)
                 })
+        _flameScreens = State(initialValue: FlameScreens(account: account))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
@@ -102,8 +105,9 @@ struct HomeView: View {
                     ZStack {
                         tabPage(.today) {
                             TodayTab(
-                                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos,
-                                refresh: refresh, reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
+                                today: today, friends: friends, checkIn: checkIn, flameScreens: flameScreens,
+                                chrome: chrome, photos: photos, refresh: refresh, reduceMotion: reduceMotion,
+                                onMenu: openDrawer, addFriend: addFriend
                             )
                             .equatable()
                         }
@@ -222,7 +226,7 @@ struct HomeView: View {
                     // Back from Settings (samples may have been added there), or a change made on Friends: load Today
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
-                    .onChange(of: friends.changes) { refresh += 1 }
+                    .onChange(of: friends.changes) { changedElsewhere() }
                     // Known before a card opens, so its Repeats row never grows.
                     .onChange(of: comingUp.repeats) { _, now in today.repeats = now }
                     .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
@@ -276,9 +280,10 @@ struct HomeView: View {
                     \.notePages,
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.sheet != nil
+                        today.sheet != nil && flameScreens.showing == nil
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
@@ -294,7 +299,7 @@ struct HomeView: View {
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
-                    checkIn.sentLater = { refresh += 1 }
+                    checkIn.sentLater = { changedElsewhere() }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
                         await checkIn.read()
@@ -307,6 +312,7 @@ struct HomeView: View {
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
+                            && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit, swipesAway: false
@@ -349,7 +355,12 @@ struct HomeView: View {
                 }
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
-                .onChange(of: chat.crisisShown, initial: true) { _, shown in if shown { chatShown = true } }
+                .onChange(of: chat.crisisShown, initial: true) { _, shown in
+                    guard shown else { return }
+                    // A full screen of the flame's would hide it.
+                    flameScreens.close()
+                    chatShown = true
+                }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
                 .onChange(of: chatShown) { _, shown in
@@ -381,7 +392,7 @@ struct HomeView: View {
                         return friends.all.contains { $0.id == id }
                     }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
-                    chat.afterSave = { refresh += 1 }
+                    chat.afterSave = { changedElsewhere() }
                     #if DEBUG
                         if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
                     #endif
@@ -536,6 +547,7 @@ struct HomeView: View {
         }
         if outcome == .deleted {
             notes.forget()
+            flameScreens.forget()
             checkIn.forget()
         }
         return outcome
@@ -552,6 +564,7 @@ struct HomeView: View {
         notificationsWaitForSettings = false
         chatShown = false
         addFriendShown = false
+        flameScreens.close()
         today.sheet = nil
         today.friendPage = nil
         chrome.select(.today)
@@ -584,11 +597,20 @@ struct HomeView: View {
         }
     }
 
+    /// A change Today didn't make itself: what it shows may be from before it, until it's read again.
+    private func changedElsewhere() {
+        today.outdated()
+        refresh += 1
+    }
+
     /// Once the check-in closes and its answers are in, Today reads again: they can move the flame, the stars and the
     /// bubbles.
     private func leftCheckIn() {
+        today.outdated()
         Task {
             await checkIn.sendUnsent()
+            // Nor a read from before the last answer was saved.
+            today.outdated()
             refresh += 1
         }
     }
