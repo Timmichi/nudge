@@ -207,6 +207,8 @@ When they open:
   Nudge, or after Undo and the same save. Undo doesn't bring back "going out" either.
 - **They name everyone the flame waits for**, and ask for a missed promise in the notifications' words
   (`specs/012-reminders`, spec 9): "Do what you promised Mom today and it stays at 22."
+- **Went out needs someone late to name.** If the only missed promise was let go, nobody is late any more and the screen
+  stays closed; it has no words for that yet.
 - **The button** asks for the first of them and opens their bubble on Today, or their page when nothing of theirs is on
   today. "Not now" closes the screen.
 - **One at a time.** The check-in goes first, since its answers can change the flame; then the flame's screen, from Today
