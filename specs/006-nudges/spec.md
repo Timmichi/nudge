@@ -4,8 +4,8 @@ Status: DRAFT; the founder answered every question, A to I and sections 1 to 8, 
 `nudge-rebuild-spec.md` F5 and F5b (and F2, F4, F7 where they touch rhythm); this file only adds what building
 needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises`). Decisions: "Decided" near the end.
 
-**Changed 2026-12-26** (`specs/008-stars-streak/spec.md` wins where this file differs): a rhythm nudge shows only on the due day, and
-only when that friend has no other bubble; it has no Not today; "Covering" is gone, because a promise never moves a due
+**Changed 2026-12-26** (`specs/008-stars-streak/spec.md` wins where this file differs): a rhythm nudge shows from the due day on,
+unless a promise stands in for it; it has no Not today; "Covering" is gone, because a promise never moves a due
 day (one dated from today to the due day stands in for the bubble until its day), and so is the move-past-due-day
 warning below; overdue is now "late", with no pips; an idea for a friend who is due is a suggestion on the
 rhythm nudge; and a just-in-time nudge expires at the end of its day with nothing to answer.
