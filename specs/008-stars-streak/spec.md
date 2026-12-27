@@ -2,8 +2,7 @@
 
 Status: REWRITTEN 2026-12-26 from Tim's decisions of 2026-12-25 and 26. The rules that were here before (five pips, never
 miss twice, cleared and quiet days, a check-in that closes after 12 hours, 800 stars a week) are in git and
-`docs/history.md`. A line marked **(waiting 1)** to **(waiting 6)** is a suggestion Tim hasn't answered; "Questions for
-the founder" lists them. Where another spec disagrees with this file, this file wins.
+`docs/history.md`. Where another spec disagrees with this file, this file wins.
 
 **In one line:** every friend has a due day. Do anything for them by then and you're caught up.
 
@@ -11,11 +10,14 @@ the founder" lists them. Where another spec disagrees with this file, this file 
 
 1. **The due day** is the last catch-up plus the friend's rhythm. Any catch-up moves it: a text on Monday to a weekly
    friend due Wednesday makes them due next Monday. A friend with rhythm None has no due day.
-2. **On the due day** a bubble says "Catch up with Leo", unless Leo has another bubble that day. Nothing about the due
-   day shows on Today before it. In code it's still the `rhythm` nudge.
+2. **On the due day** a bubble says "Due today" and "Catch up", under Leo's chip, unless a promise with Leo stands in for
+   it (rule 5). An idea Nudge had for Leo is the small line on it, and Leo's birthday nudge is a bubble of its own beside
+   it. Nothing about the due day shows on Today before it. In code it's still the `rhythm` nudge.
 3. **Late starts the day after.** Leo is due Wednesday and nothing happened: on Thursday Leo is 1 day late.
 4. **A missed promise makes you late the same way,** from the promise's day, even when that friend's own due day is weeks
-   away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts.
+   away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts, and it's
+   the reason Today gives: a missed due day needs a catch-up, a missed promise needs its own answer. After 6 days a
+   promise can't be answered any more and any catch-up ends it, so Today gives it as a missed due day.
 5. **A promise never moves a due day.** Leo is due Wednesday and you promise a call on Friday: Leo is late on Thursday,
    and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
    for the due bubble until its day, and one missed day is never two misses.
@@ -31,7 +33,7 @@ One word per friend, worked out from the rules above and never stored:
 |---|---|
 | Caught up | Not late, and not due today |
 | Due | Due today |
-| Drifting | 1 or 2 days late, or a missed promise you let go of, until you catch up **(waiting 3)** |
+| Drifting | 1 or 2 days late, or a missed promise you let go of, until you catch up |
 | Far away | 3 days late or more |
 | On a break | Taking a break |
 
@@ -47,9 +49,11 @@ The flame counts days in a row that nobody was late. "Three strikes and you're o
   friend. It grows on days you did nothing, because nobody was waiting.
 - **Paused** while anyone is 1 or 2 days late. The number stays.
 - **Out** on the third day anyone is late. It stays out until nobody is late, then starts again at 1 that day.
+- **One save a month** (Tim, 2026-12-26). On that third day, catching up before it ends at 3 AM keeps the flame and its
+  number, and it grows again the next day. The next third day in the same calendar month puts it out at once.
 - **Letting go of a missed promise puts it out.** So does taking a break from a friend who is due or late, setting their
-  rhythm to None, or deleting them. It starts again the next day nobody is late. (None and deleting are the builder's
-  reading of Tim's rule for breaks: otherwise either one dodges it.)
+  rhythm to None, or deleting them. It starts again the next day nobody is late. (Tim, 2026-12-26: otherwise None or
+  deleting would dodge it.) Calling off a promise on its own day puts it out too.
 - It starts with your first catch-up, and grows only while at least one friend has a rhythm.
 - Several late friends pause it once. The friend who has waited longest decides when it goes out.
 - **Worked example.** The flame is at 22 and Leo is due Wed, Dec 30. Thu 31: 22, paused, Leo 1 day late. Fri, Jan 1: 22,
@@ -80,7 +84,7 @@ you catch up. The name "On time" isn't confirmed by Tim.
 - **100 to start,** once, when you add your first friend. It counts toward no week and no friend.
 - **Being late never takes stars.** Finishing a day's reminders earns none, and nor does a long streak.
 - **A bubble with several friends** pays each friend's page in full, and your own total once: the most any one of them
-  earned **(waiting 4)**.
+  earned.
 - A bubble shows live what it would still add, never ★ 0, and the weekly limit never rewrites it. The done pill says why
   when nothing was added ("Already got stars for Noah today", "Full week of stars").
 - Wave costs 200, other moves 400 and $0.99. Not built here.
@@ -90,38 +94,48 @@ you catch up. The name "On time" isn't confirmed by Tim.
 | | Promise | Just-in-time or birthday nudge | "Catch up with Leo" |
 |---|---|---|---|
 | Popped | Kept, caught up | Caught up | Caught up |
-| Left | Late from tomorrow | Floats off at 3 AM, at no cost **(waiting 1)** | Late from tomorrow |
+| Left | Late from tomorrow | Floats off at 3 AM, at no cost | Late from tomorrow |
 | Next morning | Nudge asks | Gone | Nudge asks; the bubble stays |
 
-- **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble **(waiting 1)**: "Ask
-  about the new job", with Another idea (the reroll) and your own words. Popping the bubble with anything counts.
+- **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble: "Ask
+  about the new job", with Another nudge (the reroll) and your own words. Popping the bubble with anything counts.
 - **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
   Skip and no Not today.
-- **Notifications (waiting 2),** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
-  the due day if you haven't caught up; 6 PM on the second day late, before the flame goes out. Several friends share one.
+- **Notifications** (Tim, 2026-12-26), never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on the due
+  day if you haven't caught up and aren't already late with them; 6 PM on the second day late, before the flame goes out; 10 AM on the third day late, if you
+  can still save it. Several friends share one. Their words are in `specs/012-reminders`, spec 9.
 
 ## The morning check-in
 
-It asks about two things only, and never closes (Tim, 2026-12-26):
-- **A promise you didn't tick off:** "Did you call Mom yesterday?" Yes, I did · Not yet · Mom cancelled · Let it go.
-- **A friend whose due day passed:** "Did you catch up with Leo yesterday?" Yes (then what you did) · Not yet.
+It opens before Today when something from an earlier day has no answer (board `N8wmP`; Tim, 2026-12-26). It asks about two
+things only:
+- **A promise you didn't tick off:** Did it · Didn't. After Didn't: Do it today (already picked) · Mom cancelled · Let it go.
+- **A friend whose due day passed:** Did it (then what you did, each with its stars) · Didn't.
 
-- **Yes** counts on the day it happened, so nothing was late.
-- **Not yet** leaves it on Today. The question doesn't come back; the late bubble has the same answers.
+- **It stays until you answer.** No grabber, no swipe down and no link past it. Close Nudge and it's there next time. Until
+  then the late rules above run as if you'd said Didn't, and a later Did it puts everything right. After 6 days the miss is
+  final and the question goes.
+- **Did it** counts on the day it happened, so nothing was late.
+- **Didn't, or Do it today,** leaves it on Today as late. The question doesn't come back; the late bubble has the same answers.
 - **Cancelled** costs nothing, and the friend counts as caught up from that day, once in a row.
-- **Let it go** ends the promise as a miss and puts the flame out, so it says so before you save.
-- Missed dates of one repeating promise share one question, and you tick the days you did.
-- Unanswered, it waits behind the "2 to answer" pill under the day strip. Meanwhile the late rules above run as if you'd said
-  Not yet, and a later Yes puts everything right. After 6 days the miss is final and the question goes.
-- **A tap picks and Save sends** (Tim, 2026-12-24): nothing leaves the sheet while it's open, picks not saved are kept until
-  the app is closed, a row that can't save says "Couldn't save · Try again", and another pick on a saved row replaces it.
-  Finish later is the quiet link under Save; Back to Today shows once every row is answered.
+- **Let it go** ends the promise as a miss and puts the flame out, so the flame's line says so before you send.
+- **A tap picks; Open Today sends.** The button is faded until every row has an answer. The link under it answers the rest at
+  once: "I didn't do any of these", or "I didn't do the rest" once some are answered. With every row answered it says "Clear
+  my answers". Change, beside a row's answer, goes back to Did it and Didn't.
+- **Nothing moves.** A row's answers share one slot of one height, so the sheet never changes size.
+- **The flame's line**, above the button, always takes two lines and says what the answers do to it.
+- **After days away** the title is "What happened since Wednesday?" and everything is on one sheet. Did it on a due day then
+  asks which day. A repeating promise lists its missed dates and None, and you tick the days you did.
+- **No connection:** Today opens anyway. The answers stay on the phone and send when it's back. One the server refuses, because
+  it was answered somewhere else, is dropped, and the next check-in asks only what's still open.
+
+Later: Nudge doing something in the corner while you answer.
 
 ## Logging an earlier day
 
 "I did it earlier" (on a late bubble, and in the message when the flame goes out) and "We caught up" on a friend's page
 both let you pick today or one of the 6 days before. Nudge then counts those days again as if it had been told at the
-time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the builder's reading, for Tim to check). What that touches **(waiting 6)**:
+time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the builder's reading, for Tim to check). What that touches:
 
 1. The streak goes to the number it would have been, also when it was out.
 2. The miss goes if the day picked was on time. A day late, and the miss stays.
@@ -176,8 +190,8 @@ on Monday and it asks "You already promised to meet up with Noah on Mon."
 ## Groups
 
 - One bubble, and popping it catches you up with everyone on it. Missed, everyone on it is late and the flame pauses once.
-- **Someone didn't come (waiting 5):** you kept your promise. Nothing changes for Sam: no miss, no stars, the same due day. If
-  that day has passed, Sam is due the day after the plan.
+- **Sam didn't come:** answer "Sam cancelled". It costs nothing, and Sam counts as caught up that day, with no stars,
+  once in a row. You kept your promise to the others. There's no separate "Sam didn't come".
 - Nobody came: they cancelled, and it costs nothing.
 
 ## Reminders and things that repeat
@@ -206,7 +220,7 @@ on Monday and it asks "You already promised to meet up with Noah on Mon."
 | Route | Change |
 |---|---|
 | `GET /friends`, `GET /friends/:id` | adds `standing: { tag, daysLate, dueOn }`; the page also gets `onTime: { good, of }` and `stars` |
-| `GET /today` | `streak: { days, state: going \| paused \| out \| none, outOn, late: [{ friendId, daysLate }] }`, `stars.weekLimit`, `toAnswer: { count }`; a rhythm bubble gets `daysLate` and `suggestion` |
+| `GET /today` | `streak: { days, state: going \| paused \| out \| none, outOn, late: [{ friendId, daysLate, reason: due_day \| promise }] }`, `stars.weekLimit`, `toAnswer: { count }`; a rhythm bubble gets `daysLate` and `suggestion` |
 | `GET /check-in`, `POST /check-in/answers` | rows are promises and due days only; answers `yes` (with `countsAs`, `doneOn`), `not_yet`, `cancelled`, `let_go`; no closing times |
 | `POST /friends/:id/caught-up` | `day` from 6 days ago; answers with the streak as counted again |
 | `POST /bubbles/:id/let-go` | new: ends a missed promise |
@@ -218,19 +232,15 @@ Old fields stay until the TestFlight build that stops reading them is in use. Ev
 
 Board "How Nudge works now" in `nudge-explore-social.pen` (2026-12-26), waiting for Tim's OK. What stays from before: one glass
 pill for the flame and the stars at the top of Today, one page with a tile for each, the flame's five colours (7, 30, 100,
-365), and the number rolling up. The flame is grey while paused. The month shows a flame on each day it grew, a small
+365), and the number rolling up. While paused the flame shrinks, pales and flickers, and is never grey (Tim,
+2026-12-26). The month shows a flame on each day it grew, a small
 pause mark on a paused day, and the date alone on a day it was out.
 
 ## Questions for the founder
 
-1. A just-in-time nudge costs nothing and floats off at night, or is a small suggestion when the friend is due?
-2. At most the three notifications above, and none for a just-in-time nudge?
-3. After letting go, the friend stays Drifting until you catch up?
-4. A group dinner counts once in your own stars, and in full on each friend's page?
-5. A friend who didn't come keeps the same due day, and it never counts against you?
-6. Logging an earlier day counts everything again in the eight ways above?
+1. Can a promise be kept on a day before you made it, when you log an earlier day? Built as no.
 
-Also open: the name "On time", and whether setting None or deleting a late friend puts the flame out.
+Tim agreed to the rest on 2026-12-26 (`docs/decisions/2026-12-26-the-flames-open-questions.md`).
 
 ## Later
 

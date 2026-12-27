@@ -24,6 +24,8 @@ struct TodayScreen: View {
     var checkInOpen = false
     /// The flame rolling up (specs/008-stars-streak).
     @State private var flame = FlameMoment()
+    /// The all-clear moment is on the screen: the flame rolls up after it.
+    @State private var clearPlaying = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
@@ -63,7 +65,8 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing, undos: store.undos,
+                    clearing: store.clearing, covered: covered, onClearPlaying: { clearPlaying = $0 },
+                    undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
                     asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) },
                     pastMidnight: NudgeDay.isPastMidnight(.now))
@@ -194,8 +197,14 @@ struct TodayScreen: View {
         return ("to answer", "to answer", AnyView(ToAnswerPill(toAnswer.count, open: toAnswer.open)))
     }
 
+    /// Something is over Today: a sheet, the chat, the check-in, a question still to answer, or a colour day's full
+    /// screen. The all-clear moment waits for it.
+    private var covered: Bool {
+        store.sheet != nil || store.covered || store.question?.promised == false || flame.milestone != nil
+    }
+
     /// Today shows with nothing over it.
-    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen }
+    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen && !clearPlaying }
 
     /// When the flame can roll up: what it went up to, once Today shows with nothing over it.
     private struct FlameKey: Equatable {
@@ -216,7 +225,8 @@ extension TodayView {
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
-        clears: Int = 0, clearing: Bool = false,
+        clears: Int = 0, clearing: Bool = false, covered: Bool = false,
+        onClearPlaying: @escaping (Bool) -> Void = { _ in },
         undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
         sentAway: @escaping (String) -> Bool = { _ in false },
         asking: (item: TodayBoard.Item, promised: Bool)? = nil,
@@ -268,7 +278,8 @@ extension TodayView {
             onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, onDayShown: onDayShown,
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
-            day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
+            day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered,
+            onClearPlaying: onClearPlaying, undos: undos)
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week

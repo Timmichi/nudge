@@ -176,6 +176,20 @@ struct TodayBoardTests {
         #expect(calendar.component(.day, from: NudgeDay.date(at: at(9, 1), calendar: calendar)) == 8)
     }
 
+    // Clocks go forward in New York on Sun, Mar 14, 2027: 3 AM comes two hours after midnight. Break: the empty Today
+    // still saying Saturday at 3 AM that day.
+    @Test func theNewDayStartsAtThreeWhenClocksGoForward() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let day = { (hour: Int) throws in
+            let now = try #require(
+                calendar.date(from: DateComponents(year: 2027, month: 3, day: 14, hour: hour)))
+            return calendar.component(.day, from: NudgeDay.date(at: now, calendar: calendar))
+        }
+        #expect(try day(1) == 13)
+        #expect(try day(3) == 14)
+    }
+
     // With your last friend gone, Today asks who you want to keep up with (specs/004-today). Break: it asking while you
     // still have friends and only a quiet day.
     @Test func asksForAFriendOnlyWithNone() async {

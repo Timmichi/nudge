@@ -153,13 +153,18 @@ struct HomeView: View {
                         }
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
-                            // Under Today's strip, or under a list's filters.
-                            let top = pill.tab == .today ? underStrip : NudgeChrome.underHeader
+                            // Under Today's strip, or under a list's filters and Friends' "Met up with ...".
+                            let underDone = pill.tab == .friends && friends.done != nil
+                            let top =
+                                pill.tab == .today
+                                ? underStrip
+                                : chrome.listHeaderHeight + chrome.pillTop(on: pill.tab, underDone: underDone)
                             TodayPill(pill: pill, store: today)
                                 .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.
                                 .id(pill.tab)
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
+                                .animation(NudgeMotion.settle, value: top)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                                 .nudgeFadesUnderGlass()
@@ -234,8 +239,8 @@ struct HomeView: View {
                         }
                     ) { id in
                         FriendPage(
-                            id: id, store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow
-                        )
+                            id: id, store: friends, photos: photos, repeating: comingUp.repeating,
+                            flame: today.flameNow, ahead: comingUp.with(id), today: today, opens: .init(over: today))
                     }
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(
@@ -529,8 +534,9 @@ struct HomeView: View {
     /// yesterday (/code-review).
     private var phoneToday: String { NudgeDay.of(.now) }
 
-    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; "still
-    /// open" opens Today; the check-in warning, the check-in. The link in iOS Settings opens Settings › Notifications.
+    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; who is
+    /// due and the flame's open Today; a check-in warning from before, the check-in. The link in iOS Settings opens
+    /// Settings › Notifications.
     private func open(_ opened: PushNotifications.Open) {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         let onSettings = settingsShown
