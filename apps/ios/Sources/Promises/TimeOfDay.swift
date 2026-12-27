@@ -60,19 +60,21 @@ enum TimeOfDay {
         }
     }
 
-    /// The ping of a part whose own time has gone by while it still lasts: an hour from now, unless that is after the
+    /// The ping once its own time has gone by: an hour from now. A part's only while it lasts, and never after the
     /// promise's day.
     static func late(_ fields: PromiseCalls.Fields, now: Date, calendar: Calendar = .current) -> [ReminderItem.Ping] {
-        guard let part = fields.partOfDay,
-            !passed(on: fields.day, today: NudgeDay.of(now), now: now, calendar: calendar).contains(part)
-        else { return [] }
         let at = Date(
             timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate + 3600) / 60).rounded(.up) * 60)
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        // The server's calendar, whichever the phone is set to.
+        var dates = Calendar(identifier: .gregorian)
+        dates.timeZone = calendar.timeZone
+        let parts = dates.dateComponents([.year, .month, .day, .hour, .minute], from: at)
         let ping = ReminderItem.Ping(
             day: String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0),
             time: String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0))
-        return NudgeDay.of(ping: ping) == fields.day ? [ping] : []
+        guard let part = fields.partOfDay else { return [ping] }
+        let over = passed(on: fields.day, today: NudgeDay.of(now), now: now, calendar: calendar).contains(part)
+        return !over && NudgeDay.of(ping: ping) == fields.day ? [ping] : []
     }
 
     /// The default pings as the server makes them (rules/reminders.ts, `defaultPromisePings`), so the line says the new
