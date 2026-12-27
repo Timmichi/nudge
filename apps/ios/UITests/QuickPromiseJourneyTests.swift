@@ -274,6 +274,9 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(sixPM.waitForExistence(timeout: 3), "The card should say the time chosen")
         attachScreenshot(named: "chose-6pm")
         sixPM.tap()
+        // The page slid in first: a tap on its way there misses the button (seen on a busy Mac, 2026-12-27).
+        XCTAssertTrue(app.buttons["Remove the time"].waitForExistence(timeout: 5))
+        sleep(1)
         app.buttons["Remove the time"].tap()
         XCTAssertTrue(pick.waitForExistence(timeout: 3), "Remove the time should leave no time")
     }
