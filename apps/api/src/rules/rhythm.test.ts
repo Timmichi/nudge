@@ -4,7 +4,6 @@ import {
   afterBreak,
   nextRhythmNudge,
   changeRhythm,
-  daysOverdue,
   dueBubbleShows,
   renew,
   renewsRhythm,
@@ -65,8 +64,8 @@ describe("the due day", () => {
     const now = new Date("2026-12-14T23:30:00Z");
     const tokyo = todayFor({ timeZone: "Asia/Tokyo" }, now).date;
     const losAngeles = todayFor({ timeZone: "America/Los_Angeles" }, now).date;
-    expect(daysOverdue(stretch(noah, tokyo), tokyo)).toBe(1);
-    expect(daysOverdue(stretch(noah, losAngeles), losAngeles)).toBe(0);
+    expect([stretch(noah, tokyo).dueOn, tokyo]).toEqual(["2026-12-14", "2026-12-15"]);
+    expect([stretch(noah, losAngeles).dueOn, losAngeles]).toEqual(["2026-12-14", "2026-12-14"]);
   });
 });
 
