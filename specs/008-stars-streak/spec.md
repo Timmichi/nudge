@@ -235,9 +235,10 @@ Board "How Nudge works now" in `nudge-explore-social.pen` (2026-12-26), waiting 
 one glass pill for the flame and the stars at the top of Today, one page with a tile for each, the flame's five colours
 (7, 30, 100, 365), and the number rolling up. While paused, the flame shrinks, loses a little colour and flickers, more
 on the second day, and its number fades a little. It never turns grey until it is out (Tim, 2026-12-26). On the page the
-flame breathes slowly and lets off small wisps; a paused one flickers low, and one that is out stands still. With Reduce
-Motion on nothing moves. The month shows a flame on each day it grew, a small pause mark on a paused day, and the date
-alone on a day it was out.
+flame breathes slowly and lets off small wisps; a paused one flickers low, and one that is out stands still. Only the
+tile you picked moves: tap the flame in the pill and the page opens on the flame; tap the star and it opens on the
+stars, where the big star tilts a little and glints. With Reduce Motion on nothing moves. The month shows a flame on
+each day it grew, a small pause mark on a paused day, and the date alone on a day it was out.
 
 ## Questions for the founder
 

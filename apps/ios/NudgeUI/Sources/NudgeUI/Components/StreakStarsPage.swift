@@ -7,7 +7,7 @@ public enum StreakStarsSide: Sendable {
 
 /// The streak and stars page (specs/008-stars-streak, item 6; Tim, 2026-12-23: "the stars are not obvious at all"): two
 /// equal tiles, the flame with "41 day streak" and the star with "12.4k stars", and under them what's behind the picked
-/// one. Both sides are always laid out, one of them unseen, so the page is as tall as the taller one and a tap on a
+/// one. Only the picked one's art moves. Both sides are always laid out, one of them unseen, so the page is as tall as the taller one and a tap on a
 /// tile moves nothing. The screen gives the numbers and the two sides.
 public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     let streak: Int
@@ -52,7 +52,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
                 CountTile(StarCount.shown(stars), "stars", spoken: "\(stars) stars", picked: side == .stars) {
                     side = .stars
                 } art: {
-                    RainbowStar(size: 58, relativeTo: .callout)
+                    TiltingStar(size: 58, moves: side == .stars)
                 }
             }
             // Both as tall as the taller one.

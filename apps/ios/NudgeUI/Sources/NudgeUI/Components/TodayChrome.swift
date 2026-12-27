@@ -24,7 +24,7 @@ public struct TodayHeader: View {
         self.onMenu = onMenu
         self.pill = StreakPill(
             streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, flame: flame,
-            action: onStreak)
+            action: { _ in onStreak() })
     }
 
     public var body: some View {

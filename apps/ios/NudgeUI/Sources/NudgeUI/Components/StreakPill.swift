@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The streak and the stars at the top of Today, in one glass pill like the menu button across from them (Tim,
-/// 2026-12-23). The whole pill is one button, which opens the streak and stars page. With no streak only the stars are
-/// in it.
+/// 2026-12-23). The flame's half opens the streak and stars page on the flame, the star's half on the stars; to VoiceOver
+/// it's one button. With no streak only the stars are in it.
 public struct StreakPill: View {
     let streak: Int
     let stars: Int
@@ -11,7 +11,7 @@ public struct StreakPill: View {
     let glow: Bool
     let flame: FlameState?
     let daysLate: Int
-    let action: () -> Void
+    let action: (StreakStarsSide) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
@@ -23,9 +23,10 @@ public struct StreakPill: View {
     ///   - flame: how the flame is doing (spec 008). Paused, it burns lower and its number fades; out, it stays, grey
     ///     over a 0. Nil is the streak before those rules: no flame at 0.
     ///   - daysLate: how many days it has been paused, 1 or 2. Read only while `flame` is paused.
+    ///   - action: the side that was tapped.
     public init(
         streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, glow: Bool = false,
-        flame: FlameState? = nil, daysLate: Int = 1, action: @escaping () -> Void = {}
+        flame: FlameState? = nil, daysLate: Int = 1, action: @escaping (StreakStarsSide) -> Void = { _ in }
     ) {
         self.streak = streak
         self.stars = stars
@@ -38,34 +39,47 @@ public struct StreakPill: View {
     }
 
     public var body: some View {
-        Button(action: action) {
-            HStack(spacing: NudgeCount.pillGap) {
-                if flameShown {
+        HStack(spacing: 0) {
+            if flameShown {
+                half(.streak) {
                     count("\(streak)", quiet: flame == .out, fade: LateFlame(daysLate: Double(daysLate)).number) {
                         StreakFlame(days: streak, daysLate: daysLate, grey: flame == .out)
                     }
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: daysLate)
                     .background { if glow { flameGlow } }
-                    .transition(
-                        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                    .padding(.leading, NudgeCount.chipSide).padding(.trailing, NudgeCount.pillGap / 2)
                 }
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+            }
+            half(.stars) {
                 count(StarCount.shown(week?.stars ?? stars), after: week.map { " / \($0.limit)" }) {
                     GlowingStar(boostedAt: starsLanded).anchorPreference(key: StarAnchor.self, value: .bounds) { $0 }
                 }
+                .padding(.leading, flameShown ? NudgeCount.pillGap / 2 : NudgeCount.chipSide)
+                .padding(.trailing, NudgeCount.chipSide)
             }
-            // The first day of a streak brings the flame in beside the stars, which stay where they are.
-            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: flameShown)
-            .padding(.horizontal, NudgeCount.chipSide)
-            .frame(minHeight: NudgeChrome.menuSide)
-            // Its own width: a short row squeezed the numbers (Tim, 2026-12-13).
-            .fixedSize()
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        // The first day of a streak brings the flame in beside the stars, which stay where they are.
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: flameShown)
+        // Its own width: a short row squeezed the numbers (Tim, 2026-12-13).
+        .fixedSize()
         .nudgeChromeGlass(in: Capsule(), onSoftPage: false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action(flameShown ? .streak : .stars) }
         .accessibilityLabel(label)
         .accessibilityHint("Opens your streak and stars")
         .accessibilityIdentifier("streak-pill")
+    }
+
+    /// One half of the pill, as tall as the pill, so all of it can be tapped.
+    private func half(_ side: StreakStarsSide, @ViewBuilder _ content: () -> some View) -> some View {
+        Button {
+            action(side)
+        } label: {
+            content().frame(minHeight: NudgeChrome.menuSide).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var flameShown: Bool { streak > 0 || flame == .out }
