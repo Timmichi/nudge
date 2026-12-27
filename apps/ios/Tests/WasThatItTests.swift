@@ -13,6 +13,7 @@ import Testing
         var id = "call"
         var kind = "call"
         var day = "2026-12-30"
+        var time = "null"
         var late: Int?
         var doneFrom = "2026-12-26"
         var friends = ["mom"]
@@ -23,7 +24,7 @@ import Testing
                 #"{"id":"\#($0)","shortName":"\#($0.capitalized)","state":"open","doneOn":null}"#
             }
             return #"{"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Ring about the trip","details":"","#
-                + #""countsAs":"\#(kind)","stars":20,"day":"\#(day)","time":null,"state":"open","label":"Promise","#
+                + #""countsAs":"\#(kind)","stars":20,"day":"\#(day)","time":\#(time),"state":"open","label":"Promise","#
                 + #""line":null,"place":null,"firstDay":"\#(day)","keptYourWord":true,"bonusStars":10,"#
                 + #""makesUpForBubbleId":null,\#(late)"friends":[\#(friends.joined(separator: ","))]}"#
         }
@@ -51,7 +52,7 @@ import Testing
                 + #""stars":{"total":340,"week":240,"weekLimit":400},"toSettle":null}"#)
     }
 
-    private static func done(_ id: String, _ kind: String, bonus: Int) -> FakeServer.Answer {
+    static func done(_ id: String, _ kind: String, bonus: Int) -> FakeServer.Answer {
         .json(
             kind == "caught_up" ? .created : .ok,
             #"{"bubble":{"id":"\#(id)","kind":"\#(kind)","nudgeType":null,"text":"Call Mom","details":"","#
