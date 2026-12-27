@@ -184,16 +184,17 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
   });
 
   // Break: this week's promise on the default for its new time while next week's keeps the ping you picked, because yours
-  // was the default's too (9 AM with no time, an hour before with one).
+  // was the default's too (9 AM with no time). One at the usual time of a promise with a time isn't a pick (Tim,
+  // 2026-12-27: part-of-day-repeats.test.ts).
   it("keeps a ping you picked on every date when it gains or loses its time", async () => {
     const a = await signedUp("America/New_York");
     const june = await friend(a, "June");
     const picked = (time: string) => ({ remind: { on: true, pings: [{ daysBefore: 0, time }] } });
     const morning = await gym(a, [june], { repeat: weekly(2), ...picked("09:00") });
-    const evening = await gym(a, [june], { repeat: weekly(4), time: "18:00", ...picked("17:00") });
+    const evening = await gym(a, [june], { repeat: weekly(4), time: "18:00", ...picked("17:30") });
     expect((await changed(a, morning, { time: "18:00" })).regular).toMatchObject(picked("09:00"));
-    expect((await changed(a, evening, { remove: ["time"] })).regular).toMatchObject(picked("17:00"));
-    expect((await shown(a)).map((b) => [b.time, b.reminder?.on, b.reminder?.pings.map((p) => p.time)])).toEqual([["18:00", true, ["09:00"]], [null, true, ["17:00"]]]);
+    expect((await changed(a, evening, { remove: ["time"] })).regular).toMatchObject(picked("17:30"));
+    expect((await shown(a)).map((b) => [b.time, b.reminder?.on, b.reminder?.pings.map((p) => p.time)])).toEqual([["18:00", true, ["09:00"]], [null, true, ["17:30"]]]);
   });
 
   // "A kept one is never changed", also the part of a friend now in Recently deleted. Break: their part gone for good, so
