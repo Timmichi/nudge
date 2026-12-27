@@ -79,10 +79,10 @@ export function repeatOnCard(said: Said, context: { today: string; timeZone: str
     });
     return startingFrom(repeat, { time: null, on: true, pings }, timeZone, today, now)?.startsOn ?? null;
   };
-  // "Every weekend" waits on a Saturday or Sunday while it asks: the model's, the open card's day, or the coming one.
-  const weekend = /\bweekends?\b/i.test(words) ? dayFor("weekend", today) : null;
-  const readable = weekend === null || (modelDay !== null && [0, 6].includes(weekdayOf(modelDay)));
-  const day = [readable ? modelDay : null, openDay, weekend].find((d) => d !== null && d >= today) ?? today;
+  // "Every weekend" waits on a Saturday or Sunday while it asks: the open card's, the model's, or the coming one.
+  const weekendDays = [openDay, modelDay].filter((d) => d !== null && [0, 6].includes(weekdayOf(d)));
+  const everyWeekend = /^(?:on )?(?:(?:every|each)(?: other)? weekend|weekends)$/i.test(words.trim());
+  const day = (everyWeekend ? [...weekendDays, openDay, dayFor("weekend", today)] : [modelDay, openDay]).find((d) => d !== null && d >= today) ?? today;
   const asks = { repeat: null, day, readDay: day };
   // Asked how often, the card goes on from a day with every ping still to come, so no time you gave is lost.
   const toCome = timed.map((ping) => firstMade({ every: "day", startsOn: day, endsOn: null }, asks, [ping]) ?? day);

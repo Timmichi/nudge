@@ -944,7 +944,7 @@ is reported to Sentry by name.
   asks nothing). The card shows the day it chose ("Today", "Sun 27",
   "Sat, Jan 3"). Words for a repeat ("every Tuesday") are read the same way (`specs/016-repeats`, "Tell Nudge"): the
   card has the repeat and its first date, and asks "How often should it repeat?" when the two differ or the server can't
-  read them. While it asks about "every weekend", it's on the coming Saturday.
+  read them. While it asks about "every weekend", it's on a Saturday or Sunday: the card's own, or the coming one.
 - **Times in another place** (Tim, staging 2026-12-22: in California, calling Rachel in Philly "before 12 AM for her").
   Code knows the time zones of the places people name most (`rules/places.ts`: US cities and regions, "Eastern time",
   "ET", and some big cities abroad; only places with one time zone).

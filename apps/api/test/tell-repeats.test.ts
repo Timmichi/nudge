@@ -53,6 +53,16 @@ describe("a repeat on a card", () => {
     expect(gym({ day: "weekends", dayAsDate: "2031-07-20" })).toMatchObject({ day: "2031-07-20", needed: ["repeats"] });
   });
 
+  // Moved to the 26th, it stays there. Break: "at 11am" puts it back on the coming weekend.
+  it("keeps the weekend you moved it to while it asks", () => {
+    expect(gym({ day: "every weekend", dayAsDate: "2031-07-19", openDay: "2031-07-26" })).toMatchObject({ day: "2031-07-26", needed: ["repeats"] });
+  });
+
+  // Break: "every day except weekends" is on a Saturday while it asks.
+  it.each(["every day except weekends", "every day until the weekend", "every Tuesday until the weekend after next"])("keeps the day read for %s", (day) => {
+    expect(gym({ day, dayAsDate: "2031-07-17" })).toMatchObject({ day: "2031-07-17", needed: ["repeats"] });
+  });
+
   // Spec 010, "Days and times come from code": a weekday you typed that the model counted a day off is code's.
   it("keeps the day you typed when the model only miscounted it", () => {
     const day = "every Tuesday";
