@@ -24,6 +24,14 @@ import UIKit
         /// The open sheet, or the one sliding away; nil once it's gone.
         var sheet: UIView? { page.window?.rootViewController?.presentedViewController?.viewIfLoaded }
 
+        func show(_ next: TodaySheet) async {
+            store.sheet = next
+            #expect(await eventually { sheet != nil }, "The sheet never opened")
+        }
+
+        /// The promise on Today.
+        func promise() throws -> PromiseItem { try #require(store.board?.days.first?.open.first?.promise) }
+
         func press(_ label: String) async throws {
             let button = try await VoiceOver.find(label, in: try #require(sheet))
             #expect(button.accessibilityActivate(), "\(label) did nothing")
@@ -64,11 +72,10 @@ import UIKit
         }
     }
 
-    /// Opens `sheet` over `today`; `answers` are what the server says to each change.
+    /// An empty page over `today`; `answers` are what the server says to each change.
     private func open(
-        _ sheet: (TodayBoard) throws -> TodaySheet, over today: FakeServer.Answer = WasThatItTests.today([]),
-        answers: [FakeServer.Answer] = [], friends: [FakeServer.Answer] = [Self.friendList],
-        _ check: (Opened) async throws -> Void
+        _ today: FakeServer.Answer = WasThatItTests.today([]), answers: [FakeServer.Answer] = [],
+        friends: [FakeServer.Answer] = [Self.friendList], _ check: (Opened) async throws -> Void
     ) async throws {
         let (store, server) = await StopRepeatingTests.store(today, then: answers, clock: clock)
         server.today = today
@@ -79,10 +86,7 @@ import UIKit
         await known.load()
         let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: known)
         try await VoiceOver.onScreen(page) { view in
-            let opened = Opened(page: view, store: store, server: server)
-            store.sheet = try sheet(try #require(store.board))
-            #expect(await eventually { opened.sheet != nil }, "The sheet never opened")
-            try await check(opened)
+            try await check(Opened(page: view, store: store, server: server))
         }
     }
 
@@ -103,10 +107,8 @@ import UIKit
     // recording, 2026-12-27), or once its bubble has left Today.
     @Test(arguments: [("rhythm", "Called"), ("just_in_time", "Did it")])
     func aClosingSheetKeepsWhatWasOnIt(type: String, answer: String) async throws {
-        try await open(
-            { _ in .nudge("nudge") }, over: WasThatItTests.today([], nudge: WasThatItTests.nudge(type)),
-            answers: [Self.did]
-        ) { opened in
+        try await open(WasThatItTests.today([], nudge: WasThatItTests.nudge(type)), answers: [Self.did]) { opened in
+            await opened.show(.nudge("nudge"))
             let sheet = try #require(opened.sheet)
             _ = try await VoiceOver.find(type == "rhythm" ? "Catch up with Mom" : answer, in: sheet)
             let full = try Self.ink(on: sheet)
@@ -127,9 +129,9 @@ import UIKit
     // "Did it" pressed again while the sheet slides away, still showing it. Break: it's sent twice.
     @Test func aSecondPressWhileItClosesIsNotSent() async throws {
         try await open(
-            { _ in .nudge("nudge") }, over: WasThatItTests.today([], nudge: WasThatItTests.nudge("just_in_time")),
-            answers: [Self.did, Self.did]
+            WasThatItTests.today([], nudge: WasThatItTests.nudge("just_in_time")), answers: [Self.did, Self.did]
         ) { opened in
+            await opened.show(.nudge("nudge"))
             let button = try await VoiceOver.find("Did it", in: try #require(opened.sheet))
             _ = button.accessibilityActivate()
             _ = button.accessibilityActivate()
@@ -141,10 +143,8 @@ import UIKit
     // Call it off, then "Still want to?" opens while the first sheet is still closing. Break: the next sheet shows the
     // closed one's words.
     @Test func theNextSheetShowsItsOwnWords() async throws {
-        try await open(
-            { .cantMakeIt(try #require($0.days.first?.open.first?.promise)) }, over: WasThatItTests.today([.init()]),
-            answers: [Self.did]
-        ) { opened in
+        try await open(WasThatItTests.today([.init()]), answers: [Self.did]) { opened in
+            try await opened.show(.cantMakeIt(opened.promise()))
             try await opened.press("Call it off, Counts as a miss")
             var words: [String] = []
             #expect(
@@ -158,9 +158,10 @@ import UIKit
     // "Take a break" from Mom's sheet. Break: once taken, the sheet goes back to "Catch up with Mom" as it slides away.
     @Test func aTakenBreakStaysOnScreenAsItsSheetCloses() async throws {
         try await open(
-            { _ in .nudge("nudge") }, over: WasThatItTests.today([], nudge: WasThatItTests.nudge("rhythm")),
+            WasThatItTests.today([], nudge: WasThatItTests.nudge("rhythm")),
             friends: [Self.friendList, .json(.ok, Self.mom), Self.friendList]
         ) { opened in
+            await opened.show(.nudge("nudge"))
             try await opened.press("Take a break from Mom")
             try await opened.press("Take a break")
             #expect(await eventually { opened.store.sheet == nil }, "The break was never taken")
@@ -171,8 +172,8 @@ import UIKit
 
     // Mom's sheet closed on its break page and tapped open again before it's gone. Break: it opens on that page.
     @Test func aSheetOpenedAgainWhileItClosesStartsAfresh() async throws {
-        try await open({ _ in .nudge("nudge") }, over: WasThatItTests.today([], nudge: WasThatItTests.nudge("rhythm")))
-        { opened in
+        try await open(WasThatItTests.today([], nudge: WasThatItTests.nudge("rhythm"))) { opened in
+            await opened.show(.nudge("nudge"))
             try await opened.press("Take a break from Mom")
             _ = try await VoiceOver.find("Take a break from Mom?", in: try #require(opened.sheet))
             opened.store.sheet = nil
@@ -191,10 +192,9 @@ import UIKit
     // A call is promised, its sheet closes and Today is read again with it. Break: the sheet slides away saying
     // "Already on Wed" about the promise it made.
     @Test func aNewPromiseIsntFoundAlreadyThereAsItsSheetCloses() async throws {
-        try await open({ _ in
-            .card(
-                .new([.init(id: "mom", shortName: "Mom", contactId: nil, state: "open")], text: "Ring about the trip"))
-        }) { opened in
+        try await open { opened in
+            let mom = PromiseItem.Friend(id: "mom", shortName: "Mom", contactId: nil, state: "open")
+            await opened.show(.card(.new([mom], text: "Ring about the trip")))
             _ = try await VoiceOver.find("New promise · Mom", in: try #require(opened.sheet))
             opened.server.today = WasThatItTests.today([.init()])
             // What Promise it does once the server has made it.
@@ -207,7 +207,8 @@ import UIKit
 
     // Return in a new reminder's title as its sheet slides away. Break: the reminder you closed is saved.
     @Test func returnOnAClosingReminderSavesNothing() async throws {
-        try await open({ _ in .reminder(friendId: nil, day: nil, what: "Water the plants") }) { opened in
+        try await open { opened in
+            await opened.show(.reminder(friendId: nil, day: nil, what: "Water the plants"))
             let title: any UITextInput = try await opened.field()
             opened.store.sheet = nil
             title.insertText("\n")
@@ -218,7 +219,8 @@ import UIKit
 
     // ＋ Promise closed before its keyboard has come. Break: the keyboard comes up as the sheet slides away.
     @Test func aSheetClosedAtOnceBringsNoKeyboard() async throws {
-        try await open({ _ in .card(.new([])) }) { opened in
+        try await open { opened in
+            await opened.show(.card(.new([])))
             opened.store.sheet = nil
             try await opened.whileItCloses { sheet in
                 let title: (any UITextInput)? = Opened.first(in: sheet)
@@ -230,10 +232,8 @@ import UIKit
     // The time wheel is still turning as the promise's sheet slides away. Break: the new time is saved after you closed
     // it, or on a promise you had answered.
     @Test func aWheelStillTurningAsItClosesChangesNothing() async throws {
-        try await open(
-            { .addTime(try #require($0.days.first?.open.first?.promise)) },
-            over: WasThatItTests.today([.init(time: "\"18:00\"")])
-        ) { opened in
+        try await open(WasThatItTests.today([.init(time: "\"18:00\"")])) { opened in
+            try await opened.show(.addTime(opened.promise()))
             let wheel: UIDatePicker = try await opened.field()
             opened.store.sheet = nil
             wheel.date = wheel.date.addingTimeInterval(3600)
