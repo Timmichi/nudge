@@ -35,8 +35,6 @@ struct FriendPage: View {
     @State private var knows: FriendKnowsStore
     @State private var notes: FriendNotesStore
     @State private var history: FriendHistoryStore
-    /// The last "Caught up" from here, with Undo.
-    @State private var done: DonePill?
     /// The page has waited long enough for what's still being read.
     @State private var waited = false
     /// The note a fact came from.
@@ -83,7 +81,11 @@ struct FriendPage: View {
         // One under the other, below the two buttons, so none covers another or the way back.
         .overlay(alignment: .top) {
             VStack(spacing: NudgeSpace.s) {
-                CaughtUpPill(done: $done, problem: $problem, store: store)
+                // "Caught up" from here or from Friends, with Undo: the store keeps it, so leaving the page doesn't.
+                if let pill = store.pill {
+                    pill.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 WontUsePill(store: knows.wontUse).padding(.horizontal, NudgeSpace.l)
                 // What a promise or reminder opened from here did: the tabs draw theirs under this page.
                 if let today, let pill = today.pill {
@@ -92,6 +94,7 @@ struct FriendPage: View {
                 }
             }
             .padding(.top, NudgeSpace.xxl + NudgeSpace.l)
+            .animation(NudgeMotion.settle, value: store.done)
             .animation(NudgeMotion.settle, value: knows.wontUse.pill)
             .animation(NudgeMotion.settle, value: today?.pill?.id)
         }
@@ -128,6 +131,12 @@ struct FriendPage: View {
         }
     }
 
+    /// "Caught up" was saved from this page.
+    func caughtUp(_ made: FriendsStore.CaughtUp, with name: String) {
+        problem = nil
+        withAnimation(NudgeMotion.settle) { store.show(made, with: name) }
+    }
+
     @ViewBuilder private func parts(_ friend: FriendItem) -> some View {
         let name = plainName(friend.name)
         standing(friend)
@@ -145,7 +154,8 @@ struct FriendPage: View {
             }
         actions(friend)
         // Said here, beside what was tapped: the end of the page is far below.
-        if let problem {
+        // An Undo that didn't go through is said by the store.
+        if let problem = problem ?? store.problem {
             Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
         }
         SettingsGroup {
@@ -335,10 +345,7 @@ struct FriendPage: View {
         case .caughtUp(let friend):
             CaughtUpSheet(
                 friend: friend, photo: photos.photo(for: friend.contactId), store: store,
-                saved: { made in
-                    problem = nil
-                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
-                }, close: close)
+                saved: { caughtUp($0, with: plainName(friend.name)) }, close: close)
         case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, flame: flame, close: close)
         }
     }
