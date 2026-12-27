@@ -28,6 +28,19 @@ struct BubbleViewTests {
         #expect(threeLines == fourLines)
     }
 
+    /// Text stops growing at xLarge, and so does the room for a name. Break: reading the name's room outside that cap
+    /// lets a long name widen the circle at the accessibility sizes.
+    @Test func aLongNameWidensNothingAtTheLargestText() {
+        let bubble = Bubble(
+            id: "b", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 20,
+            person: .init(name: "Bartholomew-James Featherstonehaugh"))
+        func size(_ text: DynamicTypeSize) -> CGSize {
+            UIHostingController(rootView: BubbleView(bubble).environment(\.dynamicTypeSize, text))
+                .sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        }
+        #expect(size(.accessibility5) == size(.xLarge))
+    }
+
     /// A bubble that would add nothing shows no number at all, never "★ 0" (Tim, 2026-12-15). Break: showing the star
     /// row whatever the number makes the zero bubble as tall as one with stars.
     @Test func noStarsShowsNoNumber() {
@@ -41,7 +54,7 @@ struct BubbleViewTests {
             id: "b", kind: .justInTime, eyebrow: "Nudge", title: "Ask how the offer went", stars: 0,
             person: .init(name: "Noah"))
         try await VoiceOver.onScreen(BubbleView(bubble)) { view in
-            _ = try await VoiceOver.find("Noah, Nudge, Ask how the offer went", in: view)
+            _ = try await VoiceOver.find("Noah, From Nudge, optional, Ask how the offer went", in: view)
         }
     }
 

@@ -17,17 +17,23 @@ extension NudgeUISnapshotTests {
             FriendTagStates(.two), named: "friend-tag-large-text", .light, typeSize: .accessibility2)
     }
 
-    /// Break: the label gone or cut short, the small line back under it, a stamp on a nudge with a label, the
-    /// handshake gone from the promise, or "Up to" missing.
+    /// Break: the maroon line gone, a stamp back on a nudge, the alien missing beside what Nudge says or drawn beside your
+    /// own words, "optional" gone, or lines that don't share one left edge.
     @Test(arguments: [ColorScheme.light, .dark])
-    func bubbleLabel(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(
-            BubbleLabelStates(), named: "bubble-label-\(scheme == .dark ? "dark" : "light")", scheme)
+    func todayBubbles(_ scheme: ColorScheme) async throws {
+        let mode = scheme == .dark ? "dark" : "light"
+        try await assertSnapshot(TodayBubbleStates(), named: "today-bubbles-\(mode)", scheme)
+        try await assertSnapshot(TodayBubbleStates(.late), named: "today-bubbles-late-\(mode)", scheme)
+        try await assertSnapshot(TodayBubbleStates(.long), named: "today-bubbles-long-\(mode)", scheme)
+        try await assertSnapshot(TodayBubbleStates(.longOptional), named: "today-bubbles-long-optional-\(mode)", scheme)
     }
 
-    /// Break: a long name cut short or outside the bubble, or a suggestion over two lines.
-    @Test func bubbleLabelLongName() async throws {
-        try await assertSnapshot(BubbleLabelStates(.long), named: "bubble-label-long", .light)
+    /// Break: words touching the glass or cut short at the largest size the bubbles grow to.
+    @Test func todayBubblesLargeText() async throws {
+        try await assertSnapshot(
+            TodayBubbleStates(.long), named: "today-bubbles-large-text", .light, typeSize: .xLarge)
+        try await assertSnapshot(
+            TodayBubbleStates(.longOptional), named: "today-bubbles-large-text-optional", .light, typeSize: .xLarge)
     }
 
     /// Break: a paused flame still orange, its number gone or back in ink, or no grey flame and 0 once it's out. The
