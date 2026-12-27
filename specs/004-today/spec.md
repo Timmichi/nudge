@@ -7,11 +7,12 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
 ## What you can do when F3 is done
 
 1. Open Nudge → Today shows today's bubbles from the server, most important biggest and first, the rest by what it
-   costs to leave them. Five or more scroll sideways, with the next one peeking in.
+   costs to leave them. Five or more, or fewer that don't fit, scroll sideways, with the next one peeking in.
 2. The day strip shows today's card (its friends' photo circles and "done / total"; it never changes colour, even after 6 pm, Q23 c) and
    the next 6 days with who's on them (photo circles: their contact photo, or initials). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
 3. Tapping today's card opens "Today's people": each friend, their bubbles, open ones first.
-4. When the last bubble of the day is done, the all-clear moment plays once, then the quiet all-clear until midnight.
+4. When the last bubble that counts is done, the all-clear moment plays once. A just-in-time nudge still open floats on, and
+   doing it later doesn't play the moment again. With nothing left on the board, the quiet all-clear stays until 3 AM.
    A new bubble for today ends it (main spec, Today): the board shows the new bubble, it counts in today's card and
    Today's people like any other, and the moment doesn't play again that day.
 
@@ -76,18 +77,37 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
 - A day is `{ date, name ("Wed"), bubbles, friends: [{ id, name, contactId?, count }], done, total }`. `bubbles` is that day's
   open bubbles **in order** (rules below), then, on today only, what you did today (by `done_on`), for "done / total"
   and Today's people. The app places the open ones as given and never sorts. `friends`, `done` and `total` are the
-  strip's. `contactId` is the friend's iPhone contact, left out when they have none: the phone reads its photo from
+  strip's. An open just-in-time nudge is in `bubbles` and `friends` but not in `total`; done, it's in both `done` and
+  `total`, so 0 / 2 becomes 1 / 3. `contactId` is the friend's iPhone contact, left out when they have none: the phone reads its photo from
   Contacts (never uploaded, specs/003-friends "Names and contact photo") for the chip and the strip.
 - A bubble reads `{ id, kind, nudgeType, text, details, countsAs, stars, day, time, state, label, line, friend }`,
-  where `friend` is `{ id, name, contactId? }`, never null (B). `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40) (F7's limits and Kept your word come later). `label` and `line` are the words on the bubble, made on the server in
-  your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
-  any catch-up by Fri", "Rhythm · 3 days overdue", "Birthday · today", "Nudge · today only" (a just-in-time nudge with
-  no day of its own, as in the frames), "Nudge · Thu".
+  where `friend` is `{ id, name, contactId? }`, never null (B). `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40) (F7's limits and Kept your word come later). `label` and `line` are words made on the server in your time zone
+  (decision D). What Today's bubbles say is in "The words on a bubble" below.
 - The header's pill always shows the stars, and the streak beside them once there's one (decision F). It opens the streak
   and stars page either way (`specs/008-stars-streak`, item 7).
 - The words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so the app also reloads Today at 6 pm.
 
-## How a bubble looks (approved by the founder, 2026-12-06)
+## The words on a bubble (approved by the founder, 2026-12-26)
+
+Board "Today's bubbles, at their longest", phone 2, in `nudge-explore-social.pen`. Clear glass for every kind: no ring
+and no tint. Everything inside starts at one left edge, 26 pt or more from the glass.
+
+| Bubble | Small line | Title | Under it | Stars |
+|---|---|---|---|---|
+| Catch-up, on the due day | Due today | Catch up | Nudge's suggestion, with the small Nudge beside it, or your own words without it | up to 40 |
+| Catch-up, late | 1 day late | Catch up | The same | up to 40 |
+| Promise, today | Promise · Today, 7 PM ("Promise · Today" with no time) | What you promised | | what it earns |
+| Promise, missed | 1 day late | What you promised | | what it earns |
+| Just-in-time nudge | from (the small Nudge) · optional | What Nudge says | | what it earns |
+
+- Due and late are in maroon. The kind stamp is on promises and birthdays only.
+- **The longest words:** a title and Nudge's line are 40 characters at most: a title takes up to three lines, Nudge's
+  line two. A name too long for its chip is cut ("Christopher-J…"), and the bubble's sheet shows it in full.
+- A catch-up still open after you let go of a promise isn't due or late, so it has no small line.
+- **When they don't fit:** the bubble grows with its words, from about 200 pt across to about 250. Bubbles that don't
+  all fit on the board scroll sideways, as five or more do.
+
+## How a bubble looks (approved by the founder, 2026-12-06; the words, stamps and sizes above are newer)
 
 Board "Exploring · a promise to yourself" (DECIDED) in `nudge-explore-social.pen`. It changes the approved Bubble, in
 its own NudgeUI pull request.
@@ -110,8 +130,6 @@ its own NudgeUI pull request.
 - A friend you're taking a break from has no nudges on the board; promises you made with them stay (F2).
 - Until settling exists (F7), nothing moves at midnight: a promise from an earlier day is on no board, and an open
   nudge stays on Today. F7 moves past days into the check-in.
-  An undated just-in-time nudge reads "today only" because F7 takes it to the check-in at midnight. Nothing in F3
-  makes nudges; F5 does, and comes before F7, so F5's spec says what one left open overnight reads until F7 lands.
 
 **The order** (Q22 d, a rule module with a 20-fixture test; the same data always gives the same order):
 1. Your promises for the day shown (on a later day, the only rank). 2. Birthdays (and, in v1.1, what a person sent you). 3. Rhythm nudges due today or

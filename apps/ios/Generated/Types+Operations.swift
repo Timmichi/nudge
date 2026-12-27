@@ -4977,7 +4977,7 @@ internal enum Operations {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; what Nudge says about them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
