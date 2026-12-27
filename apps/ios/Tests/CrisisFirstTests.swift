@@ -67,7 +67,39 @@ import Testing
         }
     }
 
+    // Break: a tapped notification closing the chat, and the crisis screen over it.
+    @Test func aTappedNotificationLeavesItUp() async throws {
+        let account = "crisis-first"
+        defer { UserDefaults.standard.removeObject(forKey: "chat-\(account)") }
+        // Words still waiting for an answer when the app closed.
+        let before = ChatStore(api: api("{}"), account: account)
+        await before.send("I don't want to be here anymore")
+        #expect(before.canTryAgain)
+        let push = PushNotifications()
+        // One answer to everything Home asks for, the words included.
+        let home = HomeView(
+            api: api(
+                #"{"outcome":"crisis","id":"u1","timeZone":"Europe/Paris","agentConsent":true,"notifications":{"#
+                    + #""reviewOn":true,"reviewAt":"20:00","stillOpenOn":true,"stillOpenAt":"18:00","#
+                    + #""checkInWarningOn":true},"hasFriends":false,"rerollsPaused":false,"days":[],"streak":null}"#),
+            account: account, isTestUser: false, signOut: {})
+        try await VoiceOver.onScreen(home.environment(push)) { view in
+            func open() -> Bool { view.window?.rootViewController?.presentedViewController != nil }
+            #expect(await soon { open() })
+            push.opened = .today
+            #expect(await soon { push.opened == nil })
+            try await Task.sleep(for: .seconds(2))
+            #expect(open())
+        }
+    }
+
     private static let day = "2027-03-03"
+
+    private func api(_ json: String) -> Client {
+        APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+            accessToken: { realToken })
+    }
 
     /// Today with `screen` due, and whether a full screen is open over it.
     private func onToday(
@@ -75,15 +107,12 @@ import Testing
     ) async throws {
         let up = screen == .colourDay ? #"{"from":29,"to":30,"milestone":30}"# : "null"
         let late = screen == .goingOut ? #"{"friendId":"leo","daysLate":3,"reason":"due_day"}"# : ""
-        let transport = StubTransport(
-            json: #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(Self.day)","name":"Wed","bubbles":[],"#
-                + #""friends":[],"done":0,"total":0}],"streak":{"days":30,"flame":"\#(late.isEmpty ? "going" : "paused")","#
-                + #""outOn":null,"gotTo":null,"save":{"open":\#(!late.isEmpty),"savedToday":false,"nextOn":null},"#
-                + #""late":[\#(late)],"state":"at_risk","monthRing":false,"wentUp":\#(up),"lost":null}}"#)
         let store = TodayStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
-                accessToken: { realToken }))
+            api: api(
+                #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(Self.day)","name":"Wed","bubbles":[],"#
+                    + #""friends":[],"done":0,"total":0}],"streak":{"days":30,"flame":"\#(late.isEmpty ? "going" : "paused")","#
+                    + #""outOn":null,"gotTo":null,"save":{"open":\#(!late.isEmpty),"savedToday":false,"nextOn":null},"#
+                    + #""late":[\#(late)],"state":"at_risk","monthRing":false,"wentUp":\#(up),"lost":null}}"#))
         await store.load()
         _ = try #require(store.board)
         let defaults = try #require(UserDefaults(suiteName: "crisis-first-\(UUID().uuidString)"))
