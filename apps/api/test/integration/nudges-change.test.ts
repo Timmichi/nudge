@@ -118,6 +118,24 @@ describe("POST /v1/bubbles/:id/promise on a rhythm nudge", () => {
     expect(await today()).toEqual([[id, "nudge"]]);
   });
 
+  // The idea on "Catch up with Leo" is what you promise. Break: "Maybe ask how the offer went" still there after you
+  // promised it for Saturday, or gone for good once that's undone.
+  it("takes Nudge's idea with it, and Undo brings it back", async () => {
+    const id = await dueToday();
+    const made = await pool.query<{ id: string }>(
+      `insert into bubbles (kind, nudge_type, text, counts_as, day, written_by)
+       values ('nudge', 'just_in_time', 'Ask how the offer went', 'text', '2026-12-10', 'nudge') returning id`,
+    );
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [made.rows[0]?.id, a.id, sam]);
+    const suggestions = async () =>
+      (await request(a, "GET", "/v1/today")).json<{ days: { bubbles: { suggestion?: string }[] }[] }>().days[0]?.bubbles.map((b) => b.suggestion);
+    expect(await suggestions()).toEqual(["Ask how the offer went"]);
+    const promised = await request(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-12", text: "Ask how the offer went" });
+    expect(await suggestions()).toEqual([expect.not.stringContaining("Ask how the offer went")]);
+    await request(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: promised.json<{ changeId: string }>().changeId });
+    expect(await suggestions()).toEqual(["Ask how the offer went"]);
+  });
+
   // "A promise dated from today to the due day stands in for the due bubble until its day". Break: both on Today.
   it("for the due day itself, only the promise is on Today", async () => {
     const id = await dueToday();
