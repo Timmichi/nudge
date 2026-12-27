@@ -479,7 +479,7 @@ import SwiftUI
                 done.countsAs, done.names, stars: kept.stars, keptYourWord: kept.keptYourWord,
                 noStars: Self.noStars(kept.noneBecause, names: done.names), weekFull: kept.weekFull),
             undo: Self.undo(id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: done.started))
-        showRenewed(kept.renewed, stillWant: kept.stillWant)
+        showRenewed(kept.renewed, stillWant: kept.stillWant, flame: kept.flame)
     }
 
     /// Call it off: free before its day, broken on it (the sheet asked first). Answers whether it was saved, so the

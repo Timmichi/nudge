@@ -3,7 +3,7 @@ import SwiftUI
 
 /// "Catch up with Leo", from a tap on the due friend's bubble or a drop on Did it (specs/008-stars-streak, "Bubbles";
 /// board "Tap the due bubble"): Nudge's suggestion, what you did, a day to promise, and a break. A tap on what you did
-/// saves it, whatever the suggestion was. It has no Skip. It reads the bubble from Today's board by its id, so it closes
+/// saves it, whatever the suggestion was. Once late it has I did it earlier. It has no Skip. It reads the bubble from Today's board by its id, so it closes
 /// by itself once you've caught up elsewhere.
 struct DueSheet: View {
     let item: TodayBoard.Item
@@ -14,6 +14,8 @@ struct DueSheet: View {
     let friends: FriendsStore
     /// Take a break's own sheet, in this one's place.
     @State private var takingABreak = false
+    /// I did it earlier's own sheet, in this one's place.
+    @State private var pickingADay = false
     /// The suggestion has the keyboard.
     @State private var typing = false
     /// Why a roll didn't go through ("More rerolls at 3 AM"): kept outside, as the consent question takes this place.
@@ -35,6 +37,8 @@ struct DueSheet: View {
             BreakSheet(
                 friend: friend, store: friends, flame: store.flameNow, taken: { store.sheet = nil },
                 close: { takingABreak = false })
+        } else if pickingADay {
+            EarlierDaySheet(item: item, today: today, store: store, photos: photos, friend: friend)
         } else {
             sheet
         }
@@ -60,6 +64,9 @@ struct DueSheet: View {
             }
             PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
         } footer: {
+            if item.daysLate != nil {
+                NudgeButton("I did it earlier", kind: .outlined) { pickingADay = true }
+            }
             if let friend {
                 NudgeButton("Take a break from \(plainName(friend.name))", kind: .quiet) { takingABreak = true }
             }

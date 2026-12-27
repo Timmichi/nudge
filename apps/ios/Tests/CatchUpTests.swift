@@ -19,21 +19,25 @@ import Testing
                 + #""stars":{"total":340,"week":240,"weekLimit":400},"toSettle":null}"#)
     }
 
-    private static let called = FakeServer.Answer.json(
-        .created,
-        #"{"bubble":{"id":"made","kind":"caught_up","nudgeType":null,"text":"Caught up with Leo","details":"","#
-            + #""countsAs":"call","stars":20,"day":"2026-12-30","time":null,"state":"done","label":"Caught up","#
-            + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
-            + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":20,"keptYourWord":0,"noneBecause":null},"#
-            + #""starTotal":360,"changeId":"change-1","#
-            + #""rhythmRenewed":[{"friendId":"leo","shortName":"Leo 🎸","nextDueOn":"2027-01-13"}],"stillWant":null}"#)
+    private static let called = called(streak: "null")
+    private static func called(streak: String) -> FakeServer.Answer {
+        .json(
+            .created,
+            #"{"bubble":{"id":"made","kind":"caught_up","nudgeType":null,"text":"Caught up with Leo","details":"","#
+                + #""countsAs":"call","stars":20,"day":"2026-12-30","time":null,"state":"done","label":"Caught up","#
+                + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
+                + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":20,"keptYourWord":0,"noneBecause":null},"#
+                + #""starTotal":360,"changeId":"change-1","#
+                + #""rhythmRenewed":[{"friendId":"leo","shortName":"Leo 🎸","nextDueOn":"2027-01-13"}],"stillWant":null,"streak":\#(streak)}"#
+        )
+    }
 
-    private func store(_ transport: FakeServer) async -> TodayStore {
+    private func store(_ transport: FakeServer, clock: ManualClock = ManualClock()) async -> TodayStore {
         let store = TodayStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
                 accessToken: { realToken }),
-            clock: ManualClock(), retryPause: .zero)
+            clock: clock, retryPause: .zero)
         await store.load()
         return store
     }
@@ -51,6 +55,25 @@ import Testing
         #expect(UUID(uuidString: try #require(body["id"])) != nil)
         #expect(store.pill?.kind == .done(.call, "Leo", stars: 20, keptYourWord: 0))
         #expect(store.board?.days.first?.open.isEmpty == true)
+    }
+
+    // Spec, "Logging an earlier day": it counts on the day it happened, and the flame goes to what it would have been.
+    // Break: the day dropped, so Wednesday's call counts today and the miss stays; or nothing said once it's saved.
+    @Test func anEarlierDayIsSentAndSaysWhereTheFlameIs() async throws {
+        let moved = Self.called(streak: #"{"days":23,"wentUp":{"from":22,"to":23,"milestone":null}}"#)
+        let transport = FakeServer([Self.today(open: true), moved, Self.today(open: false)])
+        let clock = ManualClock()
+        let store = await store(transport, clock: clock)
+        await store.caughtUp(try #require(store.board?.days.first?.open.first), by: .call, on: "2026-12-29")
+        let sent = try #require(
+            zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/friends/leo/caught-up" }?.1)
+        let body = try #require(try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: String])
+        #expect(body["day"] == "2026-12-29")
+        // Once Undo is gone.
+        await clock.waitForSleepers(2)
+        clock.advance(by: NudgeMotion.undoWindow)
+        await store.renewing?.value
+        #expect(store.pill?.kind == .renewed("Your flame is at 23 · Leo is due Jan 13"))
     }
 
     // Undo takes back the catch-up it made, never the suggestion's bubble. Break: Undo sent for "due", which the server

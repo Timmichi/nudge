@@ -20,6 +20,8 @@ enum PromiseCalls {
         var renewed: [Renewed] = []
         /// A rhythm nudge in your own words that floated off, for "Still want to do this?".
         var stillWant: StillWant? = nil
+        /// What the flame went up to, from an earlier day logged now; nil when it didn't move.
+        var flame: Int? = nil
     }
 
     /// "Rhythm with Noah renewed · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
