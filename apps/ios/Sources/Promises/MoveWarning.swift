@@ -7,12 +7,13 @@ struct MoveWarning: Equatable {
     let title: String
     let detail: String
 
-    /// nil while `picked` is no later than every due day this promise stands in for. With several friends, the first
-    /// past it. `flame` is the days there are to lose, 0 once it's out.
+    /// nil while `picked` is no later than every due day this promise stands in for. With several friends, the
+    /// one due first. `flame` is the days there are to lose, 0 once it's out.
     static func of(_ friends: [PromiseItem.Friend], picked: String, flame: Int) -> MoveWarning? {
         guard
-            let friend = friends.first(where: { $0.state == "open" && $0.rhythmDueOn.map { picked > $0 } == true }),
-            let last = friend.rhythmDueOn
+            let (friend, last) = friends.filter({ $0.state == "open" })
+                .compactMap({ friend in friend.rhythmDueOn.map { (friend, $0) } })
+                .min(by: { $0.1 < $1.1 }), picked > last
         else { return nil }
         let name = plainName(friend.shortName)
         let due = "\(name) is due \(date(last))"

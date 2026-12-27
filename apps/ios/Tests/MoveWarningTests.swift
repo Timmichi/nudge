@@ -52,6 +52,17 @@ import Testing
                     detail: "Bartholomew Featherstonehaugh is due Fri Dec 11 and will be 1 day late by then."))
     }
 
+    // Break: the first friend on the promise named, and the flame said to go out days later than it does.
+    @Test func withSeveralFriendsNamesTheOneDueFirst() {
+        let sam = PromiseItem.Friend(
+            id: "sam", shortName: "Sam", contactId: nil, state: "open", rhythmDueOn: "2026-12-10")
+        #expect(
+            MoveWarning.of([noah(dueOn: "2026-12-13"), sam], picked: "2026-12-14", flame: 22)
+                == MoveWarning(
+                    title: "Monday is after Sam's due day",
+                    detail: "Sam is due Thu Dec 10. Your flame goes out on Sun Dec 13 unless you catch up sooner."))
+    }
+
     // Break: a warning for a friend this promise doesn't alone keep (no due day sent) or who cancelled.
     @Test func noWarningWithoutADueDayOrForACancelledFriend() {
         #expect(MoveWarning.of([noah(dueOn: nil)], picked: "2027-01-30", flame: 22) == nil)

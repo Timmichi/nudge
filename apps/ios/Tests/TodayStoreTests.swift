@@ -404,6 +404,20 @@ import Testing
         }
     }
 
+    // The phone still had it before its day (3 AM went by), so the server says no. Break: a flame said to go out when
+    // there's none.
+    @Test(arguments: [(22, "puts out your flame"), (0, "counts as a miss")])
+    func aFreeCallOffRefusedOnItsDaySaysWhatItCosts(flame: Int, cost: String) async throws {
+        let board = Self.today(
+            streak: #"{"days":\#(flame),"flame":"going","late":[],"state":"going","monthRing":false,"wentUp":null}"#)
+        let (store, _) = await store(then: [board, .json(.conflict, #"{"error":"would_break"}"#), board])
+        await store.load()
+        #expect(await store.callOff(try basketball(store), onItsDay: false) == false)
+        #expect(
+            store.pill?.kind
+                == .note("Couldn't save that", detail: "It's today, so calling it off \(cost).", sentence: true))
+    }
+
     // specs/008-stars-streak: a late promise is a missed one, and letting go of it puts the flame out, so calling it off
     // asks first, as on its day. Break: yesterday's promise called off at once, taking the flame with it.
     @Test func callingOffALatePromiseAsksFirst() async throws {

@@ -18,7 +18,7 @@ struct DueSheet: View {
     @State private var pickingADay = false
     /// The suggestion has the keyboard.
     @State private var typing = false
-    /// Why a roll didn't go through ("More rerolls at 3 AM"): kept outside, as the consent question takes this place.
+    /// Why a roll didn't go through ("More nudges at 3 AM"): kept outside, as the consent question takes this place.
     @Binding var problem: String?
     @FocusState private var focused: Bool
 

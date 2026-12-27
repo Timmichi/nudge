@@ -58,7 +58,7 @@ public struct StreakPill: View {
         .buttonStyle(.plain)
         .nudgeChromeGlass(in: Capsule(), onSoftPage: false)
         .accessibilityLabel(label)
-        .accessibilityHint("Opens your streak and stars")
+        .accessibilityHint("Opens your flame and stars")
         .accessibilityIdentifier("streak-pill")
     }
 

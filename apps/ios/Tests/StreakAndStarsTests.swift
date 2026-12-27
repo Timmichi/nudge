@@ -27,7 +27,7 @@ import UIKit
         let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find(says, in: view)
-            #expect(pill.accessibilityHint == "Opens your streak and stars")
+            #expect(pill.accessibilityHint == "Opens your flame and stars")
             #expect(pill.accessibilityActivate())
         }
         guard case .streak = store.sheet else {

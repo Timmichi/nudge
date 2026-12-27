@@ -26,8 +26,8 @@ struct TodaySheetView: View {
             ChangeRepeatSheet(promise: promise, question: question, store: store)
         case .dayTaken(let promise, let day):
             DayTakenSheet(promise: promise, day: day, store: store)
-        case .newDay(let promise, let cancelled):
-            NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
+        case .newDay(let promise, let cancelled, let flameOut):
+            NewDaySheet(promise: promise, cancelled: cancelled, flameOut: flameOut, store: store, photos: photos)
         case .askedDay(let question):
             AskedDaySheet(question: question, store: store)
         case .askedEvery(let asked):
@@ -147,7 +147,7 @@ struct StillWantSheet: View {
                 ? "A new day won't bring the flame back, but you can still do it."
                 : "Not today, but maybe another day this week?"
         ) {
-            NudgeButton("Pick a new day") { store.sheet = .newDay(promise, cancelled: nil) }
+            NudgeButton("Pick a new day") { store.sheet = .newDay(promise, cancelled: nil, flameOut: flameOut) }
             HStack(spacing: NudgeSpace.xl) {
                 NudgeButton("Remind me", kind: .quiet) {
                     store.sheet = nil
@@ -172,6 +172,8 @@ struct StillWantSheet: View {
 struct NewDaySheet: View {
     let promise: PromiseItem
     let cancelled: PromiseItem.Friend?
+    /// Calling it off put the flame out.
+    let flameOut: Bool
     let store: TodayStore
     let photos: ContactPhotos
     @State private var day: String?
@@ -181,7 +183,8 @@ struct NewDaySheet: View {
     var body: some View {
         NudgeSheet(
             eyebrow: promise.line,
-            eyebrowEnd: "· " + (cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? "Called off"),
+            eyebrowEnd: "· "
+                + (cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? (flameOut ? "Let go" : "Called off")),
             title: cancelled.map { "\(plainName($0.shortName)) can't make it. Another day?" } ?? "Pick a new day",
             message: cancelled == nil ? nil : "Plans change. Pick one that works for you both."
         ) {

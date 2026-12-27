@@ -317,7 +317,7 @@ struct TodayPill: View {
             return only(Toast(title, detail: detail, ownWords: !sentence, undo: undo))
         case .renewed(let words):
             return only(Toast(words, systemImage: "arrow.triangle.2.circlepath"))
-        case .promised(let day, let id, let inTimeFor):
+        case .promised(let day, let addTimeTo, let inTimeFor):
             if let inTimeFor {
                 return only(
                     Toast(
@@ -327,7 +327,7 @@ struct TodayPill: View {
             return only(
                 Toast(
                     "Promised for \(day)", systemImage: "calendar.badge.checkmark",
-                    next: .init("Add a time") { store.addTime(id) }, undo: undo))
+                    next: addTimeTo.map { id in .init("Add a time") { store.addTime(id) } }, undo: undo))
         case .couldntSave:
             return only(Toast("Couldn't save · Try again", systemImage: "arrow.clockwise", tap: tryAgain))
         case .couldntSaveChange(let words):

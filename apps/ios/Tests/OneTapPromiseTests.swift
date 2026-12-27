@@ -58,7 +58,7 @@ import Testing
         #expect(body["time"] == nil)
         #expect(body["countsAs"] as? String == "help")
         #expect(store.sheet == nil)
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
         #expect(store.board?.days.first?.open.first?.promise?.text == "Bring Noah some soup")
     }
 
@@ -92,7 +92,20 @@ import Testing
         let (store, _) = await store(Self.soup(type: "rhythm"), then: [.json(.ok, promised), Self.today(promised)])
         await store.promise(
             try #require(store.board?.days.first?.open.first), on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", inTimeFor: "Noah"))
+        #expect(store.pill?.kind == .promised("today", addTimeTo: nil, inTimeFor: "Noah"))
+    }
+
+    // A catch-up shows from its due day on, so a later day is already late, and so is a friend the bubble calls late.
+    // Break: "Promised for Thu 17 · in time for Noah", which isn't true.
+    @Test(arguments: [("2026-12-17", "null", "Thu 17"), ("2026-12-15", "1", "today")])
+    func aCatchUpPromisedLateOnlySaysTheDay(day: String, daysLate: String, says: String) async throws {
+        let promised = Self.soup(kind: "promise", type: nil).replacing(
+            #""day":"2026-12-15""#, with: #""day":"\#(day)""#)
+        let due = Self.soup(type: "rhythm").replacing(
+            #""state":"open","label""#, with: #""state":"open","daysLate":\#(daysLate),"label""#)
+        let (store, _) = await store(due, then: [.json(.ok, promised), Self.today(promised)])
+        await store.promise(try #require(store.board?.days.first?.open.first), on: day, today: "2026-12-15")
+        #expect(store.pill?.kind == .promised(says, addTimeTo: nil, inTimeFor: nil))
     }
 
     // Spec: only a rhythm nudge's pill says "in time for Noah"; any other nudge's offers Add a time, even one that also
@@ -104,7 +117,7 @@ import Testing
         let soup = try #require(store.board?.days.first?.open.first)
         #expect(soup.renewsRhythm)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
     }
 
     // Spec "Undo" (specs/011, I3): the pill's Undo takes back the promise by its change, and Today shows the same
@@ -135,7 +148,7 @@ import Testing
         let (store, _) = await store(then: [.json(.ok, promised), Self.today(promised)])
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
         #expect(store.pill?.undo == nil)
     }
 
@@ -178,7 +191,7 @@ import Testing
         let (store, _) = await store(then: [.json(.ok, thursday), Self.today(thursday)])
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("Thu 17", bubbleId: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("Thu 17", addTimeTo: "n1", inTimeFor: nil))
     }
 
     // Add a time before Today has read the promise again (here that read fails): it opens the promise just saved.
@@ -251,7 +264,7 @@ import Testing
         held.release()
         await first.value
         #expect(transport.requests.filter { $0.path == "/v1/bubbles/n1/promise" }.count == 1)
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
     }
 
     // A rhythm nudge's day sheet (a drop on Promise) closes once Today, read again, no longer has the nudge (answered

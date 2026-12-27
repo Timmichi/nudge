@@ -118,6 +118,11 @@ struct TodayBoard: Equatable, Sendable {
 
     /// Calling this promise off on its day, or late, puts out the flame: there is one, and a friend it makes late.
     func flameAtStake(_ promise: PromiseItem) -> Bool { flameToLose > 0 && !promise.openFriends.isEmpty }
+    /// The open promise with this id, on any of its days.
+    func promise(_ id: String) -> PromiseItem? {
+        days.lazy.compactMap { $0.open.first { $0.id == id }?.promise }.first
+    }
+
     /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
     /// server that doesn't send it yet.
     var reminders: [ReminderItem] = []
