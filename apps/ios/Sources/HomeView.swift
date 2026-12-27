@@ -41,6 +41,8 @@ struct HomeView: View {
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
+    /// The chat opened itself for its crisis screen, and is still open.
+    @State private var chatShownForCrisis = false
     /// The chat opened from the action bar, or sent from the box on the keyboard: its box gets the keyboard. Opened by
     /// itself (the consent card, the crisis screen), it doesn't.
     @State private var chatTyping = false
@@ -281,11 +283,11 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 .environment(\.crisisShown, crisisShown)
-                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close. One that
-                // closed for the crisis screen waits for the chat too.
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close. One that's
+                // open closes for the crisis screen.
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.sheet != nil && flameScreens.showing == nil && !crisisShown && !chatShown
+                        today.sheet != nil && flameScreens.showing == nil && !sheetsWait
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
@@ -358,12 +360,15 @@ struct HomeView: View {
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
                 .onChange(of: chat.crisisShown, initial: true) { _, shown in
-                    if shown { chatShown = true }
+                    guard shown else { return }
+                    chatShown = true
+                    chatShownForCrisis = true
                 }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
                 .onChange(of: chatShown) { _, shown in
                     guard !shown else { return }
+                    chatShownForCrisis = false
                     let sentFromBox = chatTyping && chrome.boxOpen
                     chatTyping = false
                     // The box it was sent from stayed open under the chat, words and all; the pill is back as the
@@ -402,7 +407,7 @@ struct HomeView: View {
                 }
                 .nudgeSheet(
                     isPresented: Binding {
-                        addFriendShown && !crisisShown
+                        addFriendShown && !sheetsWait
                     } set: {
                         if !$0 { addFriendShown = false }
                     }, height: .full
@@ -494,6 +499,10 @@ struct HomeView: View {
 
     /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
     private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
+
+    /// Sheets close for the crisis screen, and come back once the chat it opened is closed too. A chat that opens to
+    /// ask if AI is OK closes none.
+    private var sheetsWait: Bool { crisisShown || chatShownForCrisis }
 
     /// Opens a blank page, or one that starts with an example's words.
     private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }

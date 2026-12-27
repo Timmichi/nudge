@@ -1,4 +1,5 @@
 import NudgeUI
+import OpenAPIRuntime
 import SwiftUI
 import Testing
 
@@ -69,35 +70,87 @@ import Testing
 
     // Break: a tapped notification closing the chat, and the crisis screen over it.
     @Test func aTappedNotificationLeavesItUp() async throws {
-        let account = "crisis-first"
-        defer { UserDefaults.standard.removeObject(forKey: "chat-\(account)") }
-        // Words still waiting for an answer when the app closed.
-        let before = ChatStore(api: api("{}"), account: account)
-        await before.send("I don't want to be here anymore")
-        #expect(before.canTryAgain)
         let push = PushNotifications()
-        // One answer to everything Home asks for, the words included.
-        let home = HomeView(
-            api: api(
-                #"{"outcome":"crisis","id":"u1","timeZone":"Europe/Paris","agentConsent":true,"notifications":{"#
-                    + #""reviewOn":true,"reviewAt":"20:00","stillOpenOn":true,"stillOpenAt":"18:00","#
-                    + #""checkInWarningOn":true},"hasFriends":false,"rerollsPaused":false,"days":[],"streak":null}"#),
-            account: account, isTestUser: false, signOut: {})
-        try await VoiceOver.onScreen(home.environment(push)) { view in
-            func open() -> Bool { view.window?.rootViewController?.presentedViewController != nil }
-            #expect(await soon { open() })
+        try await atHome(push: push, answer: .json(.ok, #"{"outcome":"crisis"}"#)) { window, _ in
+            #expect(await soon { Self.open(in: window) })
             push.opened = .today
             #expect(await soon { push.opened == nil })
             try await Task.sleep(for: .seconds(2))
-            #expect(open())
+            #expect(Self.open(in: window))
+        }
+    }
+
+    // Break: Add a friend back over the chat as soon as the crisis screen closes.
+    @Test func addAFriendWaitsForTheChatToo() async throws {
+        let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        try await atHome(answer: .held(answer)) { window, _ in
+            #expect(try await VoiceOver.find("Add a friend", in: window).accessibilityActivate())
+            #expect(await soon { Self.open(in: window) })
+            answer.release()
+            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
+            #expect(await soon { !Self.open(in: window) })
+            try await Task.sleep(for: .seconds(2))
+            #expect(!Self.open(in: window), "Not over the chat")
+            #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
+            #expect(await soon { Self.open(in: window) })
+        }
+    }
+
+    // Break: a sheet you're in closed, and its words lost, by a chat that opens to ask if Nudge's AI is OK.
+    @Test func theChatNeverClosesASheetToAsk() async throws {
+        let answer = FakeServer.Held(.json(.ok, #"{"outcome":"no_consent"}"#))
+        try await atHome(answer: .offline) { window, server in
+            #expect(await soon { server.requests.contains { $0.path == Self.messages } })
+            server.then(.held(answer), for: Self.messages)
+            #expect(try await VoiceOver.find("Tell Nudge anything", in: window).accessibilityActivate())
+            let again = try await VoiceOver.find("Nudge: Couldn't reach Nudge · Try again", in: window)
+            #expect(again.accessibilityActivate())
+            await answer.sent()
+            // Closes the chat for the sheet.
+            #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
+            #expect(await soon { Self.open(in: window) })
+            answer.release()
+            _ = try await VoiceOver.find("Allow", in: window)
+            // A closing sheet takes about a second.
+            try await Task.sleep(for: .seconds(3))
+            #expect(Self.open(in: window))
         }
     }
 
     private static let day = "2027-03-03"
+    private static let messages = "/v1/agent/messages"
 
-    private func api(_ json: String) -> Client {
+    private static func open(in window: UIWindow) -> Bool { window.rootViewController?.presentedViewController != nil }
+
+    /// The whole home screen of someone with no friends yet, whose last words had no answer when the app closed.
+    /// `answer` is what they get now.
+    private func atHome(
+        push: PushNotifications = PushNotifications(), answer: FakeServer.Answer,
+        _ check: (UIWindow, FakeServer) async throws -> Void
+    ) async throws {
+        let account = "crisis-first"
+        defer { UserDefaults.standard.removeObject(forKey: "chat-\(account)") }
+        let before = ChatStore(api: api(FakeServer([])), account: account)
+        await before.send("I don't want to be here anymore")
+        #expect(before.canTryAgain)
+        // One answer to everything else Home asks for.
+        let rest = FakeServer.Answer.json(
+            .ok,
+            #"{"id":"u1","timeZone":"Europe/Paris","agentConsent":true,"notifications":{"reviewOn":true,"#
+                + #""reviewAt":"20:00","stillOpenOn":true,"stillOpenAt":"18:00","checkInWarningOn":true},"#
+                + #""hasFriends":false,"rerollsPaused":false,"days":[{"date":"\#(Self.day)","name":"Wed","bubbles":[],"#
+                + #""friends":[],"done":0,"total":0}],"streak":null}"#)
+        let server = FakeServer(Array(repeating: rest, count: 200))
+        server.then(answer, for: Self.messages)
+        let home = HomeView(api: api(server), account: account, isTestUser: false, signOut: {})
+        try await VoiceOver.onScreen(home.environment(push)) { view in
+            try await check(try #require(view.window), server)
+        }
+    }
+
+    private func api(_ transport: any ClientTransport) -> Client {
         APIClient.make(
-            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
             accessToken: { realToken })
     }
 
@@ -109,10 +162,12 @@ import Testing
         let late = screen == .goingOut ? #"{"friendId":"leo","daysLate":3,"reason":"due_day"}"# : ""
         let store = TodayStore(
             api: api(
-                #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(Self.day)","name":"Wed","bubbles":[],"#
-                    + #""friends":[],"done":0,"total":0}],"streak":{"days":30,"flame":"\#(late.isEmpty ? "going" : "paused")","#
-                    + #""outOn":null,"gotTo":null,"save":{"open":\#(!late.isEmpty),"savedToday":false,"nextOn":null},"#
-                    + #""late":[\#(late)],"state":"at_risk","monthRing":false,"wentUp":\#(up),"lost":null}}"#))
+                StubTransport(
+                    json:
+                        #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(Self.day)","name":"Wed","bubbles":[],"#
+                        + #""friends":[],"done":0,"total":0}],"streak":{"days":30,"flame":"\#(late.isEmpty ? "going" : "paused")","#
+                        + #""outOn":null,"gotTo":null,"save":{"open":\#(!late.isEmpty),"savedToday":false,"nextOn":null},"#
+                        + #""late":[\#(late)],"state":"at_risk","monthRing":false,"wentUp":\#(up),"lost":null}}"#)))
         await store.load()
         _ = try #require(store.board)
         let defaults = try #require(UserDefaults(suiteName: "crisis-first-\(UUID().uuidString)"))
