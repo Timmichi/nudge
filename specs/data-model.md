@@ -1,6 +1,6 @@
 # Data model: the things Nudge stores and how they connect
 
-The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 16 tables). Names and connections only, no columns:
+The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its tables). Names and connections only, no columns:
 each feature's spec adds the columns it needs. Read the diagram as "one user keeps up with many friends", and so on.
 Drafted 2026-12-03 for the founder's review.
 
@@ -27,6 +27,8 @@ erDiagram
     USER ||--o{ STREAK_DAY : "the flame, day by day"
     USER ||--o{ DEVICE : "gets notifications on"
     USER ||--o{ AI_CALL : "uses AI (capped)"
+    USER ||--o{ AVATAR : "makes from photos"
+    AVATAR ||--o{ AVATAR_CLIP : "moves in"
 ```
 
 ## How the things connect
@@ -52,7 +54,8 @@ erDiagram
   `updated_at`, and every foreign key column leads an index; a test checks both on the migrated database.
 - **Check-in days.** One row per day that had something waiting, recording when it was shown and answered. It never closes.
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
-- **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
+- **Avatars and their clips.** A user makes avatars from photos, any number of them, and each has at most one clip per
+  move. The user row says which one friends see (Tim, 2026-12-27, `specs/017-photo-avatars`).
 - **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included,
   except shared bubbles, which stay for the others on their list (made by is emptied only if they made it, and rows for people not on Nudge that came from
   their friend entries go with them).
@@ -96,6 +99,6 @@ erDiagram
 | F7 Stars and streak | star event, miss, streak day, check-in day |
 | F8 Notes | nothing new (the Notes page on F6's note and note tag) |
 | F9 Action bar | nothing new (uses AI call, makes bubbles, reminders, notes) |
-| F10 Your avatar and celebration | the user's chosen look and celebration |
+| F10 Your avatar and celebration | avatar, avatar clip; the avatar friends see and the celebration, on user |
 | F11 Reminders | reminder, reminder ping, device |
 | F12 Regular promises | regular |
