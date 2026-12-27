@@ -27,7 +27,6 @@ struct TodayTab: View, Equatable {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
                 addFriend("")
             },
-            toAnswer: (count: checkIn.left, open: { checkIn.shown = true }),
             checkInOpen: checkIn.shown
         )
     }
