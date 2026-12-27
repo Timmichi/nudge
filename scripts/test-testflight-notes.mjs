@@ -153,9 +153,9 @@ test('a big release counts every change and still fits', async () => {
 
 // Break: Apple refuses the whole note for one character it doesn't take.
 test('characters Apple refuses come out', () => {
-  const { body } = notice('Streak 🔥: <b>e\u{301}</b> \x60now\x60 👩‍👧 ❤️ 👍🏽 🇺🇸');
+  const { body } = notice('Streak 🔥: <b>e\u{301}</b> \x60now\x60 👩‍👧 ❤️ 👍🏽 🇺🇸 ★ +80');
   const note = fit({ changes: [{ number: 1, title: 'x', headRefName: '', body, paths: [] }], later: [], footer: 'End' });
-  assert.equal(note, "What you'll notice\n- Streak : b>é/b> now (#1)\n\nEnd");
+  assert.equal(note, "What you'll notice\n- Streak : b>é/b> now +80 (#1)\n\nEnd");
 });
 
 // Break: a pull request lands in the wrong part, so unfinished work hides. Titles and files are from real ones.
