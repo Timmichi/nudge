@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { partsOfDay, setsBoth } from "../../rules/part-of-day.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
@@ -14,14 +15,16 @@ import { ClearedStreak, streakAfter } from "./answer-routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
-// Fields left out don't change; clearing time or place is `remove`, never null (#126).
-const Removable = z.enum(["time", "place"]);
+// Fields left out don't change; clearing time, partOfDay or place is `remove`, never null (#126). Setting time clears
+// partOfDay, and the other way round; both at once is refused.
+const Removable = z.enum(["time", "partOfDay", "place"]);
 const ChangePromise = z.object({
   text: Title.optional(),
   details: Details.optional(),
   countsAs: z.enum(countsAsKinds).optional(),
   day: Day.optional(),
   time: Clock.optional(),
+  partOfDay: z.enum(partsOfDay).optional(),
   place: Place.optional(),
   friendIds: FriendIds.optional(),
   remove: z.array(Removable).optional(),
@@ -33,6 +36,8 @@ const ChangePromise = z.object({
 const PromiseIt = z.object({
   day: z.iso.date(),
   time: Clock.optional(),
+  // Or a part of the day; both is 400.
+  partOfDay: z.enum(partsOfDay).optional(),
   text: Title.optional(),
   details: Details.optional(),
   countsAs: z.enum(countsAsKinds).optional(),
@@ -60,9 +65,10 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       {
         schema: {
           operationId: "changePromise",
-          summary: "Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words",
+          summary: "Change a promise (words, details, kind, day, time of day, place, who's on it), or a nudge's words",
           description:
-            "Only the fields sent change; remove clears time or place. Before its day anything changes; on its day " +
+            "Only the fields sent change; remove clears time, partOfDay or place. A time and a part of the day replace each " +
+            "other: sending one clears the other, and both is 400. Before its day anything changes; on its day " +
             "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. " +
             "friendIds names everyone on it, 1 to 5 (400 no_friend with none). A " +
             "move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first " +
@@ -71,7 +77,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "actionId changes nothing and answers the same changeId. An open nudge changes only text, details and " +
             "countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or " +
             "time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the " +
-            "past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open " +
+            "past is dropped; a move's Undo puts them back) and keep leaves them. With another part of the day, or a " +
+            "time in place of one, pings you didn't pick become the new choice's own. 409 not_open " +
             "when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -84,7 +91,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const removing = new Set(remove);
         if (friendIds?.length === 0) return reply.code(400).send({ error: "no_friend" });
         const both = Removable.options.some((field) => removing.has(field) && sent[field] !== undefined);
-        if (both || (friendIds !== undefined && hasDuplicates(friendIds))) {
+        if (both || setsBoth(sent) || (friendIds !== undefined && hasDuplicates(friendIds))) {
           return reply.code(400).send({ error: "bad_request" });
         }
         const changes: PromiseChanges = { ...sent, friendIds };
@@ -117,7 +124,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. " +
             "Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it " +
             "was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place " +
-            "was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId " +
+            "was answered). time or partOfDay, never both (400). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId " +
             "answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). " +
             "Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a " +
             "day before today (past_due_day is going: never sent); 409 not_open when it was already answered.",
@@ -128,6 +135,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         },
       },
       async (request, reply) => {
+        if (setsBoth(request.body)) return reply.code(400).send({ error: "bad_request" });
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
