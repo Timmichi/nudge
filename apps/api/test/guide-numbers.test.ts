@@ -13,7 +13,6 @@ describe("the guide's numbers", () => {
   it.each([
     "You get stars for showing up for a friend: 10 for a text, 20 for a call, 40 for meeting up. You can earn up to 400 a week.",
     "You pick 1, 2 or 3 nudges a day on Noah's page.",
-    "Pips are the 5 small bars under a friend's name. Every friend has 5, and one comes back after 3 separate days.",
     "Meeting up is 40 stars, or 50 if you promised it ahead and kept it.",
     "Promises you delete stay for 30 days, then they're gone.",
     "Deleted reminders last 30 days.",
@@ -27,7 +26,6 @@ describe("the guide's numbers", () => {
     "You get 100 stars to start, when you add your first friend.",
     "You have 30 days to bring them back from Recently deleted.",
     "A call is 20 stars, or 30 if you kept your promise on the day you first picked.",
-    "A pip comes back after you've done something for them on 3 separate days.",
     "Recently deleted in Settings keeps what you've deleted for 30 days.",
     "It pings an hour before. For one more than 7 days out, it pings 7 days before and that morning.",
     "If you've made a promise ahead and kept it on the day you first picked, meeting up gives you 50 stars instead of 40.",
@@ -36,32 +34,23 @@ describe("the guide's numbers", () => {
     "A promise with a time pings an hour before. If it's over 7 days away, it also pings 7 days before and that morning.",
     "Stars don't buy anything yet. You earn them when you've done something for a friend, from 10 for a text up to 40 for meeting up.",
     "If you kept a promise you made ahead, a text is worth 20 stars instead of 10.",
-    "Each friend has 5 pips. One comes back once you've done something for them on 3 separate days.",
-    "Noah's pips go up by one after 3 separate days you've done something for him.",
     "A promise you've moved earns no extra stars, so a call is 20 and not 30.",
-    "The 5 bars under Noah's name are his pips. They show how you've been keeping up with him.",
     "Because you kept the promise on the day you first picked, it's worth 10 more, so a call goes from 20 to 30.",
     "Texting Noah is 10 stars. Calling him is 20.",
     "Calling Priya is worth 20 stars, or 30 if you promise it ahead and keep it on that day.",
     "You've got 30 days to bring it back. Open Settings, then Recently deleted.",
     "If a promise is more than 7 days away, you get three pings: 7 days before, that morning and an hour before.",
     "Your streak is safe if you miss one day, but 2 missed days in a row start it over.",
-    "They're the 5 bars under a friend's name, and they show how things are going. Break a promise and one goes away.",
-    "Noah's pips come back one at a time: after you do something for him on 3 different days, one returns.",
     "Once you've earned 400 stars in a week, the rest don't count until the next one.",
-    "When you've done something for a friend on 3 separate days, one of their 5 pips comes back.",
     "Stars depend on what you did: 10, 20 or 40. Keeping a promise you made ahead adds 10.",
     "The most a promise with Noah can earn is 50 stars: meeting up is 40, plus 10 when you've kept it on the first day you picked.",
     "Dinner with Noah is worth 40 stars. If you keep it on Friday, the day you first picked, that's 50.",
     "Sushi with Priya would be 40 stars, since you'd be meeting up.",
     "Your call with Noah is 20 stars, or 30 if you keep it on the day you first picked.",
     "Your dinner with Noah is worth 40 stars.",
-    "The bars are pips. All 5 full means you've kept up; each broken promise takes one away.",
-    "One pip comes back for every 3 separate days that you've done something with them.",
     "Noah's limit is on his page: pick 1, 2 or 3 nudges a day.",
     "When you delete a promise it isn't gone: you have 30 days to change your mind.",
     "You can still get it back within 30 days of deleting it.",
-    "Good question. Pips drop when you've let a catch-up run out, and they come back one by one, every 3 days you do something for that friend.",
     "You kept it a day late, so it's the plain 40 stars instead of 50.",
     "Noah's call is worth 20 stars.",
     "Deleted reminders go to Recently deleted. They're kept for 30 days there.",
@@ -74,10 +63,16 @@ describe("the guide's numbers", () => {
     "The check-in stops asking after 6 days.",
     "Your streak pauses while anyone is 1 or 2 days late.",
     "Your streak pauses while Noah is 1 or 2 days late.",
-    "The 5 small bars drop to 2 when a friend is late, and down to 1 from the third day.",
-    "The 5 small bars go down to 2 while a friend is late.",
     "The flame goes out when a friend is 3 days late, and starts again at 1.",
-    "The 5 small bars under a friend's name drop to 2 when they're 1 or 2 days late.",
+    "Drifting means a friend is 1 or 2 days late. From the third day it says Far away.",
+    "Drifting means they're 1 or 2 days late.",
+    "Drifting means Noah is 1 or 2 days late. From the third day it says Far away.",
+    "Drifting means he's 1 or 2 days late, and Far away starts on the third day.",
+    "On time means the promises and catch-ups from the last 90 days that weren't late.",
+    "Noah says Drifting when he's 1 or 2 days late.",
+    "On time counts the promises and catch-ups of the last 90 days that weren't late.",
+    "You can say you did it earlier, up to 6 days back.",
+    "I did it earlier lets you pick a day up to 6 days back.",
   ])("explain Nudge: %s", (words) => {
     expect(left(words)).toEqual([]);
   });
@@ -102,6 +97,16 @@ describe("the guide's numbers", () => {
     ["That's 20 stars in the last 30 days.", [20, 30]],
     ["That was 40 stars last Friday.", [40]],
     ["Noah just turned 30, so expect a nudge.", [30]],
+    ["Noah is Drifting, 2 days late.", [2]],
+    ["Noah was on time 6 days.", [6]],
+    ["You did it earlier, 6 days ago.", [6]],
+    ["Noah was on time so far for the last 90 days.", [90]],
+    ["Drifting means they're 2 or 3 days late.", [2, 3]],
+    ["Drifting means Noah is 1 or 3 days late. From the third day it says Far away.", [1, 3]],
+    ["Drifting means Noah is 2 days late.", [2]],
+    ["Drifting means they're 1 or 2 days late, and Noah is 2 days late.", [1, 2, 2]],
+    ["On time means the promises and catch-ups from the last 30 days that weren't late.", [30]],
+    ["On time counts the promises and catch-ups of the last 30 days that weren't late.", [30]],
   ])("never back up a count of yours: %s", (words, wrong) => {
     expect(left(words)).toEqual(wrong);
   });
@@ -157,6 +162,15 @@ describe("the guide's numbers", () => {
     expect(left(words)).not.toEqual([]);
   });
 
+  // Agreed 2026-12-26: the 5 bars, or pips, are gone from the app. Break: the chat still explaining them.
+  it.each([
+    "Pips are the 5 small bars under a friend's name.",
+    "Each friend has 5 pips. One comes back once you've done something for them on 3 separate days.",
+    "The 5 bars under Noah's name show how you've been keeping up with him.",
+  ])("never back up bars or pips: %s", (words) => {
+    expect(left(words)).toContain(5);
+  });
+
   // Break: "How many stars is a call?" answered with can't help for not saying "stars" again, or a bare number let through
   // when you asked for a count of your own.
   it("back up a short answer to a question about Nudge, but not to one about you", () => {
@@ -183,8 +197,6 @@ describe("the guide's numbers", () => {
   });
   it.each([
     ["How many stars do I have?", "I can't see your stars from here. A call is 20 and meeting up is 40."],
-    ["How many pips does Noah have?", "I can't see his pips from here. They're the 5 bars under his name."],
-    ["How many pips does a friend have?", "5."],
     ["How long are my deleted reminders kept?", "30 days."],
     ["How long do I have to bring back a deleted promise?", "30 days."],
     ["How does my streak work?", "One missed day keeps it, but 2 in a row start it over."],

@@ -133,6 +133,8 @@ export async function startApi(options: {
   anthropicUrl?: string;
   logPath: string;
   watch?: boolean;
+  // The AI jobs left on (AGENT_JOBS); all of them when left out.
+  agentJobs?: string;
 }): Promise<RunningApi> {
   if (!(await portFree(options.port))) throw new Error(`Port ${String(options.port)} is in use. Stop what runs there, or pass --port.`);
   const env: Record<string, string> = {
@@ -145,6 +147,7 @@ export async function startApi(options: {
     SUPABASE_URL: options.supabaseUrl,
     ANTHROPIC_API_KEY: options.anthropicKey,
     ...(options.anthropicUrl === undefined ? {} : { ANTHROPIC_BASE_URL: options.anthropicUrl }),
+    ...(options.agentJobs === undefined ? {} : { AGENT_JOBS: options.agentJobs }),
     // The safety check's second copy, to measure it (SCREEN_HEDGE=on pnpm evals).
     ...(process.env.SCREEN_HEDGE === undefined ? {} : { SCREEN_HEDGE: process.env.SCREEN_HEDGE }),
   };

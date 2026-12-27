@@ -35,6 +35,25 @@ struct TodayBoard: Equatable, Sendable {
         var doneFrom: String? = nil
     }
 
+    /// What you promised a friend, still open on Today; 0 days late when it's for today.
+    struct OpenPromise: Equatable, Sendable {
+        let countsAs: CountsAs
+        let daysLate: Int
+    }
+
+    /// Each friend's open promise on Today, by friend: the longest late, or else today's first.
+    var openPromises: [String: OpenPromise] {
+        var found: [String: OpenPromise] = [:]
+        for item in days.first?.open ?? [] {
+            guard let promise = item.promise else { continue }
+            let late = item.daysLate ?? 0
+            for friend in promise.openFriends where late > found[friend.id]?.daysLate ?? -1 {
+                found[friend.id] = OpenPromise(countsAs: promise.countsAs, daysLate: late)
+            }
+        }
+        return found
+    }
+
     /// A nudge's own fields, for its details sheet.
     struct Nudge: Equatable, Sendable {
         let details: String

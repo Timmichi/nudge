@@ -212,12 +212,6 @@ struct ReminderCardPlan {
 }
 
 extension LocalDay {
-    /// How many days `to` comes after `from`; negative before it.
-    static func days(from: String, to: String) -> Int {
-        guard let from = utcDate(from), let to = utcDate(to) else { return 0 }
-        return Int((to.timeIntervalSince(from) / 86_400).rounded())
-    }
-
     /// A "YYYY-MM-DD" as midnight UTC, for counting whole days between two.
     static func utcDate(_ day: String) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
