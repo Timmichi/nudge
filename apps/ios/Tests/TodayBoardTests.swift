@@ -84,6 +84,18 @@ struct TodayBoardTests {
         #expect(board.contactIds == ["sam-contact"])
     }
 
+    // What Friends says to do next comes from here (specs/003-friends, "The list"). On this board only p1 is a promise
+    // that's open today, for Sam; Leo cancelled on it, and Wednesday's isn't for today. Break: a nudge read as a promise,
+    // one named for Leo, or a later day's.
+    @Test func todaysOpenPromisesByFriend() async {
+        guard case .loaded(let board) = await load(StubTransport(json: answer)) else {
+            Issue.record("expected a board")
+            return
+        }
+        #expect(board.openPromises == ["sam": .init(countsAs: .text, daysLate: 0)])
+        #expect(board.hiding(["p1"]).openPromises.isEmpty)
+    }
+
     /// Breaks if a friend's photo in the strip lights up (in colour, with a check) from the server's count of their
     /// bubbles rather than from what's still open for them (Tim, 2026-12-14: a photo stays grey until their thing is
     /// done). On this board Sam has 4 bubbles today, one done and 3 open, one of them Nudge's optional one, which his
