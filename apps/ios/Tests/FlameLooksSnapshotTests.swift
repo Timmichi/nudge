@@ -44,6 +44,13 @@ extension NudgeUISnapshotTests {
             FlameStates(.pills), named: "flame-pills-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Break: the drawer's flame bright while Today's is low, or gone once the flame is out.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flameInTheDrawer(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameStates(.menu), named: "flame-drawer-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Break: "days, paused" gone, the pause marks missing or their ring, dates on days it grew, or nobody named.
     @Test(arguments: [ColorScheme.light, .dark])
     func flamePaused(_ scheme: ColorScheme) async throws {

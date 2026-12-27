@@ -63,6 +63,7 @@ public struct ComponentsGallery: View {
                 StarsSheetStates()
                 StarsPageStates()
                 FlameStates(.pills)
+                FlameStates(.menu)
                 FlameStates(.paused)
                 FlameStates(.lastDay)
                 FlameStates(.out)
