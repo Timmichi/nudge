@@ -154,8 +154,9 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         app.buttons["Reminders, 7 left"].tap()
         XCTAssertTrue(app.buttons["Water the plants"].waitForExistence(timeout: 5), "The tray should list them")
-        // The fourth from the top: it shows before and after the scroll.
-        let words = reminders.map { app.buttons[$0] }.sorted { $0.frame.minY < $1.frame.minY }[3]
+        // The fourth from the top: it shows, with room above it for a drag up.
+        let rows = reminders.map { app.buttons[$0] }.sorted { $0.frame.minY < $1.frame.minY }
+        let words = rows[3]
         XCTAssertTrue(words.isHittable, "The row to drag should show")
 
         let onTheRow = words.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -171,7 +172,10 @@ final class ReminderSwipeJourneyTests: XCTestCase {
             let top = words.frame.minY
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
             XCTAssertLessThan(words.frame.minY, top - 60, "A drag up on the \(place) should scroll the tray")
-            onTheRow.press(forDuration: 0.05, thenDragTo: onTheRow.withOffset(CGVector(dx: 0, dy: 200)))
+            // From a row that shows: the drag up can carry the first one behind the tray's heading, which doesn't scroll.
+            let showing = try XCTUnwrap(rows.last(where: \.isHittable), "A row should show after the drag up")
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            showing.press(forDuration: 0.05, thenDragTo: showing.withOffset(CGVector(dx: 0, dy: 200)))
             XCTAssertEqual(words.frame.minY, top, accuracy: 2, "A drag down should scroll it back to the top")
         }
         XCTAssertTrue(app.buttons["Reminders, 7 left"].exists, "Scrolling should tick nothing")
