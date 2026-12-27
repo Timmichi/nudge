@@ -9,7 +9,7 @@ What it replaces:
 |---|---|
 | Five pips per friend | A tag (Caught up, Due, Drifting, Far away), stars together, and "On time, last 90 days" |
 | A cleared day adds one; never miss two in a row | A day nobody is late adds one; two days of grace, out on the third |
-| The rhythm nudge comes early, with Not today | "Catch up with Leo" on the due day, only when Leo has no other bubble |
+| The rhythm nudge comes early, with Not today | "Catch up with Leo" on the due day, unless a promise with Leo stands in for it |
 | A promise can cover a rhythm | A promise never moves a due day |
 | Text 10, think of them 20, call, play and give 40, help and meet up 80; 800 a week | Text and think of them 10, call and play 20, give, help and meet up 40; 400 a week |
 | Kept your word is half the kind's stars | Always 10 |
