@@ -8,7 +8,8 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // Each date of a repeating promise scores like a promise made by hand (specs/016-repeats, 6), on the real database. One
 // account repeats "Gym with June, every Tue" from Mon Dec 14 2026; the other makes the same promise by hand each time the
 // job makes a date, and both answer the same way. Expected scores are worked out by hand from specs/008-stars-streak: a
-// Meet up is 80 stars, 40 more for Kept your word; June starts at 3 pips with a 14-day rhythm; New York days.
+// Meet up is 40 stars, 10 more for Kept your word, 100 once for June, the first friend; June
+// starts at 3 pips with a 14-day rhythm; New York days.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -64,7 +65,7 @@ const idOn = async ({ who }: Person, day: string): Promise<string> => {
 const keepBoth = async (day: string): Promise<void> => {
   for (const person of [repeats, byHand]) {
     const kept = await call(person.who, "POST", `/v1/bubbles/${await idOn(person, day)}/done`, { actionId: randomUUID() });
-    expect(kept.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40, noneBecause: null } });
+    expect(kept.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10, noneBecause: null } });
   }
 };
 
@@ -72,22 +73,23 @@ interface Score {
   stars: number;
   streak: number;
   state: string;
+  // The days the flame didn't grow.
   month: string[];
   pips: number;
   caughtUp: string | null;
   rhythmDue: string | null;
 }
-// Everything a promise scores, as the app reads it; `month` leaves the quiet days out.
+// Everything a promise scores, as the app reads it.
 const scoreOf = async ({ who, june }: Person): Promise<Score> => {
   const read = async <T>(url: string) => (await call(who, "GET", url)).json<T>();
   const today = await read<{ streak: { days: number; state: string }; stars: { total: number } }>("/v1/today");
-  const sheet = await read<{ month: { day: string; result: string }[] }>("/v1/streak?month=2026-12");
+  const sheet = await read<{ month: { day: string; change: string }[] }>("/v1/streak?month=2026-12");
   const friend = await read<{ pips: number; lastCaughtUpOn: string | null; rhythmDueOn: string | null }>(`/v1/friends/${june}`);
   return {
     stars: today.stars.total,
     streak: today.streak.days,
     state: today.streak.state,
-    month: sheet.month.filter((day) => day.result !== "quiet").map((day) => `${day.day} ${day.result}`),
+    month: sheet.month.filter((day) => day.change !== "grew").map((day) => `${day.day} ${day.change}`),
     pips: friend.pips,
     caughtUp: friend.lastCaughtUpOn,
     rhythmDue: friend.rhythmDueOn,
@@ -99,12 +101,12 @@ const expectBoth = async (score: Score): Promise<void> => {
 
 describe("a repeating promise's dates score like promises made by hand", () => {
   // Break: a kept date without its stars or a day of the streak, a skipped one costing something, or a broken one that
-  // takes no pip or two.
+  // leaves June caught up.
   it("kept, skipped and broken", async () => {
     await tuesday("2026-12-15", "2026-12-22");
     await keepBoth("2026-12-15");
     tenAm("2026-12-16");
-    const kept = { stars: 120, streak: 1, state: "going", month: ["2026-12-15 showed_up"], pips: 3, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
+    const kept = { stars: 150, streak: 2, state: "going", month: [], pips: 5, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
     await expectBoth(kept);
 
     // Skipped on Monday, before its day: free.
@@ -115,30 +117,27 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     expect(off.statusCode).toBe(200);
     await tuesday("2026-12-22", "2026-12-29");
     tenAm("2026-12-23");
-    await expectBoth(kept);
+    await expectBoth({ ...kept, streak: 9 });
 
-    // Left open, then No in Wednesday's check-in. June's rhythm runs out the same day: one pip in all.
+    // Left open, then Let it go in Wednesday's check-in: the flame goes out. June is Drifting, which older app builds read as 2 pips.
     await tuesday("2026-12-29", "2027-01-05");
     const broken = [await idOn(repeats, "2026-12-29"), await idOn(byHand, "2026-12-29")] as const;
     tenAm("2026-12-30");
     for (const [{ who, june }, bubbleId] of [[repeats, broken[0]], [byHand, broken[1]]] as const) {
-      const no = { actionId: randomUUID(), bubbleId, friendId: june, day: "2026-12-29", answer: "no" };
-      expect((await call(who, "POST", "/v1/check-in/answers", no)).statusCode).toBe(200);
+      const letGo = { actionId: randomUUID(), bubbleId, friendId: june, day: "2026-12-29", answer: "let_go" };
+      expect((await call(who, "POST", "/v1/check-in/answers", letGo)).statusCode).toBe(200);
     }
-    // Later that day, the one to win the streak back.
-    accounts.clock.now = new Date("2026-12-30T21:00:00Z");
-    await expectBoth({ ...kept, state: "at_risk", month: [...kept.month, "2026-12-29 missed"], pips: 2 });
+    await expectBoth({ ...kept, streak: 0, state: "none", month: ["2026-12-30 out"], pips: 2 });
   });
 
-  // The second and third are the job's. Break: one of those without Kept your word, as if promised on its own day, or
-  // three separate days with June that don't add a pip.
+  // The second and third are the job's. Break: one of those without Kept your word, as if promised on its own day, or June
+  // not caught up after it.
   it("kept three times", async () => {
     for (const [day, next] of [["2026-12-15", "2026-12-22"], ["2026-12-22", "2026-12-29"], ["2026-12-29", "2027-01-05"]] as const) {
       await tuesday(day, next);
       await keepBoth(day);
     }
     tenAm("2026-12-30");
-    const month = ["2026-12-15 showed_up", "2026-12-22 showed_up", "2026-12-29 showed_up"];
-    await expectBoth({ stars: 360, streak: 3, state: "going", month, pips: 4, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
+    await expectBoth({ stars: 250, streak: 16, state: "going", month: [], pips: 5, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
   });
 });

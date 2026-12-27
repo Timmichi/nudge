@@ -206,12 +206,12 @@ describe("a talk answer", () => {
   // How Nudge works (spec, "Answers about Nudge itself"). Break: the guide not sent, or sent apart from the cached rules, so
   // every message pays for it; the guide's numbers taken for made-up ones; or a made-up count let through with them.
   it("explains Nudge from its guide, whose numbers never back up a count of yours", async () => {
-    const stars = "You get stars for showing up for a friend: 10 for a text, 40 for a call, 80 for meeting up. They don't buy anything yet.";
+    const stars = "You get stars for showing up for a friend: 10 for a text, 20 for a call, 40 for meeting up. They don't buy anything yet.";
     const { ai, sent } = talking(stars);
     expect(await tell(ai, pool, await newUser(), ask("what's a star?"), randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: stars, answer: { kind: "talk", cards: [] } });
     const system = sent.find((request) => request.max_tokens !== SCREEN_MAX_TOKENS)?.system;
     expect(system?.[0]).toMatchObject({ text: expect.stringContaining(APP_GUIDE) as string, cache_control: { type: "ephemeral" } });
-    expect(await tell(talking("You've earned 80 stars with Priya.").ai, pool, await newUser(), ask("how am I doing?"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    expect(await tell(talking("You've earned 40 stars with Priya.").ai, pool, await newUser(), ask("how am I doing?"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
   });
 
   // Spec: "Can I share a promise with Noah?" isn't in the guide, so Nudge offers to send it as feedback, and a yes gives

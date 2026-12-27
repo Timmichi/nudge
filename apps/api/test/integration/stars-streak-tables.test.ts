@@ -39,7 +39,7 @@ describe("star_events", () => {
     const { userId, sam } = await you();
     const [coffee, run] = [await bubble(), await bubble()];
     await starRow(userId, coffee, { friend_id: sam });
-    await starRow(userId, coffee, { friend_id: sam, reason: "kept_your_word", worth: 5, amount: 5 });
+    await starRow(userId, coffee, { friend_id: sam, reason: "kept_your_word" });
     await expect(starRow(userId, coffee, { friend_id: sam })).rejects.toThrow(/star_events_user_id_bubble_id_friend_id_reason_key/);
     await starRow(userId, run);
     await expect(starRow(userId, run)).rejects.toThrow(/star_events_user_id_bubble_id_friend_id_reason_key/);
@@ -50,7 +50,7 @@ describe("star_events", () => {
       "select bubble_id, sum(amount)::int as total from star_events where user_id = $1 group by bubble_id",
       [userId],
     );
-    expect(kept.rows).toEqual([{ bubble_id: null, total: 25 }]);
+    expect(kept.rows).toEqual([{ bubble_id: null, total: 30 }]);
   });
 
   // Break: a friend foreign key that cascades, so wiping a friend takes their stars out of the ledger.
@@ -63,7 +63,8 @@ describe("star_events", () => {
   });
 
   // Break: a check missing or too loose (a negative or over-worth amount, an unknown reason, kind or source, a bubble
-  // row with no day, or a wiped row counted on a day or for a friend).
+  // row with no day, a wiped row counted on a day or for a friend, or a first friend's 100 counted in a week or paid
+  // by a bubble).
   it.each([
     ["a negative amount", { amount: -10 }, /star_events_amount/],
     ["an amount over its worth", { amount: 20 }, /star_events_amount/],
@@ -72,6 +73,8 @@ describe("star_events", () => {
     ["an unknown source", { source: "quest" }, /star_events_source/],
     ["a bubble's row with no day", { day: null }, /star_events_source/],
     ["a wiped row on a day", { source: "wiped", kind: null }, /star_events_source/],
+    ["a first friend's row on a day", { reason: "first_friend", source: "first_friend", kind: null }, /star_events_source/],
+    ["a bubble's row for a first friend", { reason: "first_friend" }, /star_events_source/],
   ])("refuses %s", async (_case, values, constraint) => {
     const { userId } = await you();
     await expect(starRow(userId, null, values)).rejects.toThrow(constraint);
@@ -83,6 +86,14 @@ describe("star_events", () => {
     const wiped = { source: "wiped", kind: null, day: null, worth: 40, amount: 40 };
     await starRow(userId, null, wiped);
     await expect(starRow(userId, null, wiped)).rejects.toThrow(/star_events_wiped_key/);
+  });
+
+  // Break: the first friend's unique index missing, so adding friends again pays another 100.
+  it("holds one first friend row per person", async () => {
+    const { userId } = await you();
+    const first = { reason: "first_friend", source: "first_friend", kind: null, day: null, worth: 100, amount: 100 };
+    await starRow(userId, null, first);
+    await expect(starRow(userId, null, first)).rejects.toThrow(/star_events_first_friend_key/);
   });
 });
 

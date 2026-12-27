@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // Adding and reading friends, end to end against the real database. Expected answers come from specs/003-friends
-// ("The tables", "The API", "Names and contact photo") and nudge-rebuild-spec F2: only a first name is needed, a new friend starts at 3 pips with a
-// "new friend" row in their pips history, and someone else's friend id is 404.
+// ("The tables", "The API", "Names and contact photo") and nudge-rebuild-spec F2: only a first name is needed, a new
+// friend starts caught up (specs/008-stars-streak), and someone else's friend id is 404.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 
@@ -30,7 +30,7 @@ const get = (authorization: string, id: string) =>
   accounts.app.inject({ method: "GET", url: `/v1/friends/${id}`, headers: { authorization } });
 
 describe("adding a friend", () => {
-  it("needs only a first name, starts at 3 pips with rhythm None, and reads back the same", async () => {
+  it("needs only a first name, starts caught up with rhythm None, and reads back the same", async () => {
     const a = await signedUp();
     const res = await add(a.authorization, { firstName: "Sam" });
     expect(res.statusCode).toBe(201);
@@ -45,7 +45,11 @@ describe("adding a friend", () => {
       rhythmDays: null,
       birthday: null,
       pronouns: null,
-      pips: 3,
+      // What the app from before the tag draws for Caught up.
+      pips: 5,
+      standing: { tag: "caught_up", daysLate: 0, dueOn: null },
+      onTime: { good: 0, of: 0 },
+      stars: 0,
       lastCaughtUpOn: null,
       onBreak: null,
       status: "No rhythm",

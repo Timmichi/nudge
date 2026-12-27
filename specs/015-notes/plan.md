@@ -79,8 +79,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 - **Pasting** (Tim, 2026-12-21): the save path splits any line with line breaks into lines there, and a line over
   2,000 characters at its last sentence end (". ", "! ", "? ") before 2,000, or at 2,000 with none; the first piece
   keeps the id, the rest get new ones. Code only, never the AI. A line under 2,000 is never split by the server; Split
-  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line with a "Who?" or more
-  than 2 people.
+  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line of more than one
+  sentence with a "Who?" and someone else on it.
 - **Removed dates** stay removed: S4 and S5 never write a date over a `removed` one with the same words.
 - **Dates** (`lineDate` and `datesIn` in `rules/line-dates.ts`, beside `dayFor` in `day-words.ts`): `guessed` for
   "next week", "this weekend", a month alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed`

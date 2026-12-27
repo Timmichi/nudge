@@ -73,7 +73,7 @@ const TRUE_UNTAPPED =
 // every 14 days", a catch-up's nudge in a sentence of its own, and what Nudge asks before it does anything.
 const TRUE_TOO = [
   /\bno birthday saved\b/gi,
-  /(?<=\byour note says\b[^.!?]*)\(saved (?:today|yesterday)\)/gi,
+  /(?<=\byour note says\b[^.!?]*)\(saved (?:today|yesterday|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2})\)/gi,
   /\bis set to catch up every \d+ days(?=, with the next catch-up due\b)/gi,
   // Only when the catch-up is the one plan in the sentence before, so "it" can't be another.
   /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*\. )Nudge will remind you about it on\b/gi,
@@ -81,6 +81,23 @@ const TRUE_TOO = [
   /\bdo you want it saved\b/gi,
   /\bwhen should I set it\b/gi,
   /\bnothing else about \w+ is noted\b/gi,
+  // From the runs of 2026-12-27: nothing found, a friend to text, and offers that wait for your yes.
+  /\bdon['’]t have anything in your notes about\b/gi,
+  /(?<=\bbut )someone on your list (?:might|may|could|would) be glad\b/gi,
+  /\bcan['’]t tell from what you['’]ve saved\b/gi,
+  /\bdon['’]t have any notes about \w+ saved\b/gi,
+  /\bcan be saved as a note\b/gi,
+  /(?<=(?:^|[.!?] )Want (?:a|me to)\b[^.!?]*)\bso it['’]s on your list when\b(?=[^.!?]*\?)/gi,
+  // From the first run with the flame's rules, 2026-12-27: the nudge that comes on the day a catch-up is due, and
+  // things already saved or missing.
+  /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*, and )Nudge will remind you (?:then|that day)\b/gi,
+  /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*, and that['’]s when )Nudge will remind you to reach out\b/gi,
+  /\bhasn['’]t had anything recorded with you\b/gi,
+  /\bnothing recent is logged with\b/gi,
+  /\bsince no exact day is saved yet\b/gi,
+  /\bbirthday on \w+, \w+ \d+ is still saved\b/gi,
+  /(?<=\d{3} \d{4}, )saved from your note (?:today|yesterday)\b/gi,
+  /\bbirthday is saved as\b(?=[^.!?]*\bbut no nudges come\b[^.!?]*\bon a break\b)/gi,
 ];
 
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" and
