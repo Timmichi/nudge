@@ -6,9 +6,13 @@ import UIKit
 
 /// What a sheet on Today shows while it slides away (spec "Every sheet uses one frame").
 @MainActor struct SheetClosingTests {
-    private static func bubble(_ type: String, _ text: String, kind: String = "nudge", day: String) -> String {
+    private let clock = ManualClock()
+
+    private static func bubble(
+        _ type: String, _ text: String, kind: String = "nudge", day: String, time: String = "null"
+    ) -> String {
         #"{"id":"b1","kind":"\#(kind)","nudgeType":\#(type),"text":"\#(text)","details":"","countsAs":"call","#
-            + #""stars":20,"day":"\#(day)","time":null,"state":"open","label":"Nudge","line":null,"place":null,"#
+            + #""stars":20,"day":"\#(day)","time":\#(time),"state":"open","label":"Nudge","line":null,"place":null,"#
             + #""firstDay":"\#(day)","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"writtenBy":"nudge","#
             + #""friends":[{"id":"leo","shortName":"Leo","state":"open","doneOn":null}]}"#
     }
@@ -37,7 +41,7 @@ import UIKit
     ) async throws {
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
-        let store = TodayStore(api: api, clock: ManualClock(), retryPause: .zero)
+        let store = TodayStore(api: api, clock: clock, retryPause: .zero)
         await store.load()
         let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: FriendsStore(api: api))
         try await VoiceOver.onScreen(page) { view in
@@ -102,6 +106,23 @@ import UIKit
         }
     }
 
+    // "Did it" pressed again while the sheet slides away, still showing it. Break: it's sent twice.
+    @Test func aSecondPressWhileItClosesIsNotSent() async throws {
+        let server = FakeServer([Self.caughtUp, Self.caughtUp])
+        server.today = Self.today(Self.bubble("\"just_in_time\"", "Ask about the new job", day: "2026-12-30"))
+        try await open(server) { _ in
+            .nudge("b1")
+        } _: { page, _ in
+            let sheet = try #require(Self.sheetView(over: page))
+            let button = try await VoiceOver.find("Did it", in: sheet)
+            _ = button.accessibilityActivate()
+            _ = button.accessibilityActivate()
+            #expect(await eventually { Self.sheetView(over: page) == nil }, "The sheet never closed")
+            let sent = server.requests.filter { $0.method == .post }.map { $0.path ?? "" }
+            #expect(sent == ["/v1/bubbles/b1/done"])
+        }
+    }
+
     // Call it off, then "Still want to?" opens while the first sheet is still closing. Break: the next sheet shows the
     // closed one's words.
     @Test func theNextSheetShowsItsOwnWords() async throws {
@@ -118,5 +139,38 @@ import UIKit
                     return words.contains("Still want to?") && !words.contains("Keep the promise")
                 }, "\(words)")
         }
+    }
+
+    // The time wheel is still turning as the promise's sheet slides away. Break: the new time is saved after you closed
+    // it, or on a promise you had answered.
+    @Test func aWheelStillTurningAsItClosesChangesNothing() async throws {
+        let server = FakeServer([])
+        server.today = Self.today(
+            Self.bubble("null", "Basketball", kind: "promise", day: "2026-12-30", time: "\"18:00\""))
+        try await open(server) {
+            .addTime(try #require($0.days.first?.open.first?.promise))
+        } _: { page, store in
+            let sheet = try #require(Self.sheetView(over: page))
+            var wheel: UIDatePicker?
+            #expect(
+                await eventually {
+                    wheel = Self.wheel(in: sheet)
+                    return wheel != nil
+                }, "The time wheel should be open")
+            store.sheet = nil
+            let picker = try #require(wheel)
+            picker.date = picker.date.addingTimeInterval(3600)
+            picker.sendActions(for: .valueChanged)
+            for _ in 0..<50 {
+                clock.advance(by: InPlaceEdits.quiet)
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let sent = server.requests.filter { $0.method != .get }.map { $0.path ?? "" }
+            #expect(sent == [])
+        }
+    }
+
+    private static func wheel(in view: UIView) -> UIDatePicker? {
+        view as? UIDatePicker ?? view.subviews.lazy.compactMap(wheel).first
     }
 }

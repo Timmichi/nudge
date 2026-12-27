@@ -117,7 +117,7 @@ struct DueSheet: View {
         return Binding {
             draft.text
         } set: { typed in
-            guard !rolling else { return }
+            guard !rolling, store.sheet != nil else { return }
             if typed.contains("\n") { focused = false }
             var next = draft
             next.text = WhatField.fitted(typed.replacingOccurrences(of: "\n", with: ""))

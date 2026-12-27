@@ -16,6 +16,9 @@ extension View {
         ) {
             if let sheet = store.sheetShown {
                 TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(sheet.id)
+                    // Answered: nothing on it does more as it slides away.
+                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(sheet.id) { store.sheet?.id == sheet.id })
+                    .allowsHitTesting(store.sheet != nil)
             }
         }
     }

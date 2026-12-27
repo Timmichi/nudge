@@ -51,8 +51,8 @@ struct NudgeDetailsSheet: View {
         // What you changed while it's saving, else the nudge as Today has it.
         let draft = edits?.shown ?? original
         let change = { (next: PromiseCalls.Fields) in
-            // A roll on its way replaces the words: nothing changes until it answers.
-            guard !rolling else { return }
+            // A roll on its way replaces the words: nothing changes until it answers, nor once the sheet is closing.
+            guard !rolling, store.sheet != nil else { return }
             let edits = store.editing(id, promise: false, from: original)
             edits.typing = typing
             edits.change(next)

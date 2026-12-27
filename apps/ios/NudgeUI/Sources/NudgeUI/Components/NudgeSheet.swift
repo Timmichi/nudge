@@ -1010,6 +1010,23 @@ private struct SheetHeight<Sheet: View>: View {
 extension EnvironmentValues {
     /// The screen keeps its sheet open: a swipe down doesn't close it.
     @Entry var nudgeSheetStaysOpen = false
+    @Entry public var nudgeSheetIsOpen = SheetIsOpen("") { true }
+}
+
+/// Asked at each press: false once the sheet a button is on was answered and is sliding away, still showing what was on
+/// it. A quick second tap is under way before anything drawn can stop it.
+public struct SheetIsOpen: Equatable, Sendable {
+    let sheet: String
+    let isOpen: @MainActor @Sendable () -> Bool
+
+    public init(_ sheet: String, isOpen: @escaping @MainActor @Sendable () -> Bool) {
+        self.sheet = sheet
+        self.isOpen = isOpen
+    }
+
+    @MainActor func callAsFunction() -> Bool { isOpen() }
+
+    public static func == (a: SheetIsOpen, b: SheetIsOpen) -> Bool { a.sheet == b.sheet }
 }
 
 extension View {
