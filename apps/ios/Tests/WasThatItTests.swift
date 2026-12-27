@@ -237,4 +237,73 @@ import Testing
         await store.thatWasIt(asked)
         #expect(server.changes == [#"POST /v1/bubbles/call/done {"day":"2026-12-28","friendIds":["mom"]}"#])
     }
+
+    // "We caught up" on Mom's page. Yes keeps the promise and what you typed to remember. Break: a second catch-up, or
+    // the words lost.
+    @Test func weCaughtUpKeepsThePromiseAndWhatToRemember() async throws {
+        let (store, server) = await store([Promised()])
+        let mom = FriendItem(
+            id: "mom", name: "Mom", firstName: "Mom", middleName: nil, lastName: nil, contactId: nil, rhythmDays: 7,
+            birthday: nil, pips: 0, onBreak: nil, status: "")
+        var closed = false
+        let sheet = CaughtUpSheet(
+            friend: mom, store: FriendsStore(api: store.api), board: store, photos: ContactPhotos(),
+            saved: { _ in Issue.record("no catch-up of its own") }, close: { closed = true },
+            kind: .call, remember: "New garden")
+        try await VoiceOver.onScreen(sheet) { sheet in
+            // The question is a sheet of its own over it.
+            let view = try #require(sheet.window)
+            try await press("Save", in: view)
+            _ = try await VoiceOver.find("You promised to call Mom today. Was this that call?", in: view)
+            #expect(server.changes.isEmpty)
+            server.then(.json(.created, #"{"id":"l1","text":"New garden","day":"2026-12-30","friendIds":["mom"]}"#))
+            server.then(Self.kept)
+            try await press("Yes, that was it", in: view)
+            #expect(await eventually { store.pill != nil })
+        }
+        #expect(closed)
+        #expect(
+            server.changes == [
+                #"POST /v1/notes/today/lines {"friendIds":["mom"],"text":"New garden"}"#,
+                "POST /v1/bubbles/call/done {}",
+            ])
+    }
+
+    // Today's note is in Recently deleted, so the line is refused every time. Break: the promise never kept, or the
+    // sheet not saying why the words weren't saved.
+    @Test func aRefusedLineStillKeepsThePromise() async throws {
+        let (store, server) = await store([Promised()])
+        let mom = FriendItem(
+            id: "mom", name: "Mom", firstName: "Mom", middleName: nil, lastName: nil, contactId: nil, rhythmDays: 7,
+            birthday: nil, pips: 0, onBreak: nil, status: "")
+        let sheet = CaughtUpSheet(
+            friend: mom, store: FriendsStore(api: store.api), board: store, photos: ContactPhotos(),
+            saved: { _ in Issue.record("no catch-up of its own") }, close: { Issue.record("closed") },
+            kind: .call, remember: "New garden")
+        try await VoiceOver.onScreen(sheet) { sheet in
+            // The question is a sheet of its own over it.
+            let view = try #require(sheet.window)
+            try await press("Save", in: view)
+            server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+            server.then(Self.kept)
+            try await press("Yes, that was it", in: view)
+            _ = try await VoiceOver.find(ChatWords.todaysPageDeleted, in: view)
+            #expect(await eventually { store.pill != nil })
+            // Save again sends only the line.
+            server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+            try await press("Save", in: view)
+            #expect(await eventually { server.changes.count == 3 })
+        }
+        #expect(server.changes.filter { $0.hasPrefix("POST /v1/bubbles/call/done") }.count == 1)
+    }
+
+    // "We caught up" takes 2,000 characters and a note line 500. Break: a long one the server refuses for good, or words
+    // lost where it's cut.
+    @Test func aLongLineIsCutBetweenWords() {
+        let long = String(repeating: "garden ", count: 200)
+        let lines = RememberAsk.lines(long)
+        #expect(lines.joined() == long)
+        #expect(lines.allSatisfy { $0.utf16.count <= 500 && $0.hasSuffix(" ") })
+        #expect(RememberAsk.lines("").isEmpty)
+    }
 }

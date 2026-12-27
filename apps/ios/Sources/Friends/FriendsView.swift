@@ -14,6 +14,8 @@ struct FriendsView: View {
     /// Everything that repeats, as Coming up last read it, for a friend's page to open on.
     let repeating: [RepeatItem]
     let flame: FlameNow
+    /// The promises "We caught up" may have been.
+    let today: TodayStore
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
@@ -131,7 +133,7 @@ struct FriendsView: View {
         switch shown {
         case .caughtUp(let friend):
             CaughtUpSheet(
-                friend: friend, photo: photos.photo(for: friend.contactId), store: store,
+                friend: friend, store: store, board: today, photos: photos,
                 saved: { made in
                     problem = nil
                     withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
