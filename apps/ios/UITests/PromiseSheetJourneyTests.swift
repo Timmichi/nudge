@@ -107,16 +107,21 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 5), "Swiping up should show Details")
         sleep(1)
         attachScreenshot(named: "swiped-up")
-        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].isHittable, "Who should show")
         XCTAssertTrue(app.buttons["Add a friend"].isHittable)
         // On its day a friend already on it can't come off (spec F4, "Everyone on a promise"): a tap shows no menu.
         app.otherElements["promise-faces"].buttons["Jeun"].tap()
         sleep(1)
         XCTAssertFalse(app.buttons["Remove Jeun"].exists, "On its day Jeun's face shouldn't offer Remove")
+        // Before 5 PM the 6 PM time turns "Remind me" on, and who sees it sits under the buttons until a scroll.
+        let grabberY = title.frame.minY - 50
+        app.swipeUp()
+        sleep(1)
+        attachScreenshot(named: "scrolled-to-who")
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].isHittable, "Who should show")
 
         // A new sheet in the same place opens at its own height: New promise, swiped up to full height, then "Open it"
         // on the Basketball already on today opens that promise short again.
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: grabberY))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
 
