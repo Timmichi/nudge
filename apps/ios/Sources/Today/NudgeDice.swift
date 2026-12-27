@@ -66,7 +66,7 @@ struct NudgeDice: View {
         .disabled(rolling)
         .alert("Tell Nudge what you want", isPresented: $telling) {
             TextField("A walk this weekend", text: $told)
-            Button("Reroll") { roll(.tell(told)) }
+            Button("Another nudge") { roll(.tell(told)) }
                 .disabled(told.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {

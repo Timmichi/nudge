@@ -13,7 +13,6 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     let streak: Int
     let stars: Int
     let flame: FlameState?
-    let outSince: String?
     let streakSide: StreakSide
     let starsSide: StarsSide
     @State private var side: StreakStarsSide
@@ -22,17 +21,14 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     /// - Parameters:
     ///   - flame: how the flame is doing (spec 008): "22 day flame", or grey over "22 days, paused". Nil from a
     ///     server before those rules.
-    ///   - outSince: the day a flame that's out went out ("Tue, Dec 22"), said under its 0.
     ///   - opensOn: the tile that's picked when the page opens.
     public init(
-        streak: Int, stars: Int, flame: FlameState? = nil, outSince: String? = nil,
-        opensOn: StreakStarsSide = .streak, @ViewBuilder streakSide: () -> StreakSide,
-        @ViewBuilder starsSide: () -> StarsSide
+        streak: Int, stars: Int, flame: FlameState? = nil, opensOn: StreakStarsSide = .streak,
+        @ViewBuilder streakSide: () -> StreakSide, @ViewBuilder starsSide: () -> StarsSide
     ) {
         self.streak = streak
         self.stars = stars
         self.flame = flame
-        self.outSince = outSince
         self.streakSide = streakSide()
         self.starsSide = starsSide()
         _side = State(initialValue: opensOn)
@@ -43,7 +39,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
             HStack(spacing: 10) {
                 CountTile(
                     "\(streak)", words,
-                    spoken: (flame ?? .going).spoken(days: streak, outSince: outSince), picked: side == .streak
+                    spoken: (flame ?? .going).spoken(days: streak), picked: side == .streak
                 ) {
                     side = .streak
                 } art: {
@@ -73,9 +69,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     private var words: String {
         switch flame {
         case .paused: streak == 1 ? "day, paused" : "days, paused"
-        // The day stays in one piece on its own line, never "Out since Tue," over "Dec 22".
-        case .out: outSince.map { "Out since \($0.replacing(" ", with: "\u{00A0}"))" } ?? "day flame"
-        case .going, nil: "day flame"
+        case .going, .out, nil: "day flame"
         }
     }
 
@@ -121,8 +115,6 @@ private struct CountTile<Art: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(caption).font(NudgeFont.body(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(picked ? Color.white.opacity(0.72) : NudgeColor.inkSoft)
-                    // On a narrow phone at large text the date under "Out since" shrinks, never splits mid-word.
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 152, maxHeight: .infinity)
