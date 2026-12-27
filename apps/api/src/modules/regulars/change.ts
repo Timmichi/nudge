@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
+import type { PartOfDay } from "../../rules/part-of-day.js";
 import { allToCome } from "../../rules/reminders.js";
 import { nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
@@ -24,8 +25,10 @@ export interface RegularChange {
   countsAs?: CountsAs | undefined;
   // null: no place.
   place?: string | null | undefined;
-  // null: any time.
+  // null: no time. A time takes the place of a part of the day, and the other way round.
   time?: string | null | undefined;
+  // A promise's only; null: no part.
+  partOfDay?: PartOfDay | null | undefined;
   repeat?: Repeat | undefined;
   remind?: Omit<Remind, "time"> | undefined;
 }
@@ -44,7 +47,8 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
       return changed === "changed" ? { status: changed, regular: await reread(db, person.id, id, today) } : { status: changed };
     }
     const { friendIds = [] } = sent;
-    if (friendIds.length > 1 || sent.countsAs !== undefined || sent.place !== undefined) return { status: "bad_request" };
+    const promiseOnly = [sent.countsAs, sent.place, sent.partOfDay].some((value) => value !== undefined);
+    if (friendIds.length > 1 || promiseOnly) return { status: "bad_request" };
     // The friend it has now too, so it can't change while they're in Recently deleted; locked before its reminders, the
     // order deleting a friend takes them in.
     if (!(await allYourFriends(db, person.id, [...before.friendIds, ...friendIds]))) return { status: "not_found" };

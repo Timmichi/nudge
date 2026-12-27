@@ -16,13 +16,14 @@ export const repeatColumns = (repeat: Repeat) => [
 
 // friendIds null: who it's for or with stays. They're a millisecond apart, in the order given, as on a promise (addRows).
 export async function writeRule(db: Db, userId: string, rule: Omit<Regular, "friendIds">, friendIds: string[] | null): Promise<void> {
-  const { id, text, details, countsAs, place, remind, repeat, madeThrough } = rule;
+  const { id, text, details, countsAs, place, partOfDay, remind, repeat, madeThrough } = rule;
   const pings = remind.pings === null ? null : JSON.stringify(remind.pings);
   await db.query(
     `update regulars set text = $2, details = $3, counts_as = $4, place = $5, time = $6, remind_on = $7, pings = $8, made_through = $9,
-       every = $10, interval = $11, weekdays = $12, month_day = $13, starts_on = $14, ends_on = $15
+       every = $10, interval = $11, weekdays = $12, month_day = $13, starts_on = $14, ends_on = $15,
+       part_of_day = $16
      where id = $1`,
-    [id, text, details, countsAs, place, remind.time, remind.on, pings, madeThrough, ...repeatColumns(repeat)],
+    [id, text, details, countsAs, place, remind.time, remind.on, pings, madeThrough, ...repeatColumns(repeat), partOfDay],
   );
   if (friendIds === null) return;
   await db.query("delete from regular_friends where regular_id = $1", [id]);

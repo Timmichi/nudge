@@ -85,6 +85,8 @@ describe("the repeat tables", () => {
     ["a promise that counts as nothing", { counts_as: null }, /regulars_makes/],
     ["a reminder that counts as something", { makes: "reminder" }, /regulars_makes/],
     ["a place on a Text promise", { counts_as: "text", place: "The gym" }, /regulars_place/],
+    ["a part of the day and a time", { part_of_day: "evening", time: "19:00" }, /regulars_part_of_day/],
+    ["a reminder's part of the day", { ...REMINDER, part_of_day: "evening" }, /regulars_part_of_day/],
     ["pings that aren't a list", { pings: "{}" }, /regulars_pings/],
   ])("refuse %s", async (_case, changed, constraint) => {
     const { userId } = await userWithFriend("June");
