@@ -41,6 +41,7 @@ public struct TimeOfDayRow: View {
     let passed: Set<DayPart>
     let reminder: ReminderLine
     let notificationsOff: Bool
+    let hidesQuestion: Bool
     let pick: (DayPart) -> Void
     let pickTime: () -> Void
     let change: () -> Void
@@ -52,12 +53,14 @@ public struct TimeOfDayRow: View {
     /// - Parameters:
     ///   - passed: the parts of today that are over, which can't be picked.
     ///   - notificationsOff: iOS won't show Nudge's notifications.
+    ///   - hidesQuestion: its first line keeps its place but isn't drawn: a field to type the time in covers it.
     ///   - pick: a part was tapped, the picked one too: the screen clears that one.
     ///   - pickTime: "Pick a time", or the exact time already picked, was tapped.
     ///   - change: "Change" was tapped, to move the reminder or turn it off.
     ///   - turnOn: "Turn on" was tapped: open iOS Settings.
     public init(
         picked: Picked?, passed: Set<DayPart> = [], reminder: ReminderLine, notificationsOff: Bool = false,
+        hidesQuestion: Bool = false,
         pick: @escaping (DayPart) -> Void, pickTime: @escaping () -> Void, change: @escaping () -> Void,
         turnOn: @escaping () -> Void = {}
     ) {
@@ -65,6 +68,7 @@ public struct TimeOfDayRow: View {
         self.passed = passed
         self.reminder = reminder
         self.notificationsOff = notificationsOff
+        self.hidesQuestion = hidesQuestion
         self.pick = pick
         self.pickTime = pickTime
         self.change = change
@@ -73,7 +77,7 @@ public struct TimeOfDayRow: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            question
+            question.opacity(hidesQuestion ? 0 : 1).accessibilityHidden(hidesQuestion)
             choices
             line
             // Its room is kept while there's no reminder, so a tap on a choice moves nothing.
