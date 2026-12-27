@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { doneFrom } from "../../rules/late.js";
 import { renewsRhythm, standsIn, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
 import { addDays, boardOrder, daysLateOf, isOnBoard } from "../../rules/today.js";
 import { birthdayWords, type Now } from "../../rules/words.js";
@@ -44,6 +45,8 @@ const TodayBubble = BubbleShape.extend({
   backLine: z.string().optional(),
   // On an open promise from an earlier day, or a rhythm nudge past its due day: "1 day late".
   daysLate: z.int().optional(),
+  // On a promise that's late: the first day "I did it earlier" takes, up to 6 days back and never before you made it.
+  doneFrom: z.string().optional(),
   // On an open rhythm nudge, the small line under "Catch up with Leo": Nudge's idea for them, or your own words. The same
   // as its text.
   suggestion: z.string().optional(),
@@ -168,6 +171,9 @@ function presentToday(
     ...(renews.length === 0 ? {} : { renewsRhythmFor: renews }),
     ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
     ...(late === null ? {} : { daysLate: late }),
+    ...(late === null || bubble.kind !== "promise" || bubble.day === null
+      ? {}
+      : { doneFrom: doneFrom({ day: bubble.day, promisedOn: bubble.rows.flatMap((r) => (r.state === "open" ? [r.promisedOn] : [])) }, now.date) }),
     friend: friend === null ? null : personOf(friend),
     writtenBy: bubble.writtenBy,
     ...(bubble.rerollsLeft === null ? {} : { rerollsLeft: bubble.rerollsLeft }),

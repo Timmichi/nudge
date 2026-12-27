@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { doneFrom } from "../../rules/late.js";
 import { starsOf } from "../../rules/promises.js";
 import { staysOnToday } from "../../rules/today.js";
 import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
@@ -17,14 +18,15 @@ type Renewed = ReturnType<typeof renewedAnswer>;
 export type Kept =
   | ({ status: "done"; bubble: YourBubble; stars: Paid; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
-  | { status: "not_open" | "in_check_in" | "bad_request" };
+  | { status: "not_open" | "in_check_in" | "bad_request" | "bad_day" };
 
 export interface DoneStore {
   // Your open answers on it (or only `friendIds`'s) become done today, each earning its stars, and each of those
   // friends is caught up today, which renews their rhythm: an open rhythm nudge of theirs floats off (rhythmRenewed),
   // and "Still want to do this?" asks about one in your own words (stillWant). A friend named in `friendIds` who cancelled is "I went anyway": done today, stars and
   // all, but no catch-up. A resend with the same `actionId` changes nothing. `now` is the moment, for Undo's window.
-  done(userId: string, today: string, now: Date, id: string, actionId: string, friendIds?: string[]): Promise<Kept>;
+  // `on` is "I did it earlier" on a late promise: done on that day instead, one of the 6 before today (else bad_day).
+  done(userId: string, today: string, now: Date, id: string, actionId: string, friendIds?: string[], on?: string): Promise<Kept>;
 }
 
 // Your star total: what the ledger paid, wiped rows' stars included (specs/008-stars-streak, "Sums"). Never read from
@@ -54,7 +56,7 @@ async function again(db: Db, userId: string, change: { id: string; bubbleId: str
 
 export function doneStore(pool: pg.Pool): DoneStore {
   return {
-    done(userId, today, now, id, actionId, friendIds) {
+    done(userId, today, now, id, actionId, friendIds, on = today) {
       return inTransaction(pool, async (db) => {
         // One keep at a time for you, so what another keep pays at the same moment is seen.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -79,7 +81,10 @@ export function doneStore(pool: pg.Pool): DoneStore {
         if (bubble.kind !== "caught_up" && bubble.day !== null && bubble.day < today && !staysOnToday(bubble, today)) {
           return { status: "in_check_in" };
         }
-        const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, today, today);
+        const lateFrom = bubble.kind === "promise" && staysOnToday(bubble, today) && rows.every((r) => r.state === "open") ? bubble.day : null;
+        const from = lateFrom === null ? today : doneFrom({ day: lateFrom, promisedOn: rows.map((r) => r.promisedOn) }, today);
+        if (on !== today && (on > today || on < from)) return { status: "bad_day" };
+        const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, on, today);
         const stars = paidInAll(awards);
         const renewed = renewedAnswer(floated);
         // Its reminder is done too once nothing is left to ping (specs/012-reminders).
@@ -92,7 +97,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'done', $3, $4, $5, $6) returning id`,
-          [userId, bubble.id, actionId, old, { doneOn: today, caughtUp, stars, renewed, after: fingerprint(after), reminderDone }, now],
+          [userId, bubble.id, actionId, old, { doneOn: on, caughtUp, stars, renewed, after: fingerprint(after), reminderDone }, now],
           // reminderDone: its reminder was marked done at the change's own moment, created_at.
         );
         const starTotal = await starTotalOf(db, userId);
@@ -102,7 +107,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
   };
 }
 
-// Keeps `rows` of `bubble` as done on `day`: today, or the day a check-in Yes answers for (F7). Each row is paid within
+// Keeps `rows` of `bubble` as done on `day`: today, or the earlier day you say you did it. Each row is paid within
 // the limits (specs/008-stars-streak "The rules") on that day, from what it's worth before them: its kind's stars and
 // Kept your word. Keeping it is a catch-up that day with each friend kept with, which renews
 // their rhythm; "I went anyway" isn't (decision 13). Runs inside the caller's transaction, after its 'keep:' lock.
