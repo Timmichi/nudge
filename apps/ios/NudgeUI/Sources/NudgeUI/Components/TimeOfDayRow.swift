@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The three parts of a day a promise can be for.
-public enum DayPart: String, CaseIterable, Sendable {
+public enum DayPart: String, CaseIterable, Codable, Sendable {
     case morning, afternoon, evening
 
     /// "Morning", as its pill says it.
@@ -42,9 +42,11 @@ public struct TimeOfDayRow: View {
     let reminder: ReminderLine
     let notificationsOff: Bool
     let hidesQuestion: Bool
+    let guessed: Bool
+    let locked: Bool
     let pick: (DayPart) -> Void
     let pickTime: () -> Void
-    let change: () -> Void
+    let change: (() -> Void)?
     let turnOn: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var clockWidth: CGFloat = 22
@@ -54,14 +56,16 @@ public struct TimeOfDayRow: View {
     ///   - passed: the parts of today that are over, which can't be picked.
     ///   - notificationsOff: iOS won't show Nudge's notifications.
     ///   - hidesQuestion: its first line keeps its place but isn't drawn: a field to type the time in covers it.
+    ///   - guessed: the exact time is Nudge's guess: "7 PM?".
+    ///   - locked: on a saved chat card: it reads as words, and nothing can be tapped.
     ///   - pick: a part was tapped, the picked one too: the screen clears that one.
     ///   - pickTime: "Pick a time", or the exact time already picked, was tapped.
-    ///   - change: "Change" was tapped, to move the reminder or turn it off.
+    ///   - change: "Change" was tapped, to move the reminder or turn it off. None on a chat card, which has no "Change".
     ///   - turnOn: "Turn on" was tapped: open iOS Settings.
     public init(
         picked: Picked?, passed: Set<DayPart> = [], reminder: ReminderLine, notificationsOff: Bool = false,
-        hidesQuestion: Bool = false,
-        pick: @escaping (DayPart) -> Void, pickTime: @escaping () -> Void, change: @escaping () -> Void,
+        hidesQuestion: Bool = false, guessed: Bool = false, locked: Bool = false,
+        pick: @escaping (DayPart) -> Void, pickTime: @escaping () -> Void, change: (() -> Void)?,
         turnOn: @escaping () -> Void = {}
     ) {
         self.picked = picked
@@ -69,6 +73,8 @@ public struct TimeOfDayRow: View {
         self.reminder = reminder
         self.notificationsOff = notificationsOff
         self.hidesQuestion = hidesQuestion
+        self.guessed = guessed
+        self.locked = locked
         self.pick = pick
         self.pickTime = pickTime
         self.change = change
@@ -89,6 +95,20 @@ public struct TimeOfDayRow: View {
         }
         .padding(.horizontal, NudgeSpace.l)
         .fieldBox()
+        .allowsHitTesting(!locked).accessibilityHidden(locked)
+        .overlay {
+            if locked {
+                Color.clear.accessibilityElement().accessibilityLabel("Time of day, \(pickedWords). \(reminder.words)")
+            }
+        }
+    }
+
+    private var pickedWords: String {
+        switch picked {
+        case .part(let part): part.title
+        case .time(let time): time
+        case nil: "none"
+        }
     }
 
     private var question: some View {
@@ -97,6 +117,7 @@ public struct TimeOfDayRow: View {
                 .frame(width: clockWidth).accessibilityHidden(true)
             let title = Text("Time of day").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
             let optional = Text("Optional").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                .opacity(locked ? 0 : 1)
             // At large text it goes under, as the other rows' links do, so neither breaks in the middle of a word.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: NudgeSpace.s) {
@@ -126,20 +147,22 @@ public struct TimeOfDayRow: View {
                 ForEach(DayPart.allCases, id: \.self) { part in
                     let isPicked = picked == .part(part)
                     // One already picked can still be tapped off.
-                    let isPassed = passed.contains(part) && !isPicked
+                    let isPassed = (locked || passed.contains(part)) && !isPicked
                     TimePill(part.title, picked: isPicked, passed: isPassed) { pick(part) }
                 }
             }
             if case .time(let time) = picked {
-                TimePill(time, picked: true, action: pickTime).accessibilityHint("Change or remove the time")
+                TimePill(guessed ? "\(time)?" : time, picked: true, action: pickTime)
+                    .accessibilityLabel(guessed ? "\(time), Nudge's guess" : time)
+                    .accessibilityHint("Change or remove the time")
             } else {
-                TimePill("Pick a time", picked: false, action: pickTime)
+                TimePill("Pick a time", picked: false, passed: locked, action: pickTime)
             }
         }
     }
 
     private var line: some View {
-        Button(action: change) {
+        Button(action: { change?() }) {
             ZStack(alignment: .leading) {
                 if let longest = reminder.longest { lineWords(longest, isOn: true).hidden() }
                 lineWords(reminder.words, isOn: reminder.isOn)
@@ -154,7 +177,7 @@ public struct TimeOfDayRow: View {
         .accessibilityHint(reminder.canChange ? "Change the reminder" : "")
         .accessibilityAddTraits(reminder.canChange ? .isButton : .isStaticText)
         .accessibilityRemoveTraits(reminder.canChange ? .isStaticText : .isButton)
-        .accessibilityAction { if reminder.canChange { change() } }
+        .accessibilityAction { if reminder.canChange { change?() } }
     }
 
     private func lineWords(_ words: String, isOn: Bool) -> some View {
@@ -170,12 +193,14 @@ public struct TimeOfDayRow: View {
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: NudgeSpace.s) {
-                Text("Change").fixedSize()
-                Image(systemName: "chevron.right").font(NudgeFont.caption)
+            if change != nil {
+                HStack(spacing: NudgeSpace.s) {
+                    Text("Change").fixedSize()
+                    Image(systemName: "chevron.right").font(NudgeFont.caption)
+                }
+                // Its room is kept, so the words wrap alike with it and without.
+                .opacity(reminder.canChange ? 1 : 0)
             }
-            // Its room is kept, so the words wrap alike with it and without.
-            .opacity(reminder.canChange ? 1 : 0)
         }
         .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
     }

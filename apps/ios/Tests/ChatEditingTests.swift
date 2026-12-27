@@ -342,4 +342,74 @@ import Testing
         #expect(ChatCardTray.whoLine(before: nobody, now: picked, name: store.name) == "Sam")
         #expect(ChatCardTray.whoLine(before: picked, now: nobody, name: store.name) == "Was Sam")
     }
+
+    /// Time of day on the card (specs/012-reminders, point 7): a part of the day is picked with one tap and takes the
+    /// time's place, the picked one tapped again comes off, and a time takes the part's place. Break: a card with both,
+    /// which the server refuses, or the time tray opening for a part.
+    @Test func aPartOfTheDayAndATimeReplaceEachOther() async throws {
+        let (store, _) = await chat(time: "19:30", guessed: #"{"time":"after 7"}"#)
+        let id = try card(store).id
+        store.pick(part: .evening, on: id)
+        #expect(try card(store).card.partOfDay == .evening)
+        #expect(try card(store).card.time == nil)
+        #expect(try card(store).card.guessedParts.isEmpty)
+        #expect(store.lit[id] == [.time])
+        #expect(store.edit == nil)
+
+        store.pick(part: .evening, on: id)
+        #expect(try card(store).card.partOfDay == nil)
+
+        store.pick(part: .morning, on: id)
+        store.startEditing(id, .time)
+        store.pick(time: "18:00")
+        store.keepEdit()
+        #expect(try card(store).card.time == "18:00")
+        #expect(try card(store).card.partOfDay == nil)
+    }
+
+    /// A part of the day is saved with the promise, and the card's line reads the reminder the save will get. Break: the
+    /// promise saved with no part, or "No reminder" on a card that will remind you.
+    @Test func thePartOfTheDayIsSaved() async throws {
+        let (store, server) = await chat(
+            day: "2099-12-18",
+            replies: [
+                .json(.ok, #"{"pings":[{"day":"2099-12-11","time":"09:00"},{"day":"2099-12-18","time":"17:00"}]}"#),
+                .json(.conflict, #"{"error":"conflict"}"#),
+            ])
+        let id = try card(store).id
+        store.pick(part: .evening, on: id)
+        await store.readUsualPings(try card(store).card)
+        #expect(server.requests.last?.path?.contains("partOfDay=evening") == true)
+        #expect(store.remindMe(try card(store).card)?.map(\.time) == ["09:00", "17:00"])
+
+        await store.save(id, savedWords: "Promised")
+        let body = try #require(server.bodies.last?.data(using: .utf8))
+        let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["partOfDay"] as? String == "evening")
+        #expect(sent["time"] == nil)
+    }
+
+    /// Nudge isn't told about a part of the day picked by hand, so its next answer can't mean to take it off; a time it
+    /// was told does. Break: "make it Saturday" quietly dropping the evening and its reminder.
+    @Test func nudgesAnswerKeepsThePartYouPicked() async throws {
+        func answer(_ day: String, time: String) -> FakeServer.Answer {
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"Here's the updated plan.","answer":{"kind":"cards","cards":[{
+                "kind":"promise","what":"Dinner with Noah","day":"\(day)","time":\(time),"countsAs":"meet_up",
+                "friendIds":["n1"],"unknownNames":[],"pings":[],"needed":[]}]}}
+                """)
+        }
+        let (store, _) = await chat(replies: [
+            answer("2026-12-19", time: "null"), answer("2026-12-19", time: #""19:00""#),
+        ])
+        store.pick(part: .evening, on: try card(store).id)
+        await store.send("make it Saturday")
+        #expect(try card(store).card.day == "2026-12-19")
+        #expect(try card(store).card.partOfDay == .evening)
+        await store.send("at 7")
+        #expect(try card(store).card.time == "19:00")
+        #expect(try card(store).card.partOfDay == nil)
+    }
 }

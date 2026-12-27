@@ -5,7 +5,7 @@ import XCTest
 /// no AI key.
 final class ChatCardEditJourneyTests: XCTestCase {
     /// The card has nobody on it, so it asks "Who's it for?" and Promise it waits until Jeun is picked. With the keyboard
-    /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; Promise it. Break: a promise
+    /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; tap Evening; Promise it. Break: a promise
     /// for nobody sent to the server, which refuses it, a tray pick not reaching the card, the row being changed under
     /// the tray or the card's words under the header, Return not keeping the words, the card changing height at any step
     /// (everything under it would jump), or a saved card's rows still being buttons.
@@ -72,6 +72,14 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons["Jeun"].firstMatch.tap()
         app.buttons["Keep it"].firstMatch.tap()
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Picking who shouldn't change the card's height")
+
+        // Time of day (specs/012-reminders, point 7): one tap picks the evening, with no tray.
+        let evening = app.buttons["Evening"]
+        evening.tap()
+        XCTAssertTrue(waitUntil(5) { evening.isSelected }, "A tap should pick the evening")
+        XCTAssertTrue(app.staticTexts["Reminds you at 5 PM"].exists, "The card should say when it reminds you")
+        attachScreenshot(named: "3b-evening")
+        XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Picking the evening shouldn't change the card's height")
         app.buttons["Promise it"].firstMatch.tap()
         let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Promised · Dinner with Noah at'"))
         XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 10), "The button's row should become the saved line")

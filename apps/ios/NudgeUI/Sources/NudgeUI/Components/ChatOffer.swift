@@ -162,10 +162,12 @@ struct NoteDayChip: View {
 public struct ChatTalkStates: View {
     /// The replies and the offer; or the card promised and after Not now: the snapshot takes them apart to keep each
     /// picture under the repo's 200 KB.
-    public enum Part: Sendable { case offer, after, guess, problem }
+    public enum Part: Sendable { case offer, after, guess, guessOpen, problem, problemShort }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.offer, .after, .guess, .problem]) { self.parts = parts }
+    public init(_ parts: Set<Part> = [.offer, .after, .guess, .guessOpen, .problem, .problemShort]) {
+        self.parts = parts
+    }
 
     private func card(
         saved: String? = nil, notNow: Bool = false, guessed: Set<ChatPromisePart> = [],
@@ -174,7 +176,8 @@ public struct ChatTalkStates: View {
         ChatCard(eyebrow: "New promise · Priya", saved: saved) {
             ChatPromiseFields(
                 what: "Dinner to celebrate the new job", details: "The Thai place on Valencia", who: "Priya",
-                day: "Sat, Dec 26", time: "7:00 PM", countsAs: .meetUp, reminder: "Sat 6:00 PM",
+                day: "Sat, Dec 26", time: .time("7 PM"), countsAs: .meetUp,
+                reminder: ReminderLine("Reminds you at 6 PM", isOn: true, canChange: false),
                 editing: editing, guessed: guessed, saved: saved != nil
             ) { _ in }
         } footer: {
@@ -199,10 +202,14 @@ public struct ChatTalkStates: View {
             }
             if parts.contains(.guess) {
                 card(guessed: [.day, .time])
+            }
+            if parts.contains(.guessOpen) {
                 card(guessed: [.day], editing: .day)
             }
             if parts.contains(.problem) {
                 card(problem: "You already promised this. To make another, tap Promise it again.")
+            }
+            if parts.contains(.problemShort) {
                 card(problem: "Couldn't save · Try again")
             }
         }
