@@ -341,7 +341,15 @@ import SwiftUI
         if case .welcomeBack(let waiting) = sheet, board.showUp(waiting.bubbleId) == nil {
             sheet = nil
         }
+        // And a question about a promise that has been answered or moved.
+        if let promise = sheet?.askedAbout, !stillOpen(promise, on: board) { sheet = nil }
         askWelcomeBack()
+    }
+
+    /// One for a day further off than Today has isn't known to have changed.
+    private func stillOpen(_ promise: PromiseItem, on board: TodayBoard) -> Bool {
+        guard let last = board.days.last?.date, promise.day <= last else { return true }
+        return board.days.contains { $0.open.contains { $0.id == promise.id && $0.promise?.day == promise.day } }
     }
 
     /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
@@ -956,6 +964,8 @@ enum TodaySheet {
     case askedEvery(RepeatAsk)
     /// "Did you catch up?", after a reminder about a friend is ticked.
     case count(CountAsk)
+    /// "Was this that call?": what you logged is of a kind you promised them.
+    case wasThatIt(WasThatIt, then: RememberAsk? = nil, log: @MainActor () async -> Void)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
@@ -988,11 +998,19 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
-            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count:
+            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count, .wasThatIt:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
             .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
             promise.id
+        }
+    }
+
+    /// The promise "Was this that call?" asks about.
+    var askedAbout: PromiseItem? {
+        switch self {
+        case .wasThatIt(let asked, _, _): asked.promise
+        default: nil
         }
     }
 
@@ -1019,6 +1037,7 @@ enum TodaySheet {
         case .askedDay(let question): "asked-day-\(question.id)"
         case .askedEvery(let asked): "asked-every-\(asked.id)"
         case .count(let asked): "count-\(asked.id)"
+        case .wasThatIt(let asked, _, _): "was-that-it-\(asked.promise.id)"
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .streak: "streak"
