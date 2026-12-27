@@ -9,8 +9,8 @@ export type { Stars };
 export interface PromiseFacts {
   // Its day as first set; null for a nudge or "We caught up", which never earn the bonus.
   firstDay: string | null;
-  // It's off its first day, or it's a make-up: a move sets moved_at, moving back to its first day clears it (Tim,
-  // 2026-12-16), and Pick a new day sets it when it makes the promise, so a make-up always counts as moved.
+  // It's on a later day than its first (moved back to it, or before it, it isn't; Tim, 2026-12-16 and 2026-12-27), or it's
+  // a make-up (Pick a new day), which always counts as moved.
   moved: boolean;
   // What it counts as now (or when done).
   countsAs: CountsAs;
@@ -32,19 +32,25 @@ export type MemberState = (typeof memberStates)[number];
 // The Kept your word bonus, the same for every kind (specs/008-stars-streak "Stars").
 export const BONUS_STARS = 10;
 
-// Promised before its day as first set, on it (never moved, or moved back), and still the kind promised (Tim,
-// 2026-12-26: a call changed to a text on its day loses it, until it's changed back): the bonus is there to earn, or was.
+// Promised before its day as first set, not moved past that day, and still the kind promised (Tim, 2026-12-26: a call
+// changed to a text on its day loses it, until it's changed back): the bonus is there to earn, or was.
 const asPromised = (p: PromiseFacts, row: Row): boolean =>
   p.firstDay !== null && !p.moved && p.countsAs === p.promisedCountsAs && row.promisedOn !== null && row.promisedOn < p.firstDay;
 
-// Kept your word, for one row: as promised, and done on its first day. Done early it earns its normal
-// stars only (Tim, 2026-12-16). A friend added on its day was promised that day, so their part earns no bonus.
+// Kept your word, for one row: as promised, and done by its first day (Tim, 2026-12-27), on a later day than it was
+// promised: one for tomorrow ticked off a minute after making it earns its normal stars only. A friend added on its day
+// was promised that day, so their part earns no bonus.
 export const keptYourWord = (p: PromiseFacts, row: Row): boolean =>
-  asPromised(p, row) && row.doneOn !== null && row.doneOn === p.firstDay;
+  asPromised(p, row) &&
+  row.doneOn !== null &&
+  p.firstDay !== null &&
+  row.promisedOn !== null &&
+  row.doneOn > row.promisedOn &&
+  row.doneOn <= p.firstDay;
 
-// Whether keeping it on its day would still earn the bonus, for the card, the move sheet and the early-keep line.
-export const bonusOnOffer = (p: PromiseFacts, row: Row, today: string): boolean =>
-  asPromised(p, row) && row.doneOn === null && p.firstDay !== null && today <= p.firstDay;
+// Whether keeping it on the day it's on now would still earn the bonus, for the card and the Day page's line.
+export const bonusOnOffer = (p: PromiseFacts, row: Row, day: string | null, today: string): boolean =>
+  row.doneOn === null && day !== null && today <= day && keptYourWord(p, { ...row, doneOn: day });
 
 // What one done row earns: its kind's stars, and the bonus.
 export const starsOf = (p: PromiseFacts, row: Row): Stars => ({

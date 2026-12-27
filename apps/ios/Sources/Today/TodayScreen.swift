@@ -283,8 +283,6 @@ extension TodayView {
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
-        self.bonusOnOffer = Set(
-            board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state

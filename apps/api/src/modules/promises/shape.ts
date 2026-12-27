@@ -55,7 +55,8 @@ export const BubbleShape = z
     // A promise's day as first set; null for a nudge.
     firstDay: z.string().nullable(),
     // Keeping it on its day would still earn the Kept your word bonus, of bonusStars per friend (on Today, what it would
-    // still add, as stars); 0 on a nudge. Done early it earns none; once it's done, the done answer says what it earned.
+    // still add, as stars); 0 on a nudge. Done early it earns it too, but not on the day it was made; once it's done, the
+    // done answer says what it earned.
     keptYourWord: z.boolean(),
     bonusStars: z.int(),
     // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.
@@ -118,7 +119,7 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
     ...wordsOf(bubble, now),
     place,
     firstDay,
-    keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, now.date)),
+    keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, day, now.date)),
     bonusStars: live?.keptYourWord ?? (firstDay === null ? 0 : BONUS_STARS),
     makesUpForBubbleId,
     friends: bubble.rows.flatMap(({ friend, state: answer, doneOn }) => {

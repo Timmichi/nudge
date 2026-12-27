@@ -18,8 +18,6 @@ struct TodayView: View {
     /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
     /// no other days to move to.
     var nextDays: [(date: String, bubbles: [Bubble])] = []
-    /// Later days' promises whose Kept your word bonus is still on offer: done now, it ends (Tim, 2026-12-16).
-    var bonusOnOffer: Set<String> = []
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
@@ -75,8 +73,6 @@ struct TodayView: View {
     @State private var holding = false
     /// The live action the held bubble is over: its words show at the top of the screen.
     @State private var holdOver: HoldAction?
-    /// The bubble that's over it.
-    @State private var heldOver: String?
     /// The app's frame (absent in the sample): told when a bubble is held, so its row steps aside.
     @Environment(ChromeState.self) private var chrome: ChromeState?
     /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
@@ -178,10 +174,7 @@ struct TodayView: View {
                     // 2026-12-15).
                     onDrop: onDrop, laterDay: other != nil, faded: clearPlaying && other == nil, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
-                    onOver: {
-                        holdOver = $0
-                        heldOver = $1
-                    },
+                    onOver: { holdOver = $0 },
                     onHolding: { held in
                         withAnimation(NudgeMotion.Hold.stageFade) {
                             holding = held
@@ -288,16 +281,13 @@ struct TodayView: View {
                     // (Tim, 2026-12-13), where the pill above sits otherwise.
                     .overlay(alignment: .top) {
                         if holding {
-                            LetGoBanner(
-                                over: holdOver, laterDay: other != nil,
-                                endsBonus: heldOver.map(bonusOnOffer.contains) ?? false
-                            )
-                            .padding(.top, NudgeSpace.s)
-                            .animation(
-                                reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
-                                value: holdOver
-                            )
-                            .allowsHitTesting(false)
+                            LetGoBanner(over: holdOver, laterDay: other != nil)
+                                .padding(.top, NudgeSpace.s)
+                                .animation(
+                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
+                                    value: holdOver
+                                )
+                                .allowsHitTesting(false)
                         }
                     }
             }

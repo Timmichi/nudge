@@ -56,7 +56,7 @@ describe("POST /v1/bubbles/:id/undo", () => {
     expect((await undo(a, basketball, kept)).json()).toMatchObject({ state: "open", friends: [{ state: "open", doneOn: null }] });
     expect((await call(a, "GET", `/v1/friends/${sam}`)).json()).toMatchObject({ lastCaughtUpOn: null });
     accounts.clock.now = later(20);
-    // Kept early, so 40 and no bonus (Tim, 2026-12-16).
+    // Kept the day it was made, so 40 and no bonus.
     expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 100 + 40 });
   });
 
@@ -86,10 +86,10 @@ describe("POST /v1/bubbles/:id/undo", () => {
     const first = (await make(a, { text: "Text about Friday", countsAs: "text", day: "2026-12-11", friendIds: [priya] })).json<{ id: string }>().id;
     const again = (await make(a, { text: "Say hi", countsAs: "text", day: "2026-12-10", friendIds: [priya] })).json<{ id: string }>().id;
     const paid = changeOf(await keep(a, first));
-    // Kept a day early: a Text's 10, no bonus. A second Text to Priya that day pays nothing.
+    // Kept the day it was made: a Text's 10, no bonus. A second Text to Priya that day pays nothing.
     expect((await keep(a, again)).json()).toMatchObject({ stars: { kind: 0, keptYourWord: 0 }, starTotal: 100 + 10 });
     await undo(a, first, paid);
-    // The second was made on its day, so its own award is 10, no bonus; Basketball, early, 40.
+    // The second was made on its day, so its own award is 10, no bonus; Basketball, also made today, 40.
     accounts.clock.now = later(20);
     expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 100 + 10 + 40 });
   });
@@ -119,7 +119,7 @@ describe("POST /v1/bubbles/:id/undo", () => {
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
     const moved = changeOf(await call(a, "PATCH", `/v1/bubbles/${lunch}`, { day: "2026-12-13", friendIds: [sam], actionId: randomUUID() }));
     expect((await undo(a, lunch, moved)).json()).toMatchObject({ day: "2026-12-12", keptYourWord: true, friends: [{ id: sam }, { id: priya }] });
-    // Kept on its day, Saturday: the bonus is only for its day.
+    // Kept on its day, Saturday.
     accounts.clock.now = new Date("2026-12-12T09:00:00Z");
     expect((await keep(a, lunch)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 20 } });
   });
@@ -145,7 +145,7 @@ describe("POST /v1/bubbles/:id/undo", () => {
     await keep(a, third);
     await undo(a, first, paid);
     await undo(a, second, secondKept);
-    // Only the third is kept now, paid its own 10 (made on its day, no bonus); Basketball, early, 40.
+    // Only the third is kept now, paid its own 10 (made on its day, no bonus); Basketball, also made today, 40.
     accounts.clock.now = later(20);
     expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 100 + 10 + 40 });
   });

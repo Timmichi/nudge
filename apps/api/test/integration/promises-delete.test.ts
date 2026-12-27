@@ -94,7 +94,7 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
     const actionId = randomUUID();
     const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId, friendIds: [sam] });
-    // Kept early: 40, no bonus (Tim, 2026-12-16).
+    // Kept the day it was made: 40, no bonus.
     expect(kept.json()).toMatchObject({ starTotal: 100 + 40 });
     await remove(a, lunch);
     // A resend of that keep now finds it deleted. Break: answering 200 with it as if live.

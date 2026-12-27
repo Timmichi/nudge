@@ -120,7 +120,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
             "repeat.startsOn says which. A resend with the same actionId answers the repeat " +
             "already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in " +
             "place of its own; today's stays today's, also after its ping. fromBubbleId is the same for a saved promise: " +
-            "today's stays on today with everyone on it, and moving to the first date costs its Kept your word. 400 past_day " +
+            "today's stays on today with everyone on it, and moving to a later first date costs its Kept your word. 400 past_day " +
             "when it starts before today, bad_request when it ends before its first date, or the reminder or promise is done, " +
             "over or already repeats; 404 when a friend, the reminder or the promise isn't yours, or it's deleted, or the " +
             "reminder is a promise's.",

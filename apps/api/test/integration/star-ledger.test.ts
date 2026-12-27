@@ -60,7 +60,7 @@ describe("the star ledger", () => {
   // leaving its rows behind.
   it("takes a kept promise's kind and bonus as two rows, and Undo takes them back", async () => {
     const coffee = idOf(await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] }));
-    // Kept on its day: Kept your word is only for its day (Tim, 2026-12-16).
+    // Kept on its day: on the day it was made there's no Kept your word.
     accounts.clock.now = new Date("2026-12-11T09:00:00Z");
     const kept = await keep(a, coffee);
     expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 10 }, starTotal: 100 + 20 });
@@ -109,7 +109,7 @@ describe("the star ledger", () => {
     const again = idOf(await make(a, { text: "Ask about work", countsAs: "text", day: "2026-12-10", friendIds: [sam] }));
     const paid = await keep(a, first);
     await keep(a, again);
-    // Kept a day early: a Text's 10, no bonus (Tim, 2026-12-16); a second Text to Sam that day pays nothing.
+    // Kept the day it was made: a Text's 10, no bonus; a second Text to Sam that day pays nothing.
     expect((await ledger(a)).ledger).toBe(10);
     await undo(a, first, changeOf(paid));
     // The second was made on its day, so its own award is 10, no bonus.
@@ -130,7 +130,7 @@ describe("the star ledger", () => {
     await caughtUp(a, priya);
     await call(a, "DELETE", `/v1/friends/${priya}`);
     expect((await call(a, "DELETE", `/v1/recently-deleted/friends/${priya}`)).statusCode).toBe(204);
-    // Sam's part of Lunch (40, kept early so no bonus) and the call with Priya (20), all still in the ledger.
+    // Sam's part of Lunch (40, kept the day it was made so no bonus) and the call with Priya (20), all still in the ledger.
     expect(await ledger(a)).toEqual({
       rows: [
         { friend: sam, bubble: null, reason: "kind", amount: 40, kind: "meet_up", day: "2026-12-10" },
