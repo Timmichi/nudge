@@ -62,13 +62,21 @@ struct RemindChangeTests {
         #expect(try shown(late, atSeven, untimed, now: at(18, 35)) == "off 2026-12-26 19:35")
     }
 
-    // Off because its time had gone by, with nothing to come, isn't switched off by you. Break: "No reminder" for an
-    // evening the server reminds you of.
-    @Test func aReminderWithNoTimeLeftComesBackWithAPart() throws {
+    // Off with nothing to come may be your own switch, which the server leaves off (`byHand`) and doesn't tell the app
+    // about. Break: a 5 PM reminder promised that never comes.
+    @Test func aReminderThatWasOffIsNeverPromised() throws {
         let (atTwo, evening) = (basketball(Self.today, time: "14:00"), basketball(Self.today, .evening))
-        #expect(try shown(reminder(on: false), atTwo, evening, now: at(15)) == "on 2026-12-26 17:00")
+        #expect(try shown(reminder(on: false), atTwo, evening, now: at(15)) == "off 2026-12-26 17:00")
         let once = try TimeOfDay.expected(reminder(on: false), from: atTwo, to: evening, now: at(15))
-        #expect(says(once) == "on 2026-12-26 17:00")
+        #expect(!once.on)
+    }
+
+    // 7:30 PM today to tomorrow afternoon, at 5:30 PM: today's afternoon is over, but it's saved in two steps and nobody
+    // switched it. Break: "No reminder" for a 1 PM the server reminds you of.
+    @Test func aNewTimeOfDayWithANewDayRemindsYou() throws {
+        let half7 = reminder(.init(day: Self.today, time: "18:30"))
+        let (before, after) = (basketball(Self.today, time: "19:30"), basketball("2026-12-27", .afternoon))
+        #expect(try shown(half7, before, after, now: at(17, 30)) == "on 2026-12-27 13:00")
     }
 
     /// Picks `ping` as the only one on a card showing `during`, then changes the card to `after`: what it then says, and
@@ -134,5 +142,16 @@ struct RemindChangeTests {
         let both = ["17:00", "20:00"].map { ReminderItem.Ping(day: Self.today, time: $0) }
         evening.remind = try RemindChange(nine, on: true, toCome: both, from: morning, to: evening, now: at(10))
         #expect(evening.pingsForEveryDate(from: morning)?.map(\.time) == ["17:00", "20:00"])
+    }
+
+    // 6 PM's reminder came at 5 PM, which is Evening's too. At 5:30 it's the evening, with 8 PM added. Break: no later
+    // evening reminding you at 5 PM.
+    @Test func aPingBothTimesOfDayHaveStays() throws {
+        let atSix = basketball(Self.today, time: "18:00")
+        var evening = basketball(Self.today, .evening)
+        let five = reminder(.init(day: Self.today, time: "17:00", sent: true))
+        let eight = ReminderItem.Ping(day: Self.today, time: "20:00")
+        evening.remind = try RemindChange(five, on: true, toCome: [eight], from: atSix, to: evening, now: at(17, 30))
+        #expect(evening.pingsForEveryDate(from: atSix)?.map(\.time) == ["17:00", "20:00"])
     }
 }

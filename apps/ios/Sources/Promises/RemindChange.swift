@@ -48,8 +48,7 @@ struct RemindChange: Equatable, Sendable {
         // Its time first, then its day, as they're saved (`changeDate`).
         var sameDay = after
         sameDay.day = before.day
-        var changed = TimeOfDay.moved(
-            TimeOfDay.moved(reminder, from: before, to: sameDay, now: now), from: sameDay, to: after, now: now)
+        var changed = TimeOfDay.moved(reminder, through: [before, sameDay, after], now: now)
         if let pings = pings(for: after) { (changed.pings, changed.on) = (pings, reminder.on) }
         changed.pings.removeAll { !$0.sent && !TimeOfDay.isAfter($0, now) }
         changed.on = on ?? changed.on
@@ -124,11 +123,11 @@ extension PromiseCalls.Fields {
     }
 
     /// The pings picked, as the repeat keeps them, counted from this date's day before the change; nil when none were,
-    /// or when it can't hold them. The old time of day's own ping, sent already, isn't one you picked for the new one.
+    /// or when it can't hold them. The old time of day's own ping, sent already, isn't one you picked for the new one, unless both have it.
     func pingsForEveryDate(from before: Self) -> [RegularCalls.Ping]? {
         var here = self
         here.day = before.day
-        let old = time == before.time && partOfDay == before.partOfDay ? [] : TimeOfDay.usual(before)
+        let old = TimeOfDay.usual(before).filter { !TimeOfDay.has(TimeOfDay.usual(here), $0) }
         let picked = remind.pings(for: here)?.filter { ping in !(ping.sent && TimeOfDay.has(old, ping)) }
         return RemindChange(pings: picked).forEveryDate(before.day)
     }
@@ -148,8 +147,11 @@ extension TodayStore {
                     what: reminder.what, details: reminder.details, friendId: reminder.friendId,
                     happensOn: reminder.happensOn, pings: pings)
                 let answer = await ReminderCalls.change(api, reminder, to: fields)
-                // A new time may have switched it, so what's saved says whether yours is still to go.
-                guard case .saved(let saved) = answer, let on = change.on, on != saved.on else { return answer }
+                // A new time may have switched it, so what's saved says whether yours is still to go. With every ping
+                // gone by, there's none to switch on.
+                guard case .saved(let saved) = answer, let on = change.on, on != saved.on,
+                    !on || !PromiseRemindMe.toCome(saved).isEmpty
+                else { return answer }
             }
             return await ReminderCalls.switchOn(api, id: reminder.id, on: change.on ?? reminder.on)
         }
