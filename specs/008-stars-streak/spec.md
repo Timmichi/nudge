@@ -38,8 +38,8 @@ One word per friend, worked out from the rules above and never stored:
 | On a break | Taking a break |
 
 It replaces pips everywhere: the friend's page, Friends rows, the hold stage and the check-in. Friends sorts Far away
-first, then Drifting, then whoever is due soonest. On Today the bubble says "1 day late" instead. The avatar is happy
-when caught up or due, standing when drifting, sad when far away.
+first, then Drifting, then whoever is due soonest. On Today the bubble says "1 day late" instead. A linked
+friend's avatar hangs out whatever the tag says (Tim, 2026-12-27).
 
 ## The streak
 
