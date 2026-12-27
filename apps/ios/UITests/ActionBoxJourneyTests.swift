@@ -78,6 +78,24 @@ final class ActionBoxJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Send"].isHittable, "Send should stay in the box's corner")
     }
 
+    /// Every letter of a long message lands where you typed it, with the bubbles floating behind the box: each frame they
+    /// draw is a chance to put the cursor back. Real keys, faster than a person's. Break: the box putting the cursor
+    /// back a letter as you type on ("Dinner wih Leo t").
+    @MainActor
+    func testVeryFastTypingKeepsTheLettersInOrder() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-today", "-today.heldOnce", "YES", "-today.pagedOnce", "YES", "-appearance", "light"]
+        app.launch()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        bar.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The box should bring the keyboard up")
+        // Long, as a few sentences can come out right by luck.
+        let words = String(repeating: "Dinner with Leo at the new ramen place. ", count: 60)
+        app.typeText(words)
+        XCTAssertEqual(app.textFields.firstMatch.value as? String, words)
+    }
+
     @MainActor
     private func attachScreenshot(named name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

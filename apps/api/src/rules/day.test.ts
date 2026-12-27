@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { dayAt, isTonight, todayFor } from "./day.js";
+import { dayAt, isTonight, todayFor, writtenDay } from "./day.js";
 
 // specs/006-nudges "The rules": Nudge's day ends at 3 AM, read on the local clock. The expected days come from the
 // spec's own example (12:40 AM Tuesday is still Monday) and the dates of each daylight-saving change.
@@ -58,6 +58,20 @@ describe("your Nudge day", () => {
     // 12:40 AM Tuesday Dec 15 is Monday Dec 14; three pretend days on is Thursday Dec 17, still at 12 AM.
     expect(todayFor(ahead, new Date("2026-12-15T05:40:00Z"))).toEqual({ date: "2026-12-17", hour: 0 });
     expect(todayFor({ ...ahead, daysAhead: 20 }, new Date("2026-12-15T15:00:00Z")).date).toBe("2027-01-04");
+  });
+});
+
+// specs/015-notes, "One running list": words sent late keep the day they were typed.
+describe("the day a note sent late was written", () => {
+  // Break: a phone's wrong clock filing a note under a day to come or years back, where nobody would find it; or a day
+  // it can really have waited since refused.
+  it("is the day the app says, up to 30 days back, and today otherwise", () => {
+    const day = (said?: string) => writtenDay(said, "2026-12-21");
+    expect(day()).toBe("2026-12-21");
+    expect(day("2026-12-20")).toBe("2026-12-20");
+    expect(day("2026-11-21")).toBe("2026-11-21");
+    expect(day("2026-11-20")).toBe("2026-12-21");
+    expect(day("2026-12-22")).toBe("2026-12-21");
   });
 });
 

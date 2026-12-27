@@ -4,7 +4,7 @@ import SwiftUI
 /// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, Notifications, Privacy,
 /// Recently deleted, then Sign out and Delete account, and the app version. The other rows in the frame come with their features (spec F1).
 struct SettingsView: View {
-    let signOut: () async -> Void
+    let signOut: SignOut
     /// Confirms with Apple, then deletes the account; `nil` when you closed Apple's sheet, so nothing happened.
     let deleteAccount: () async -> AccountDeletion.Outcome?
     var showDeleteSheet = false
@@ -59,7 +59,9 @@ struct SettingsView: View {
                     if let staging { StagingTodayGroup(tools: staging) }
                 #endif
                 SettingsGroup {
-                    SettingsRow("Sign out", style: .signOut) { Task { await signOut() } }
+                    SignOutButton(signOut) { sending, tap in
+                        SettingsRow("Sign out", style: .signOut, isLoading: sending, action: tap)
+                    }
                     SettingsRow("Delete account", subtitle: "Everything goes. Asks you first.", style: .danger) {
                         deleteSheetShown = true
                     }
@@ -139,7 +141,7 @@ struct SettingsView: View {
 /// signs out, which shows the sign-in screen. Anything else: stays, and says what to do.
 struct DeleteAccountSheet: View {
     let delete: () async -> AccountDeletion.Outcome?
-    let signOut: () async -> Void
+    let signOut: SignOut
     let cancel: () -> Void
     @State private var typed = ""
     @State private var isDeleting = false
@@ -157,8 +159,11 @@ struct DeleteAccountSheet: View {
             eyebrow: "Delete account", title: "Delete your account?",
             message: "Everything goes: your friends, promises, notes and stars. It can't be undone."
         ) {
-            NudgeButton("Just need a break? Sign out instead.", kind: .quiet) { Task { await signOut() } }
-                .disabled(isDeleting)
+            SignOutButton(signOut) { sending, tap in
+                NudgeButton(
+                    "Just need a break? Sign out instead.", kind: .quiet, isLoading: sending, action: tap)
+            }
+            .disabled(isDeleting)
             NudgeField("Type delete to confirm") {
                 TextField("delete", text: $typed)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
@@ -176,7 +181,7 @@ struct DeleteAccountSheet: View {
                 Task {
                     let outcome = await delete()
                     if outcome == .deleted {
-                        await signOut()
+                        await signOut.anyway()
                     } else {
                         problem = outcome
                     }
@@ -201,5 +206,8 @@ struct DeleteAccountSheet: View {
     }
 }
 
-#Preview("Settings") { SettingsView(signOut: {}, deleteAccount: { .failed }) }
-#Preview("Delete sheet") { SettingsView(signOut: {}, deleteAccount: { .failed }, showDeleteSheet: true) }
+#Preview("Settings") { SettingsView(signOut: .init(orFirst: { nil }, anyway: {}), deleteAccount: { .failed }) }
+#Preview("Delete sheet") {
+    SettingsView(
+        signOut: .init(orFirst: { nil }, anyway: {}), deleteAccount: { .failed }, showDeleteSheet: true)
+}

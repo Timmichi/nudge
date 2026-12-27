@@ -99,6 +99,11 @@ struct FriendGroup: Identifiable, Equatable {
     /// Changes that went through (added, changed, a break, deleted, caught up, Undo). HomeView reads Today again after
     /// each: Today stays loaded under Friends (spec 009), and a new friend gets nudges, a deleted one's go.
     private(set) var changes = 0
+    /// The last "We caught up", until its Undo's time ends.
+    private(set) var done: Done?
+    @ObservationIgnored private var undone: Done?
+    /// A change from the menu, or an Undo, that didn't go through, said under the chips (from CodeRabbit).
+    var problem: String?
     private let api: Client
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
     /// list from before midnight never replaces today's (from CodeRabbit).
@@ -107,6 +112,9 @@ struct FriendGroup: Identifiable, Equatable {
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client) { self.api = api }
+
+    /// What Nudge knows about one of them, for their page.
+    func knows(_ id: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: id) }
 
     /// Every friend, whatever group they're in.
     var all: [FriendItem] {
@@ -131,6 +139,18 @@ struct FriendGroup: Identifiable, Equatable {
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
             if case .loaded = state { return }
             state = .failed
+        }
+    }
+
+    /// What repeats with a friend, soonest first; nil when it can't be read.
+    func repeats(with id: String) async -> [RepeatItem]? {
+        do {
+            return try await api.listRegulars(query: .init(friendId: id)).ok.body.json.regulars
+                .compactMap(RepeatItem.init)
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            Self.log.error("GET /v1/regulars failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
         }
     }
 
@@ -311,6 +331,49 @@ struct FriendGroup: Identifiable, Equatable {
         var weekFull = false
         /// Made by an earlier try whose answer was lost (200): its 10 s of Undo started then, so none is offered now.
         var earlier = false
+    }
+
+    struct Done: Equatable {
+        let made: CaughtUp
+        /// The friend's name, as the pill says it.
+        let name: String
+    }
+
+    func show(_ made: CaughtUp, with name: String) {
+        problem = nil
+        let shown = Done(made: made, name: name)
+        done = shown
+        Task {
+            try? await Task.sleep(for: NudgeMotion.undoWindow)
+            if done == shown { done = nil }
+        }
+    }
+
+    /// The done pill for the last "We caught up": what you did, its stars and Undo.
+    var pill: ToastStack? {
+        guard let done else { return nil }
+        let made = done.made
+        let stars = made.stars > 0 ? made.stars : nil
+        // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
+        if made.earlier {
+            return ToastStack(
+                Toast(made.kind.done(with: done.name), systemImage: made.kind.systemImage, stars: stars),
+                message: made.changeId)
+        }
+        return DoneToast(made.kind, with: done.name, stars: stars, weekFull: made.weekFull) {
+            self.undo(done)
+        }
+        .stack(message: made.changeId)
+    }
+
+    /// Undo on the pill for `shown`, whatever shows by now. A second tap while the pill fades out does nothing.
+    func undo(_ shown: Done) {
+        guard undone != shown else { return }
+        undone = shown
+        if done == shown { done = nil }
+        Task {
+            problem = await undo(shown.made) ? nil : "Couldn't undo catching up with \(shown.name). It's still saved."
+        }
     }
 
     /// "We caught up" with POST /v1/friends/:id/caught-up: a done bubble of `countsAs` on `day` ("YYYY-MM-DD"; nil is

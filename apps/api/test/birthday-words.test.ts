@@ -46,7 +46,7 @@ describe("birthdaySaid", () => {
     expect(said("the morning of Mia's birthday")).toEqual({ next: "2027-05-16", before: "the morning of", day: "2027-05-16", gone: false });
   });
 
-  // A name code doesn't know ("Rach" for Rachel) is the card's own friend only when Nudge's date is that friend's
+  // A name code doesn't know ("Ing" for Ingrid) is the card's own friend only when Nudge's date is that friend's
   // birthday too. Break: Jake's birthday read as Leo's because the card is for Leo.
   it("leaves a name it doesn't know, unless Nudge's date says it's the card's friend", () => {
     expect(said("Jake's birthday", "leo")).toBeNull();

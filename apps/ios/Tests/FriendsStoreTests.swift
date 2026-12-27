@@ -44,6 +44,21 @@ import Testing
         #expect(groups[3].friends.first?.onBreak == FriendItem.Break(until: nil))
     }
 
+    // What repeats with a friend, for their page (specs/016-repeats, rule 9). Break: asking without the friend, or a
+    // failed read looking like a friend with none (FriendPageTests has the page).
+    @Test func readsWhatRepeatsWithAFriend() async {
+        let gym =
+            #"{"id":"r1","friendIds":["f1"],"text":"Gym","details":"","countsAs":"meet_up","place":null,"time":"18:00","#
+            + #""repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"#
+            + #""words":"Every Tue","next":"2026-12-29","remind":{"on":true,"pings":null},"endedAt":null,"recent":null}"#
+        let transport = ScriptedTransport([(.ok, #"{"regulars":[\#(gym)]}"#), (.internalServerError, "")])
+        let friends = FriendsStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }))
+        #expect(await friends.repeats(with: "f1")?.map(\.text) == ["Gym"])
+        #expect(transport.requests.first?.path == "/v1/regulars?friendId=f1")
+        #expect(await friends.repeats(with: "f1") == nil)
+    }
+
     // Break: the ghost's initials taken from the first two words of the whole name, so Mary Jane Shah shows MJ, not MS
     // (specs/003-friends, "Initials": the first letters of the first and last names).
     @Test func initialsComeFromTheFirstAndLastName() async {

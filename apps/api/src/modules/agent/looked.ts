@@ -71,7 +71,7 @@ async function checkedDay(pool: pg.Pool, userId: string, told: Told & { outcome:
     [userId, card.day],
   );
   const date = dateOf(card.day);
-  // Each plan with who it's with ("Hotpot with Rachel"), as everywhere else (docs/copy.md, "Names in sentences").
+  // Each plan with who it's with ("Hotpot with Ingrid"), as everywhere else (docs/copy.md, "Names in sentences").
   const plans = on.rows.map((row) => {
     const names = row.friend_ids.flatMap((id) => friends.find((f) => f.id === id)?.shortName ?? []);
     return sentenceOf(row.text, names, row.counts_as).shortSentence;

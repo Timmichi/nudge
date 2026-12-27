@@ -10,6 +10,10 @@ struct PromiseRemindMe: View {
     let store: TodayStore
     /// Opens the ping page.
     let pick: (Pick) -> Void
+    /// The promise's day as its card shows it: a ping on it shows only its time.
+    let day: String
+    /// Keeps the switch with the card's other changes, on a date of a promise that repeats; nil saves it at once.
+    var hold: ((Bool) -> Void)?
     @Environment(PushNotifications.self) private var push: PushNotifications?
     /// Switched here, until the server has answered.
     @State private var switched: Bool?
@@ -29,6 +33,7 @@ struct PromiseRemindMe: View {
             } set: { on in
                 // Nothing still to come: the server would refuse it on (no_ping), so a time is picked first.
                 if on, toCome.isEmpty { return pick(Pick(turnsOn: true)) }
+                if let hold { return hold(on) }
                 switched = on
                 Task {
                     await store.switchReminder(reminder, on: on, of: promise.id)
@@ -36,7 +41,7 @@ struct PromiseRemindMe: View {
                     switched = nil
                 }
             },
-            pings: toCome.map { ReminderWords.onPromise($0, day: promise.day, today: today) },
+            pings: toCome.map { ReminderWords.onPromise($0, day: day, today: today) },
             notificationsOff: push?.allowed == false,
             changePing: { index in if toCome.indices.contains(index) { pick(Pick(ping: toCome[index])) } },
             addPing: { pick(Pick()) }, turnOn: { push?.openSettings() })

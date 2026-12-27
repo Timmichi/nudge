@@ -127,13 +127,13 @@ describe("a reminder for a friend's birthday", () => {
   // From /code-review: a friend the chat wasn't sent anything about (a name misspelled, a fourth one picked with @). Break:
   // the card asking when though the message says it.
   it("has its day for any friend of yours, not only those the chat is about", async () => {
-    const rachel = { id: randomUUID(), shortName: "Rachel", birthday: { month: 3, day: 9, year: null } };
+    const ingrid = { id: randomUUID(), shortName: "Ingrid", birthday: { month: 3, day: 9, year: null } };
     const got = await told(
-      "Remind me two weeks before Rachl's birthday",
-      reminder({ what: "Rachel's birthday", friend: { name: "Rachl", friend: "f3", between: [] }, happensOn: "Rachl's birthday", happensOnAsDate: "2038-03-09", pings: [{ day: "two weeks before", dayAsDate: "2038-02-23", time: "", timeWords: "" }] }),
-      { friends: [MIA_LISTED, { id: NOAH, shortName: "Noah" }, rachel], about: null },
+      "Remind me two weeks before Ingrd's birthday",
+      reminder({ what: "Ingrid's birthday", friend: { name: "Ingrd", friend: "f3", between: [] }, happensOn: "Ingrd's birthday", happensOnAsDate: "2038-03-09", pings: [{ day: "two weeks before", dayAsDate: "2038-02-23", time: "", timeWords: "" }] }),
+      { friends: [MIA_LISTED, { id: NOAH, shortName: "Noah" }, ingrid], about: null },
     );
-    expect(got?.answer).toMatchObject({ cards: [{ happensOn: "2038-03-09", pings: [{ day: "2038-02-23", time: "09:00" }], friendId: rachel.id, needed: [] }] });
+    expect(got?.answer).toMatchObject({ cards: [{ happensOn: "2038-03-09", pings: [{ day: "2038-02-23", time: "09:00" }], friendId: ingrid.id, needed: [] }] });
   });
 
   // From /code-review: two Sams, one of them already in the chat. Break: "Which Sam do you mean?" over that one's birthday.

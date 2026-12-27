@@ -187,8 +187,8 @@ import Testing
     @Test func aSaveFromElsewhereKeepsItsChangesAndDeletions() async throws {
         let server = FakeServer([])
         let notes = store(server, [("a", "Noah is sick"), ("b", "Sam's moving"), ("c", "Coffee Friday")])
-        #expect(notes.text == "Noah is sick\n\nSam's moving\n\nCoffee Friday")
-        notes.type("Noah is sick, flu\n\nSam's moving\n\nCoffee Friday")
+        #expect(notes.text == "Noah is sick\nSam's moving\nCoffee Friday")
+        notes.type("Noah is sick, flu\nSam's moving\nCoffee Friday")
         let there: [(String, String, String?)] = [
             ("a", "Noah is sick", nil), ("n", "Lunch with Priya", nil), ("b", "Sam's moving to Denver", nil),
         ]

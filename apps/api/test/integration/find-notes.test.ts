@@ -40,7 +40,7 @@ interface Result {
 async function save(who: Signed, day: string, ...lines: string[]): Promise<string[]> {
   const sent = lines.map((text) => ({ id: randomUUID(), text }));
   accounts.clock.now = new Date(`${day}T18:00:00Z`);
-  expect((await call(who, "PUT", `/v1/notes/${day}`, { title: null, version: null, lines: sent })).statusCode).toBeLessThan(300);
+  expect((await call(who, "PUT", `/v1/notes/${day}`, { version: null, lines: sent })).statusCode).toBeLessThan(300);
   accounts.clock.now = NOW;
   return sent.map((l) => l.id);
 }

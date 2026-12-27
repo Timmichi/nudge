@@ -188,5 +188,9 @@ import Testing
         #expect(
             ReminderWords.onPromise(.init(day: "2026-12-15", time: "09:00"), day: "2026-12-26", today: today)
                 == "Tomorrow 9 AM")
+        // At 1 AM on Tuesday today is still Monday. Break: "Tomorrow 2 AM" for a ping an hour away.
+        #expect(
+            ReminderWords.onPromise(.init(day: "2026-12-15", time: "02:00"), day: "2026-12-14", today: today)
+                == "Tue 2 AM")
     }
 }

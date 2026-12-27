@@ -25,21 +25,23 @@ struct KeepReminderSheet: View {
     }
 
     /// The title's ending: "at 6 PM" today, "tomorrow at 9 AM", "Sat at 9 AM" in the week ahead, then "Mon Dec 28 at 9 AM".
-    /// A ping before 3 AM belongs to the Nudge day before, as in `words`.
     static func when(_ ping: ReminderItem.Ping, today: String) -> String {
         let time = PromiseItem.clock(ping.time)
-        let nudgeDay = NudgeDay.of(ping: ping)
-        if nudgeDay == today { return "at \(time)" }
-        return "\(MoveCost.words(nudgeDay, today: today)) at \(time)"
+        return ping.day == today ? "at \(time)" : "\(day(ping, today: today)) at \(time)"
     }
 
     /// "6 PM" today, "tomorrow at 9 AM", "Sat 9 AM" in the week ahead, then "Mon Dec 28 at 9 AM".
     static func words(_ ping: ReminderItem.Ping, today: String) -> String {
         let time = PromiseItem.clock(ping.time)
-        // A ping before 3 AM belongs to the Nudge day before, as on the tray's row: Saturday 1 AM is Friday's.
-        let nudgeDay = NudgeDay.of(ping: ping)
-        if nudgeDay == today { return time }
-        let day = MoveCost.words(nudgeDay, today: today)
-        return nudgeDay <= LocalDay.adding(6, to: today) && day != "tomorrow" ? "\(day) \(time)" : "\(day) at \(time)"
+        if ping.day == today { return time }
+        let day = day(ping, today: today)
+        return ping.day <= LocalDay.adding(6, to: today) && day != "tomorrow" ? "\(day) \(time)" : "\(day) at \(time)"
+    }
+
+    /// The day of a ping after today: "tomorrow", "Sat" in the week ahead, then "Mon Dec 28".
+    private static func day(_ ping: ReminderItem.Ping, today: String) -> String {
+        let words = MoveCost.words(ping.day, today: today)
+        guard words == "tomorrow", !ReminderWords.isTomorrow(ping, today: today) else { return words }
+        return ReminderWords.dayWord(ping.day, today: today)
     }
 }

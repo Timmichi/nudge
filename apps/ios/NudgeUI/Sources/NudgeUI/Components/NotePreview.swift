@@ -45,7 +45,7 @@ public struct NotePreview: View {
             }
             // As tall with no faces.
             .frame(minHeight: NoteFaces.size + 3)
-            Text(words).font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing).foregroundStyle(NudgeColor.ink)
+            Text(words).font(NoteLineFont.words).lineSpacing(NoteLineFont.pageSpacing).foregroundStyle(NudgeColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if !dates.isEmpty { NoteDatesLine(dates: dates) }
         }

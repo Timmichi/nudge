@@ -15,8 +15,9 @@ struct BottomChrome: View {
     let tray: AnyView
     /// What Nudge asks after a new reminder, in the make chips' place; nil when nothing is asked.
     let question: AnyView?
-    /// Your friends' first names, for the suggestions over the box.
-    let friendNames: [String]
+    /// Your friends, closest first, for the suggestions over the box and the list on @.
+    let friends: [FriendItem]
+    let photos: ContactPhotos
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
     /// "＋ Reminder": the reminder card.
@@ -25,7 +26,7 @@ struct BottomChrome: View {
     let onNote: () -> Void
     /// Send: the words go to the chat, which grows out of the box (spec 010). The box stays open under the chat with the
     /// words, keeping the keyboard until the chat's own box takes it; closing the chat empties and closes it.
-    let onSend: (String) -> Void
+    let onSend: (MentionedText) -> Void
     /// A short line in the pill: what isn't built yet, or why the words weren't sent.
     let onSoon: (String) -> Void
     /// Tapping the action bar: opens today's chat and answers true when it has anything in it (spec 010, "One running
@@ -33,6 +34,8 @@ struct BottomChrome: View {
     var reopenChat: () -> Bool = { false }
     @Namespace private var glass
     @FocusState private var typing: Bool
+    /// The box's height alone: the list on @ gets the room over it.
+    @State private var boxHeight: CGFloat = 0
     /// The 3 suggestions over the box, picked again each time it opens.
     @State private var suggestions: [String] = []
     /// The page's height with nothing docked, and the room above the keyboard last time it was up: the box grows to
@@ -165,9 +168,10 @@ struct BottomChrome: View {
         .animation(NudgeMotion.keyboard(), value: chrome.trayTyping)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in
-            typing = open
-            if open { suggestions = ChatWords.suggestions(friends: friendNames) }
+            typing = open && !chrome.boxWaits
+            if open { suggestions = ChatWords.suggestions(friends: friends.map(\.firstName)) }
         }
+        .onChange(of: chrome.boxWaits) { _, waits in if !waits, chrome.boxOpen { typing = true } }
         .onChange(of: coversPill) { _, now in chrome.trayCoversPill = now }
         .onChange(of: searching) { _, now in chrome.searchTyping = now }
         .onChange(of: chrome.searchTyping) { _, now in searching = now }
@@ -177,7 +181,11 @@ struct BottomChrome: View {
     private var motion: Animation { NudgeMotion.chrome(reduceMotion: reduceMotion) }
 
     private var searchPrompt: String {
-        chrome.tab == .comingUp ? "Search coming up" : "Search friends"
+        switch chrome.tab {
+        case .comingUp: "Search coming up"
+        case .notes: "Search notes"
+        default: "Search friends"
+        }
     }
 
     /// The action bar's pill or orb: today's chat where you left it, or the box when there's none.
@@ -210,7 +218,7 @@ struct BottomChrome: View {
         guard ChatCalls.length(text) <= ChatCalls.longest else {
             return soon(ChatWords.tooLong(ChatCalls.length(text)))
         }
-        onSend(text)
+        onSend(chrome.words)
     }
 
     /// The bottom when nothing is docked on the keyboard. One `TabBar` for every tab, never rebuilt on a tab change, so
@@ -326,7 +334,7 @@ struct BottomChrome: View {
         }
     }
 
-    /// A list's row: Nudge's orb and search at the right, and once the list has condensed, the tabs' circle at the left.
+    /// A list's row: Nudge's orb and search at the right, then New note on Notes, and once the list has condensed, the tabs' circle at the left.
     private var listRow: some View {
         HStack(spacing: NudgeChrome.gap) {
             if condensed {
@@ -340,25 +348,30 @@ struct BottomChrome: View {
                 } action: {
                     chrome.barFrame = $0
                 }
+            SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
             if chrome.tab == .notes {
-                // Kept free for search, which Notes gets later (spec 015): its button here would search friends.
-                Color.clear.frame(width: NudgeChrome.rowHeight, height: 1)
-                NewNoteButton(folded: condensed, action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
-                    .glassEffectID("search", in: glass)
-            } else {
-                SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
+                NewNoteButton(action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
+                    .glassEffectID("new note", in: glass)
             }
         }
     }
 
     private var box: some View {
-        VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
+        let room = aboveKeyboard ?? page
+        return VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
             // Tapping one fills the box; it doesn't send. They go once you type your own words, which a tap would replace.
             SuggestionRow(chrome.draft.isEmpty || suggestions.contains(chrome.draft) ? suggestions : []) {
                 chrome.draft = $0
             }
             // Across the screen, to its edges, as it scrolls.
             .padding(.horizontal, -NudgeChrome.keyboardInset)
+            if typing,
+                let listed = chrome.words.listed(at: chrome.cursor, among: friends, atMost: ChatCalls.friendsPicked)
+            {
+                MentionPicker(
+                    words: $chrome.words, cursor: $chrome.cursor, listed: listed, friends: friends, photos: photos,
+                    onSoftPage: !onToday, tallest: (room ?? .infinity) - boxHeight - 2 * NudgeChrome.keyboardInset)
+            }
             if let speaking, speaking.listeningIn == .today {
                 ListeningBar(
                     levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: !onToday,
@@ -367,13 +380,19 @@ struct BottomChrome: View {
                 .glassEffectID("entry", in: glass)
             } else {
                 ActionBox(
-                    text: $chrome.draft, listening: false, onSoftPage: !onToday, typing: $typing, onSpeak: speak,
-                    onSend: send, tallest: (aboveKeyboard ?? page).map { $0 / 2 }
+                    text: $chrome.words.typed(cursor: $chrome.cursor), listening: false, onSoftPage: !onToday,
+                    typing: $typing, onSpeak: speak, onSend: send, tallest: room.map { $0 / 2 },
+                    names: chrome.words.marks.map(\.range), cursor: $chrome.cursor
                 )
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    boxHeight = $0
+                }
                 .glassEffectID("entry", in: glass)
                 // The keyboard comes up with the box, and again after ✓ to change or send the words. Focus set as it
                 // opens can land before the field exists, so it's set again once the box is on screen.
-                .onAppear { typing = true }
+                .onAppear { typing = !chrome.boxWaits }
             }
         }
         .onGeometryChange(for: CGRect.self) {

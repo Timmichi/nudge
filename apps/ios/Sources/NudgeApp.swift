@@ -80,7 +80,9 @@ struct NudgeApp: App {
                 ReminderTrayStates().padding(.horizontal, NudgeChrome.side).frame(maxHeight: .infinity).nudgeSky()
             } else if CommandLine.arguments.contains("-settings") {
                 SettingsView(
-                    signOut: {}, deleteAccount: { .failed }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
+                    signOut: .init(
+                        orFirst: { CommandLine.arguments.contains("-unsaved") ? .unsaved(2) : nil }, anyway: {}),
+                    deleteAccount: { .failed }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
                 )
             } else if CommandLine.arguments.contains("-notifications") {
                 NotificationsSample(

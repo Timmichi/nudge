@@ -100,6 +100,33 @@ struct ReminderPingRow: View {
     }
 }
 
+/// A reminder's pings as rows of a `FieldGroup`: each ping, or "No ping", then "+ Another ping" or "+ Add a ping". The
+/// same on the reminder card and in the tray's "Due day and pings".
+struct ReminderPingRows: View {
+    let pings: [ReminderPingLine]
+    /// The one being changed in the picker tray.
+    var lit: Int?
+    let change: (Int) -> Void
+    let add: () -> Void
+
+    var body: some View {
+        if pings.isEmpty {
+            ReminderPingRow(.none)
+        } else {
+            ForEach(Array(pings.enumerated()), id: \.offset) { index, ping in
+                Button {
+                    change(index)
+                } label: {
+                    ReminderPingRow(.ping(ping), lit: index == lit)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        Button(action: add) { ReminderPingRow(.add(pings.isEmpty ? "Add a ping" : "Another ping")) }
+            .buttonStyle(.plain)
+    }
+}
+
 /// The ping tray's choices (design A, frame A4): "How early, from Sun, Mar 28", then That day, The day before, 2 days
 /// before, A week before and Pick a day, the one picked filled maroon. A choice that would be in the past is faded and
 /// can't be picked. The screen puts the time wheel and "Remove this ping" under it, in a `PickerTray`.

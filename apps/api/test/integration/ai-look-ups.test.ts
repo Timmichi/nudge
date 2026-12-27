@@ -31,7 +31,7 @@ beforeAll(async () => {
   noah = await friend(a, "Noah");
   priya = await friend(a, "Priya");
   const lines = ["Priya wants to try the sushi place", "Priya hates her job"].map((text) => ({ id: randomUUID(), text }));
-  expect((await call(a, "PUT", `/v1/notes/${TODAY}`, { title: null, version: null, lines })).statusCode).toBeLessThan(300);
+  expect((await call(a, "PUT", `/v1/notes/${TODAY}`, { version: null, lines })).statusCode).toBeLessThan(300);
 });
 beforeEach(clearMonth);
 afterAll(async () => {
@@ -119,7 +119,7 @@ describe("the look-up loop", () => {
     const saved = "Lena 415 555 0142";
     const lena = await friend(a, saved);
     const lines = [{ id: randomUUID(), text: `${saved} is into pottery` }];
-    expect((await call(a, "PUT", "/v1/notes/2036-11-17", { title: null, version: null, lines })).statusCode).toBeLessThan(300);
+    expect((await call(a, "PUT", "/v1/notes/2036-11-17", { version: null, lines })).statusCode).toBeLessThan(300);
     expect((await make(a, { text: "Dinner", day: "2036-11-20", friendIds: [lena] })).statusCode).toBe(201);
     const reminder = { actionId: randomUUID(), what: `Get ${saved} a card`, friendId: lena, happensOn: "2036-11-21", pings: [{ day: "2036-11-21", time: "09:00" }] };
     expect((await call(a, "POST", "/v1/reminders", reminder)).statusCode).toBe(201);
@@ -139,7 +139,7 @@ describe("the look-up loop", () => {
   // message is. Break: "can't help" for "What's Priya's number?", or the number in what the look-up gives back.
   it("shows a number from a note a look-up found", async () => {
     const lines = [{ id: randomUUID(), text: "Priya's work phone is 415 555 0166" }];
-    expect((await call(a, "PUT", "/v1/notes/2036-11-16", { title: null, version: null, lines })).statusCode).toBeLessThan(300);
+    expect((await call(a, "PUT", "/v1/notes/2036-11-16", { version: null, lines })).statusCode).toBeLessThan(300);
     const { ai, sent } = fake([uses(["find_notes", { words: ["phone"], friends: [], when: "" }]), talk("Priya's work number is [phone 1].", { refs: [1] })]);
     expect(await say(ai, "What's Priya's work number?")).toMatchObject({ line: "Priya's work number is 415 555 0166." });
     expect(JSON.stringify(sent)).not.toContain("0166");

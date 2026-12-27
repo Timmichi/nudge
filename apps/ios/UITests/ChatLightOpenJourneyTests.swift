@@ -4,7 +4,7 @@ import XCTest
 /// Journeys" scheme against `pnpm dev` with an AI key (or a stand-in for it): it waits for Nudge's answers.
 final class ChatLightOpenJourneyTests: XCTestCase {
     /// The bar opens only the box with 3 suggestions over it; a suggestion fills the box and sends nothing. The box
-    /// takes a short message, a long one that wraps, Return and pasted words near the 2,000 limit with the keyboard up
+    /// takes a short message, a long one that wraps, Return and words near the 2,000 limit with the keyboard up
     /// and nothing closing. Sending raises the chat; the second exchange shows alone with Earlier over it, which shows
     /// the first again. Within the hour the bar opens the whole chat. Break: the chat opening with the box, a
     /// suggestion sending, the box closing or the keyboard going while typing, or the newest exchange below older ones.
@@ -44,18 +44,14 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         XCTAssertFalse(suggestions.firstMatch.exists, "A suggestion could replace your words")
         attachScreenshot(named: "light-open-long")
 
-        // Pasted words near the limit: they all go in and the box stays open at its tallest.
+        // Words near the limit: they all go in and the box stays open at its tallest. Typed, as a simulator shares its
+        // clipboard with the Mac it runs on; MarkedNamesTests pastes them.
         clear(box, in: app)
-        UIPasteboard.general.string = String(
-            String(repeating: "Dinner with Noah on Friday at seven. ", count: 60).prefix(1990))
-        box.press(forDuration: 1.0)
-        let paste = app.menuItems["Paste"].firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste should show")
-        paste.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "The keyboard should stay up after paste")
-        XCTAssertEqual((box.value as? String)?.count, 1990, "All the pasted words should go in")
+        app.typeText(String(String(repeating: "Dinner with Noah on Friday at seven. ", count: 60).prefix(1990)))
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up")
+        XCTAssertEqual((box.value as? String)?.count, 1990, "All the words should go in")
         XCTAssertTrue(app.buttons["Send"].firstMatch.isHittable, "Send should stay in sight")
-        attachScreenshot(named: "light-open-pasted")
+        attachScreenshot(named: "light-open-near-limit")
 
         clear(box, in: app)
         app.typeText("Noah's leaving for Indonesia in March, we should do something before")

@@ -25,7 +25,7 @@ export interface Reminder {
   // null = Just me.
   friendId: string | null;
   what: string;
-  // Its line, "Read bible with Rachel" (shape.ts reminderSentences).
+  // Its line, "Read poems with Ingrid" (shape.ts reminderSentences).
   sentence: string;
   shortSentence: string;
   details: string;

@@ -64,6 +64,48 @@ describe("a promise that repeats", () => {
   });
 });
 
+// A date more than 7 days ahead isn't made yet, so Coming up answers with the repeat itself (rule 9). Its line names its
+// friends as a made date's does (docs/copy.md, "Names in sentences").
+describe("a repeat's own line", () => {
+  type Line = { shortSentence: string };
+  const comingUp = async (who: Signed) => {
+    const answer = await call(who, "GET", "/v1/coming-up");
+    expect(answer.statusCode).toBe(200);
+    const { days, repeating } = answer.json<{ days: { items: { type: string; repeat?: Line }[] }[]; repeating: Line[] }>();
+    return {
+      days: days.flatMap(({ items }) => items.map(({ type, repeat }) => [type, repeat?.shortSentence])),
+      repeating: repeating.map(({ shortSentence }) => shortSentence),
+    };
+  };
+
+  // Break: only "Gym" on the row and card of a date not made yet, while next week's says "Gym with June".
+  it("names its friends on a date not made yet, and in every list", async () => {
+    const a = await signedUp("America/New_York");
+    const [june, noah, sam] = [await friend(a, "June"), await friend(a, "Noah"), await friend(a, "Sam")];
+    const later = { ...tuesdays, startsOn: "2026-12-22" };
+    await repeats(a, [june], "Gym", later);
+    await repeats(a, [june, noah], "Dinner", { ...later, weekdays: [3] });
+    await repeats(a, [sam, june, noah], "Hotpot", { ...later, weekdays: [4] });
+    await repeats(a, [june], "Water the plants", { ...later, weekdays: [5] }, { makes: "reminder" });
+    await repeats(a, [], "Take vitamins", { ...later, weekdays: [6] }, { makes: "reminder" });
+    const lines = ["Gym with June", "Dinner with June & Noah", "Hotpot with Sam +2", "Water the plants with June", "Take vitamins"];
+    expect(await comingUp(a)).toEqual({ days: lines.map((line) => ["repeat", line]), repeating: lines });
+    expect((await list(a, sam)).json<{ regulars: Line[] }>().regulars.map((r) => r.shortSentence)).toEqual(["Hotpot with Sam +2"]);
+  });
+
+  // Break: someone in Recently deleted still named, or two Junes that read the same.
+  it("leaves out a friend in Recently deleted, and tells two Junes apart", async () => {
+    const a = await signedUp("America/New_York");
+    const named = (firstName: string, lastName: string) => call(a, "POST", "/v1/friends", { firstName, lastName, rhythmDays: 14 });
+    const [june, noah] = [(await named("June", "Park")).json<{ id: string }>().id, await friend(a, "Noah")];
+    await repeats(a, [june, noah], "Gym", { ...tuesdays, startsOn: "2026-12-22" });
+    await call(a, "DELETE", `/v1/friends/${noah}`);
+    expect((await comingUp(a)).days).toEqual([["repeat", "Gym with June"]]);
+    expect((await named("June", "Lee")).statusCode).toBe(201);
+    expect((await comingUp(a)).days).toEqual([["repeat", "Gym with June P."]]);
+  });
+});
+
 describe("GET /v1/regulars, with promises", () => {
   // "The friend's page lists the rules for that friend", each with its next date still to do. Break: promises left out,
   // counted like a reminder ("Done 0 of the last 1 times"), or `next` staying on a Tuesday already kept.

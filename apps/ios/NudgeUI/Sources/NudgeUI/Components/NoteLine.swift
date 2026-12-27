@@ -15,6 +15,7 @@ public struct NoteLine<Words: View>: View {
     let offersSplit: Bool
     let addSpot: NoteAddSpot
     let act: ((NoteLineAction) -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
@@ -22,7 +23,7 @@ public struct NoteLine<Words: View>: View {
     ///   - dates: code's reading of the date words, in the line's order.
     ///   - addSpot: when the "+" that adds a tag shows.
     ///   - offersSplit: shows Split into lines under the chips. The screen decides: only a line of more than one
-    ///     sentence with a "Who?" or more than 2 people (spec 015, item 8; board "Split into lines", 2026-12-21).
+    ///     sentence with a "Who?" and someone else on it (spec 015, item 8; board "Split into lines", 2026-12-21).
     ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
     ///     snapshot test needs, since menus aren't drawn off screen.
     public init(
@@ -46,11 +47,12 @@ public struct NoteLine<Words: View>: View {
             if showsSpot || !tags.isEmpty || !dates.isEmpty {
                 ChipFlow(spacing: 6) {
                     ForEach(tags) { tag in self.tag(tag).transition(NudgeMotion.makingRoom) }
-                    if showsSpot { spot }
-                    ForEach(Array(dates.enumerated()), id: \.offset) { place, date in
+                    if showsSpot { spot.transition(NudgeMotion.makingRoom) }
+                    ForEach(Array(dates.enumerated()), id: \.element.shown) { place, date in
                         self.date(date, place: place).transition(NudgeMotion.makingRoom)
                     }
                 }
+                .animation(reduceMotion ? nil : NudgeMotion.settle, value: tags.map(\.id) + dates.map(\.shown))
             }
             if offersSplit { splitButton }
         }
@@ -123,6 +125,22 @@ public struct NoteLine<Words: View>: View {
             unsure(tag.id, chip: "\(said)?", title: "Which \(said)?", choices: choices)
         case .who(let said, let choices):
             unsure(tag.id, chip: "Who?", title: "Who is \"\(said)\"?", choices: choices)
+        case .whoNoGuess(let said):
+            whoNoGuess(tag.id, said: said)
+        }
+    }
+
+    /// "Who?" with no friend to guess: the same chip, and a tap opens the screen's friend tray instead of a menu.
+    @ViewBuilder private func whoNoGuess(_ id: String, said: String) -> some View {
+        let spoken = "Who? Who is \"\(said)\"? Pick one."
+        if let act {
+            Button {
+                act(.answer(id))
+            } label: {
+                dottedChip("Who?")
+            }.buttonStyle(.plain).accessibilityLabel(spoken)
+        } else {
+            dottedChip("Who?").accessibilityElement(children: .ignore).accessibilityLabel(spoken)
         }
     }
 
@@ -138,12 +156,16 @@ public struct NoteLine<Words: View>: View {
                 Button("Not a friend", systemImage: "xmark") { act(.remove(id)) }
             }
         } label: {
-            Text(chip).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
-                .foregroundStyle(NudgeColor.inkSoft)
-                .padding(.horizontal, 10).frame(minHeight: 26)
-                .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
-                .contentShape(Capsule())
+            dottedChip(chip)
         }
+    }
+
+    private func dottedChip(_ words: String) -> some View {
+        Text(words).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+            .foregroundStyle(NudgeColor.inkSoft)
+            .padding(.horizontal, 10).frame(minHeight: 26)
+            .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
+            .contentShape(Capsule())
     }
 
     /// A tag's pill: its picture, then the name.
@@ -215,13 +237,12 @@ extension NoteLine where Words == Text {
     }
 }
 
-/// The words of a note line: 17 pt, regular, as on the board. Also for the text field on today's page.
+/// A note's words: 17 pt on its own page, and the app's regular 15 pt in the list (Tim, 2026-12-24).
 public enum NoteLineFont {
     public static let words = NudgeFont.body(17, .regular, relativeTo: .body)
     /// A note's words in the list.
-    static let row = NudgeFont.body(16.5, .regular, relativeTo: .body)
-    /// A note's words on its own screen: a little larger, with more room between lines (`pageSpacing`).
-    public static let page = NudgeFont.body(18.5, .regular, relativeTo: .body)
+    static let row = NudgeFont.text
+    /// Between the rows of a line that wraps, on a note's own page.
     public static let pageSpacing: CGFloat = 3
 }
 
@@ -236,6 +257,8 @@ public struct NoteTag: Identifiable, Sendable {
         case unsure(said: String, choices: [Bubble.Person])
         /// Nudge couldn't tell who the words mean ("she", "her sister"): the friends it thinks likely, at least one.
         case who(said: String, choices: [Bubble.Person])
+        /// The same with no likely friend: every friend is offered, in a tray.
+        case whoNoGuess(said: String)
     }
 
     public let id: String
@@ -273,6 +296,8 @@ public enum NoteLineAction: Equatable, Sendable {
     case change(String)
     /// The friend picked for a "Sam?", by their place in its choices.
     case pick(String, Int)
+    /// A "Who?" with no friend to guess: pick from every friend, or Not a friend.
+    case answer(String)
     /// The empty spot: tag a friend or Me.
     case add
     /// Split into lines: the screen cuts the line at its sentence ends and shows "Split into 5 lines" with Undo.

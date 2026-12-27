@@ -27,7 +27,7 @@ Server
   gives 2 dates.
 - [x] **S5. The reading call** (0026 `read_lines`). Shows, with a fake AI: a new line read once, not again until its
   words change; a line about nobody never sent again, not even as context; crisis lines never sent; a label not on
-  the list ignored; "she" unclear gives "Who?" with the likely friends, and none likely gives no "Who?"; answering
+  the list ignored; "she" unclear gives "Who?" with the likely friends; answering
   "Who?" on one line answers the page's lines with the same person; nothing sent without Allow, then read once Allow
   is given; one call a minute, 100 a day. Eval
   cases written for "Reading a line" and "Lasting or not".
@@ -73,6 +73,13 @@ How you talk (spec, "How you talk", 2026-12-22). In this order; each a small PR.
   matching style and never commenting on feelings; eval cases written, run by hand.
 - [ ] **V6. The How you talk group** on the What Nudge knows page (after spec 010's A7), with its line under it.
 
+Notes, second pass (spec, "One running list"; Tim, 2026-12-24)
+- [x] **N1. NudgeUI**: New note as a pencil, 15 pt words in the list, 17 pt on the page.
+- [x] **N2. The list**: swipe, then tap Delete; "Note deleted · Undo" under the title; the orb beside the pencil.
+- [x] **N3. Names and dates under each line** of the open note.
+- [x] **N4. Search by words**, in place of #793. Later: friends, meaning, and the consent sheet they need; the words found
+  in bold; opening the note at the line.
+
 Searching notes (spec, "Searching notes"; 2026-12-23)
 Nothing goes to Voyage AI until there's a key and an Allow on version 3, so every task here is safe to merge before both.
 - [x] **M1. Several friends in the word search.** Shows: notes about both come before notes about one, page after page;
@@ -90,14 +97,14 @@ Nothing goes to Voyage AI until there's a key and an Allow on version 3, so ever
 
 Picking a friend with @ (spec, "Picking a friend with @"; 2026-12-23). Notes and search use N2 and N3 as they are.
 - [x] **N1. The spec**, this.
-- [ ] **N2. NudgeUI: the friend list.** Shows, light, dark, at the largest text and on the smallest phone: 1, 5 and 42
+- [x] **N2. NudgeUI: the friend list.** Shows, light, dark, at the largest text and on the smallest phone: 1, 5 and 42
   friends with half a row showing, two Sams with their last names, a long name cut. F's OK.
 - [x] **N3. The rules, with no screen.** Shows, each seen failing first: an @ in an email address opens nothing; no match
   closes it and leaves the words; a pick puts in the name and a space; Backspace takes a whole marked name; a changed
   letter takes the mark off.
 - [x] **N4. The server reads a first and last name in an earlier message** (spec 010). Shows: with two Sams, "How is Sam
   Lee doing?" and then "What should I ask him?" still sends Sam Lee's notes.
-- [ ] **N5. The chat** (spec 010, "Picking a friend with @"). Shows: "Dinner with @sa", a tap on Sam Lee, and the
+- [x] **N5. The chat** (spec 010, "Picking a friend with @"). Shows: "Dinner with @sa", a tap on Sam Lee, and the
   message going with his id; Retry sends it again; the chat closed and opened keeps the mark; a picked friend deleted
   before Try again isn't sent.
 
@@ -114,3 +121,12 @@ K2 and K3 merge after the new Notes pages.
 - [x] **K3. The fields** (`allowed`, `wholeNote`, `wontUse`, `by`). Shows: B can't mark A's line; an app that sends
   `removed` as today gets what it always did.
 - [ ] **K4. The phone**: the mark in the note and the list, the ⋯ menu, × in What Nudge knows, Undo.
+
+"Who?" with no guess (spec, '"Who?" with no guess'; Tim, 2026-12-26)
+- [x] **U1. The table** (0044) **and every reader.** Shows: only an `unsure` or `removed` tag has no friend, at most one a
+  line; the page sends it with no `friendIds`, and never once it's `removed`.
+- [x] **U2. Asking and answering.** Shows, with a fake AI: one a line, the first word; none beside a "Who?" with guesses, nor
+  for a friend already on the line; a pick and Not a friend reach the page's lines about the same person, and hold after an
+  edit; two accounts' lines with the same id each have their own.
+- [x] **U3. The iPhone's tray**, titled 'Who is "he"?', with Not a friend first. Shows: a "Who?" with guesses keeps its
+  menu; × or ✓ with nothing picked changes nothing; at the largest text neither the question nor Not a friend is cut.

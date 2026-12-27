@@ -38,8 +38,8 @@ const NewRegular = z.object({
 const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true, fromBubbleId: true })
   .partial()
   .extend({ text: What.optional() })
-  // Fields to empty: time (any time).
-  .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
+  // Fields to empty: time (any time) and a promise's place.
+  .extend({ remove: z.array(z.enum(["time", "place"])).max(2).optional() });
 
 // What a new repeat needs that its fields can't say one by one, with its text as it's saved; null: refused. A promise
 // is what the card for a single one takes (promises/routes.ts).
@@ -61,6 +61,8 @@ const TooLate = z.object({ error: z.enum(["too_late"]) });
 const RegularId = z.object({ id: z.string() });
 // The dates made so far, today to 7 days ahead.
 const MadeRegular = z.object({ regular: RegularShape, dates: z.array(z.string()) });
+// The skipped date's ids, for Undo.
+const SkippedShape = z.object({ askToEnd: z.boolean(), bubbleId: z.string(), changeId: z.string() });
 
 // Repeats (specs/016-repeats, plan.md "Routes"). Needs your account, for your time zone; anyone else's friend is 404,
 // never 403.
@@ -156,8 +158,8 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           description:
             "Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and " +
             "every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties " +
-            "time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never " +
-            "ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand " +
+            "the time or a promise's place, and sending one and removing it at once is 400. repeat and remind each replace " +
+            "the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand " +
             "keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its " +
             "new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their " +
             "pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off " +
@@ -173,14 +175,17 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { time, remind, remove = [], ...body } = request.body;
+        const { time, place, remind, remove = [], ...body } = request.body;
         const repeat = body.repeat === undefined ? undefined : repeatOf(body.repeat);
         const noTime = remove.includes("time");
-        if (repeat === null || (noTime && time !== undefined)) return reply.code(400).send({ error: "bad_request" });
+        const noPlace = remove.includes("place");
+        const sentAndRemoved = (noTime && time !== undefined) || (noPlace && place !== undefined);
+        if (repeat === null || sentAndRemoved) return reply.code(400).send({ error: "bad_request" });
         const now = clock();
         const changed = await regulars.change(account, now, request.params.id, {
           ...body,
           time: noTime ? null : time,
+          place: noPlace ? null : place,
           repeat,
           remind: remind === undefined ? undefined : { on: remind.on, pings: remind.pings ?? null },
         });
@@ -251,14 +256,14 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           description:
             "Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, " +
             "such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it " +
-            "are both called off: ask \"Stop repeating Gym with June?\". A resend with the same actionId changes nothing. 409 " +
-            "would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an " +
+            "are both called off: ask \"Stop repeating Gym with June?\". bubbleId and changeId are what POST " +
+            "/v1/bubbles/:id/undo needs. A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an " +
             "earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has " +
             "stopped, everyone on it is in Recently deleted, or it has no date on this day.",
           security: [{ bearerAuth: [] }],
           params: RegularId,
           body: z.object({ actionId: z.uuid(), day: Day }),
-          response: { 200: z.object({ askToEnd: z.boolean() }), 400: Invalid, 401: Unauthorized, 404: NotFound, 409: NotNow },
+          response: { 200: SkippedShape, 400: Invalid, 401: Unauthorized, 404: NotFound, 409: NotNow },
         },
       },
       async (request, reply) => {
@@ -269,7 +274,8 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
         if (skipped.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (skipped.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (skipped.status !== "skipped") return reply.code(409).send({ error: skipped.status });
-        return { askToEnd: skipped.askToEnd };
+        const { askToEnd, bubbleId, changeId } = skipped;
+        return { askToEnd, bubbleId, changeId };
       },
     );
   };

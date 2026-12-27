@@ -23,7 +23,7 @@ interface Found {
 }
 
 const save = (who: Signed, day: string, texts: string[]) =>
-  call(who, "PUT", `/v1/notes/${day}`, { title: null, version: null, lines: texts.map((text) => ({ id: randomUUID(), text })) });
+  call(who, "PUT", `/v1/notes/${day}`, { version: null, lines: texts.map((text) => ({ id: randomUUID(), text })) });
 const search = async (who: Signed, query: string) => (await call(who, "GET", `/v1/notes/search?${query}`)).json<Found>();
 const friendLines = async (who: Signed, id: string, before = "") =>
   (await call(who, "GET", `/v1/friends/${id}/notes${before === "" ? "" : `?before=${before}`}`)).json<Found>();

@@ -34,8 +34,8 @@ public struct FieldRow: View {
     ///   - label: a quiet word before the value ("Counts as"); nil for none.
     ///   - value: what's set, in strong ink ("Tue, Dec 8", "Meet up").
     ///   - oneLine: a long value ends in "…" instead of wrapping, so the row keeps one height (a chat card's rows). At the
-    ///     accessibility text sizes nothing is cut: the value wraps, with the link under it when both don't fit side by
-    ///     side.
+    ///     accessibility text sizes no row is cut, this one or any other: the value wraps, with the link under it when
+    ///     both don't fit side by side.
     ///   - empty: nothing is set and `value` says what to add ("Add a time"): quiet ink, not strong.
     ///   - guess: the value is Nudge's guess, shown in its chip with a "?".
     public init(
@@ -71,7 +71,7 @@ public struct FieldRow: View {
 
     public var body: some View {
         Group {
-            if oneLine, typeSize.isAccessibilitySize {
+            if typeSize.isAccessibilitySize {
                 ViewThatFits(in: .horizontal) {
                     sideBySide
                     stacked

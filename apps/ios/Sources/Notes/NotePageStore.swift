@@ -44,11 +44,13 @@ import os
     var isNew: Bool
     /// The server's latest answer: each line's tags and dates by id, and the version the next save starts from.
     private(set) var page: NotePage
-    /// The lines as typed: at least one, with the empty ones between them.
+    /// The lines as typed: at least one, with any empty ones between them.
     private(set) var lines: [Typed]
     private(set) var problem: Problem?
     /// Words here aren't on the server yet: typed since the last save, or sent in one that hasn't answered.
     private(set) var unsent = false
+    /// The day each line not saved yet was typed, by its id.
+    private var writtenOn: [String: String] = [:]
     /// A save from this page got through, so the page says when its words are saved.
     private var savedHere = false
     /// The last Split into lines, while its Undo shows.
@@ -58,7 +60,7 @@ import os
     struct Split: Equatable {
         let id = UUID()
         let was: Typed
-        /// The ids of the lines now in its place, the first its own, with the empty ones between them.
+        /// The ids of the lines now in its place, the first its own.
         let lines: [String]
         /// How many it became, for the words over Undo.
         let count: Int
@@ -123,11 +125,12 @@ import os
             unheard = typed.unheard
             seen = typed.unheard
             crisisLines = typed.crisisLines
+            writtenOn = typed.writtenOn ?? [:]
             edited = true
             unsent = true
         } else {
             page = NotePage(note)
-            lines = NoteText.spaced(note.lines.map { Typed($0) })
+            lines = NoteText.shown(note.lines.map { Typed($0) })
         }
         seen.formUnion(page.lines.map(\.id))
     }
@@ -161,11 +164,12 @@ import os
     /// emptied one has its last words.
     var note: Note { Note(id: id, day: day, version: page.version, lines: emptied ? page.lines : typedLines) }
 
-    /// A line as the server last sent it; one not saved yet has no words, tags or dates, and is written today.
+    /// A line as the server last sent it; one not saved yet has no words, tags or dates, and the day it was typed.
     func saved(_ line: String) -> NotePage.Line {
         page.lines.first { $0.id == line }
             ?? NotePage.Line(
-                id: line, text: "", writtenOn: NudgeDay.of(.now), tags: [], unsure: [], me: nil, dates: [])
+                id: line, text: "", writtenOn: writtenOn[line] ?? NudgeDay.of(.now), tags: [], unsure: [], me: nil,
+                dates: [])
     }
 
     /// The note as the server has it; what's here stays when it can't be read. While something typed is unsaved, the save
@@ -234,7 +238,7 @@ import os
         guard let at = lines.firstIndex(where: { $0.id == id }) else { return }
         let pieces = Self.sentences(lines[at].text)
         guard pieces.count > 1 else { return }
-        let typed = NoteText.spaced(
+        let typed = NoteText.shown(
             pieces.enumerated().map { at, words in at == 0 ? Typed(id: id, text: words) : Typed(text: words) })
         let shown = Split(was: lines[at], lines: typed.map(\.id), count: pieces.count)
         // Crisis words in the line showed the crisis screen once already: its pieces don't show it again.
@@ -390,9 +394,13 @@ import os
 
     /// What isn't on the server yet waits on this phone too, until it is.
     private func keep() {
+        let there = Set(page.lines.map(\.id))
+        writtenOn = lines.reduce(into: [:]) { days, line in
+            if !line.isBlank, !there.contains(line.id) { days[line.id] = writtenOn[line.id] ?? NudgeDay.of(.now) }
+        }
         let words = KeptNotes.Kept(
             note: Note(id: id, day: day, version: page.version, lines: page.lines), lines: lines, unheard: unheard,
-            crisisLines: crisisLines)
+            crisisLines: crisisLines, writtenOn: writtenOn)
         kept?.keep(unsent && hasWords ? words : nil, id: id)
     }
 
@@ -410,6 +418,11 @@ import os
     }
 
     private func send(tries: Int) async {
+        // Whoever signs in next would send it as theirs.
+        guard kept?.isForgotten != true else {
+            unsent = false
+            return
+        }
         let sent = lines.filter { !$0.isBlank }
         guard !sent.isEmpty else {
             // What couldn't be saved is gone too, so there's nothing to try again.
@@ -422,9 +435,12 @@ import os
             edited = true
             return
         }
+        // One save says one day for its new lines, so those typed on a later day go in the next one.
+        let day = sent.compactMap { writtenOn[$0.id] }.min()
+        let now = sent.filter { writtenOn[$0.id] ?? day == day }
         edited = false
         sends += 1
-        let new = Set(sent.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
+        let new = Set(now.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
         // Until the answer comes, nothing says whether they need the crisis screen, also when iOS closes the app first.
         let known = unheard
         unheard.formUnion(new)
@@ -432,19 +448,23 @@ import os
         seen.formUnion(new)
         keep()
         let body = Operations.saveOneNote.Input.Body.jsonPayload(
-            version: page.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
+            version: page.version, lines: now.map { .init(id: $0.id, text: $0.text) },
+            // Said only when they waited past their day: the server knows today.
+            writtenOn: day == NudgeDay.of(.now) ? nil : day)
         do {
             switch try await api.saveOneNote(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):
                 let answer = try ok.body.json
-                adopt(try NotePage(answer), words: !edited)
+                let all = now.count == sent.count
+                adopt(try NotePage(answer), words: !edited && all)
                 savedHere = true
-                if !edited { unsent = false }
+                if !edited, all { unsent = false }
                 // A menu change that didn't get through keeps its toast and Try again.
                 if !changeFailed { problem = nil }
                 unheard = []
                 if answer.crisis { sayCrisis(new) }
                 keep()
+                guard all else { return await send(tries: 2) }
                 rereadSoon()
                 return
             case .conflict(let no):
@@ -505,14 +525,14 @@ import os
         {
             self.split = nil
         }
-        lines = NoteText.spaced(theirs)
+        lines = NoteText.shown(theirs)
     }
 
     /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
     /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
-        lines = Self.sameWords(read, lines) ? NoteText.spaced(read.lines.map { Typed($0) }) : merged(read)
+        lines = Self.sameWords(read, lines) ? NoteText.shown(read.lines.map { Typed($0) }) : merged(read)
         page = read
         seen.formUnion(read.lines.map(\.id))
         edited = true
@@ -536,7 +556,7 @@ import os
         for (at, line) in read.lines.enumerated() where !seen.contains(line.id) && !here.contains(line.id) {
             let follows = read.lines[..<at].last { earlier in merged.contains { $0.id == earlier.id } }
             let spot = follows.flatMap { earlier in merged.firstIndex { $0.id == earlier.id } }.map { $0 + 1 } ?? 0
-            merged.insert(contentsOf: spot == 0 ? [Typed(line), Typed()] : [Typed(), Typed(line)], at: spot)
+            merged.insert(Typed(line), at: spot)
         }
         return merged.isEmpty ? [Typed()] : merged
     }

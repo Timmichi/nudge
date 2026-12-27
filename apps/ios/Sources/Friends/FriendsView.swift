@@ -11,6 +11,8 @@ struct FriendsView: View {
 
     let store: FriendsStore
     let photos: ContactPhotos
+    /// Everything that repeats, as Coming up last read it, for a friend's page to open on.
+    let repeating: [RepeatItem]
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
@@ -23,17 +25,8 @@ struct FriendsView: View {
     /// Friends is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
     @State private var sheet: FriendSheet?
-    /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
-    @State private var problem: String?
-    /// The last "We caught up", shown as the done pill with Undo until `NudgeMotion.undoWindow` ends.
-    @State private var done: DonePill?
     /// The friend whose page is open.
     @State private var opened: String?
-
-    struct DonePill: Equatable {
-        let made: FriendsStore.CaughtUp
-        let name: String
-    }
 
     /// What's typed in search at the bottom (spec 009). Only the tab showing filters by it, so a hidden list keeps its
     /// rows and its scroll.
@@ -47,7 +40,7 @@ struct FriendsView: View {
                     FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
                 }
             }
-            if let problem {
+            if let problem = store.problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
             content
@@ -75,7 +68,9 @@ struct FriendsView: View {
         .nudgeSheet(isPresented: sheetShown) {
             if let sheet { sheetView(sheet) }
         }
-        .navigationDestination(item: $opened) { id in FriendPage(id: id, store: store, photos: photos) }
+        .navigationDestination(item: $opened) { id in
+            FriendPage(id: id, store: store, photos: photos, repeating: repeating)
+        }
     }
 
     private var sheetShown: Binding<Bool> {
@@ -86,39 +81,18 @@ struct FriendsView: View {
         }
     }
 
-    /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
-    @ViewBuilder private var donePill: some View {
-        if let done {
-            pills(done)
-                .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .task(id: done.made.changeId) {
-                    try? await Task.sleep(for: NudgeMotion.undoWindow)
-                    if !Task.isCancelled && self.done == done { withAnimation(NudgeMotion.settle) { self.done = nil } }
-                }
+    /// The done pill for the last "We caught up" (F7's pill, under the header).
+    private var donePill: some View {
+        ZStack(alignment: .top) {
+            if let pill = store.pill {
+                // A tap on its Undo reaches it with empty search open.
+                pill.toastFrame(in: chrome, shown: shown, above: NudgeSpace.s, overTray: false)
+                    .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
-    }
-
-    private func pills(_ done: DonePill) -> ToastStack {
-        let stars = done.made.stars > 0 ? done.made.stars : nil
-        // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
-        if done.made.earlier {
-            return ToastStack(
-                Toast(
-                    done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage, stars: stars),
-                message: done.made.changeId)
-        }
-        return DoneToast(done.made.kind, with: done.name, stars: stars, weekFull: done.made.weekFull) { undo(done) }
-            .stack(message: done.made.changeId)
-    }
-
-    private func undo(_ shown: DonePill) {
-        withAnimation(NudgeMotion.settle) { done = nil }
-        Task {
-            problem =
-                await store.undo(shown.made)
-                ? nil : "Couldn't undo catching up with \(shown.name). It's still saved."
-        }
+        .frame(maxWidth: .infinity)
+        .animation(NudgeMotion.settle, value: store.done)
     }
 
     @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {
@@ -127,10 +101,7 @@ struct FriendsView: View {
         case .caughtUp(let friend):
             CaughtUpSheet(
                 friend: friend, photo: photos.photo(for: friend.contactId), store: store,
-                saved: { made in
-                    problem = nil
-                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
-                }, close: close)
+                saved: { store.show($0, with: plainName(friend.name)) }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
@@ -234,7 +205,7 @@ struct FriendsView: View {
                 } else {
                     Button("End break", systemImage: "sun.max") {
                         Task {
-                            problem =
+                            store.problem =
                                 await store.endBreak(friend.id)
                                 ? nil : "Couldn't end the break with \(plainName(friend.name)). Try again."
                         }

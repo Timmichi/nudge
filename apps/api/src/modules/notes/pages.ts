@@ -1,7 +1,6 @@
 // A day's note as a page (specs/015-notes, plan.md "Routes"): the Notes list and one page with its lines, tags and
 // dates. A friend in Recently deleted isn't shown. Saving a page is save-page.ts.
 import type pg from "pg";
-import { onDay } from "../../rules/words.js";
 
 export interface PageLine {
   id: string;
@@ -23,7 +22,6 @@ export interface Page {
   // The note's id; null for a day with no note yet.
   id: string | null;
   day: string;
-  title: string;
   // The note's last change, to send back with the next save; null before the first save.
   version: string | null;
   // The whole note is marked "Nudge won't use this"; its lines' own marks are theirs.
@@ -33,7 +31,6 @@ export interface Page {
 
 export interface PageSummary {
   day: string;
-  title: string;
   firstWords: string;
   faces: string[];
 }
@@ -51,17 +48,16 @@ export const FIRST_WORDS = 80;
 const PAGES = 30;
 const FACES = 5;
 
-export const titleFor = (day: string) => onDay(day, { weekday: "long", month: "short", day: "numeric" });
-
 // SQL: a line `l` of note_lines as PageLine: its tags and "Sam?"s (friends in Recently deleted left out) and dates.
+// A "Who?" with no likely friend has no friendIds.
 export const LINE_COLUMNS = `l.id::text as id, l.text, l.written_on::text as "writtenOn",
             coalesce((select json_agg(json_build_object('friendId', t.friend_id, 'state', t.state) order by t.created_at, t.friend_id)
                       from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                       where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')), '[]') as tags,
             coalesce((select json_agg(json_build_object('said', u.said, 'friendIds', u.ids) order by u.said)
-                      from (select t.said, json_agg(t.friend_id order by t.created_at, t.friend_id) as ids
-                            from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
-                            where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure'
+                      from (select t.said, coalesce(json_agg(t.friend_id order by t.created_at, t.friend_id) filter (where t.friend_id is not null), '[]') as ids
+                            from note_tags t left join friends f on f.id = t.friend_id and f.deleted_at is null
+                            where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure' and (t.friend_id is null or f.id is not null)
                             group by t.said, t.person) u), '[]') as unsure,
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
             case when l.known in ('you', 'nudge') then l.known end as known, l.known is not distinct from 'removed' as "wontUse",
@@ -104,8 +100,8 @@ export async function yourNote(db: Db, userId: string, noteId: string): Promise<
 
 // Your note with its lines, or null when it isn't yours or is in Recently deleted.
 export async function readNote(db: Db, userId: string, noteId: string): Promise<Page | null> {
-  const note = await db.query<{ id: string; day: string; title: string; version: string; wontUse: boolean }>(
-    `select n.id::text as id, n.day::text as day, n.title, ${VERSION} as version, n.wont_use as "wontUse"
+  const note = await db.query<{ id: string; day: string; version: string; wontUse: boolean }>(
+    `select n.id::text as id, n.day::text as day, ${VERSION} as version, n.wont_use as "wontUse"
      from notes n where n.user_id = $1 and n.id = $2::uuid and n.deleted_at is null`,
     [userId, noteId],
   );
@@ -123,20 +119,20 @@ export async function readNote(db: Db, userId: string, noteId: string): Promise<
 export async function readPage(db: Db, userId: string, day: string): Promise<Page> {
   const note = await dayNote(db, userId, day);
   const page = note === null ? null : await readNote(db, userId, note.id);
-  return page ?? { id: null, day, title: titleFor(day), version: null, wontUse: false, lines: [] };
+  return page ?? { id: null, day, version: null, wontUse: false, lines: [] };
 }
 
 export function createPageStore(pool: pg.Pool): PageStore {
   return {
     async pages(userId, before) {
       const found = await pool.query<PageSummary>(
-        `select n.day::text as day, n.title,
+        `select n.day::text as day,
                 coalesce((select left(l.text, $3) from note_lines l where l.note_id = n.id order by l.position limit 1), '') as "firstWords",
                 array(select t.friend_id::text from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                       join note_lines l on l.id = t.line_id
                       where t.note_id = n.id and t.state in ('you', 'auto')
                       group by t.friend_id order by min(l.position), min(t.created_at), t.friend_id limit $4) as faces
-         from (select distinct on (day) id, day, title from notes
+         from (select distinct on (day) id, day from notes
                where user_id = $1 and day < $2 and deleted_at is null order by day desc, created_at, id) n
          order by n.day desc limit $5`,
         [userId, before, FIRST_WORDS, FACES, PAGES + 1],

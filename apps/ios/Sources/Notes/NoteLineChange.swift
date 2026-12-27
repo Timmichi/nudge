@@ -56,11 +56,13 @@ extension NotePage.Line {
         case send(NoteLineChange)
         /// The friend tray: a friend or Me, in place of the tag (a tag id) or added.
         case pickWho(replacing: String?)
+        /// The friend tray for a "Who?" with no friend to guess, by its words.
+        case pickAnswer(said: String)
         /// The day tray, for the date at this place (1 or 2).
         case pickDay(place: Int)
     }
 
-    /// Tag ids as `NotePageView` gives them to `NoteLine`: a friend's id, "me", or "unsure:" and the words.
+    /// Tag ids as `NoteChips` gives them to `NoteLine`: a friend's id, "me", or "unsure:" and the words.
     static func unsureTag(_ said: String) -> String { "unsure:\(said)" }
 
     /// - Parameter offered: each "Sam?"'s friends by its words, as its menu shows them. A friend the phone's friends
@@ -70,6 +72,11 @@ extension NotePage.Line {
         case .remove(let tag): return .send(removing(tag))
         case .change(let tag): return .pickWho(replacing: tag)
         case .add: return .pickWho(replacing: nil)
+        case .answer(let tag):
+            // Gone when a save just changed the line's words: Nudge asks again once it has read them.
+            return unsure.first { Self.unsureTag($0.said) == tag && $0.friendIds.isEmpty }.map {
+                .pickAnswer(said: $0.said)
+            }
         case .pick(let tag, let index):
             guard let said = said(tag), let choices = offered[said], choices.indices.contains(index) else { return nil }
             return .send(NoteLineChange(who: .init(said: said, answer: choices[index])))
@@ -92,7 +99,8 @@ extension NotePage.Line {
     func picked(_ who: String, replacing: String?) -> NoteLineChange? {
         guard who != replacing else { return nil }
         if let said = replacing.flatMap(said) {
-            // Someone else… on a "Who?": that friend answers it; Me answers Not a friend and tags the line Me.
+            // Someone else… on a "Who?", or one with no guess: that friend or Not a friend answers it. Me answers Not a
+            // friend and tags the line Me.
             guard who == "me" else { return NoteLineChange(who: .init(said: said, answer: who)) }
             return NoteLineChange(who: .init(said: said, answer: "not_a_friend"), me: "you")
         }
@@ -105,41 +113,20 @@ extension NotePage.Line {
         return change
     }
 
-    /// A tap on a whole note's chips, which gather every line's: each line it changes, and what to ask there.
-    /// - Parameter dates: the date chips as shown, one for every line that has that date.
-    static func ask(
-        _ action: NoteLineAction, of lines: [Self], dates: [String], offered: [String: [String]] = [:]
-    ) -> [(line: String, ask: Ask)] {
-        func on(_ shown: Int, _ action: (Int) -> NoteLineAction) -> [(line: String, ask: Ask)] {
-            guard dates.indices.contains(shown) else { return [] }
-            return lines.flatMap { line in
-                line.dates.sorted { $0.place < $1.place }.enumerated().filter { $1.shown == dates[shown] }
-                    .compactMap { at, _ in line.ask(action(at)).map { (line.id, $0) } }
-            }
+    /// The same, a moment later: the dates as they were on the chips (`shown`) are found again, since a save numbers them
+    /// anew. One chip stands for every date on the line that reads the same.
+    func asks(_ action: NoteLineAction, offered: [String: [String]], shown: [String]) -> [Ask] {
+        func each(_ chip: Int, _ action: (Int) -> NoteLineAction) -> [Ask] {
+            guard shown.indices.contains(chip) else { return [] }
+            return dates.sorted { $0.place < $1.place }.enumerated().filter { $1.shown == shown[chip] }
+                .compactMap { ask(action($0.offset)) }
         }
         switch action {
-        case .remove(let tag), .change(let tag), .pick(let tag, _):
-            return lines.filter { $0.has(tag) }.compactMap { line in
-                line.ask(action, offered: offered).map { (line.id, $0) }
-            }
-        case .add: return Self.toTag(lines).map { ($0, .pickWho(replacing: nil)) }
-        case .confirmDate(let shown): return on(shown) { .confirmDate($0) }
-        case .noDate(let shown): return on(shown) { .noDate($0) }
-        case .pickDate(let shown): return on(shown) { .pickDate($0) }
-        case .split: return []
+        case .confirmDate(let chip): return each(chip) { .confirmDate($0) }
+        case .noDate(let chip): return each(chip) { .noDate($0) }
+        case .pickDate(let chip): return each(chip) { .pickDate($0) }
+        default: return ask(action, offered: offered).map { [$0] } ?? []
         }
-    }
-
-    /// The lines a friend added to a whole note is tagged on: those that name nobody, or the first when all do.
-    static func toTag(_ lines: [Self]) -> [String] {
-        let bare = lines.filter { $0.tags.isEmpty && $0.unsure.isEmpty && $0.me == nil }.map(\.id)
-        return bare.isEmpty ? lines.prefix(1).map(\.id) : bare
-    }
-
-    private func has(_ tag: String) -> Bool {
-        if tag == "me" { return me != nil }
-        if let said = said(tag) { return unsure.contains { $0.said == said } }
-        return tags.contains { $0.friendId == tag }
     }
 
     private func removing(_ tag: String) -> NoteLineChange {

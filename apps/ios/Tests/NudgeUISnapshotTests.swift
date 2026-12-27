@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 import UIKit
@@ -61,6 +62,19 @@ struct NudgeUISnapshotTests {
     @Test(arguments: [ColorScheme.light, .dark])
     func nudgeKnows(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The rows of that card with a one-line and a five-line fact and a pattern, then at the largest text. Break: words
+    /// touching a line between rows or the card's edge, or ↗ alone on a line.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsRows(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsRowStates(), named: "nudge-knows-rows-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func nudgeKnowsRowsLargestText() async throws {
+        try await assertSnapshot(
+            NudgeKnowsRowStates(), named: "nudge-knows-rows-largest-text", .light, typeSize: .accessibility5)
     }
 
     /// Everything Nudge knows, from the chat's menu (spec 010, "The menu"; board frame 6): short and long facts about you
@@ -175,6 +189,29 @@ struct NudgeUISnapshotTests {
     func closestFacesPicked(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ClosestFacesStates(.five), named: "closest-faces-picked-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The friend list on @ (Tim, 2026-12-23; board "Exploring · mention a friend with @", phones 1, 2, 5 and 10): 42
+    /// friends and 5, then one, two Sams and a long name, then the narrowest phone with little room. Break: no cut row to
+    /// show it scrolls, a tray taller than its friends or than its room, a Sam without his last name, or a long name
+    /// wrapping or running off the row.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func mentionList(_ scheme: ColorScheme) async throws {
+        let mode = scheme == .dark ? "dark" : "light"
+        try await assertSnapshot(MentionListStates(.many, scrolls: false), named: "mention-list-many-\(mode)", scheme)
+        try await assertSnapshot(MentionListStates(.few, scrolls: false), named: "mention-list-few-\(mode)", scheme)
+        try await assertSnapshot(MentionListStates(.small, scrolls: false), named: "mention-list-small-\(mode)", scheme)
+    }
+
+    /// The same list at the largest text size. Break: a name cut off at its top or bottom, two Sams that look the same, or
+    /// no cut row.
+    @Test func mentionListLargestText() async throws {
+        try await assertSnapshot(
+            MentionListStates(.few, scrolls: false), named: "mention-list-few-largest", .light,
+            typeSize: .accessibility5)
+        try await assertSnapshot(
+            MentionListStates(.small, scrolls: false), named: "mention-list-small-largest", .light,
+            typeSize: .accessibility5)
     }
 
     /// "Who else?" over a promise's rows (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 3), at their
@@ -433,6 +470,22 @@ struct NudgeUISnapshotTests {
             PickerTrayStates(withDay: false), named: "picker-tray-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Who is "he"? (spec 015, "Who?" with no guess; drawing "Tray", approved 2026-12-26): nothing picked, Noah picked,
+    /// Not a friend picked. Break: Not a friend not first, on one line or cut short, its x lost, or the ring and check
+    /// missing from the pick.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func whoNoGuess(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WhoNoGuessStates(scrolls: false), named: "who-no-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: "Not a friend" cut short or broken inside a word at the largest text size, or the title losing its "he".
+    @Test func whoNoGuessLargestText() async throws {
+        try await assertSnapshot(
+            WhoNoGuessStates(scrolls: false, names: ["Noah"]), named: "who-no-guess-largest-text", .light,
+            typeSize: .accessibility5)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.
@@ -445,9 +498,12 @@ struct NudgeUISnapshotTests {
     /// The reminder card (spec F11a, frame `Sheet/new-reminder · for a friend`): a friend with WHEN IT HAPPENS, two
     /// pings, Just me, No day yet, and the sheet's and the chat's footers; and at the largest text size, where its rows
     /// must wrap rather than cut. Break: "Change" or "+ Add another time" turning maroon, No day yet offering another
-    /// time, a friend's face or its × missing, or the chat's footer showing Cancel.
+    /// time, a friend's face or its × missing, the chat's footer showing Cancel, or
+    /// "Change" on a day that can't be.
     /// In parts, so each picture stays under the 200 KB image limit.
-    @Test(arguments: [ColorScheme.light, .dark], [ReminderCardStates.Part.friend, .twoPings, .howEarly, .nobody])
+    @Test(
+        arguments: [ColorScheme.light, .dark],
+        [ReminderCardStates.Part.friend, .twoPings, .howEarly, .nobody, .dayStays])
     func reminderCard(_ scheme: ColorScheme, _ part: ReminderCardStates.Part) async throws {
         try await assertSnapshot(
             ReminderCardStates(part), named: "reminder-card-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
@@ -508,6 +564,17 @@ struct NudgeUISnapshotTests {
             EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
+    /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
+    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings. On one date of a
+    /// repeat (specs/016-repeats), a day another of its dates is on is faded, and there is no No day yet.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none, .repeating])
+    func reminderDueFields(_ scheme: ColorScheme, _ part: ReminderDueFieldsStates.Part) async throws {
+        try await assertSnapshot(
+            ReminderDueFieldsStates(part), named: "reminder-due-fields-\(part)-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +
@@ -516,6 +583,25 @@ struct NudgeUISnapshotTests {
     func reminderTray(_ scheme: ColorScheme, _ part: ReminderTrayStates.Part) async throws {
         try await assertSnapshot(
             ReminderTrayStates(part), named: "reminder-tray-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Rows that repeat (specs/016-repeats, rule 1; the board's picture 5): how often, after the repeat icon, last on
+    /// the quiet line. Break: how often lost, or pushing out the pencil or the note mark on a long line, a name cut
+    /// before it, or the ping staying light while its tray is open.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func reminderRowsThatRepeat(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ReminderTrayStates(.repeating), named: "reminder-rows-repeating-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
+    /// Each part on a line of its own when they don't fit beside each other. Break: how often cut to nothing.
+    @Test func reminderRowsThatRepeatLargestText() async throws {
+        let row = ReminderRow(
+            what: "Water the plants on the balcony", due: nil, ping: "Pings 6:30 PM", who: "Mom",
+            repeats: "Every 2 weeks on Mon, Wed, Fri", person: .mom, tick: {}, open: { _ in })
+        try await assertSnapshot(
+            row, named: "reminder-rows-repeating-largest-text", .light, typeSize: .accessibility3)
     }
 
     /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink
@@ -548,8 +634,8 @@ struct NudgeUISnapshotTests {
 
     /// What repeats in Coming up (spec 016, rule 9; board "Exploring · repeats and new day, no date strips",
     /// frame 12): the Repeating card shut and open, long words with several friends and no time, and days with the
-    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, "Every
-    /// Sat" cut from "With Sam & Noah · Every Sat", or the icon lost or moved from the left of the stamp or bell.
+    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, how often
+    /// cut from "With Priya +2 · Every month on the 22nd", or the icon lost or moved from the left of the stamp or bell.
     @Test(arguments: [ColorScheme.light, .dark], [RepeatingStates.Part.card, .long, .days])
     func repeating(_ scheme: ColorScheme, _ part: RepeatingStates.Part) async throws {
         try await assertSnapshot(
@@ -726,6 +812,20 @@ struct NudgeUISnapshotTests {
             ToastOwnWordsStates(), named: "toast-own-words-largest-text", .light, typeSize: .accessibility5)
     }
 
+    /// Pills too narrow for one line, as in a page title's place: a done, Kept your word and Full week. Break: a line
+    /// ending on the star with its "+80" alone on the next, or "Full week" losing its star to a line of its own.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func toastStarKeepsItsNumber(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            VStack(spacing: NudgeSpace.m) {
+                Toast("Met up with Sam", systemImage: CountsAs.meetUp.systemImage, stars: 80).frame(width: 190)
+                Toast("Kept your word", stars: 40, style: .gold).frame(width: 160)
+                Toast("Full week", star: true, style: .gold).frame(width: 100)
+            }
+            .frame(maxWidth: .infinity),
+            named: "toast-star-keeps-its-number-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 
@@ -779,6 +879,8 @@ struct NudgeUISnapshotTests {
         if difference.map({ $0 > 0.001 }) ?? true {
             let failed = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
             try? image.write(to: failed)
+            // In the test results too, so GitHub's run hands it over.
+            Attachment.record(image, named: "\(name).png")
             let how = difference.map { "looks different (\($0 * 100)% of its pixels)" } ?? "changed size"
             Issue.record("\(name) \(how); the new picture: \(failed.path)")
         }

@@ -33,8 +33,9 @@ promises, the same rules and code, built once); this file holds only the current
 6. **Each date counts as its own promise, decided by code, never the AI.** Keeping one earns its stars (within the
    daily and weekly limits), counts toward the streak and pips, and renews the friend's rhythm; an open date covers
    the rhythm, so no rhythm nudge comes while you keep it (F12). Missing one is a miss for that date only. Skipping a
-   date before its day is free; the second skip in a row asks "Stop repeating Gym with June?" (Stop repeating, Keep
-   it). A repeating promise needs a friend, like every promise; one just for you is a repeating reminder.
+   date before its day is free, with Undo; the second skip in a row asks "Stop repeating Gym with June?" (Stop
+   repeating, Keep it), once Undo is gone. A repeating promise needs a friend, like every promise; one just for you is
+   a repeating reminder.
 7. **Change it.** Changing a repeating reminder (a new time, new words, a new repeat) changes the rule, so today's
    reminder if it's still open and every later one, with no question; finished ones keep what they said.
    One you moved by itself keeps its day and takes the other changes. A new repeat makes the open dates again, today's too.
@@ -52,6 +53,10 @@ promises, the same rules and code, built once); this file holds only the current
    2 weeks each repeat shows only its next date, with the repeat icon, never once per date (board frame 7). A date you
    moved by itself also shows, on its new day: Tuesday's Gym moved to Jan 4 is on Jan 4, and the next Gym is still on
    its Tuesday. The Reminders chip shows repeating reminders; the friend's page lists the rules for that friend.
+   Tap a repeating promise to open its next date. One more than 7 days ahead isn't made yet (rule 5), so its card is the
+   repeat's own: a change is for every date and asks nothing, and it has Skip this one and Stop repeating.
+   Tap a repeating reminder for its next date's card. One not made yet opens the repeat's own too: its day can't be
+   changed there, and Never on its Repeats row stops it.
 10. **Tell Nudge.** "Remind me every day at 9 to take vitamins" fills the reminder card with Repeats Every day and
     9 AM; "gym with June every Tuesday" fills the promise card with June, Every Tue and its first Tuesday. The AI
     copies your repeat words and gives its reading; code reads the words into a repeat and works out every date, as

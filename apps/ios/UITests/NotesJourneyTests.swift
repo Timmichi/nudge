@@ -5,8 +5,8 @@ import XCTest
 /// reading call needs the Anthropic key and isn't part of it.
 final class NotesJourneyTests: XCTestCase {
     // Break: ＋ Note not opening a blank page, "Saved" never showing, a page left empty leaving a row, a second note the
-    // same day landing in the first, a date or tag menu not reaching the server, Split into lines with no Undo, or a
-    // deleted note not coming back.
+    // same day landing in the first, a date or tag menu not reaching the server, a line about three clear friends offering
+    // Split into lines, or a deleted note not coming back.
     @MainActor
     func testWritingNotes() {
         let app = XCUIApplication()
@@ -47,16 +47,12 @@ final class NotesJourneyTests: XCTestCase {
         XCTAssertLessThan(dinner.frame.minY, job.frame.minY, "The newest note should come first")
         attachScreenshot(named: "3-two-notes")
 
-        // On its own page, three people and two sentences: Split into lines, then Undo.
+        // On its own page, three friends and two sentences, and it's clear who each is: nothing to split.
         dinner.tap()
-        let split = app.buttons["Split into lines"].firstMatch
-        XCTAssertTrue(split.waitForExistence(timeout: 10), "A line about 3 people should offer Split into lines")
+        XCTAssertTrue(app.buttons["About June"].waitForExistence(timeout: 10), "The line should show who it's about")
+        XCTAssertFalse(app.buttons["Split into lines"].exists, "A line about 3 clear friends has nothing to split")
         attachScreenshot(named: "4-note")
-        split.tap()
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The split should show Undo")
-        undo.tap()
-        XCTAssertTrue(split.waitForExistence(timeout: 10), "Undo should put the line back")
 
         // The guessed date: That's right takes the "?" away.
         let week = app.buttons.matching(
@@ -68,11 +64,13 @@ final class NotesJourneyTests: XCTestCase {
         app.buttons["That's right"].tap()
         XCTAssertTrue(week.waitForNonExistence(timeout: 10), "That's right should take the ? away")
 
-        // Not about Noah, then the add spot: Me.
-        let noah = app.buttons["About Noah"].firstMatch
-        noah.tap()
+        // Not about Noah on the first line only, then that line's add spot: Me.
+        let noah = app.buttons.matching(NSPredicate(format: "label == 'About Noah'"))
+        XCTAssertEqual(noah.count, 2, "Each of the two lines names him")
+        noah.firstMatch.tap()
         app.buttons["Not about Noah"].tap()
-        XCTAssertTrue(noah.waitForNonExistence(timeout: 10), "Noah should be off the note")
+        XCTAssertTrue(noah.element(boundBy: 1).waitForNonExistence(timeout: 10), "Noah should be off that line")
+        XCTAssertTrue(noah.firstMatch.exists, "He should stay on the line below")
         app.buttons["Add a tag"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Adding who it's about"].waitForExistence(timeout: 5), "The friend tray")
         app.buttons["Me"].firstMatch.tap()
@@ -89,18 +87,56 @@ final class NotesJourneyTests: XCTestCase {
         undo.tap()
         XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Undo should bring the note back")
 
-        // Swiped left past the line, it's deleted too.
+        // Swiped left, it stays, with Delete to tap.
         dinner.swipeLeft(velocity: .slow)
-        XCTAssertTrue(dinner.waitForNonExistence(timeout: 5), "A note swiped away should leave the list")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "A note swiped away should offer Undo")
+        let delete = uncoveredDelete(app)
+        XCTAssertNotNil(delete, "A swipe should uncover Delete")
+        XCTAssertTrue(dinner.exists, "A swipe alone shouldn't delete it")
+        delete?.tap()
+        XCTAssertTrue(dinner.waitForNonExistence(timeout: 5), "Delete should take the note off the list")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Delete should offer Undo")
         attachScreenshot(named: "7-swiped")
         undo.tap()
         XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Undo should bring the swiped note back")
     }
 
+    // Four lines of more than one sentence, in the sample notes (no server), where a line that says "He" gets a "Who?".
+    // Break: Split into lines on a line about one person or three clear friends, or missing where "he" isn't Priya; or a
+    // split with no Undo.
+    @MainActor
+    func testSplittingALine() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-notes", "-appearance", "light"]
+        app.launch()
+        newNote(app)
+        app.typeText("Sam got the job. He's also moving to New York. He's running a marathon.\n")
+        app.typeText("He got the job! Starts on Monday.\n")
+        app.typeText("Priya got the job. He then went to the store.\n")
+        app.typeText("Dinner with Priya, Noah and Leo on Friday. Leo is bringing pie.")
+        app.buttons["Done"].tap()
+        let note = row("Sam got the job", app)
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "Done should show the note in the list")
+        note.tap()
+
+        let splits = app.buttons.matching(NSPredicate(format: "label == 'Split into lines'"))
+        XCTAssertTrue(splits.firstMatch.waitForExistence(timeout: 10), "Priya and a \"Who?\" should offer it")
+        XCTAssertTrue(app.buttons["About Leo"].exists, "The last line should show who it's about")
+        attachScreenshot(named: "split-offered")
+        XCTAssertEqual(splits.count, 1, "Only that line should offer it")
+
+        splits.firstMatch.tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The split should show Undo")
+        XCTAssertTrue(splits.firstMatch.waitForNonExistence(timeout: 5), "Its lines have one sentence each")
+        attachScreenshot(named: "split-done")
+        undo.tap()
+        XCTAssertTrue(splits.firstMatch.waitForExistence(timeout: 10), "Undo should put the line back")
+    }
+
     // A long list, in the sample notes (no server). Break: a row keeping every drag for its own swipe, so the list can't
     // scroll, or doing so after a finger that rested on it a moment, short of a hold; a swipe judged by its speed, which
-    // is 0 as a slow one sets off; or a swipe to the right moving the note or eating the next tap.
+    // is 0 as a slow one sets off; a tap on a note opening it while a Delete is uncovered, instead of only covering it;
+    // or a swipe to the right moving the note or eating the next tap.
     @MainActor
     func testScrollingAndSwipingFromANote() {
         let app = XCUIApplication()
@@ -128,18 +164,34 @@ final class NotesJourneyTests: XCTestCase {
         let undo = app.buttons["Undo"].firstMatch
         for (speed, rest) in [(XCUIGestureVelocity(150), atOnce), (.fast, atOnce), (.default, shortOfAHold)] {
             drag(across: -260, speed: speed, after: rest)
-            XCTAssertTrue(
-                undo.waitForExistence(timeout: 10), "A swipe left should delete it at \(speed.rawValue) after \(rest) s"
-            )
+            let delete = uncoveredDelete(app)
+            XCTAssertNotNil(delete, "A swipe should uncover Delete after \(rest) s")
+            XCTAssertFalse(undo.exists, "A swipe alone shouldn't delete it, however far")
+            attachScreenshot(named: "swiped")
+            delete?.tap()
+            XCTAssertTrue(undo.waitForExistence(timeout: 10), "Delete should offer Undo")
+            attachScreenshot(named: "deleted")
             undo.tap()
             XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo should bring it back")
         }
+
+        let (other, more) = (row("Priya can't eat", app), app.buttons["More"].firstMatch)
+        drag(across: -260, after: atOnce)
+        XCTAssertNotNil(uncoveredDelete(app), "A swipe should uncover Delete")
+        other.tap()
+        XCTAssertFalse(more.waitForExistence(timeout: 2), "A tap with a Delete uncovered shouldn't open a note")
+        XCTAssertNil(uncoveredDelete(app, within: 0), "It should cover Delete")
+        attachScreenshot(named: "covered")
+        other.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "The next tap should open the note")
+        app.buttons["Notes"].firstMatch.tap()
+        XCTAssertTrue(more.waitForNonExistence(timeout: 5), "Back should close it")
 
         note.swipeRight()
         XCTAssertEqual(note.frame.minX, place.minX, accuracy: 1, "A swipe right should do nothing")
         XCTAssertFalse(undo.exists, "A swipe right shouldn't delete it")
         note.tap()
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 5), "A tap after a swipe right should open it")
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "A tap after a swipe right should open it")
     }
 
     // A note held in the list, in the sample notes. Break: a tap on the lifted note not opening it, or covering its words
@@ -199,6 +251,17 @@ final class NotesJourneyTests: XCTestCase {
     @MainActor
     private func row(_ words: String, _ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    /// The Delete a swipe uncovered. XCTest finds every row's, also the covered ones VoiceOver skips.
+    @MainActor
+    private func uncoveredDelete(_ app: XCUIApplication, within seconds: TimeInterval = 10) -> XCUIElement? {
+        let all = app.buttons.matching(NSPredicate(format: "label == 'Delete'"))
+        let deadline = Date.now.addingTimeInterval(seconds)
+        repeat {
+            if let shown = all.allElementsBoundByIndex.first(where: { $0.isHittable }) { return shown }
+        } while Date.now < deadline
+        return nil
     }
 
     @MainActor

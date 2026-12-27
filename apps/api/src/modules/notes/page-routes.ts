@@ -33,8 +33,6 @@ export const PageLine = z.object({
 });
 export const Page = z.object({
   day: z.string(),
-  // Optional in the contract so an app built from it also works with a server that no longer sends it.
-  title: z.string().optional(),
   // Send it back with the next save; null before the page's first save.
   version: z.string().nullable(),
   // The whole note is marked "Nudge won't use this", lines added later too.
@@ -45,7 +43,7 @@ const SavedPage = Page.extend({
   // A new or changed line has words about suicide or self-harm: the app shows the crisis card once. The line is saved.
   crisis: z.boolean(),
 });
-// A title or version left out is null: the app's generated client leaves a nil out instead of sending null.
+// A version left out is null: the app's generated client leaves a nil out instead of sending null.
 export const NewLines = z.object({
   version: z.string().nullish(),
   lines: z
@@ -53,9 +51,8 @@ export const NewLines = z.object({
     .max(1000)
     .refine((lines) => new Set(lines.map((l) => l.id.toLowerCase())).size === lines.length, "each id once"),
 });
-const NewPage = NewLines.extend({ title: z.string().trim().min(1).max(100).nullish() });
 const Pages = z.object({
-  days: z.array(z.object({ day: z.string(), title: z.string().optional(), firstWords: z.string(), faces: z.array(z.string()) })),
+  days: z.array(z.object({ day: z.string(), firstWords: z.string(), faces: z.array(z.string()) })),
   more: z.boolean(),
 });
 export const BadRequest = z.object({ error: z.literal("bad_request") });
@@ -74,7 +71,7 @@ export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserSt
           operationId: "listNotes",
           summary: "The Notes list: your pages, newest first",
           description:
-            "Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today " +
+            "Each day's first words and the friends tagged on it, 30 days at a time, before `before` (today " +
             "included when left out). `more` when there are older pages.",
           security: [{ bearerAuth: [] }],
           querystring: z.object({ before: z.iso.date().optional() }),
@@ -114,15 +111,14 @@ export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserSt
           operationId: "saveNote",
           summary: "Save a day's page as typed",
           description:
-            "The whole page: its title (null for the day's own) and its lines, each with the id the app made, with " +
-            "the version it started from. New lines are written today; pasted text is split into lines at its line " +
-            "breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on " +
-            "it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 " +
+            "The whole page: its lines, each with the id the app made, with the version it started from. New lines " +
+            "are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters " +
+            "at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 " +
             "in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for " +
             "a day after today or a line id on another of your pages.",
           security: [{ bearerAuth: [] }],
           params: Day,
-          body: NewPage,
+          body: NewLines,
           response: { 200: SavedPage, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSaved },
         },
       },
@@ -133,7 +129,6 @@ export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserSt
         if (request.params.day > today) return reply.code(400).send({ error: "bad_request" });
         const result = await notes.savePage(account.id, request.params.day, today, {
           ...request.body,
-          title: request.body.title ?? null,
           version: request.body.version ?? null,
         });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });

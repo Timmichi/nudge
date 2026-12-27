@@ -9,6 +9,7 @@ public struct EditBar: View {
     let systemImage: String
     let cancel: () -> Void
     let keep: (() -> Void)?
+    @Environment(\.editBarFits) private var fits
 
     /// - Parameters:
     ///   - systemImage: the mark before the words: the pencil, or a bell on a reminder's ping tray (design A).
@@ -36,7 +37,7 @@ public struct EditBar: View {
                 Text(detail).font(NudgeFont.body(12.5, .regular, relativeTo: .caption)).foregroundStyle(
                     NudgeColor.inkSoft)
             }
-            .lineLimit(1)
+            .lineLimit(1).minimumScaleFactor(fits ? 0.8 : 1).dynamicTypeSize(...(fits ? .xxxLarge : .accessibility5))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button(action: cancel) {
@@ -52,6 +53,12 @@ public struct EditBar: View {
         .padding(.leading, NudgeSpace.l).padding(.trailing, keep == nil ? 5 : 10).padding(.vertical, 9)
         .background(NudgeColor.openRow)
     }
+}
+
+extension EnvironmentValues {
+    /// The bar's lines shrink a little before they're cut, and stop growing at the largest ordinary text size: for a
+    /// long line, as in "Due day and pings".
+    @Entry public var editBarFits = false
 }
 
 /// ✓: keeps the change. Faded, and not tappable, while there's nothing to keep.

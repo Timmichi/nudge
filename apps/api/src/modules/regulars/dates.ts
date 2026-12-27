@@ -7,9 +7,10 @@ import { allToCome, momentOf } from "../../rules/reminders.js";
 import { datesBetween, pingsOn, type Remind, type Repeat, type RulePing } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
-import { isFriendId } from "../friends/friends.js";
+import { firstNameShared, isFriendId } from "../friends/friends.js";
 import { addRows, yourFriends } from "../promises/store.js";
 import { promiseReminderOf, savePromiseReminder, type ReminderChoice } from "../reminders/promise-reminder.js";
+import type { StoredName } from "../reminders/shape.js";
 import { addPings, type Db } from "../reminders/store.js";
 import { repeatOf, type SentRepeat } from "./shape.js";
 
@@ -25,6 +26,8 @@ export interface Regular {
   friendIds: string[];
   // Those of them in Recently deleted: its dates have them, hidden, and no answer shows them.
   hiddenIds: string[];
+  // The others' names, in the same order.
+  names: StoredName[];
   text: string;
   details: string;
   // What its promises count as, and where; null on a reminder.
@@ -53,6 +56,7 @@ export interface Row {
   id: string;
   friend_ids: string[];
   hidden_ids: string[];
+  names: StoredName[];
   text: string;
   details: string;
   counts_as: CountsAs | null;
@@ -87,6 +91,9 @@ export const REGULARS = `
     array(select f.friend_id::text from regular_friends f where f.regular_id = g.id order by f.created_at, f.id) as friend_ids,
     array(select f.id::text from regular_friends m join friends f on f.id = m.friend_id
           where m.regular_id = g.id and f.deleted_at is not null) as hidden_ids,
+    (select coalesce(json_agg(json_build_object('firstName', f.first_name, 'lastName', f.last_name, 'shared', ${firstNameShared("f")})
+                              order by m.created_at, m.id), '[]')
+     from regular_friends m join friends f on f.id = m.friend_id where m.regular_id = g.id and f.deleted_at is null) as names,
     coalesce((select json_agg(json_build_object('day', d.day, 'done', d.done) order by d.day) from (
        select r.day, r.done_at is not null as done from reminders r
        where r.regular_id = g.id and r.deleted_at is null and r.day >= $2::date
@@ -119,6 +126,7 @@ export function regularFrom(row: Row): Regular {
     id: row.id,
     friendIds: row.friend_ids,
     hiddenIds: row.hidden_ids,
+    names: row.names,
     text: row.text,
     details: row.details,
     countsAs: row.counts_as,

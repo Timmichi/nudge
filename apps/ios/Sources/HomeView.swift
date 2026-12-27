@@ -111,8 +111,11 @@ struct HomeView: View {
                                     .equatable()
                             }
                             tabPage(.friends) {
-                                FriendsTab(friends: friends, today: today, photos: photos, addFriend: addFriend)
-                                    .equatable()
+                                FriendsTab(
+                                    friends: friends, comingUp: comingUp, today: today, photos: photos,
+                                    addFriend: addFriend
+                                )
+                                .equatable()
                             }
                             tabPage(.notes) {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
@@ -151,7 +154,7 @@ struct HomeView: View {
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
                             // Under Today's strip, or under a list's filters.
-                            let top = pill.tab == .today ? underStrip : NudgeSpace.xxl * 4
+                            let top = pill.tab == .today ? underStrip : NudgeChrome.underHeader
                             TodayPill(pill: pill, store: today)
                                 .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.
@@ -166,6 +169,10 @@ struct HomeView: View {
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
+                    .onChange(
+                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
+                            || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                    ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
@@ -173,18 +180,18 @@ struct HomeView: View {
                         question: today.question.flatMap { asked in
                             asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
                         },
-                        friendNames: friends.all.map(\.firstName),
+                        friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         onNote: { newNote() },
-                        onSend: { text in
+                        onSend: { words in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
                             // The chat's box takes the keyboard over from the box it was sent from, so it never goes
                             // down (Tim, 2026-12-18).
                             chatTyping = true
                             chatShown = true
-                            Task { await chat.send(text) }
+                            Task { await chat.send(words) }
                         },
                         onSoon: { today.show(.note($0, detail: nil)) },
                         reopenChat: {
@@ -206,6 +213,8 @@ struct HomeView: View {
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     .onChange(of: friends.changes) { refresh += 1 }
+                    // Known before a card opens, so its Repeats row never grows.
+                    .onChange(of: comingUp.repeats) { _, now in today.repeats = now }
                     .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
                     // tabs open on what's there (specs/005-promises, decision 5). Opening a tab doesn't load it again.
@@ -223,7 +232,9 @@ struct HomeView: View {
                         } set: {
                             today.friendPage = $0
                         }
-                    ) { id in FriendPage(id: id, store: friends, photos: photos) }
+                    ) { id in
+                        FriendPage(id: id, store: friends, photos: photos, repeating: comingUp.repeating)
+                    }
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(
                             store: page, list: notes, friends: friends, photos: photos, speaking: speaking,
@@ -234,7 +245,7 @@ struct HomeView: View {
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
-                            signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
+                            signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
                             notificationsShown: $notificationsShown, aiConsent: aiConsent
                         )
@@ -249,6 +260,10 @@ struct HomeView: View {
                     .swipeBack()
                 }
                 .environment(\.noteZoom, noteZoom)
+                .environment(
+                    \.notePages,
+                    NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
+                )
                 .nudgeSheet(
                     isPresented: Binding {
                         today.sheet != nil
@@ -298,7 +313,7 @@ struct HomeView: View {
                         store: chat, speaking: speaking, friends: friends, photos: photos,
                         loadPlans: { [api, today] in
                             // What's on each day, as the promise sheet reads it: Coming up, and Today's own.
-                            var plans = await PromiseCalls.comingUp(api)
+                            var plans = await PromiseCalls.comingUp(api).days
                             for day in today.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
                             return plans
                         },
@@ -379,7 +394,9 @@ struct HomeView: View {
                         attempt += 1
                     }
                     if account == .unauthorized {
-                        NudgeButton("Sign out", kind: .quiet) { Task { await signOutClearingChat() } }
+                        SignOutButton(signingOut) { sending, tap in
+                            NudgeButton("Sign out", kind: .quiet, isLoading: sending, action: tap)
+                        }
                     }
                 }
                 .padding(NudgeSpace.page)
@@ -463,10 +480,21 @@ struct HomeView: View {
         await notes.load()
     }
 
-    /// Signing out saves the notes not saved yet, and clears them and the chat, so the next account never sees them.
-    private func signOutClearingChat() async {
+    /// Signing out saves the notes not saved yet, or asks when it can't.
+    private var signingOut: SignOut {
+        SignOut {
+            let first = await notes.sendBeforeSignOut()
+            if first == nil { await signOutClearing() }
+            return first
+        } anyway: {
+            await signOutClearing()
+        }
+    }
+
+    /// The notes not saved and the chat go from this phone, so the next account never sees them.
+    private func signOutClearing() async {
         chat.forget()
-        await notes.signOut()
+        notes.forget()
         await signOut()
     }
 

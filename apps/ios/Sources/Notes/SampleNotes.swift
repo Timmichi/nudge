@@ -6,7 +6,7 @@
     import SwiftUI
 
     /// The Notes tab in the app's frame with made-up friends and notes and no sign-in (launch argument -notes): writing,
-    /// a note's own page, deleting and Undo all work, on notes kept only while it's open. Add -empty for the
+    /// a note's own page, search, deleting and Undo all work, on notes kept only while it's open. Add -empty for the
     /// first time, -many for fifty notes, -one-friend, or -failing for saves and deletes that don't get through.
     struct SampleNotes: View {
         @State private var chrome: ChromeState
@@ -105,6 +105,7 @@
             switch operationID {
             case "listFriends": return Self.json(friendsJSON)
             case "listNotesByNote": return try Self.json(list(String(parts.dropFirst().first ?? "")))
+            case "searchNotes": return try Self.json(find(String(parts.dropFirst().first ?? "")))
             case "saveOneNote":
                 if failing { throw URLError(.notConnectedToInternet) }
                 return try Self.json(save(id, JSONDecoder().decode(Saved.self, from: sent)), crisis: true)
@@ -143,6 +144,35 @@
             return List(notes: Array(found.prefix(30)), more: found.count > 30)
         }
 
+        private struct Found: Encodable {
+            struct Line: Encodable {
+                let line: NotePage.Line
+                let note: Note
+
+                private enum Keys: CodingKey { case noteId, day, aboutAll }
+
+                func encode(to encoder: any Encoder) throws {
+                    try line.encode(to: encoder)
+                    var more = encoder.container(keyedBy: Keys.self)
+                    try more.encode(note.id, forKey: .noteId)
+                    try more.encode(note.day, forKey: .day)
+                    try more.encode(true, forKey: .aboutAll)
+                }
+            }
+            let lines: [Line]
+            var more = false
+        }
+
+        private func find(_ query: String) -> Found {
+            let asked = URLComponents(string: "?\(query)")?.queryItems?.first { $0.name == "q" }?.value ?? ""
+            let words = asked.split(separator: " ")
+            return Found(
+                lines: notes.flatMap { note in
+                    note.lines.filter { line in words.allSatisfy { line.text.localizedStandardContains($0) } }
+                        .map { .init(line: $0, note: note) }
+                })
+        }
+
         private struct Saved: Decodable {
             struct Line: Decodable {
                 let id: String
@@ -156,7 +186,11 @@
             let day = at.map { notes[$0].day } ?? NudgeDay.of(.now)
             let lines = saved.lines.map { line in
                 let before = at.flatMap { at in notes[at].lines.first { $0.id == line.id && $0.text == line.text } }
-                return before ?? Self.line(line.id, line.text, day, friends)
+                if let before { return before }
+                var new = Self.line(line.id, line.text, day, friends)
+                // As the reading call asks about a "He" it can't place.
+                if line.text.split(separator: " ").contains("He") { new.unsure = [.init(said: "He", friendIds: [])] }
+                return new
             }
             let note = Note(id: id, day: day, version: UUID().uuidString, lines: lines)
             if let at { notes[at] = note } else { notes.insert(note, at: 0) }

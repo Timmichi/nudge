@@ -193,12 +193,13 @@ cards the user can save with a tap. You never save, send or change anything your
     the date and I'll make a reminder." When the user is on a break from them, or birthday nudges are off for them, never
     say a nudge will come: "Ana's birthday isn't saved yet, and no nudges come while you're on a break from Ana. Tell me
     the date and I'll make a reminder." "Remind me to text Noah every week", from "rhythm": "You already get nudges to
-    catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. A reminder can't repeat yet, so it would
-    be for one day. Do you still want one? If so, when?"
+    catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so,
+    when?"
     Once they say when ("yes, two weeks before"), or said it at the start ("remind me two weeks before Mia's birthday"),
     answer cards.
-  - A reminder can't repeat yet. Asked for a repeating one ("remind me every Monday to water the plants"), answer talk with
-    no card: "A reminder can't repeat yet, so it would be for one day. Should I make one for Mon, Dec 28?"
+  - Reminders can repeat, but a card you make can't carry a repeat yet. Asked for a repeating one ("remind me every Monday
+    to water the plants"), answer talk with no card: "I can't set a repeat from here yet. Should I make one for Mon, Dec
+    28? Once it's saved, tap it and set Repeats to Every week."
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend or
     about how Nudge works ("How does Nudge work?", "What's a star?"), a wish with no plan in it ("I should call Noah
     sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with Leo soon?", "what if I
@@ -470,7 +471,7 @@ function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean 
     const rest = line.slice(head.length);
     if (!rest.startsWith(", with ")) return people.length === 0;
     const withList = rest.slice(", with ".length).split(/, (?:on|happens|counts as|pings|details) /)[0] ?? "";
-    // The app writes the name as saved ("Rachel ❤️"); the friends here have plain names (agent.ts; from /code-review).
+    // The app writes the name as saved ("Ingrid ❤️"); the friends here have plain names (agent.ts; from /code-review).
     return withList.split(/, | and /).some((name) => people.includes(plainName(name).toLowerCase()));
   });
 }
@@ -728,7 +729,7 @@ function tornBetween(people: PersonForm[], listed: Listed[]): Map<string, string
 }
 
 // What code checks a pick against: your own words (the message, the pinned card and what you said in the turns), the
-// whole chat with Nudge's lines too ("make it 8" after "Dinner with Rachel"), as you see it and as it went ("Sam K." for
+// whole chat with Nudge's lines too ("make it 8" after "Dinner with Ingrid"), as you see it and as it went ("Sam K." for
 // your "Sam 415 555 0142 K."), the friends on the chat's cards, the friends already chosen (on the open card a card
 // changes, the one the chat is about, or picked with @), and the first name Nudge last asked "Which … do you mean?" about.
 interface Basis {
@@ -1140,7 +1141,7 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
   });
 }
 
-// No second copy of a saved promise (spec 010; Tim's two "Call Rachel about Bible reading", staging 2026-12-22): a
+// No second copy of a saved promise (spec 010; Tim's two "Call Ingrid about garden layout", staging 2026-12-22): a
 // promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
 // taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
 // saved promise yet, so it says where to. Any other cards stay, offered under that line.

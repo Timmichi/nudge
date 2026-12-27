@@ -1,4 +1,5 @@
 import Foundation
+import Sentry
 import Testing
 
 @testable import Nudge
@@ -6,6 +7,20 @@ import Testing
 /// What each build sends to Sentry (plan.md, "Sentry and uptime"): the values come from Info.plist, and an
 /// empty DSN (Debug, tests) keeps Sentry off.
 struct ErrorReportingConfigTests {
+    // Break: words searched for in your notes leaving the phone in an error report.
+    @Test func whatYouSearchForIsntReported() {
+        let crumb = Breadcrumb(level: .info, category: "http")
+        crumb.setData(value: "https://api.example.com/v1/notes/search", key: "url")
+        crumb.setData(value: "q=knee", key: "http.query")
+        let event = Event(level: .error)
+        event.request = SentryRequest()
+        event.request?.queryString = "q=knee"
+        event.breadcrumbs = [crumb]
+        let sent = ErrorReporting.withoutQuery(event)
+        #expect(sent.request?.queryString == nil)
+        #expect(sent.breadcrumbs?.first?.data?.keys.sorted() == ["url"])
+    }
+
     let staging: [String: Any] = [
         "NudgeSentryDSN": "https://key@o1.ingest.us.sentry.io/2",
         "NudgeSentryEnvironment": "staging",

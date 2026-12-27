@@ -47,4 +47,16 @@ import UIKit
             #expect(DayPicker.canPick(day, today: Self.today), "\(day) should be pickable")
         }
     }
+
+    /// A repeat holds reminder times from 7 days before its date to the day itself (specs/016-repeats, rule 7). Example:
+    /// today Fri Dec 18, the date on Tue Jan 5. Break: a day it can't hold left open to a tap, and refused only after.
+    @Test func onlyTheDaysGivenCanBePicked() {
+        let days = "2026-12-29"..."2027-01-05"
+        for day in ["2026-12-18", "2026-12-28", "2027-01-06"] {
+            #expect(!DayPicker.canPick(day, today: Self.today, days: days), "\(day) should be faded")
+        }
+        for day in ["2026-12-29", "2027-01-05"] {
+            #expect(DayPicker.canPick(day, today: Self.today, days: days), "\(day) should be pickable")
+        }
+    }
 }

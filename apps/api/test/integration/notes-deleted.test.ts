@@ -24,7 +24,7 @@ interface Page {
 
 const page = async (who: Signed, day: string) => (await call(who, "GET", `/v1/notes/${day}`)).json<Page>();
 const save = (who: Signed, day: string, version: string | null, lines: { id: string; text: string }[]) =>
-  call(who, "PUT", `/v1/notes/${day}`, { title: null, version, lines });
+  call(who, "PUT", `/v1/notes/${day}`, { version, lines });
 const list = async (who: Signed) => (await call(who, "GET", "/v1/notes")).json<{ days: { day: string }[] }>().days.map((d) => d.day);
 
 beforeAll(async () => {
@@ -76,16 +76,13 @@ describe("DELETE /v1/notes/:day and POST /v1/notes/:day/restore", () => {
     expect((await call(a, "POST", "/v1/notes/2026-12-21/restore")).statusCode).toBe(404);
   });
 
-  // Tim, 2026-12-21: "Anything to remember" and Save as a note into today's deleted page answer 409
-  // in_recently_deleted, and the app asks you to restore it. Break: the line saved into the hidden page and lost.
-  it("refuses a chat save into today's page while it's in Recently deleted", async () => {
+  // Each save makes its own note (spec 015, "One running list"). Break: a save refused, or hidden in the deleted note.
+  it("saves from the chat as a new note while the day's other note is in Recently deleted", async () => {
     await save(a, "2026-12-21", null, [{ id: randomUUID(), text: "Noah is moving" }]);
     await call(a, "DELETE", "/v1/notes/2026-12-21");
     const one = await call(a, "POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [priya], text: "Priya got the job" });
-    expect([one.statusCode, one.json()]).toEqual([409, { error: "in_recently_deleted" }]);
-    const batch = await call(a, "POST", "/v1/notes/today/lines/batch", { lines: [{ actionId: randomUUID(), friendIds: [], text: "Lemon pasta" }] });
-    expect([batch.statusCode, batch.json()]).toEqual([409, { error: "in_recently_deleted" }]);
-    expect((await call(a, "POST", "/v1/notes/2026-12-21/restore")).json<Page>().lines.map((l) => l.text)).toEqual(["Noah is moving"]);
+    expect(one.statusCode).toBe(201);
+    expect((await call(a, "GET", "/v1/notes/2026-12-21")).json<Page>().lines.map((l) => l.text)).toEqual(["Priya got the job"]);
   });
 
   // Tim, 2026-12-21: deleted pages are listed in Settings → Recently deleted with Delete now, and wiped 30 days on, as
@@ -99,8 +96,8 @@ describe("DELETE /v1/notes/:day and POST /v1/notes/:day/restore", () => {
     await call(a, "DELETE", "/v1/notes/2026-12-20");
     const listed = (await call(a, "GET", "/v1/recently-deleted")).json<{ notes: object[] }>().notes;
     expect(listed).toEqual([
-      { id: expect.any(String) as string, day: "2026-12-20", title: "Sunday, Dec 20", firstWords: "Lemon pasta", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
-      { id: expect.any(String) as string, day: "2026-12-21", title: "Monday, Dec 21", firstWords: "Priya got the Figma job", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
+      { id: expect.any(String) as string, day: "2026-12-20", firstWords: "Lemon pasta", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
+      { id: expect.any(String) as string, day: "2026-12-21", firstWords: "Priya got the Figma job", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
     ]);
 
     expect((await call(a, "DELETE", "/v1/recently-deleted/notes/2026-12-21")).statusCode).toBe(204);

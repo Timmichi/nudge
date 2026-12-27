@@ -27,15 +27,17 @@ enum ReminderCardPings {
             case ..<0: "\(-early) days after"
             default: "\(early) days before"
             }
-        return ReminderPingLine(sentence: "Pings you \(words)", when: "\(dayWords(ping.day, today: today)) at \(clock)")
+        return ReminderPingLine(sentence: "Pings you \(words)", when: "\(dayWords(ping, today: today)) at \(clock)")
     }
 
-    /// The card's day row: "Today, Tue Dec 22", "Tomorrow, Wed Dec 23", or "Thu, Dec 24".
-    static func dayRow(_ day: String, today: String) -> String {
+    /// The card's day row: "Due today, Tue Dec 22", "Due tomorrow, Wed Dec 23", or "Due Thu, Dec 24"; "Was
+    /// due Sat, Dec 19" for one not ticked whose day has gone by, as its row in the tray says.
+    static func dayRow(_ day: String, today: String, done: Bool) -> String {
         let date = ReminderWords.happens(day)
-        if day == today { return "Today, \(date.replacingOccurrences(of: ",", with: ""))" }
-        if day == LocalDay.adding(1, to: today) { return "Tomorrow, \(date.replacingOccurrences(of: ",", with: ""))" }
-        return date
+        let plain = date.replacingOccurrences(of: ",", with: "")
+        if day == today { return "Due today, \(plain)" }
+        if day == LocalDay.adding(1, to: today) { return "Due tomorrow, \(plain)" }
+        return "\(ReminderWords.dueWord(day, today: today, done: done)) \(date)"
     }
 
     /// How early a ping is, as the tray's choices say it; any other gap is Pick a day.
@@ -106,10 +108,10 @@ enum ReminderCardPings {
     }
 
     /// "Today", "Tomorrow", or "Sat, Mar 27".
-    private static func dayWords(_ day: String, today: String) -> String {
-        if day == today { return "Today" }
-        if day == LocalDay.adding(1, to: today) { return "Tomorrow" }
-        return ReminderWords.happens(day)
+    private static func dayWords(_ ping: ReminderItem.Ping, today: String) -> String {
+        if ping.day == today { return "Today" }
+        if ReminderWords.isTomorrow(ping, today: today) { return "Tomorrow" }
+        return ReminderWords.happens(ping.day)
     }
 }
 
@@ -124,12 +126,16 @@ struct ReminderCardPlan {
     /// Kept as they rang.
     let sent: [ReminderItem.Ping]
     private let openedOn: String?
+    /// One that repeats: its pings are every date's, so one whose time has passed today still counts.
+    private(set) var repeats: Bool
     /// Changed by hand on another day, where the sent pings showed as new ones: what's left there is what you kept.
     private var sentTakenOver = false
     private var countedFrom: (day: String?, pings: [ReminderItem.Ping])
+    private var pickedAt = Date.distantPast
 
-    init(day: String?, pings: [ReminderItem.Ping]) {
+    init(day: String?, pings: [ReminderItem.Ping], repeats: Bool = false) {
         self.day = day
+        self.repeats = repeats
         toCome = pings.filter { !$0.sent }
         sent = pings.filter(\.sent)
         openedOn = day
@@ -139,16 +145,70 @@ struct ReminderCardPlan {
     /// Another day: the pings move with it, each as early as before, the sent ones as new pings; No day yet has none.
     mutating func move(to picked: String?, now: Date = .now) {
         day = picked
+        pickedAt = now
         toCome = []
         guard let picked, let from = countedFrom.day else { return }
-        toCome = ReminderCardPings.moved(countedFrom.pings, from: from, to: picked, now: now)
+        toCome = ReminderCardPings.moved(countedFrom.pings, from: from, to: picked, now: passed(now))
+    }
+
+    /// Repeats set on the card, or taken off again. The sent ones are then every date's too, and one whose day has gone
+    /// by, or with none, starts today.
+    mutating func setRepeats(_ on: Bool, today: String, now: Date = .now) {
+        guard on != repeats else { return }
+        repeats = on
+        move(to: on ? max(day ?? today, today) : day, now: now)
     }
 
     /// A ping added, changed or removed on the card.
     mutating func set(_ pings: [ReminderItem.Ping]) {
         toCome = ReminderCardPings.sorted(Array(Set(pings)))
-        if day != openedOn { sentTakenOver = true }
+        if repeats || day != openedOn { sentTakenOver = true }
         countedFrom = (day, toCome + (sentTakenOver ? [] : sent))
+    }
+
+    /// What's sent when it's saved: the sent ones stay as they rang. With No day yet, none at all: sent as they were,
+    /// the server would give the reminder the day of its last one.
+    var saved: [ReminderItem.Ping] { day == nil ? [] : (repeats ? [] : sent) + toCome }
+
+    /// The ping at `index` opened to be changed, or with nil a new one; nil with No day yet.
+    func edit(_ index: Int?, now: Date = .now) -> PingEdit? {
+        guard let day, index.map(toCome.indices.contains) ?? true else { return nil }
+        let was = index.map { toCome[$0] }
+        let ping = was ?? ReminderCardPings.new(day: day, now: passed(now))
+        return PingEdit(
+            index: index ?? toCome.count, was: was, howEarly: ReminderCardPings.howEarly(ping, day: day),
+            picked: ping.day, time: ping.time)
+    }
+
+    /// The first one that rings on the day picked: on a repeat, one kept for its other dates can have passed.
+    var next: ReminderItem.Ping? { toCome.first { ReminderWords.moment($0).map { $0 > pickedAt } ?? false } }
+
+    /// The pings to come, with the one being changed as it stands.
+    func toCome(with edit: PingEdit?) -> [ReminderItem.Ping] {
+        guard let edit, let day else { return toCome }
+        var pings = toCome
+        let ping = edit.ping(day: day)
+        if edit.index < pings.count { pings[edit.index] = ping } else { pings.append(ping) }
+        return pings
+    }
+
+    /// ✓ on a ping: kept as picked. False when its time has passed, and then nothing changes.
+    mutating func keep(_ edit: PingEdit, now: Date = .now) -> Bool {
+        guard let day, let moment = ReminderWords.moment(edit.ping(day: day)), moment > passed(now) else {
+            return false
+        }
+        set(toCome(with: edit))
+        return true
+    }
+
+    /// A ping up to here has passed for good.
+    private func passed(_ now: Date) -> Date { repeats ? .distantPast : now }
+
+    /// Remove this ping.
+    mutating func remove(_ edit: PingEdit) {
+        var pings = toCome
+        if edit.index < pings.count { pings.remove(at: edit.index) }
+        set(pings)
     }
 }
 

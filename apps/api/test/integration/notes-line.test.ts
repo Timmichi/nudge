@@ -31,7 +31,7 @@ interface Page {
 }
 
 const save = async (who: Signed, version: string | null, lines: { id: string; text: string }[]) =>
-  (await call(who, "PUT", "/v1/notes/2026-12-21", { title: null, version, lines })).json<Page>();
+  (await call(who, "PUT", "/v1/notes/2026-12-21", { version, lines })).json<Page>();
 const line = (text: string) => ({ id: randomUUID(), text });
 const patch = (who: Signed, id: string, body: object) => call(who, "PATCH", `/v1/notes/lines/${id}`, body);
 const changed = async (who: Signed, id: string, body: object) => (await patch(who, id, body)).json<Page>();

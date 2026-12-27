@@ -13,12 +13,25 @@ import SwiftUI
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
     var boxOpen = false
+    /// The open box waits for its keyboard while a friend's page slides away: a keyboard that comes up before the page
+    /// has gone doesn't lift the box, which stays behind it.
+    var boxWaits = false
     /// Where the chat grows from and shrinks back into (spec 010, "Opening and closing"), in global coordinates: the
     /// action bar's pill or orb, and the open box with its chips.
     var barFrame = CGRect.zero
     var boxFrame = CGRect.zero
     /// What's typed in the box; kept while it's closed.
-    var draft = ""
+    var words = MentionedText()
+    /// The words alone. Set, it keeps the friends whose names are still in it.
+    var draft: String {
+        get { words.text }
+        set {
+            words.rewrite(newValue)
+            cursor = words.end
+        }
+    }
+    /// Where the cursor is in them.
+    var cursor = NSRange()
     /// New notes written here so far: with each, Notes goes back to its top, where the new one is.
     var notesAdded = 0
     var searchOpen = false
@@ -30,9 +43,9 @@ import SwiftUI
     var condensed = false
     /// Today's reminders tray is open, risen from the reminders button.
     var trayOpen = false
-    /// Where Today's pills are on screen (global), by pill: a tap on one reaches it, so its Undo works with the tray
-    /// open and the tray stays (Tim, 2026-12-21).
-    var toasts: [String: CGRect] = [:]
+    /// Where the pills are on screen (global), by message, a gold one under it on its own: a tap on one reaches it, so
+    /// its Undo works with the tray open and the tray stays (Tim, 2026-12-21).
+    var toasts: [String: [CGRect]] = [:]
     /// A reminder's words are being changed in the tray: it rides on the keyboard, with the row and tabs under it gone.
     var trayTyping = false
     /// Where a pill under Today's strip ends on screen, whether or not one shows (`PillPlace`); nil until it's measured.
@@ -169,7 +182,10 @@ private struct ToastFrame: ViewModifier {
     let again: AnyView?
     /// This pill's own place in `toasts`: one still fading out never clears the next one's.
     @State private var id = UUID().uuidString
-    @State private var frame: CGRect?
+    @State private var frames: [CGRect] = []
+    /// Where it has been since its words began to change, while its width eases from there: `frames` has the new width at
+    /// once.
+    @State private var easing: [CGRect] = []
     /// Still sliding in.
     @State private var arriving = true
 
@@ -184,13 +200,23 @@ private struct ToastFrame: ViewModifier {
             .anchorPreference(key: PillInFront.Key.self, value: .bounds) { place in
                 again.map { PillInFront(id: id, view: $0, place: place, shows: inFront) }
             }
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .global)
-            } action: {
-                frame = $0
+            // Each pill as it's drawn: beside it is the page.
+            .backgroundPreferenceValue(ToastAnchor.self) { pills in
+                Color.clear.onGeometryChange(for: [CGRect].self) { page in
+                    let origin = page.frame(in: .global).origin
+                    return pills.map { page[$0].offsetBy(dx: origin.x, dy: origin.y) }
+                } action: { was, now in
+                    easing += was
+                    frames = now
+                }
+            }
+            .task(id: frames) {
+                guard (try? await Task.sleep(for: .seconds(NudgeMotion.settleTime))) != nil else { return }
+                easing = []
             }
             .onChange(
-                of: shown ? frame.map { TapOutsideArea.pill($0, above: above, arriving: arriving) } : nil, initial: true
+                of: shown ? (easing + frames).map { TapOutsideArea.pill($0, above: above, arriving: arriving) } : nil,
+                initial: true
             ) {
                 _, now in chrome?.toasts[id] = now
             }

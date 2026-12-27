@@ -2,9 +2,10 @@
 // left out are left out, never null (the generated Swift client can't send null).
 import { z } from "zod";
 import { nextUnmade, repeatWords, type Repeat } from "../../rules/repeats.js";
+import { sentenceOf } from "../../rules/sentences.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
-import { Clock } from "../reminders/shape.js";
+import { Clock, savedNames } from "../reminders/shape.js";
 import type { Regular } from "./dates.js";
 
 // The dates code counts past the day it is given, and a date after 9999 no longer reads as YYYY-MM-DD.
@@ -44,6 +45,9 @@ export const RegularShape = z
     id: z.string(),
     friendIds: z.array(z.string()),
     text: z.string(),
+    // Its line with its friends, on one line, as its dates have it ("Gym with Priya"). Always sent, but optional here so
+    // the app's existing fixtures keep decoding.
+    shortSentence: z.string().optional(),
     details: z.string(),
     // null on a reminder.
     countsAs: z.enum(countsAsKinds).nullable(),
@@ -88,6 +92,7 @@ export function present(regular: Regular, today: string): z.infer<typeof Regular
     id,
     friendIds: friendIds.filter((friendId) => !hiddenIds.includes(friendId)),
     text,
+    shortSentence: sentenceOf(text, savedNames(regular.names), countsAs).shortSentence,
     details,
     countsAs,
     place,

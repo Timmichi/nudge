@@ -26,6 +26,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   from `note_lines` (written by the release before during 0025's deploy). No tag needs turning: 0025's state check
   already refuses `confirmed` and `suggested`.
 - **0039** drops one note per day (unique `user_id`, `day`) for a plain index on the same two, once no code leans on it.
+- **0044** `note_tags.friend_id` may be empty, on `unsure` and `removed` rows only: a "Who?" with no guess, and Not a
+  friend remembered. A unique index on (`line_id`, `user_id`) where it's empty keeps it to one a line.
 - **0041** `notes.wont_use` (yes or no, no by default), so the server before it can still save notes while it deploys.
   It also deletes the search numbers left from lines already `removed`.
 - **Later PRs**: `friends.hidden_patterns` (with What Nudge knows), `bubbles.from_line` and the
@@ -33,14 +35,14 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 
 ## Routes (spec, "Routes"; all under `/v1`, Zod into `openapi.json`, then the Swift client)
 
-- `GET /notes?before=2026-12-20` → `{ days: [{ day, title, firstWords, faces: [friendId] }], more }`, 30 days a page.
-- `GET /notes/:day` → `{ day, title, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
+- `GET /notes?before=2026-12-20` → `{ days: [{ day, firstWords, faces: [friendId] }], more }`, 30 days a page.
+- `GET /notes/:day` → `{ day, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
   dates: [{ place, on, until, span, sure }] (0 to 2), unsure: [{ said, friendIds }], known, wontUse }], wontUse }`;
   `wontUse` is true on a line marked "Nudge won't use this" (its `known` is then null, as before) and on a note marked
   whole, each its own mark; `sure` is false
   only while the date's `state` is `guessed`, and a `removed` date isn't sent. A day with no note answers an empty page (it's made on the
   first save).
-- `PUT /notes/:day` with `{ title, version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
+- `PUT /notes/:day` with `{ version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
   the page as `GET` does, with code's tags already on it, and `crisis: true` when a new or changed line has the crisis
   words. 409 `note_full` (over 20,000), 409 `changed` (another phone saved since `version`, which is the note's
   `updated_at`), 400 for an id on another page.
@@ -58,28 +60,27 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   (2 letters or more, not a name code knows) starts the friend's first or last name ("Pri" for Priya; never "Paris").
   No date keeps the date as `removed`.
 - `DELETE /notes/:day` (204), `POST /notes/:day/restore` (the page; 404 once its 30 days are up). `GET
-  /recently-deleted` gains `notes: [{ day, title, firstWords, deletedAt, wipedOn }]`, with `DELETE
+  /recently-deleted` gains `notes: [{ day, firstWords, deletedAt, wipedOn }]`, with `DELETE
   /recently-deleted/notes/:day` (Delete now); the hourly wipe deletes a page 30 days on, as for promises.
 - By note, for the running list: `GET /notes/list?friendId=&before=<note id>` → `{ notes: [{ id, day, version, lines }],
   more }`, 30 at a time, newest first; `GET /notes/one/:id`, and `PUT` with `{ version, lines }`, answering as `PUT /notes/:day` does. The app
-  makes a new note's id; its day is today. `DELETE /notes/one/:id`, `POST /notes/one/:id/restore` and `DELETE
+  makes a new note's id; its day is today, or `writtenOn` in the same `PUT` (optional, a date) when the words waited on
+  the phone since then. New lines get that day too, so the app sends lines typed on different days one day at a time. One still to come or over 30 days back counts as today. `DELETE /notes/one/:id`, `POST /notes/one/:id/restore` and `DELETE
   /recently-deleted/notes/one/:id` do as their by-day twins, and Recently deleted sends each note's id. The by-day routes stay for the app before the list, where a day means its
   first note.
 - `GET /notes/search?q=&friendId=&before=` and `GET /friends/:id/notes?before=` → `{ lines: [line + day], more }`:
   newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts: [{ …, by: "you" | "nudge" }], patterns, replaced: [{ lineId, text, until,
   byLineId }] }`, `by` who added the fact, for Undo, the 5 newest replaced facts, struck through) joins the
   friend's route in S6. `DELETE /friends/:id/patterns/:key` (S6).
-- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Into a page in Recently deleted they
-  answer 409 `in_recently_deleted`, as `PUT` does, and the app says "Today's note is in Recently deleted. Restore it
-  to add to it." with **Restore**.
+- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Each call makes one new note, dated today.
 
 ## Saving and tagging
 
 - **Pasting** (Tim, 2026-12-21): the save path splits any line with line breaks into lines there, and a line over
   2,000 characters at its last sentence end (". ", "! ", "? ") before 2,000, or at 2,000 with none; the first piece
   keeps the id, the rest get new ones. Code only, never the AI. A line under 2,000 is never split by the server; Split
-  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line with a "Who?" or more
-  than 2 people.
+  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line of more than one
+  sentence with a "Who?" and someone else on it.
 - **Removed dates** stay removed: S4 and S5 never write a date over a `removed` one with the same words.
 - **Dates** (`lineDate` and `datesIn` in `rules/line-dates.ts`, beside `dayFor` in `day-words.ts`): `guessed` for
   "next week", "this weekend", a month alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed`
@@ -103,9 +104,10 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   plus up to 2 tagged lines above it as context; friends as `f1`, `f2` labels, `me`, `none`, `unsure`. Back per line:
   `who`, `dateWords` (up to 2), `lasting`, `fact` (up to 80), and for `unsure`: `said`, `likely` (labels) and
   `person` (the same key on lines about the same unclear person). Code checks each label is on the list, turns
-  `dateWords` into dates with `lineDate` (only words the line says), and stores "Who?" as `unsure` tags only when at
-  least one likely friend is on the list: one a word on a line (two "she"s merged), none beside code's "Sam?" for the
-  same word or when one of its friends is already on the line. Its `person` keys are `r:<call>:<key>`, so lines join
+  `dateWords` into dates with `lineDate` (only words the line says), and stores "Who?" as `unsure` tags, one a likely
+  friend on the list: one a word on a line (two "she"s merged), none beside code's "Sam?" for the
+  same word or when one of its friends is already on the line. With none of these on the line, the first word it says
+  that has no likely friend is one `unsure` row with no friend, unless that line's was answered. Its `person` keys are `r:<call>:<key>`, so lines join
   only within one call and never look like code's `<line id>:Sam`. Back per line also `share`
   (`open`, `them`, `private`; decision 22), stored as `note_lines.share` (0031) for every line read; `PUT` empties it
   and Nudge's wording with `read_at` when the words change, and the next read rewords Nudge's fact or drops it when

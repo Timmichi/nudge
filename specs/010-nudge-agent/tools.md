@@ -68,7 +68,7 @@ your tap on a card; no tool writes.
 | star_events | The star ledger: stars earned per bubble and friend | my_stars (Next) | No tool (Did it writes it) |  |
 | check_in_days | The check-in's own state for each day (when shown, when it closes) | No tool | No tool | All of it: internal job state |
 | settled_days | Each day's result for the streak (showed up, quiet, missed) | my_stars (Next), for the streak | No tool | What was left open, as stored |
-| notes | One page per day: its title and whether it's in Recently deleted | find_notes (pages not deleted only) | propose_note (Now, today's note card), propose_restore (Later) |  |
+| notes | One page per day: whether it's in Recently deleted | find_notes (pages not deleted only) | propose_note (Now, today's note card), propose_restore (Later) |  |
 | note_lines | Each line of a note: words, written day, Me tag, What Nudge knows, who a fact may reach | find_notes | propose_note (Now), propose_delete for a line (Next) | Lines about nobody, lines with crisis words, facts you removed, facts replaced by newer ones |
 | note_line_dates | Up to 2 dates code read from a line | find_notes (as the line's "on") | No tool (Notes' own routes) | Removed dates |
 | note_tags | Which friends a line is tagged to, and "Who?" waiting for a tap | find_notes (tags by you or Nudge only) | propose_tag (Later) | Removed tags, unsure tags |

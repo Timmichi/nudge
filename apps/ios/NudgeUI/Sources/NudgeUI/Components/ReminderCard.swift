@@ -19,7 +19,8 @@ public struct ReminderFields<Details: View>: View {
     let showsDetails: Bool
     let repeats: RepeatsLine?
     let changeRepeats: () -> Void
-    let changeDay: () -> Void
+    /// nil for a date that isn't made yet: the day row is only words, as on the promise card.
+    let changeDay: (() -> Void)?
     let changePing: (Int) -> Void
     let addPing: () -> Void
     let removeWho: () -> Void
@@ -27,7 +28,7 @@ public struct ReminderFields<Details: View>: View {
 
     init(
         day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?, showsDetails: Bool,
-        repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {}, changeDay: @escaping () -> Void,
+        repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {}, changeDay: (() -> Void)?,
         changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, removeWho: @escaping () -> Void,
         addDetails: @escaping () -> Void, details: Details
     ) {
@@ -80,26 +81,14 @@ public struct ReminderFields<Details: View>: View {
             }
             if showsDetails { NudgeField("Details") { details } }
             FieldGroup {
-                Button(action: changeDay) {
-                    FieldRow(systemImage: "calendar", value: day ?? "No day yet", empty: day == nil)
+                if let changeDay {
+                    Button(action: changeDay) { dayRow(.link("Change")) }.buttonStyle(.plain)
+                        .accessibilityHint("Change the due day")
+                } else {
+                    dayRow(.none)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Change the day it's for")
                 if day != nil {
-                    if pings.isEmpty {
-                        ReminderPingRow(.none)
-                    } else {
-                        ForEach(Array(pings.enumerated()), id: \.offset) { index, ping in
-                            Button {
-                                changePing(index)
-                            } label: {
-                                ReminderPingRow(.ping(ping), lit: index == lit)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Button(action: addPing) { ReminderPingRow(.add(pings.isEmpty ? "Add a ping" : "Another ping")) }
-                        .buttonStyle(.plain)
+                    ReminderPingRows(pings: pings, lit: lit, change: changePing, add: addPing)
                     if let repeats {
                         Button(action: changeRepeats) { RepeatsRow(repeats) }.buttonStyle(.plain)
                     }
@@ -108,6 +97,10 @@ public struct ReminderFields<Details: View>: View {
         }
         // The full width, the chip from the left.
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func dayRow(_ trailing: FieldRow.Trailing) -> some View {
+        FieldRow(systemImage: "calendar", value: day ?? "No day yet", trailing: trailing, empty: day == nil)
     }
 
     /// A quiet "+ Details" link: drawn as words, the tap area the full 44.
@@ -155,10 +148,11 @@ extension ReminderFields where Details == Text {
     /// The details drawn as they are, for the snapshot tests, which can't draw a text field.
     init(
         details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil, who: Bubble.Person?,
-        repeats: RepeatsLine? = nil
+        repeats: RepeatsLine? = nil, dayStays: Bool = false
     ) {
         self.init(
-            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, repeats: repeats, changeDay: {},
+            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, repeats: repeats,
+            changeDay: dayStays ? nil : {},
             changePing: { _ in }, addPing: {}, removeWho: {}, addDetails: {}, details: Text(details))
     }
 }
@@ -225,6 +219,8 @@ public struct ReminderCardStates: View {
         case howEarly
         /// Nobody on a blank card with no ping, No day yet, and the chat's footer.
         case nobody
+        /// A repeat's next date, not made yet: its day can't be changed.
+        case dayStays
     }
 
     let part: Part
@@ -236,12 +232,12 @@ public struct ReminderCardStates: View {
             if part == .all || part == .friend {
                 card(
                     .sam, what: "Pick up Sam's jersey", details: "The shop on Elm St, open until 6 PM.",
-                    day: "Thu, Dec 24", pings: [ReminderPingLine(sentence: "Pings you that day at 9 AM")])
+                    day: "Due Thu, Dec 24", pings: [ReminderPingLine(sentence: "Pings you that day at 9 AM")])
                 ReminderCardButtons(place: .sheet, save: {}, other: {})
             }
             if part == .all || part == .twoPings {
                 card(
-                    .noah, what: "Noah leaves for Indonesia", details: "", day: "Sun, Mar 28",
+                    .noah, what: "Noah leaves for Indonesia", details: "", day: "Due Sun, Mar 28",
                     pings: [
                         ReminderPingLine(sentence: "Pings you a week before", when: "Sun, Mar 21 at 9 AM"),
                         ReminderPingLine(sentence: "Pings you the day before", when: "Sat, Mar 27 at 6 PM"),
@@ -251,10 +247,16 @@ public struct ReminderCardStates: View {
                 ReminderPingChoices(from: "Sun, Mar 28", picked: .dayBefore, pick: { _ in })
             }
             if part == .all || part == .nobody {
-                card(nil, what: "", details: "", day: "Today, Tue Dec 22", pings: [])
+                card(nil, what: "", details: "", day: "Due today, Tue Dec 22", pings: [])
                 ReminderCardButtons(place: .sheet, canSave: false, save: {}, other: {})
                 card(nil, what: "Find a new dentist", details: "", day: nil, pings: [])
                 ReminderCardButtons(place: .chat, save: {}, other: {})
+            }
+            if part == .all || part == .dayStays {
+                ReminderFields(
+                    details: "", day: "Due Tue, Jan 5",
+                    pings: [ReminderPingLine(sentence: "Pings you the day before", when: "Mon, Jan 4 at 9 AM")],
+                    who: .noah, repeats: RepeatsLine(value: "Every 2 weeks on Tue"), dayStays: true)
             }
         }
     }

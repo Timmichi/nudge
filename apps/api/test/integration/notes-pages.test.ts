@@ -24,6 +24,12 @@ const remember = async (who: Signed, friendIds: string[], text: string): Promise
   await call(who, "POST", "/v1/notes/today/lines", { actionId: id, friendIds, text });
   return id;
 };
+// Several lines in one note.
+const rememberAll = async (who: Signed, lines: { friendIds: string[]; text: string }[]): Promise<string[]> => {
+  const sent = lines.map((l) => ({ ...l, actionId: randomUUID() }));
+  await call(who, "POST", "/v1/notes/today/lines/batch", { lines: sent });
+  return sent.map((l) => l.actionId);
+};
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
@@ -42,16 +48,18 @@ afterAll(async () => {
 });
 
 describe("GET /v1/notes/:day", () => {
-  // Plan: "A day with no note answers an empty page (it's made on the first save)". Break: a 404, or no title.
+  // Plan: "A day with no note answers an empty page (it's made on the first save)". Break: a 404.
   it("answers an empty page for a day with no note", async () => {
-    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, wontUse: false, lines: [] });
+    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", version: null, wontUse: false, lines: [] });
   });
 
   // Plan: each line with its tags, "Sam?", Me and dates; a date's "?" only on a guess (Tim, 2026-12-21). Break: a
   // line out of order, a removed tag sent, "Sam?" split into two, or a guessed date shown as sure.
   it("answers the page's lines in order, with tags, Sam?, Me and dates", async () => {
-    const job = await remember(a, [priya], "Priya got the Figma job, starts Jan 4");
-    const tent = await remember(a, [noah], "Sam said he'd bring the tent next week");
+    const [job, tent] = await rememberAll(a, [
+      { friendIds: [priya], text: "Priya got the Figma job, starts Jan 4" },
+      { friendIds: [noah], text: "Sam said he'd bring the tent next week" },
+    ]);
     const [samKim, samOrtiz] = [await friend(a, "Sam"), await friend(a, "Sam")];
     await pool.query("update note_tags set state = 'removed' where line_id = $1", [tent]);
     // A millisecond apart, as the save path puts them, so they read back in this order.
@@ -67,7 +75,6 @@ describe("GET /v1/notes/:day", () => {
     const read = await page(a, "2026-12-21");
     expect(read).toMatchObject({
       day: "2026-12-21",
-      title: "Mon, Dec 21",
       lines: [
         {
           id: job,
@@ -99,6 +106,29 @@ describe("GET /v1/notes/:day", () => {
     expect((await call(a, "GET", "/v1/notes?before=2026-12-22")).json()).toMatchObject({ days: [{ faces: [priya] }] });
   });
 
+  // Tim, 2026-12-26: a "Who?" with no likely friend goes out with no friends to pick from, and one answered Not a friend
+  // doesn't go out. A guess in Recently deleted isn't a "Who?" without one. Break: the "Who?" left out, answered with a
+  // null friend, still sent once answered, or the deleted friend's shown empty.
+  it("answers a Who? with no likely friend, until it's answered", async () => {
+    const [job, tent] = await rememberAll(a, [
+      { friendIds: [priya], text: "Priya got the job. He then went to the store" },
+      { friendIds: [], text: "She's bringing the tent" },
+    ]);
+    const who = (line: string | undefined, said: string, friendId: string | null) =>
+      pool.query(
+        `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person)
+         select note_id, user_id, id, $2, 'unsure', $3, 'p1' from note_lines where id = $1`,
+        [line, friendId, said],
+      );
+    await who(job, "He", null);
+    await who(tent, "She", noah);
+    await pool.query("update friends set deleted_at = now() where id = $1", [noah]);
+    const lines = async () => (await page(a, "2026-12-21")).lines;
+    expect(await lines()).toMatchObject([{ tags: [{ friendId: priya, state: "you" }], unsure: [{ said: "He", friendIds: [] }] }, { unsure: [] }]);
+    await pool.query("update note_tags set state = 'removed', said = null, person = null where line_id = $1 and friend_id is null", [job]);
+    expect(await lines()).toMatchObject([{ tags: [{ friendId: priya, state: "you" }], unsure: [] }, { unsure: [] }]);
+  });
+
   // Two accounts never see each other's notes. Break: B reading A's lines for the same day.
   it("never shows another account's lines", async () => {
     await remember(a, [priya], "Priya got the Figma job");
@@ -108,18 +138,20 @@ describe("GET /v1/notes/:day", () => {
 });
 
 describe("GET /v1/notes", () => {
-  // Plan: each day's title, first words and tagged faces, newest first, 30 a page, before a day. Break: an older page
+  // Plan: each day's first words and tagged faces, newest first, 30 a page, before a day. Break: an older page
   // first, first words from the wrong line, or `before` ignored.
   it("lists your pages newest first, with first words and the friends tagged", async () => {
     for (const day of ["2026-12-19", "2026-12-20"]) {
       accounts.clock.now = la(`${day}T10:00:00`);
-      await remember(a, [noah], `Noah on ${day}`);
-      await remember(a, [priya, noah], "Priya too");
+      await rememberAll(a, [
+        { friendIds: [noah], text: `Noah on ${day}` },
+        { friendIds: [priya, noah], text: "Priya too" },
+      ]);
     }
     expect((await call(a, "GET", "/v1/notes")).json()).toEqual({
       days: [
-        { day: "2026-12-20", title: "Sun, Dec 20", firstWords: "Noah on 2026-12-20", faces: [noah, priya] },
-        { day: "2026-12-19", title: "Sat, Dec 19", firstWords: "Noah on 2026-12-19", faces: [noah, priya] },
+        { day: "2026-12-20", firstWords: "Noah on 2026-12-20", faces: [noah, priya] },
+        { day: "2026-12-19", firstWords: "Noah on 2026-12-19", faces: [noah, priya] },
       ],
       more: false,
     });

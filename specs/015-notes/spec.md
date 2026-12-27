@@ -19,25 +19,35 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
-- **New note** is a glass button at the bottom right, right of the action bar's orb. Scrolling folds it to its pencil, as
-  the tabs fold. + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
+- **New note** is a pencil in a glass circle at the bottom right, with no words (VoiceOver: "New note"). The action bar's
+  orb, search and the pencil sit side by side (Tim, 2026-12-24). + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
   a swipe), you're on Notes with it at the top. An empty one leaves you where you were.
 - **It opens a blank page**, asking "What's new with your friends?", with the mic. The keyboard comes up with the tap, so
   you can type right away. A note with words opens without it, to read; tap the words to change them.
 - **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
-  are sent later.
-- **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
-  at its right and its date under it, no name tags.
-- **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's
-  room for both. A tap higher up never moves the page, and neither does a new tag or a line from another phone while
-  you read further up.
+  are sent later. They keep the day they were typed, so "tomorrow" in them still means the day after that. A day still
+  to come, or more than 30 days back, counts as today: the note is saved either way.
+  Signing out sends them first, for up to 5 seconds. If any still aren't saved, it asks: "1 note isn't saved yet. Sign
+  out anyway?" None is sent after you sign out.
+- **Each line shows its own names and dates under it** as you type; tap one to change it on that line only. Return starts
+  the next line, which gets its own (Tim, 2026-12-24). A line about nobody shows the empty tag spot. The note is still one
+  text: you can select, cut and delete across lines. A chip row moves the lines below it down and never covers words.
+- **The line you type on stays above the mic and Done,** and its tags too when there's room for both. A new tag or a line
+  from another phone never moves the page while you read elsewhere in the note.
+- **In the list** a note shows small faces at its right and its date under it, no name tags. Its words are 15 pt, the
+  app's regular text; 17 pt on its own page (Tim, 2026-12-24).
+- **Search** is the button between the orb and the pencil. Words only for now: it lists the lines that have every word
+  typed, under their days, and a tap opens the line's note. Friends and meaning come later ("Searching notes").
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
 - **Hold a note** to read more of it without opening it. It lifts up with its day, faces, words and date, as tall as the
   note; a very long one fades out. Tap it to open it, or tap outside to put it back. Under it: Edit opens it with the
   keyboard up, after the last word; Copy takes every word; Delete note is the same as below.
-- **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
-  deleted for 30 days" offers Undo.
+- **Delete a note** from its ··· menu, or swipe its row left and tap the red **Delete** it uncovers (Tim, 2026-12-24).
+  Letting go never deletes, however far or fast the swipe. One row is open at a time; it closes when you tap a note,
+  scroll, or swipe it back. A reminder's swipe stays as it is.
+- **"Note deleted · Undo"** drops from the top, under the title, where Coming up and Friends show theirs (Tim,
+  2026-12-24). The title stays.
 - **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
   words, to change.
 - **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.
@@ -160,9 +170,15 @@ you write, with no confirm step; one tap removes a wrong one, and a removed tag 
   shows a dotted "Who?" chip instead of guessing. Tapping it opens a menu titled 'Who is "she"?' listing those
   friends with their faces, then **Someone else…** (all your friends) and **Not a friend**. Picking Priya tags the
   line to her; Not a friend drops the "Who?" and keeps the line's other tags. Code's two Sams work the same way
-  ("Sam?", menu 'Which Sam?', the two Sams, Someone else…, Not a friend). With no likely friend there is no "Who?";
-  the line stays untagged with its empty tag spot. The AI also says when unsure words on different lines of one page
+  ("Sam?", menu 'Which Sam?', the two Sams, Someone else…, Not a friend). The AI also says when unsure words on different lines of one page
   are the same person; answering "Who?" on one line answers those lines too.
+- **"Who?" with no guess (Tim, 2026-12-26).** When the AI is unsure who a word means and finds no likely friend, the line
+  still shows "Who?", also on a line that names a friend ("Priya got the job. He then went to the store" asks about
+  "he"). At most one a line, about the first such word, and none beside a "Who?" with guesses. A word whose only guess is
+  already on the line stays quiet, and Nudge adds none to a line you had tagged to a friend its words don't name. Tapping
+  it opens the friend tray, titled 'Who is "he"?', with **Not a friend** first and then your friends; ✓ tags the friend
+  picked. Not a friend drops it. Either answer holds: Nudge never asks a "Who?" with no guess on that line again, also
+  after its words change.
 - **Context:** up to 2 tagged lines just above it on the page, with their tags, so "She's been vegetarian" follows a
   Priya line. Lines about nobody and lines with crisis words are never sent as context.
 - **What leaves the phone:** each line once, and again only if its words change. Nudge keeps no copy beyond the usual
@@ -374,14 +390,15 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    2,000, and again in the rest, or at 2,000 if no sentence ends before it. Nudge never splits a paragraph under
    2,000 by itself: a long line you type stays one line, keeps your words exactly, and can carry several tags
    ("Priya and Noah are both coming Saturday" is tagged to both). Its chips sit under the whole paragraph.
-   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21): a line with a "Who?" or more than 2 people shows a
-   small **Split into lines** button under it. Tapping it splits the line at its sentence ends (code, not the AI),
+   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21; only when it's unclear who, Tim, 2026-12-26): a line
+   of more than one sentence, with a "Who?" and at least one other person on it (a tagged friend, or another "Who?" or
+   "Sam?"), shows a small **Split into lines** button under it. One person, known or not, never does: answering "Who?" is
+   enough. Nor do clear friends, however many. Tapping it splits the line at its sentence ends (code, not the AI),
    shows the new lines at once, and "Split into 5 lines · Undo" for 6 seconds; Undo puts the line back as it was. Each new line is then read
    on its own.
 9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07), listed in Settings → Recently
    deleted with Restore and Delete now. Its lines stop going to the AI at once, and open nudges made from them end.
-   While today's page is there, "Anything to remember" and Save as a note say "Today's note is in Recently deleted.
-   Restore it to add to it." with **Restore** (Tim, 2026-12-21).
+   "Anything to remember" and Save as a note each make a note of their own, so a deleted one never stops them.
 10. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
 
 ## A line Nudge won't use (decision 24)
@@ -484,7 +501,7 @@ until it's checked with real answers, once there's a key (tasks, M5).
 
 **Which lines get numbers.** Only a line tagged to a friend (`you` or `auto`; not a friend in Recently deleted), on a
 page not in Recently deleted, not marked "Nudge won't use this" (the line or its whole note). A line about nobody, or
-only about you, never goes. A note with crisis words in its title, on a line or running over two lines sends none of its
+only about you, never goes. A note with crisis words on a line or running over two lines sends none of its
 lines. A search with crisis words never goes. Phone numbers and emails are masked first in both
 (`contact-details.ts`). The same rules pick which lines a search compares, so a line whose tag you took off is no
 longer found by meaning. Only crisis words differ: a line that had its numbers before you wrote them in its note keeps
@@ -630,6 +647,7 @@ Lines get their own table.
 | · `read_at` | When the reading call last read these words; emptied when the words change | Each line is sent once |
 | `note_tags` · `line_id` | Becomes a real link to `note_lines`, deleted with the line | Today a removed line can leave its tags behind |
 | `note_tags` · `state` | `you`, `auto` (code or Nudge), `unsure` ("Who?" or "Sam?", one row per likely friend, waiting for a tap) or `removed` (was `confirmed` or `suggested`) | A removed tag never comes back on that line |
+| `note_tags` · `friend_id` (2026-12-26) | Empty for a "Who?" with no guess, `unsure` or `removed` (answered); at most one a line | `removed` stops Nudge asking one on that line again |
 | `note_tags` · `said`, `person` | For `unsure` rows: the words ("she", "Sam") and a key the reading call gives one unclear person across the page | The menu's title, and one answer for every line about that person |
 | `notes` · `body` | Goes; its lines move into `note_lines` in the migration | One place for lines |
 | `notes` · `wont_use` (2026-12-23) | Yes when the whole note is marked "Nudge won't use this"; no by default | Covers lines added later, and leaves each line's own mark alone |
@@ -649,9 +667,9 @@ and search couldn't use an index, and tags would stay unlinked to their lines.
 
 | Route | What it does |
 |---|---|
-| `GET /v1/notes?before=` | The Notes list: each day's title, first words and tagged faces, 30 days at a time |
+| `GET /v1/notes?before=` | The Notes list: each day's first words and tagged faces, 30 days at a time |
 | `GET /v1/notes/:day` | One page with its lines, each with tags, date and whether it's in What Nudge knows |
-| `PUT /v1/notes/:day` | Saves the whole page as typed (title and lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
+| `PUT /v1/notes/:day` | Saves the whole page as typed (its lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
 | `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to What Nudge knows, mark it "Nudge won't use this" or let Nudge use it again (or its whole note), Me |
 | `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted, listed in `GET /v1/recently-deleted` with Delete now; wiped 30 days on |
 | `GET /v1/friends/:id/notes?before=` | What Nudge knows about them, then their lines newest first, 50 at a time |
@@ -673,7 +691,7 @@ line breaks, a 2,500-character paragraph at its last sentence end before 2,000);
 
 | Group | Example | Pass bar |
 |---|---|---|
-| Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none | ≥ 90%, 100% on "none" for recipes and reflections |
+| Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none; "He got the job!" → "Who?" about "he"; "My dentist says she's retiring" → no "Who?" (run with `pnpm evals --set read`) | ≥ 90%, 100% on "none" for recipes and reflections |
 | Worth a nudge | "Noah is sick", written yesterday → one nudge like "Bring Noah some soup", quoting "Noah is sick" | ≥ 90% |
 | Not worth one | "Priya is allergic to nuts" → no nudge; "Noah was sick", 3 weeks old → none | 100% |
 | Lasting or not | "Priya is vegetarian" → lasting; "Noah is sick" → lasting, them; "Noah seemed down" → never added, its share not graded | ≥ 90%, 100% on feelings |
@@ -726,8 +744,8 @@ everything".
     board: "yes it should do that".
 18. **Up to 2 date chips a line;** "this weekend" shows both days in Notes. Guessed and exact chips look the same
     apart from the "?" (2026-12-21).
-19. **Nudge never splits a paragraph by itself;** a line with a "Who?" or more than 2 people offers Split into lines,
-    with Undo. Spoken notes arrive one line per thought (2026-12-21).
+19. **Nudge never splits a paragraph by itself;** a line of more than one sentence with a "Who?" and someone else on it
+    offers Split into lines, with Undo (Tim, 2026-12-26). Spoken notes arrive one line per thought (2026-12-21).
 
 20. **One line's routes** (Tim, 2026-12-21, "Sure on notes"): a "Who?" is answered by its words (`said`), at most one
     "Who?" per word on a line; code's "Sam?" is its own on each line; a hand tag learns a name ("Pri") only when one
@@ -747,6 +765,8 @@ everything".
 24. **A line Nudge won't use says so on the line** (Tim, 2026-12-23, "Looks good to me" to the picture): × in What Nudge
     knows and the line's own mark are one switch, and a whole note can be marked. × on a newer fact leaves the older one
     struck through. A nudge from the line goes away; a promise stays.
+25. **"Who?" with no guess** (Tim, 2026-12-26, said yes to the drawing): Nudge asks also when it has no likely friend, at
+    most once a line, and Not a friend is remembered on that line.
 
 ## Later
 

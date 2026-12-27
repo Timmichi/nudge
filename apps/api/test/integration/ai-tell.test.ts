@@ -466,12 +466,12 @@ describe("tell", () => {
     // The app's own rule for the same card (ProposedCard.isSameThing): any case, and a friend in common.
     const lower = [{ from: "nudge" as const, text: 'Here\'s a plan for Noah.\npromise: "dinner with noah", with Noah, on 2031-07-18' }];
     expect((await said("Moved it.", cardsOf({ ...dinner, friends: [who("Noah", "f1")] }), lower)).line).toBe("Here's the updated plan.");
-    // The app writes the name as saved ("Rachel ❤️"), the server knows the plain one (docs/copy.md, "Names in
-    // sentences"; from /code-review). Break: the change made a new card, "Here's a plan for Rachel."
-    const rachel = async (line: string, answer: { kind: string } & Record<string, unknown>, turns: TellAsk["turns"]) =>
-      (await tell(fakeAnthropic(message({ line, ...formAnswer(answer) })).ai, pool, user, { ...ask("make it 8"), friends: [{ id: randomUUID(), shortName: "Rachel" }], turns }, randomUUID(), NOW)) as { line?: string };
-    const hearts = [{ from: "nudge" as const, text: 'Here\'s a plan for Rachel.\npromise: "Dinner with Rachel", with Rachel ❤️, on 2031-07-18' }];
-    expect((await rachel("Moved it.", cardsOf({ ...dinner, what: "Dinner with Rachel", friends: [who("Rachel", "f1")] }), hearts)).line).toBe("Here's the updated plan.");
+    // The app writes the name as saved ("Ingrid ❤️"), the server knows the plain one (docs/copy.md, "Names in
+    // sentences"; from /code-review). Break: the change made a new card, "Here's a plan for Ingrid."
+    const ingrid = async (line: string, answer: { kind: string } & Record<string, unknown>, turns: TellAsk["turns"]) =>
+      (await tell(fakeAnthropic(message({ line, ...formAnswer(answer) })).ai, pool, user, { ...ask("make it 8"), friends: [{ id: randomUUID(), shortName: "Ingrid" }], turns }, randomUUID(), NOW)) as { line?: string };
+    const hearts = [{ from: "nudge" as const, text: 'Here\'s a plan for Ingrid.\npromise: "Dinner with Ingrid", with Ingrid ❤️, on 2031-07-18' }];
+    expect((await ingrid("Moved it.", cardsOf({ ...dinner, what: "Dinner with Ingrid", friends: [who("Ingrid", "f1")] }), hearts)).line).toBe("Here's the updated plan.");
     const otherFriend = [{ from: "nudge" as const, text: 'Here\'s a plan for Ana.\npromise: "Dinner with Noah", with Ana, on 2031-07-18' }];
     expect((await said("Dinner.", cardsOf({ ...dinner, friends: [who("Noah", "f1")] }), otherFriend)).line).toBe("Here's a plan for Noah.");
     const reminder = { kind: "reminder", ref: "", what: "Call Noah", details: "", friend: who("Noah", "f1"), happensOn: "", happensOnAsDate: "", dayFromNote: 0, pings: [{ day: "2031-07-18", time: "18:00", dayAsDate: "", dayFromNote: 0, timeWords: "" }], needed: [] };
@@ -998,9 +998,9 @@ describe("tell", () => {
     // Someone Nudge found no friend for keeps their own name too. Break: "Jeun Park".
     expect((await run({ ...jeun, text: "dinner with Jeum Park and Jeum" }, cards({ ...dinner, what: "Dinner with Jeum Park and Jeum", friends: [who("Jeum", "f1"), who("Jeum Park")] }))).answer.cards[0]?.what).toBe("Dinner with Jeum Park and Jeun");
     // A friend saved with an emoji is named plainly in the card's words (docs/copy.md, "Names in sentences").
-    const rachel = { ...ask("Dinner with Rachel"), friends: [{ id: NOAH, shortName: "Rachel ❤️" }] };
-    for (const name of ["Rachel", "Rachel ❤️"]) {
-      expect((await run(rachel, cards({ ...dinner, what: `Dinner with ${name}`, friends: [who(name, "f1")] }))).answer.cards[0]?.what).toBe("Dinner with Rachel");
+    const ingrid = { ...ask("Dinner with Ingrid"), friends: [{ id: NOAH, shortName: "Ingrid ❤️" }] };
+    for (const name of ["Ingrid", "Ingrid ❤️"]) {
+      expect((await run(ingrid, cards({ ...dinner, what: `Dinner with ${name}`, friends: [who(name, "f1")] }))).answer.cards[0]?.what).toBe("Dinner with Ingrid");
     }
     const idea = { text: "Cook dinner", details: "", countsAs: "meet_up", friends: ["f1"] };
     const unnamed = await run(ask("ideas for this weekend, just me"), formAnswer({ kind: "ideas", ideas: [idea, idea, idea] }));

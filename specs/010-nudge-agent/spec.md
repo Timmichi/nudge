@@ -122,12 +122,13 @@ every day (`rules/nudges.ts`), and Nudge names only the nudges still to come:
 | "Remind me about Leo's birthday", with birthday nudges off for Leo | "Birthday nudges are off for Leo, so nothing will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | The same, on a break from Leo | "You're on a break from Leo until Mon, Mar 1, so no nudge will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | "Remind me about Ana's birthday", with none saved | "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder." With birthday nudges off for Ana, or on a break from Ana, no nudges are promised. |
-| "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. A reminder can't repeat yet, so it would be for one day. Do you still want one? If so, when?" |
-| "Remind me every Monday to water the plants" | It can't repeat yet, so one day is offered before any card |
+| "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so, when?" |
+| "Remind me every Monday to water the plants" | "I can't set a repeat from here yet. Should I make one for Mon, Dec 28? Once it's saved, tap it and set Repeats to Every week." |
 
-A reminder can't repeat until F12 (`specs/016-repeats`): Nudge says so before it makes one, so nobody thinks they have a
-weekly one. "Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a
-claim, and is dropped as before.
+A reminder repeats once Repeats is set on its card (`specs/016-repeats`). The chat's card can't carry a repeat yet, so
+Nudge says so and where to set it before it makes one: nobody thinks they have a weekly one when they have one day.
+"Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a claim, and
+is dropped as before.
 
 **Answers about Nudge itself** (Tim, 2026-12-23: "Nudge should understand how the app works"). A question about how the
 app works is talk, answered from a short guide sent with the chat's rules (`modules/ai/app-guide.ts`):
@@ -747,12 +748,12 @@ way past, and each has a test.
    all of it goes in the box, and Send gives the line "Too long for Nudge ·
    2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8) it becomes "Shorten it, or save it as a
    note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
-   shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
+   shows the crisis screen and saves nothing; otherwise the whole text becomes one new note, split into lines at
    line breaks and sentence ends (each line ≤ 500, the note store's limit; a longer sentence is split at the last
    space before 500, or at 500 if there is none, so every character is kept). A new endpoint,
    `POST /v1/notes/today/lines/batch`, takes the list, each line with its own `actionId`, and saves it all-or-nothing
    in one transaction; a resend answers the lines already saved, so a retry never doubles them. The one-line
-   `POST /v1/notes/today/lines` (007) is unchanged. If today's note hasn't room left (20,000 characters a day, F8), the button reads **Copy** instead
+   `POST /v1/notes/today/lines` (007) is unchanged. If it's over a note's 20,000 characters (F8), the button reads **Copy** instead
    and the line says "Today's note is full."; nothing is ever cut. A promise card's What ≤ 40, as when you type a promise (Tim, 2026-12-16; this said 140), a reminder card's What ≤ 140, Details ≤ 500, a note card's
    line ≤ 280, each counted as its save counts it: over, it's cut at the last whole word that fits, and a What's full
    words go first in Details, so a long title still shows as a card (2026-12-17; an idea's text is held to 40 the same

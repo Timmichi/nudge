@@ -58,7 +58,8 @@ struct TabPagesTests {
         }
 
         func friendsPage(addFriend: @escaping (String) -> Void) -> FriendsTab {
-            FriendsTab(friends: friends, today: today, photos: photos, addFriend: addFriend)
+            FriendsTab(
+                friends: friends, comingUp: comingUp, today: today, photos: photos, addFriend: addFriend)
         }
 
         func notesPage(open: @escaping (Note) -> Void) -> NotesTab {

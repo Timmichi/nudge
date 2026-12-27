@@ -20,6 +20,12 @@ struct TodaySheetView: View {
             CantMakeItSheet(promise: promise, store: store, photos: photos)
         case .stillWant(let promise):
             StillWantSheet(promise: promise, store: store)
+        case .stopRepeating(let promise):
+            StopRepeatingSheet(promise: promise, store: store)
+        case .changeRepeat(let promise, let question):
+            ChangeRepeatSheet(promise: promise, question: question, store: store)
+        case .dayTaken(let promise, let day):
+            DayTakenSheet(promise: promise, day: day, store: store)
         case .newDay(let promise, let cancelled):
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
         case .askedDay(let question):
@@ -45,6 +51,8 @@ struct TodaySheetView: View {
             ) { store.sheet = nil }
         case .keepReminder(let reminder, let ping):
             KeepReminderSheet(reminder: reminder, ping: ping, store: store)
+        case .deleteRepeating(let reminder):
+            DeleteRepeatingSheet(reminder: reminder, store: store)
         case .editReminder(let reminder, let what, let page):
             ReminderSheet(editing: reminder, what: what, page: page, store: store, photos: photos, friends: friends) {
                 store.sheet = nil

@@ -87,7 +87,7 @@ const lastMessage = (): { picked?: string[] } => {
 
 // A line in Notes about each of these friends, in order: "line 0 about him" and on.
 async function linesAbout(who: Signed, ids: string[]): Promise<void> {
-  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2034-08-01', 'Notes') returning id", [who.id]);
+  const note = await pool.query<{ id: string }>("insert into notes (user_id, day) values ($1, '2034-08-01') returning id", [who.id]);
   for (const [position, friendId] of ids.entries()) {
     const line = randomUUID();
     await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, '2034-08-01')", [line, note.rows[0]?.id, who.id, position, `line ${String(position)} about him`]);

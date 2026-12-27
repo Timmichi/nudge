@@ -2,7 +2,8 @@ import NudgeUI
 import SwiftUI
 
 /// The Notes tab as one running list (spec 015; board "Notes, every step", approved 2026-12-23): every note, newest first,
-/// under the day it was written. "New note" in the bottom bar writes one.
+/// under the day it was written. New note in the bottom bar writes one, and search beside it shows the lines it finds in the
+/// list's place.
 struct NoteListView: View {
     @Bindable var store: NoteListStore
     let friends: FriendsStore
@@ -16,27 +17,69 @@ struct NoteListView: View {
     @Environment(ChromeState.self) private var chrome
     /// Notes is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
+    /// The note whose Delete a swipe uncovered.
+    @State private var uncovered: String?
+
+    /// Reading a found note, to open it.
+    @State private var opening: Task<Void, Never>?
+
+    /// What's typed in search at the bottom (spec 009). Only the tab showing searches.
+    private var typed: String { shown ? NoteSearch.words(chrome.searchText) : "" }
 
     static let examples = [
         "Noah has an interview on Tuesday", "Priya can't eat peanuts", "Mom wants to see the lights",
     ]
 
     var body: some View {
-        ListPage(tab: .notes, toTop: chrome.notesAdded) { list }
-            // Read whole, so a note changed or brought back elsewhere shows, however far down it is.
-            .refreshable {
+        ListPage(tab: .notes, toTop: chrome.notesAdded) {
+            Group { if typed.isEmpty { list } else { found } }
+                // "Couldn't save your note" stays until it's saved, so everything starts under it.
+                .padding(.top, store.unsaved.isEmpty ? 0 : NudgeChrome.underHeader)
+                .animation(NudgeMotion.settle, value: store.unsaved.isEmpty)
+        }
+        .onChange(of: typed) {
+            uncovered = nil
+            opening?.cancel()
+        }
+        .task(id: typed) {
+            guard !typed.isEmpty else { return store.search.clear() }
+            // A moment after the last letter.
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { await store.search.search(typed) }
+        }
+        // A found note changed or deleted on its page.
+        .onChange(of: store.changes) {
+            if !typed.isEmpty, store.showing == nil { Task { await store.search.search(typed) } }
+        }
+        // Only once it scrolls: a finger merely down on the list may be on its way to Delete.
+        .onScrollPhaseChange { _, phase in if phase == .interacting { uncovered = nil } }
+        // Read whole, so a note changed or brought back elsewhere shows, however far down it is.
+        .refreshable {
+            await store.sendUnsent()
+            await store.load(whole: true)
+            if !typed.isEmpty { await store.search.search(typed) }
+        }
+        // Read again each time the tab shows: a note saved from the chat or another phone shows up.
+        .onChange(of: shown) { _, shown in
+            uncovered = nil
+            guard shown else { return }
+            Task {
                 await store.sendUnsent()
-                await store.load(whole: true)
+                await store.load()
             }
-            // Read again each time the tab shows: a note saved from the chat or another phone shows up.
-            .onChange(of: shown) { _, shown in
-                guard shown else { return }
-                Task {
-                    await store.sendUnsent()
-                    await store.load()
-                }
+        }
+        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+    }
+
+    private var found: some View {
+        NoteSearchResults(search: store.search, chips: NoteChips(friends: friends, photos: photos)) { line in
+            chrome.searchTyping = false
+            // One at a time, and only while these results show: a note further back is read first.
+            opening?.cancel()
+            opening = Task {
+                if let note = await store.note(line.noteId), !Task.isCancelled { onOpen(note) }
             }
-            .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+        }
     }
 
     @ViewBuilder private var list: some View {
@@ -64,12 +107,23 @@ struct NoteListView: View {
                         ForEach(day.notes) { note in
                             NoteListRow(
                                 day: written, lines: note.lines.map(\.text), tags: chips.tags(note.lines),
-                                dates: chips.dates(note.lines), cardEdge: NudgeSpace.l
+                                dates: chips.dates(note.lines), cardEdge: NudgeSpace.l,
+                                uncovered: Binding {
+                                    uncovered == note.id
+                                } set: { now in
+                                    if now { uncovered = note.id } else if uncovered == note.id { uncovered = nil }
+                                }
                             ) {
+                                // With a Delete uncovered, a tap on any note only covers it again.
+                                if uncovered == nil { onOpen(note) } else { uncovered = nil }
+                            } open: {
+                                uncovered = nil
                                 onOpen(note)
                             } edit: {
+                                uncovered = nil
                                 onEdit(note)
                             } delete: {
+                                uncovered = nil
                                 await store.delete(note)
                             }
                             .growsNote(note.id, edge: NudgeSpace.l, corner: NudgeRadius.row)
@@ -101,18 +155,21 @@ struct NoteListView: View {
 
 /// The list's days: only labels over the notes written on them.
 enum NoteDays {
-    struct Day: Identifiable, Equatable {
+    struct Day<Item: Equatable>: Identifiable, Equatable {
         /// YYYY-MM-DD.
         let id: String
-        var notes: [Note]
+        /// The notes, or search's lines.
+        var notes: [Item]
     }
 
-    static func days(_ notes: [Note]) -> [Day] {
-        notes.reduce(into: []) { days, note in
-            if days.last?.id == note.day {
-                days[days.count - 1].notes.append(note)
+    static func days(_ notes: [Note]) -> [Day<Note>] { days(notes, on: \.day) }
+
+    static func days<Item: Equatable>(_ items: [Item], on day: KeyPath<Item, String>) -> [Day<Item>] {
+        items.reduce(into: []) { days, item in
+            if days.last?.id == item[keyPath: day] {
+                days[days.count - 1].notes.append(item)
             } else {
-                days.append(Day(id: note.day, notes: [note]))
+                days.append(Day(id: item[keyPath: day], notes: [item]))
             }
         }
     }

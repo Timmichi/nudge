@@ -57,7 +57,7 @@ describe("POST /v1/regulars/:id/skip", () => {
     const a = await signedUp("America/New_York");
     const id = await gym(a, [await friend(a, "June")]);
     const first = await skip(a, id, "2026-12-15");
-    expect([first.statusCode, first.json()]).toEqual([200, { askToEnd: false }]);
+    expect([first.statusCode, first.json()]).toMatchObject([200, { askToEnd: false }]);
     expect(await days(a)).toEqual([]);
     await morningOf("2026-12-16");
     const second = await callOff(a, await idOn(a, "2026-12-22"));
@@ -66,7 +66,7 @@ describe("POST /v1/regulars/:id/skip", () => {
     const undone = await call(a, "POST", `/v1/bubbles/${second.json<{ bubble: Shown }>().bubble.id}/undo`, { changeId });
     expect(undone.statusCode).toBe(200);
     await morningOf("2026-12-23");
-    expect((await skip(a, id, "2026-12-29")).json()).toEqual({ askToEnd: false });
+    expect((await skip(a, id, "2026-12-29")).json()).toMatchObject({ askToEnd: false });
     // Nothing was broken: Dec 22 waits in the check-in, and the two skipped ones don't.
     const waiting = (await call(a, "GET", "/v1/check-in")).json<{ days: { day: string }[] }>().days;
     expect(waiting.map((day) => day.day)).toEqual(["2026-12-22"]);
@@ -80,14 +80,14 @@ describe("POST /v1/regulars/:id/skip", () => {
     const id = await gym(a, [june], { every: "month", monthDay: 20, startsOn: "2026-12-14" });
     const next = async () =>
       (await call(a, "GET", `/v1/regulars?friendId=${june}`)).json<{ regulars: { next: string }[] }>().regulars.map((one) => one.next);
-    expect((await skip(a, id, "2026-12-20")).json()).toEqual({ askToEnd: false });
+    expect((await skip(a, id, "2026-12-20")).json()).toMatchObject({ askToEnd: false });
     expect(await next()).toEqual(["2027-01-20"]);
     // Two ahead: the one between them is still on.
-    expect((await skip(a, id, "2027-02-20")).json()).toEqual({ askToEnd: false });
+    expect((await skip(a, id, "2027-02-20")).json()).toMatchObject({ askToEnd: false });
     const actionId = randomUUID();
-    expect((await skip(a, id, "2027-01-20", actionId)).json()).toEqual({ askToEnd: true });
+    expect((await skip(a, id, "2027-01-20", actionId)).json()).toMatchObject({ askToEnd: true });
     // Its answer never came, so the app sends it again.
-    expect((await skip(a, id, "2027-01-20", actionId)).json()).toEqual({ askToEnd: true });
+    expect((await skip(a, id, "2027-01-20", actionId)).json()).toMatchObject({ askToEnd: true });
     expect(await next()).toEqual(["2027-03-20"]);
     await morningOf("2027-01-14");
     expect(await days(a)).toEqual([]);
@@ -97,6 +97,27 @@ describe("POST /v1/regulars/:id/skip", () => {
     // Not one of its dates, or one that has gone by.
     expect((await skip(a, id, "2027-03-21")).statusCode).toBe(404);
     expect((await skip(a, id, "2026-11-20")).statusCode).toBe(404);
+  });
+
+  // "Skipped · Undo" in Coming up, where a date not made yet has no id of its own. Break: the answer without the ids Undo
+  // needs, other ids on a resend, or a date that stays called off, or is there twice, after Undo.
+  it("gives what Undo needs, also for a date that wasn't made yet", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await gym(a, [await friend(a, "June")], { every: "month", monthDay: 20, startsOn: "2026-12-14" });
+    const onJan20 = async () => {
+      const { months } = (await call(a, "GET", "/v1/coming-up")).json<{ months: { days: { date: string; items: { type: string }[] }[] }[] }>();
+      return months.flatMap((month) => month.days).flatMap((day) => (day.date === "2027-01-20" ? day.items.map((item) => item.type) : []));
+    };
+    await skip(a, id, "2026-12-20");
+    expect(await onJan20()).toEqual(["repeat"]);
+    const actionId = randomUUID();
+    const skipped = await skip(a, id, "2027-01-20", actionId);
+    const { bubbleId, changeId } = skipped.json<{ bubbleId: string; changeId: string }>();
+    expect((await skip(a, id, "2027-01-20", actionId)).json()).toMatchObject({ bubbleId, changeId });
+    expect(await onJan20()).toEqual([]);
+    const undone = await call(a, "POST", `/v1/bubbles/${bubbleId}/undo`, { changeId });
+    expect([undone.statusCode, undone.json()]).toMatchObject([200, { state: "open", day: "2027-01-20" }]);
+    expect(await onJan20()).toEqual(["promise"]);
   });
 
   // rules/promises.ts: from its day on, calling it off breaks it, so the app has to say so first. Break: today's
@@ -120,8 +141,8 @@ describe("POST /v1/regulars/:id/skip", () => {
   it("asks when you skip the later date first", async () => {
     const a = await signedUp("America/New_York");
     const id = await gym(a, [await friend(a, "June")]);
-    expect((await skip(a, id, "2026-12-22")).json()).toEqual({ askToEnd: false });
-    expect((await skip(a, id, "2026-12-15")).json()).toEqual({ askToEnd: true });
+    expect((await skip(a, id, "2026-12-22")).json()).toMatchObject({ askToEnd: false });
+    expect((await skip(a, id, "2026-12-15")).json()).toMatchObject({ askToEnd: true });
   });
 
   // Tuesday the 15th skipped, and on Friday it becomes Tuesdays and Thursdays. The 17th had gone by, so it never was
@@ -132,9 +153,9 @@ describe("POST /v1/regulars/:id/skip", () => {
     await skip(a, id, "2026-12-15");
     await morningOf("2026-12-18");
     expect((await call(a, "PATCH", `/v1/regulars/${id}`, { repeat: weekly(2, 4) })).statusCode).toBe(200);
-    expect((await skip(a, id, "2026-12-22")).json()).toEqual({ askToEnd: true });
+    expect((await skip(a, id, "2026-12-22")).json()).toMatchObject({ askToEnd: true });
     // Thursday the 24th is still on.
-    expect((await skip(a, id, "2026-12-29")).json()).toEqual({ askToEnd: false });
+    expect((await skip(a, id, "2026-12-29")).json()).toMatchObject({ askToEnd: false });
   });
 
   // Break: one friend's part off counted as a skipped Tuesday, a one-time promise asking to stop repeating, or a date
@@ -149,7 +170,7 @@ describe("POST /v1/regulars/:id/skip", () => {
     expect((await callOff(a, wednesday, { friendIds: [noah] })).json()).toMatchObject({ askToEnd: true });
     expect((await call(a, "DELETE", `/v1/bubbles/${await idOn(a, "2026-12-17")}`)).statusCode).toBe(204);
     expect((await skip(a, id, "2026-12-17")).statusCode).toBe(404);
-    expect((await skip(a, id, "2026-12-18")).json()).toEqual({ askToEnd: true });
+    expect((await skip(a, id, "2026-12-18")).json()).toMatchObject({ askToEnd: true });
     const once = { id: randomUUID(), text: "Lunch", countsAs: "meet_up", day: "2026-12-18", friendIds: [june] };
     expect((await call(a, "POST", "/v1/bubbles", once)).statusCode).toBe(201);
     expect((await callOff(a, once.id)).json()).not.toHaveProperty("askToEnd");

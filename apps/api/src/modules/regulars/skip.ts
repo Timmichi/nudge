@@ -9,8 +9,10 @@ import type { Db } from "../reminders/store.js";
 import { byId, makePromises, oneAtATime, type Person, type Regular } from "./dates.js";
 import { isFound } from "./stop.js";
 
-// askToEnd: it's the second skip in a row (ask-to-end.ts). The others are the call-off's own refusals.
-export type Skipped = { status: "skipped"; askToEnd: boolean } | Exclude<CalledOff, { status: "called_off" }>;
+// askToEnd: it's the second skip in a row (ask-to-end.ts). The ids are what Undo needs. The others are the call-off's own refusals.
+export type Skipped =
+  | { status: "skipped"; askToEnd: boolean; bubbleId: string; changeId: string }
+  | Exclude<CalledOff, { status: "called_off" }>;
 
 // The repeat's date on this day, also one you moved here.
 async function dateOn(db: Db, { id }: Regular, day: string): Promise<string | null> {
@@ -34,6 +36,7 @@ export function skipDate(pool: pg.Pool, person: Person, now: Date, id: string, a
     const date = await dateOn(db, rule, day);
     if (date === null) return { status: "not_found" };
     const off = await callOffIn(db, person.id, today, now, date, actionId, false);
-    return off.status === "called_off" ? { status: "skipped", askToEnd: off.askToEnd === true } : off;
+    if (off.status !== "called_off") return off;
+    return { status: "skipped", askToEnd: off.askToEnd === true, bubbleId: date, changeId: off.changeId };
   });
 }

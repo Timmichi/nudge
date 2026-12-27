@@ -14,6 +14,8 @@ import Testing
         let today = "2026-12-14"
         #expect(ReminderWords.ping(.init(day: "2026-12-14", time: "18:00"), today: today) == "Today · 6 PM")
         #expect(ReminderWords.ping(.init(day: "2026-12-15", time: "09:00"), today: today) == "Tomorrow · 9 AM")
+        // At 1 AM on Tuesday today is still Monday. Break: "Tomorrow · 2 AM" for a ping an hour away.
+        #expect(ReminderWords.ping(.init(day: "2026-12-15", time: "02:00"), today: today) == "Tue · 2 AM")
         #expect(ReminderWords.ping(.init(day: "2026-12-17", time: "09:00"), today: today) == "Thu · 9 AM")
         #expect(ReminderWords.ping(.init(day: "2026-12-20", time: "09:30"), today: today) == "Sun · 9:30 AM")
         #expect(ReminderWords.ping(.init(day: "2027-03-21", time: "09:00"), today: today) == "Sun, Mar 21 · 9 AM")

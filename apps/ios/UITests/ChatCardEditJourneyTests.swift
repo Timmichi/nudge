@@ -6,9 +6,9 @@ import XCTest
 final class ChatCardEditJourneyTests: XCTestCase {
     /// The card has nobody on it, so it asks "Who's it for?" and Promise it waits until Jeun is picked. With the keyboard
     /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; Promise it. Break: a promise
-    /// for nobody sent to the server, which refuses it, a tray pick not reaching the card, the tray covering the card it changes, Return not keeping the
-    /// words, the card changing height at any step (everything under it would jump), or a saved card's rows still
-    /// being buttons.
+    /// for nobody sent to the server, which refuses it, a tray pick not reaching the card, the row being changed under
+    /// the tray or the card's words under the header, Return not keeping the words, the card changing height at any step
+    /// (everything under it would jump), or a saved card's rows still being buttons.
     @MainActor
     func testChangeTheDayAndTheWordsThenPromiseIt() throws {
         let app = XCUIApplication()
@@ -25,7 +25,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertTrue(dayRow.waitForExistence(timeout: 5), "The chat should open on the sample card")
         let height = cardHeight(app)
 
-        // With the keyboard down the tray takes its space: the hardest case for keeping the card in sight.
+        // With the keyboard down the tray takes its space: the hardest case for keeping the row in sight.
         // (With the simulator's hardware keyboard it never shows.)
         if app.keyboards.firstMatch.exists {
             let chat = app.scrollViews.firstMatch
@@ -41,16 +41,18 @@ final class ChatCardEditJourneyTests: XCTestCase {
         let trayBar = app.staticTexts["Changing the day"]
         XCTAssertTrue(trayBar.waitForExistence(timeout: 3), "The day tray should open")
         Thread.sleep(forTimeInterval: 0.6)
-        XCTAssertLessThanOrEqual(
-            app.buttons["Promise it"].firstMatch.frame.maxY, trayBar.frame.minY,
-            "The whole card, Promise it included, should stay in sight above the tray")
+        // The card is taller than the room over the tray, so it shows from its top.
+        let what = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dinner with Noah'")).firstMatch
+        XCTAssertGreaterThanOrEqual(
+            what.frame.minY, app.buttons["Done"].firstMatch.frame.maxY, "What it's for should stay in sight")
+        XCTAssertLessThanOrEqual(dayRow.frame.maxY, trayBar.frame.minY, "The day's row should stay above the tray")
         app.buttons[Self.wide(pick)].firstMatch.tap()
         attachScreenshot(named: "1-day-tray")
         app.buttons["Keep it"].firstMatch.tap()
         XCTAssertTrue(app.buttons[Self.short(pick)].waitForExistence(timeout: 3), "The card should show the new day")
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Changing the day shouldn't change the card's height")
 
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dinner with Noah'")).firstMatch.tap()
+        what.tap()
         XCTAssertTrue(app.staticTexts["Changing the words"].waitForExistence(timeout: 3), "The box should edit them")
         attachScreenshot(named: "2-words")
         app.typeText(" at Lucia's")

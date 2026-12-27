@@ -40,6 +40,13 @@ export function todayFor(user: { timeZone: string; daysAhead?: number }, now: Da
   return { date: date.toISOString().slice(0, 10), hour: today.hour };
 }
 
+// The day a note's new words were written, when the app sends them late (specs/015-notes, "One running list"): the day it
+// says, or `today` for a day still to come or more than 30 days back, as from a phone with its clock set wrong.
+export function writtenDay(said: string | undefined, today: string): string {
+  if (said === undefined || said > today) return today;
+  return Date.parse(today) - Date.parse(said) > 30 * 86_400_000 ? today : said;
+}
+
 // "Due tonight" from 6 PM until the day ends at 3 AM.
 export const isTonight = (today: Today): boolean => today.hour >= 18 || today.hour < DAY_ENDS_AT;
 

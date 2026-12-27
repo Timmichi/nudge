@@ -7,11 +7,10 @@ import { wipedOn } from "../../rules/recently-deleted.js";
 import { endLineNudges } from "./line-nudges.js";
 import { type Db, dayNote, FIRST_WORDS, type FoundNote, type Page, readNote, readPage, yourNote } from "./pages.js";
 
-// A note in Recently deleted: its id, its day, title and first words, when it was deleted and that day (your local date).
+// A note in Recently deleted: its id, its day and first words, when it was deleted and that day (your local date).
 export interface DeletedNote {
   id: string;
   day: string;
-  title: string;
   firstWords: string;
   deletedAt: Date;
   deletedOn: string;
@@ -91,7 +90,7 @@ export function createNoteBin(pool: pg.Pool): NoteBin {
     },
     async deletedNotes(userId, timeZone, realToday) {
       const found = await pool.query<DeletedNote>(
-        `select n.id::text as id, n.day::text as day, n.title,
+        `select n.id::text as id, n.day::text as day,
                 coalesce((select left(l.text, $3) from note_lines l where l.note_id = n.id order by l.position limit 1), '') as "firstWords",
                 n.deleted_at as "deletedAt", ${daySql("n.deleted_at", "$2")}::text as "deletedOn"
          from notes n where n.user_id = $1 and n.deleted_at is not null order by n.deleted_at desc, n.day desc`,

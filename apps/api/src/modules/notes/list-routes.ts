@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { dayAt, todayFor } from "../../rules/day.js";
+import { dayAt, todayFor, writtenDay } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
@@ -77,13 +77,14 @@ export function noteListRoutes(notes: NoteList & PageSaver & NoteBin, users: Use
           summary: "Save a note as typed",
           description:
             "The whole note: its lines, each with the id the app made, and the version it started from. Leave the " +
-            "version out for a new note, with an id the app made: it's written today. Lines are split, tagged and " +
-            "dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), " +
-            "note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id " +
-            "that's taken or a line id on another of your notes.",
+            "version out for a new note, with an id the app made. A new note and new lines are written today, or on " +
+            "`writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as " +
+            "today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` " +
+            "(or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be " +
+            "restored first; 400 for an id that's taken or a line id on another of your notes.",
           security: [{ bearerAuth: [] }],
           params: NoteId,
-          body: NewLines,
+          body: NewLines.extend({ writtenOn: z.iso.date().optional() }),
           response: { 200: SavedNote, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSaved },
         },
       },
@@ -91,7 +92,8 @@ export function noteListRoutes(notes: NoteList & PageSaver & NoteBin, users: Use
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const id = request.params.id.toLowerCase();
-        const result = await notes.saveNote(account.id, id, todayFor(account, clock()).date, {
+        const writtenOn = writtenDay(request.body.writtenOn, todayFor(account, clock()).date);
+        const result = await notes.saveNote(account.id, id, writtenOn, {
           lines: request.body.lines,
           version: request.body.version ?? null,
         });
