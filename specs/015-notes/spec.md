@@ -390,8 +390,10 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    2,000, and again in the rest, or at 2,000 if no sentence ends before it. Nudge never splits a paragraph under
    2,000 by itself: a long line you type stays one line, keeps your words exactly, and can carry several tags
    ("Priya and Noah are both coming Saturday" is tagged to both). Its chips sit under the whole paragraph.
-   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21): a line with a "Who?" or more than 2 people shows a
-   small **Split into lines** button under it. Tapping it splits the line at its sentence ends (code, not the AI),
+   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21; only when it's unclear who, Tim, 2026-12-26): a line
+   of more than one sentence, with a "Who?" and at least one other person on it (a tagged friend, or another "Who?" or
+   "Sam?"), shows a small **Split into lines** button under it. One person, known or not, never does: answering "Who?" is
+   enough. Nor do clear friends, however many. Tapping it splits the line at its sentence ends (code, not the AI),
    shows the new lines at once, and "Split into 5 lines · Undo" for 6 seconds; Undo puts the line back as it was. Each new line is then read
    on its own.
 9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07), listed in Settings → Recently
@@ -742,8 +744,8 @@ everything".
     board: "yes it should do that".
 18. **Up to 2 date chips a line;** "this weekend" shows both days in Notes. Guessed and exact chips look the same
     apart from the "?" (2026-12-21).
-19. **Nudge never splits a paragraph by itself;** a line with a "Who?" or more than 2 people offers Split into lines,
-    with Undo. Spoken notes arrive one line per thought (2026-12-21).
+19. **Nudge never splits a paragraph by itself;** a line of more than one sentence with a "Who?" and someone else on it
+    offers Split into lines, with Undo (Tim, 2026-12-26). Spoken notes arrive one line per thought (2026-12-21).
 
 20. **One line's routes** (Tim, 2026-12-21, "Sure on notes"): a "Who?" is answered by its words (`said`), at most one
     "Who?" per word on a line; code's "Sam?" is its own on each line; a hand tag learns a name ("Pri") only when one
