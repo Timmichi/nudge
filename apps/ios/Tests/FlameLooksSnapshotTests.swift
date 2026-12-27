@@ -96,9 +96,24 @@ extension NudgeUISnapshotTests {
             typeSize: .accessibility2)
     }
 
-    /// Break: a day it was out drawn with a mark, or a long name cut short.
-    @Test func flameOut() async throws {
-        try await assertSnapshot(FlameStates(.out), named: "flame-out", .light)
+    /// Break: a day it was out losing its ×, or the 0 back in place of "Out".
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flameOut(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameStates(.out), named: "flame-out-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: two names or a long one cut short, in the words or on the button.
+    @Test func flameOutWithMoreToSay() async throws {
+        try await assertSnapshot(FlameStates(.outForTwo), named: "flame-out-for-two", .light)
+        try await assertSnapshot(FlameStates(.outLongName), named: "flame-out-long-name", .light)
+        try await assertSnapshot(
+            FlameStates(.out), named: "flame-out-large-text", .light, typeSize: .accessibility2)
+    }
+
+    /// Break: an empty button left behind when there's nobody to catch up with.
+    @Test func flameOutNobodyLate() async throws {
+        try await assertSnapshot(FlameStates(.outNobodyLate), named: "flame-out-nobody-late", .light)
     }
 
     /// Break: the month's name and its key running into each other, or a tile's words cut.
