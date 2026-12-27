@@ -76,6 +76,8 @@ you catch up. The name "On time" isn't confirmed by Tim.
 
 - **Kept your word is always 10,** once a day per friend, for a promise made for any day but the day you made it and kept on
   its day. As before, a promise moved to another day, or made up after a miss, doesn't earn it.
+  Nor does one whose kind you changed on its day or later (you promised a call and made it a text); change it back and the
+  10 is on offer again. Before its day the kind changes for free (Tim, 2026-12-26).
 - **The biggest thing per friend per day earns.** Text Leo, then see Leo: 40 in all. Both show in Leo's history.
 - **At most 400 a week,** Monday 3 AM to Monday 3 AM. Past it everything still counts for the due day and the streak.
   Within 50 of it the stars chip shows "370 / 400".
@@ -148,6 +150,43 @@ time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the
 **Worked example.** The flame is at 20 on Mon, Dec 28, and Leo, due Wednesday, is missed. On Saturday it's out. Log a call for
 Wednesday and it reads 25 on Saturday, with no miss.
 
+## "Was this that call?" (Tim, 2026-12-26)
+
+A promise is its own thing: doing something else for the friend never ends it. So when you log something of the kind you
+promised, Nudge asks whether that was the promise.
+
+- **When it asks:** you log or tick off something for a friend who has an open promise of the same kind, due today or late.
+  "You promised to call Mom today. Was this that call?" A late one says its day: "You promised to call Mom on Fri."
+- **Yes, that was it** keeps the promise the normal way: its stars, and Kept your word if it's earned. What you logged isn't
+  saved or paid a second time. A nudge you ticked off leaves Today with it, and Undo brings both back. Picked an earlier
+  day, the promise is kept on that day. On a promise with several friends, only the ones you logged are kept.
+- **No, keep my promise** saves what you logged, as before, and the promise stays open.
+- **Closed without an answer,** nothing is saved.
+- **It never asks** about another kind (a text when you promised a call), about a promise due on a later day, or for a day the
+  promise can't be kept on. Two that fit: it asks about the one longest late.
+- **Where:** what you did on "Catch up with Leo", I did it earlier, We caught up on a friend's page, Did it and Show up now on
+  a nudge, and "Yes, count it" after a friend's reminder. The morning check-in doesn't: a late promise has its own question
+  there.
+
+**Worked example.** You promised to call Mom today, made on Monday, and "Catch up with Mom" is on Today too. Tap Call there.
+Yes: 20 for the call and 10 for Kept your word, once. No: 20 for the call, and the promise is still open.
+
+## A second promise of the same kind (Tim, 2026-12-26, same day only since 2026-12-27)
+
+- **When it asks:** you're about to make a promise for a friend who already has one of that kind open on the same day. "You
+  already promised to call Mom on Fri."
+- **Change that one** opens that promise to edit, and nothing new is made. **Make another** makes the new one.
+- **Never both questions.** When the words match one already on that day, "You already have 'Go for a run' on Tue" shows
+  (`specs/005-promises`) and this one doesn't.
+- **It never asks** about a promise on another day, a late one included, about another date of the same repeating promise, or
+  when a promise is moved, edited, made up with Pick a new day or made to repeat.
+- **A new promise that repeats** asks when you already promised the same kind on any of its dates, and names the first. A
+  repeating promise you already have counts on the dates made so far, 7 days ahead (`specs/016-repeats`, rule 5). (The
+  builder's reading, for Tim to check.)
+
+**Worked example.** "Dinner with Noah" is on Monday. Promise Noah a movie on Saturday and it doesn't ask. Promise them a walk
+on Monday and it asks "You already promised to meet up with Noah on Mon."
+
 ## Groups
 
 - One bubble, and popping it catches you up with everyone on it. Missed, everyone on it is late and the flame pauses once.
@@ -160,7 +199,7 @@ Wednesday and it reads 25 on Saturday, with no miss.
 - Saving a reminder for a friend that fits any of the seven kinds asks once "Also promise it?", also when it repeats: a yes
   promises every date.
 - Ticking off a reminder for a friend asks "Count this as catching up with Mom?" Yes earns that kind's stars and moves the due
-  day, never with Kept your word. A repeating one asks each time.
+  day, never with Kept your word. A repeating one asks each time. When you promised Mom the same kind, Yes asks "Was this that call?" first.
 - A repeating promise earns Kept your word on every date except one that falls on the day you set it up.
 
 ## The tables (from migration 0045)
@@ -214,6 +253,8 @@ Tim agreed to the rest on 2026-12-26 (`docs/decisions/2026-12-26-the-flames-open
 - fast-check: a friend never earns more than their biggest thing plus 10 in a day; a week never passes 400; the streak never grows on a
   day someone is late, and never survives a third day late; logging a day late and logging it on time give the same streak,
   stars and due day; any order of done and Undo ends the same as doing only what's left.
+- A promise whose kind changed on its day or later is kept with no Kept your word and never shows it on offer; changed back, it
+  earns it. Yes on "Was this that call?" never pays or records the call twice.
 - Nothing becomes late before 3 AM. User B can't read or answer A's check-in.
 - On an iPhone with Next day: Leo missed for 3 days, the flame paused, then out; the call logged for the due day, and the
   flame back; a missed promise let go; the check-in with one promise and one due day (screenshots).
