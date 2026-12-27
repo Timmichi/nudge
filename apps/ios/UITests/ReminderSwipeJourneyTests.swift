@@ -39,7 +39,8 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         let pulled = CGPoint(x: start.x + 50, y: start.y)
         quickTouches((start, pulled))
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "A short pull shouldn't open the words")
-        quickTouches((start, pulled), (start, start))
+        // Where the finger let go: on a busy Mac the row can still be drawn there, with the tick circle over `start`.
+        quickTouches((start, pulled), (pulled, pulled))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "A tap straight after should open them")
         app.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return should end the typing")
