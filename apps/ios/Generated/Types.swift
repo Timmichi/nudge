@@ -195,6 +195,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/take-back`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/take-back/post(takeBackPromise)`.
     func takeBackPromise(_ input: Operations.takeBackPromise.Input) async throws -> Operations.takeBackPromise.Output
+    /// Let it go: end a promise whose day has passed, as a miss
+    ///
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
+    func letGoPromise(_ input: Operations.letGoPromise.Input) async throws -> Operations.letGoPromise.Output
     /// Skip a nudge: no, for good, at no cost
     ///
     /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
@@ -1051,6 +1058,23 @@ extension APIProtocol {
         try await takeBackPromise(Operations.takeBackPromise.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Let it go: end a promise whose day has passed, as a miss
+    ///
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
+    internal func letGoPromise(
+        path: Operations.letGoPromise.Input.Path,
+        headers: Operations.letGoPromise.Input.Headers = .init(),
+        body: Operations.letGoPromise.Input.Body
+    ) async throws -> Operations.letGoPromise.Output {
+        try await letGoPromise(Operations.letGoPromise.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Skip a nudge: no, for good, at no cost

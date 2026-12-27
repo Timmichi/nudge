@@ -6,6 +6,7 @@ import { doneStore, type DoneStore } from "../promises/done.js";
 import { undoStore, type UndoStore } from "../promises/undo.js";
 import { takeBackStore, type TakeBackStore } from "../promises/take-back.js";
 import { callOffStore, type CallOffStore } from "../promises/call-off.js";
+import { letGoStore, type LetGoStore } from "../promises/let-go.js";
 import { makeReminderStore, type MakeReminderStore } from "../reminders/make-reminder.js";
 import { newDayStore, type NewDayStore } from "../promises/new-day.js";
 import { caughtUpStore, type CaughtUpStore } from "../promises/caught-up.js";
@@ -30,6 +31,7 @@ export interface BubbleStore
     UndoStore,
     TakeBackStore,
     CallOffStore,
+    LetGoStore,
     MakeReminderStore,
     NewDayStore,
     CaughtUpStore,
@@ -71,6 +73,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...undoStore(pool),
     ...takeBackStore(pool),
     ...callOffStore(pool),
+    ...letGoStore(pool),
     ...makeReminderStore(pool),
     ...newDayStore(pool),
     ...caughtUpStore(pool),
