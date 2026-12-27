@@ -66,6 +66,41 @@ struct EarlierDaySheet: View {
     }
 }
 
+/// "I did it earlier", from a late promise's card: the day and Save, as what you did is on the promise already. A day up
+/// to its own keeps the promise, so the miss goes.
+struct EarlierPromiseSheet: View {
+    let promise: PromiseItem
+    let late: Int
+    /// The days it can be done on, newest first.
+    let days: [String]
+    let today: String
+    let store: TodayStore
+    let photos: ContactPhotos
+    let friends: FriendsStore
+    let save: (String) -> Void
+    /// nil is yesterday, the likeliest.
+    @State private var picked: String?
+
+    var body: some View {
+        let day = picked ?? days[0]
+        let first = promise.openFriends.first
+        // No rhythm given: only the server knows where a kept promise puts the flame.
+        let note = EarlierDay.note(
+            day, today: today, late: late, rhythmDays: nil, flame: store.board?.flame,
+            flameDays: store.board?.streak ?? 0)
+        NudgeSheet {
+            FriendSheetTop(
+                CaughtUpPicks.title, detail: CaughtUpPicks.detail,
+                name: friends.all.first { $0.id == first?.id }?.initialsName ?? first?.shortName ?? "",
+                photo: photos.photo(for: first?.contactId))
+            DayGrid(days, across: 3, picked: day) { picked = $0 }
+            FlameNote(note.words, days: note.days)
+        } footer: {
+            NudgeButton("Save") { save(day) }
+        }
+    }
+}
+
 /// The day it happened and what you did, for both sheets that log a catch-up: this one, and We caught up on Friends.
 struct CaughtUpPicks: View {
     let name: String
@@ -76,9 +111,11 @@ struct CaughtUpPicks: View {
     @Binding var kind: CountsAs?
     let pick: (String) -> Void
 
+    static let title = "When did you catch up?"
+    static let detail = "It counts on the day it happened."
+
     var body: some View {
-        FriendSheetTop(
-            "When did you catch up?", detail: "It counts on the day it happened.", name: name, photo: photo)
+        FriendSheetTop(Self.title, detail: Self.detail, name: name, photo: photo)
         DayGrid(days, across: across, picked: day, pick: pick)
         SheetGroup("What did you do?") { WhatYouDid(stars: CountsAs.worth, picked: kind) { kind = $0 } }
     }

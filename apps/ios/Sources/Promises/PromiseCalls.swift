@@ -46,11 +46,14 @@ enum PromiseCalls {
         let askToEnd: Bool
     }
 
-    /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's).
-    static func keep(_ api: Client, id: String, actionId: String, friendIds: [String]?) async -> Saving.Answer<Kept> {
+    /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's). `day` is an
+    /// earlier one ("I did it earlier", on a late promise); nil is today.
+    static func keep(
+        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil
+    ) async -> Saving.Answer<Kept> {
         do {
             switch try await api.keepBubble(
-                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds)))
+                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds, day: day)))
             {
             case .ok(let ok):
                 let body = try ok.body.json
@@ -65,7 +68,7 @@ enum PromiseCalls {
                         },
                         stillWant: body.stillWant.map {
                             StillWant(bubbleId: $0.bubbleId, friendId: $0.friendId, text: $0.text)
-                        }))
+                        }, flame: day == nil ? nil : body.streak?.wentUp?.to))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")

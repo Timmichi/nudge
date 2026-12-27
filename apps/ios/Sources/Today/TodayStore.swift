@@ -421,8 +421,9 @@ import SwiftUI
     }
 
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id. Its pings stop with
-    /// it on the server, with nothing asked (Tim, 2026-12-22).
-    func keep(_ promise: PromiseItem, friendIds: [String]? = nil) async {
+    /// it on the server, with nothing asked (Tim, 2026-12-22). `day` is an earlier one, on a late promise ("I did it
+    /// earlier"); nil is today.
+    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, on day: String? = nil) async {
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
             plainName($0.shortName)
@@ -436,7 +437,7 @@ import SwiftUI
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
         let done = startDone(promise.id, promise.countsAs, with: PromiseItem.joined(names), shown: shown)
         await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: done.moved) { [api] in
-            await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
+            await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds, day: day)
         } then: { [weak self] kept in
             self?.finish(done, kept, undoing: promise.id)
         }
