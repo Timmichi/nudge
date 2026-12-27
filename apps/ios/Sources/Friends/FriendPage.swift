@@ -35,6 +35,8 @@ struct FriendPage: View {
     @State private var knows: FriendKnowsStore
     @State private var notes: FriendNotesStore
     @State private var history: FriendHistoryStore
+    /// Taps on "13 of 16", each of which goes to the history.
+    @State private var historyVisits = 0
     /// The page has waited long enough for what's still being read.
     @State private var waited = false
     /// The note a fact came from.
@@ -43,6 +45,7 @@ struct FriendPage: View {
     @State private var left: String?
     /// Finding the note of the fact tapped last.
     @State private var finding: Task<Void, Never>?
+    @State private var goingBack: Task<Void, Never>?
     @Environment(\.notePages) private var notePages
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -73,8 +76,10 @@ struct FriendPage: View {
                 ) {
                     more(friend)
                 } sheet: {
-                    VStack(alignment: .leading, spacing: NudgeSpace.m) { parts(friend) }
-                        .padding(.horizontal, NudgeSpace.l).padding(.bottom, NudgeSpace.xxl)
+                    ScrollViewReader { page in
+                        VStack(alignment: .leading, spacing: NudgeSpace.m) { parts(friend, page) }
+                            .padding(.horizontal, NudgeSpace.l).padding(.bottom, NudgeSpace.xxl)
+                    }
                 }
             }
         }
@@ -113,6 +118,7 @@ struct FriendPage: View {
         }
         .onDisappear {
             finding?.cancel()
+            goingBack?.cancel()
             notePages?.chrome.boxWaits = false
         }
         .navigationDestination(item: $opened) { note in
@@ -137,8 +143,11 @@ struct FriendPage: View {
         withAnimation(NudgeMotion.settle) { store.show(made, with: name) }
     }
 
-    @ViewBuilder private func parts(_ friend: FriendItem) -> some View {
+    @ViewBuilder private func parts(_ friend: FriendItem, _ page: ScrollViewProxy) -> some View {
         let name = plainName(friend.name)
+        // Each part waits for the ones above it, or they'd push it down under your finger as they come in.
+        let showsNotes = knows.isAnswered && notes.isAnswered || waited
+        let showsHistory = showsNotes && (history.isAnswered || waited)
         standing(friend)
             // Read again when Nudge comes back to the front: "Next: today" is only true for a day.
             .task(id: scenePhase) {
@@ -165,11 +174,12 @@ struct FriendPage: View {
             ) { sheet = .rhythm(friend) }
         }
         if friend.onTime != nil || friend.stars != nil {
-            FriendNumbers(name: name, onTime: friend.onTime.map { ($0.good, $0.of) }, stars: friend.stars)
+            FriendNumbers(
+                name: name, onTime: friend.onTime.map { ($0.good, $0.of) }, stars: friend.stars,
+                showsHistory: showsHistory && !history.items.isEmpty ? { goToHistory(page) } : nil)
         }
         whatNudgeKnows(friend)
-        // Each part waits for the ones above it, or they'd push it down under your finger as they come in.
-        if knows.isAnswered && notes.isAnswered || waited {
+        if showsNotes {
             FriendNotes(notes: notes, chips: NoteChips(friends: store, photos: photos)) {
                 opened = notePages?.list.page($0)
             }
@@ -177,12 +187,24 @@ struct FriendPage: View {
             RepeatingWithFriend(
                 friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
                 store: store, photos: photos)
-            if history.isAnswered || waited {
-                FriendHistory(name: name, history: history)
+            if showsHistory {
+                FriendHistory(name: name, history: history, visits: historyVisits)
+                    .friendPageStop(Self.historyStop)
                 birthday(friend)
                 takeABreak(friend)
             }
         }
+    }
+
+    private static let historyStop = "With them"
+
+    /// From "13 of 16" to everything it counts, late and missed ones too.
+    private func goToHistory(_ page: ScrollViewProxy) {
+        historyVisits += 1
+        // "Last 90 days", today included.
+        goingBack?.cancel()
+        goingBack = Task { await history.readBack(to: LocalDay.adding(-89, to: NudgeDay.of(.now))) }
+        withAnimation(reduceMotion ? nil : NudgeMotion.settle) { page.scrollTo(Self.historyStop, anchor: .top) }
     }
 
     private func standing(_ friend: FriendItem) -> some View {
