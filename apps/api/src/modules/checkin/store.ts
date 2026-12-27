@@ -13,6 +13,7 @@ import { checkInAnswers, makeUp, standingAnswers, type CheckInAnswers, type Stan
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
+import { countStreak } from "../streak/count.js";
 import type { Award } from "../../rules/stars.js";
 import { atStake, streakOf, type DayResult, type Settled, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
@@ -258,6 +259,13 @@ export async function settleDueIn(
   return settled;
 }
 
+// The old streak and pips settle as before until the app stops reading them, and then the flame counts.
+async function settleAndCount(db: Db, person: Person, now: Date): Promise<DaySettled[]> {
+  const settled = await settleDueIn(db, person, now);
+  await countStreak(db, person.id, todayFor(person, now).date);
+  return settled;
+}
+
 // pretendDays: staging and the Mac read days_ahead (Next day); production never does.
 export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): CheckInStore {
   // Under the lock, your pretend days as they are now: the hourly job read them earlier, and a Start over or Next day
@@ -265,11 +273,11 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
   const settleDue = (person: Person, now: Date) =>
     inTransaction(pool, async (db) => {
       await lock(db, person.id);
-      if (!pretendDays) return settleDueIn(db, person, now);
+      if (!pretendDays) return settleAndCount(db, person, now);
       const found = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1", [person.id]);
       const daysAhead = found.rows[0]?.days_ahead;
       if (daysAhead === undefined) return [];
-      return settleDueIn(db, { ...person, daysAhead }, now);
+      return settleAndCount(db, { ...person, daysAhead }, now);
     });
   return {
     settleDue,
