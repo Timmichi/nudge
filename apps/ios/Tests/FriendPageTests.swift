@@ -44,7 +44,8 @@ import Testing
         await friends.load()
         return FriendPage(
             id: "f1", store: friends, photos: ContactPhotos(),
-            repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")]
+            repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")],
+            flame: FlameNow()
         )
         .environment(\.scenePhase, .active)
     }
