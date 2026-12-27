@@ -27,9 +27,7 @@ struct TodayTab: View, Equatable {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
                 addFriend("")
             },
-            pips: friends.pips(of:),
-            settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true }),
-            friend: friends.state == .loading ? nil : { id in friends.all.first { $0.id == id } },
+            toAnswer: (count: checkIn.left, open: { checkIn.shown = true }),
             checkInOpen: checkIn.shown
         )
     }
@@ -85,7 +83,7 @@ struct FriendsTab: View, Equatable {
 
     var body: some View {
         FriendsView(
-            store: friends, photos: photos, repeating: comingUp.repeating, onAdd: addFriend,
+            store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow, onAdd: addFriend,
             onPromise: { friend in
                 today.sheet = .card(
                     .new([.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open")]))

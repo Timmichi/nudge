@@ -1,84 +1,68 @@
 import Foundation
+import NudgeUI
 import OpenAPIRuntime
 
-/// The check-in's calls (specs/008-stars-streak, "The API"): GET /v1/check-in, and POST /v1/check-in/answers per tap.
+/// The check-in's calls (specs/008-stars-streak, "The check-in"): GET /v1/check-in, and POST /v1/check-in/answers for
+/// each row Save sends.
 @MainActor struct CheckInCalls: CheckInSource {
     let api: Client
 
-    func waiting() async -> [CheckInDay]? {
+    func waiting() async -> [CheckInRow]? {
         guard case .ok(let ok) = try? await api.getCheckIn(), let body = try? ok.body.json else { return nil }
-        return body.days.map { day in
-            let waiting = day.rows.map { row in
-                CheckInRow(
-                    day: row.day, bubbleId: row.bubbleId, friendId: row.friendId, title: row.title,
-                    kind: CheckInRow.Kind(rawValue: row.kind.rawValue) ?? .justInTime,
-                    answers: row.answers.compactMap { CheckInAnswer(rawValue: $0.rawValue) },
-                    needsAnswer: row.required, stillWant: row.stillWant)
+        // The server says what was promised mid-sentence only on the older list of the same rows.
+        let old = body.days.flatMap { day in
+            day.rows.map { ($0.day, $0.bubbleId, $0.friendId, $0.stillWant) }
+                + day.answered.map { ($0.day, $0.bubbleId, $0.friendId, $0.stillWant) }
+        }
+        let promised = old.reduce(into: [String: CheckInPromised]()) { all, row in
+            all[CheckInRow.id(day: row.0, bubbleId: row.1, friendId: row.2 ?? "")] = Self.promised(row.3)
+        }
+        return (body.questions ?? []).map { row in
+            let kind: CheckInRow.Kind = row.kind == .promise ? .promise : .dueDay
+            let given = (row.answer?.rawValue).flatMap(CheckInAnswer.init).map {
+                CheckInGiven(
+                    answer: $0,
+                    countsAs: kind == .dueDay && $0 == .yes ? CountsAs(rawValue: row.countsAs.rawValue) : nil)
             }
-            let answered = day.answered.map { row in
-                CheckInRow(
-                    day: row.day, bubbleId: row.bubbleId, friendId: row.friendId, title: row.title,
-                    kind: CheckInRow.Kind(rawValue: row.kind.rawValue) ?? .justInTime,
-                    answers: row.answers.compactMap { CheckInAnswer(rawValue: $0.rawValue) },
-                    needsAnswer: row.required,
-                    given: Self.given(
-                        row.answer.rawValue, after: row.after?.rawValue, doneOn: row.doneOn, newDay: row.newDay,
-                        stars: row.stars.kind + row.stars.keptYourWord), stillWant: row.stillWant)
-            }
-            return CheckInDay(
-                day: day.day, closesAt: day.closesAt, rows: answered + waiting, streakAtRisk: day.streakAtRisk,
-                streak: day.streak, standing: CheckInStanding(rawValue: day.standing.rawValue) ?? .open)
+            return CheckInRow(
+                day: row.day, bubbleId: row.bubbleId, friendId: row.friendId, name: row.shortName,
+                contactId: row.contactId, kind: kind,
+                promised: promised[CheckInRow.id(day: row.day, bubbleId: row.bubbleId, friendId: row.friendId)]
+                    ?? .happened("“\(row.sentence)”"),
+                regularId: row.regularId, given: given)
         }
     }
 
-    func answer(_ tap: CheckInTap) async -> CheckInTapped {
+    /// "Still want to call Mom?" is something you do; "Still want hotpot with Ingrid?" is something that happens.
+    static func promised(_ stillWant: String?) -> CheckInPromised? {
+        guard let stillWant, stillWant.hasSuffix("?") else { return nil }
+        let line = stillWant.dropLast()
+        if line.hasPrefix("Still want to ") { return .did(String(line.dropFirst("Still want to ".count))) }
+        if line.hasPrefix("Still want ") { return .happened(String(line.dropFirst("Still want ".count))) }
+        return nil
+    }
+
+    func answer(_ send: CheckInSend) async -> CheckInSent {
         typealias Body = Operations.answerCheckIn.Input.Body.jsonPayload
-        guard let answer = Body.answerPayload(rawValue: tap.answer.rawValue) else { return .failed }
-        var body = Body(
-            actionId: tap.actionId, bubbleId: tap.row.bubbleId, friendId: tap.row.friendId, day: tap.row.day,
-            answer: answer)
-        switch tap.then {
-        case .pickNewDay(let day?): (body.after, body.newDay) = (.new_day, day)
-        case .didItAnotherDay(let day?): (body.after, body.doneOn) = (.another_day, day)
-        case .remindMe: body.after = .remind_me
-        case .friendCancelled: body.after = .friend_cancelled
-        case .pickNewDay(nil), .didItAnotherDay(nil), .skip, nil: break
-        }
+        guard let answer = Body.answerPayload(rawValue: send.given.answer.rawValue) else { return .failed }
+        let body = Body(
+            actionId: send.actionId, bubbleId: send.row.bubbleId, friendId: send.row.friendId, day: send.row.day,
+            answer: answer, countsAs: (send.given.countsAs?.rawValue).flatMap(Body.countsAsPayload.init))
         do {
             switch try await api.answerCheckIn(body: .json(body)) {
             case .ok(let ok):
                 let saved = try ok.body.json
-                let given = Self.given(
-                    saved.row.answer.rawValue, after: saved.row.after?.rawValue, doneOn: saved.row.doneOn,
-                    newDay: saved.row.newDay, stars: saved.stars.kind + saved.stars.keptYourWord)
-                guard let given else { return .failed }
-                let closed = saved.closed.map {
-                    CheckInRow.id(day: $0.day, bubbleId: $0.bubbleId, friendId: $0.friendId)
-                }
                 return .saved(
-                    given, stars: StarsNow(total: saved.starsNow.total, week: saved.starsNow.week), closed: closed,
-                    standing: CheckInStanding(rawValue: saved.standing.rawValue) ?? .open)
-            // 400: the pick no longer fits (a day out of range after 3 AM); sending it again can't help, so the
-            // check-in is read again (/code-review).
+                    stars: StarsNow(total: saved.starsNow.total, week: saved.starsNow.week),
+                    closed: saved.closed.map {
+                        CheckInRow.id(day: $0.day, bubbleId: $0.bubbleId, friendId: $0.friendId ?? "")
+                    })
+            // Sending a refused answer again can't help, so the check-in is read again.
             case .conflict, .badRequest: return .notWaiting
             case .notFound, .unauthorized, .undocumented: return .failed
             }
         } catch {
             return .failed
         }
-    }
-
-    /// A saved answer in the app's words: after a No, what was picked under it.
-    static func given(_ answer: String, after: String?, doneOn: String?, newDay: String?, stars: Int) -> CheckInGiven? {
-        guard let answer = CheckInAnswer(rawValue: answer) else { return nil }
-        let then: StillWant? =
-            switch after {
-            case "another_day": .didItAnotherDay(doneOn)
-            case "new_day": .pickNewDay(newDay)
-            case "remind_me": .remindMe
-            case "friend_cancelled": .friendCancelled
-            default: nil
-            }
-        return CheckInGiven(answer: answer, then: then, stars: stars)
     }
 }

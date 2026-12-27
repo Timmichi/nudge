@@ -40,6 +40,8 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
+    /// I did it earlier's own sheet, in this one's place.
+    @State private var pickingEarlier = false
     /// "Who else?" shows over the day, time and counts as, from ＋ Add.
     @State private var adding = false
     /// Its More: the whole friend list, slid in over the card.
@@ -191,9 +193,16 @@ struct PromiseSheet: View {
     private var fromItsDay: Bool { (day ?? draft.day) <= today }
     /// This promise as Today last read it (its next 7 days), which carries the due days: opened from Coming up,
     /// the card's own copy doesn't.
-    private var onToday: PromiseItem? {
+    private var onToday: PromiseItem? { bubble?.promise }
+    private var bubble: TodayBoard.Item? {
         guard let promise else { return nil }
-        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
+        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
+    }
+
+    /// The days I did it earlier offers: up to 6 back, never before the promise was made. None when it isn't late.
+    private var earlierDays: [String] {
+        guard let from = bubble?.doneFrom else { return [] }
+        return EarlierDay.before(today).filter { $0 >= from }
     }
 
     /// The move warning for `day`, about the friends still on it.
@@ -208,6 +217,14 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if pickingEarlier, let promise = onToday, let late = bubble?.daysLate, !earlierDays.isEmpty {
+                EarlierPromiseSheet(
+                    promise: promise, late: late, days: earlierDays, today: today, store: store, photos: photos,
+                    friends: friendList
+                ) { day in
+                    closeToAnswer()
+                    Task { await store.keep(promise, on: day) }
+                }
             } else if let pick = pickingPing, promise == nil || reminder != nil {
                 pingPage(pick).transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingFriends {
@@ -727,6 +744,9 @@ struct PromiseSheet: View {
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 closeToAnswer()
                 Task { await store.keep(promise) }
+            }
+            if !earlierDays.isEmpty {
+                NudgeButton("I did it earlier", kind: .outlined) { pickingEarlier = true }
             }
             HStack(spacing: NudgeSheetSpace.buttonGap) {
                 // Show up now, beside Call it off (frame Sheet/details · promise): only while it's on Today's

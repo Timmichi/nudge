@@ -85,23 +85,22 @@ import SwiftUI
     /// The day Today's strip shows, the server's date; nil for today.
     var shownDay: String?
     private(set) var moment: Moment?
-    /// Bubbles sent to another day with Not today, by id, and the day ("2026-12-23"): shown there from the moment
-    /// they're sent until Today is read again after the save.
-    private var sentTo: [String: String] = [:]
     /// Your stars, the header's chip: from Today, and from each answer that pays some; nil until one has said.
     private(set) var starTotal: Int?
     /// This week's stars (Monday 3 AM to Monday 3 AM), from Today; nil until it has said.
     private(set) var weekStars: Int?
-    /// The week's limit (main spec F7), and where the stars chip starts showing the week against it ("770 / 800").
-    static let weekLimit = 800
-    static let weekShownFrom = 700
+    /// The most stars a week pays, from Today; nil until it has said.
+    private(set) var weekLimit: Int?
+    /// The stars chip shows the week against its limit ("370 / 400") within this many of it (specs/008-stars-streak).
+    static let weekShownWithin = 50
     /// The week for the stars chip, with no stars flying.
-    var chipWeek: Int? { Self.chipWeek(weekStars, flying: 0) }
+    var chipWeek: (stars: Int, limit: Int)? { Self.chipWeek(weekStars, limit: weekLimit, flying: 0) }
 
-    /// The week for the stars chip: `week` without the stars still flying to it, from 700 and never past the limit
+    /// The week for the stars chip: `week` without the stars still flying to it, near the limit and never past it
     /// (even while a done is on its way); nil for the total.
-    static func chipWeek(_ week: Int?, flying: Int) -> Int? {
-        week.map { $0 - flying }.flatMap { $0 >= weekShownFrom ? min($0, weekLimit) : nil }
+    static func chipWeek(_ week: Int?, limit: Int?, flying: Int) -> (stars: Int, limit: Int)? {
+        guard let week, let limit, week - flying >= limit - weekShownWithin else { return nil }
+        return (min(week - flying, limit), limit)
     }
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
@@ -300,19 +299,19 @@ import SwiftUI
             result = loaded
             return
         }
-        // Saved before this read began, so this board already has them answered, and those sent on in their new place.
+        // Saved before this read began, so this board already has them answered.
         saved.subtract(settled)
-        sentTo = sentTo.filter { saving.contains($0.key) || saved.contains($0.key) }
         // The stars as the server counts them, unless they've moved here since this read began, or a save that moves
         // them is still on its way: that one's own total comes with its answer, and the next read has it.
         if let stars = board.stars, moves == starMoves, unanswered == 0 {
             starTotal = stars.total
             weekStars = stars.week
         }
+        if let limit = board.stars?.weekLimit { weekLimit = limit }
         serverBoard = board
         redraw()
-        // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
-        // list, the one its sheet reads: the sheet would be empty, so it closes.
+        // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
+        // would be empty, so it closes.
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
@@ -369,20 +368,15 @@ import SwiftUI
         redraw()
     }
 
-    /// The bubble `id` is on its way to another day with Not today: as it leaves Today it floats into that day's pill.
-    func isSentAway(_ id: String) -> Bool { sentTo[id] != nil || flying == id }
+    /// The bubble `id` is on its way to tomorrow: as it leaves Today it floats into tomorrow's pill.
+    func isSentAway(_ id: String) -> Bool { flying == id }
 
-    /// The bubble `id` is still open on Today, not answered nor being answered.
-    func isOnToday(_ id: String) -> Bool { board?.days.first?.open.contains { $0.id == id } == true }
-
-    /// Shows the server's board less the bubbles answered since, and those sent to another day (Not today) already on
-    /// it. A send that wasn't saved is neither saving nor saved, so it's back where it was. A reminder's tick shows as
-    /// last swiped, whatever a read says, until the server has it.
+    /// Shows the server's board less the bubbles answered since. An answer that wasn't saved is neither saving nor saved,
+    /// so its bubble is back where it was. A reminder's tick shows as last swiped, whatever a read says, until the server
+    /// has it.
     func redraw() {
         guard let serverBoard else { return }
-        let answered = saving.union(saved)
-        let sent = sentTo.filter { answered.contains($0.key) }
-        var board = serverBoard.moving(sent).hiding(answered.subtracting(sent.keys))
+        var board = serverBoard.hiding(saving.union(saved))
         for (at, reminder) in board.reminders.enumerated() {
             if let answer = answering[reminder.id] { board.reminders[at].done = answer.done }
         }
@@ -392,19 +386,12 @@ import SwiftUI
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
 
-    /// The moment after the check-in has shown for `day` (POST /check-in/finished/seen): it and every earlier day's
-    /// won't play again, on any phone. False when it didn't get through: then it plays again on a later open.
-    /// The streak's full screen has shown `days` (POST /streak/seen): it ends `wentUp` on Today. False when it didn't
-    /// get through; the screen only plays from the check-in's moment, which has its own seen, so it's left at that.
+    /// The flame has shown `days` (POST /streak/seen): it ends `wentUp` on Today, on every phone. False when it didn't
+    /// get through: then the flame rolls up again the next time the app opens.
     @discardableResult func streakShown(_ days: Int) async -> Bool {
         guard case .noContent = try? await api.streakSeen(body: .json(.init(days: days, lostOn: nil))) else {
             return false
         }
-        return true
-    }
-
-    @discardableResult func finishedShown(_ day: String) async -> Bool {
-        guard case .noContent = try? await api.checkInFinishedSeen(body: .json(.init(day: day))) else { return false }
         return true
     }
 
@@ -434,59 +421,79 @@ import SwiftUI
     }
 
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id. Its pings stop with
-    /// it on the server, with nothing asked (Tim, 2026-12-22).
-    func keep(_ promise: PromiseItem, friendIds: [String]? = nil) async {
+    /// it on the server, with nothing asked (Tim, 2026-12-22). `day` is an earlier one, on a late promise ("I did it
+    /// earlier"); nil is today.
+    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, on day: String? = nil) async {
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
             plainName($0.shortName)
         }
         let names = named.isEmpty ? promise.friends.map { plainName($0.shortName) } : named
-        // The header's stars move at once by what the bubble shows (when the total is known), on whichever day it's
-        // kept from; the answer then says the real total.
+        // By what the bubble shows, on whichever day it's kept from.
         let shown = board?.days.lazy.compactMap { $0.open.first(where: { $0.id == promise.id })?.stars }.first ?? 0
-        starMoves += 1
-        let move = starMoves
-        // The server allows Undo for 10 s from the keep itself; one saved later on Try again shows no Undo it would refuse.
-        let started = ContinuousClock.now
         // The bubble leaves Today unless friends not in `friendIds` are still on it ("I went anyway" keeps Priya's part).
         let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
         // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
-        moment = Moment(bubbleId: promise.id, kind: .done(stars: shown), counted: starTotal != nil)
-        let moved = starTotal == nil ? 0 : shown
-        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: moved) {
-            [api] in
-            await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
+        let done = startDone(promise.id, promise.countsAs, with: PromiseItem.joined(names), shown: shown)
+        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: done.moved) { [api] in
+            await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds, day: day)
         } then: { [weak self] kept in
-            guard let self else { return }
-            let done: Pill.Kind =
-                .done(
-                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord,
-                    noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)), weekFull: kept.weekFull)
-            // Only the newest save's total counts: answers can arrive out of order.
-            let newest = move == self.starMoves
-            if newest { self.starTotal = kept.starTotal }
-            // The week moved by what the bubble showed; it paid what it paid (a ★80 can pay +30 at the limit). Every
-            // answer settles its own part, in any order.
-            self.weekStars = self.weekStars.map { $0 - moved + kept.stars + kept.keptYourWord }
-            if kept.keptYourWord > 0 {
-                self.moment = Moment(
-                    bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord), counted: newest)
-            }
-            self.show(
-                done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
-            self.showRenewed(kept.renewed, stillWant: kept.stillWant)
+            self?.finish(done, kept, undoing: promise.id)
         }
     }
 
-    /// Call it off: free before its day, broken on it (the sheet asked first). Answers whether it was saved, so the
+    /// Something done on its way to the server: whose bubble left, what was done and with whom, and the stars the
+    /// header moved by.
+    struct Done {
+        let bubbleId: String
+        let countsAs: CountsAs
+        let names: String
+        let moved: Int
+        fileprivate let move: Int
+        /// The server allows Undo for 10 s from here; one saved later on Try again shows no Undo it would refuse.
+        fileprivate let started = ContinuousClock.now
+    }
+
+    /// The header's stars move at once by what was `shown` (when the total is known); the answer then says the real
+    /// total.
+    func startDone(_ bubbleId: String, _ countsAs: CountsAs, with names: String, shown: Int) -> Done {
+        starMoves += 1
+        moment = Moment(bubbleId: bubbleId, kind: .done(stars: shown), counted: starTotal != nil)
+        return Done(
+            bubbleId: bubbleId, countsAs: countsAs, names: names, moved: starTotal == nil ? 0 : shown, move: starMoves)
+    }
+
+    /// Saved: the real stars, the bonus if earned, and the done pill. `undoing` is the bubble Undo takes back.
+    func finish(_ done: Done, _ kept: PromiseCalls.Kept, undoing id: String) {
+        // Only the newest save's total counts: answers can arrive out of order.
+        let newest = done.move == starMoves
+        if newest { starTotal = kept.starTotal }
+        // The week moved by what the bubble showed; it paid what it paid (a 40 can pay 30 at the limit). Every answer
+        // settles its own part, in any order.
+        weekStars = weekStars.map { $0 - done.moved + kept.stars + kept.keptYourWord }
+        if kept.keptYourWord > 0 {
+            moment = Moment(bubbleId: done.bubbleId, kind: .keptYourWord(kept.keptYourWord), counted: newest)
+        }
+        show(
+            .done(
+                done.countsAs, done.names, stars: kept.stars, keptYourWord: kept.keptYourWord,
+                noStars: Self.noStars(kept.noneBecause, names: done.names), weekFull: kept.weekFull),
+            undo: Self.undo(id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: done.started))
+        showRenewed(kept.renewed, stillWant: kept.stillWant, flame: kept.flame)
+    }
+
+    /// Call it off: free before its day, let go of from then on (the sheet asked first). Answers whether it was saved, so the
     /// screen can ask "Still want to…?".
     @discardableResult
     func callOff(_ promise: PromiseItem, onItsDay: Bool, stillWant: Bool = true) async -> Bool {
+        let late = isLate(promise)
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         return await save("Call off", hiding: promise.id) { [api] in
-            await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
+            late
+                ? await PromiseCalls.letGo(api, id: promise.id, actionId: actionId)
+                : await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
         } then: { [weak self] calledOff in
             guard let self else { return }
             self.show(
@@ -500,10 +507,10 @@ import SwiftUI
         }
     }
 
-    /// Call it off, from the card or a drop: before its day it's free and goes at once; on its day it would count as
-    /// broken, so it asks first.
+    /// Call it off, from the card or a drop: before its day it's free and goes at once; on its day or late it lets
+    /// go of it, so it asks first.
     func startCallOff(_ promise: PromiseItem, today: String, stillWant: Bool = true) {
-        if promise.day == today {
+        if promise.day <= today {
             sheet = .cantMakeIt(promise)
         } else {
             // A repeating date's changes go with it, for this date only.
@@ -587,20 +594,6 @@ import SwiftUI
         }
     }
 
-    /// Not today: a rhythm nudge goes to tomorrow's board, and is there, with its friend in tomorrow's pill, at once.
-    /// Undo brings it back to today's.
-    func notToday(_ nudge: PromiseItem) async {
-        let actionId = UUID().uuidString
-        let started = ContinuousClock.now
-        await save("Not today", hiding: nudge.id, toTomorrow: true) { [api] in
-            await NudgeCalls.notToday(api, id: nudge.id, actionId: actionId)
-        } then: { [weak self] changeId in
-            self?.show(
-                .note("Not today · back tomorrow", detail: nudge.text),
-                undo: Self.undo(nudge.id, changeId, since: started))
-        }
-    }
-
     /// Undo for a change started at `started`, unless the server would refuse it by now: it allows 10 s from the change
     /// itself, which one saved late on Try again is past.
     static func undo(
@@ -610,15 +603,23 @@ import SwiftUI
             ? Undo(bubbleId: bubbleId, changeId: changeId, stars: stars) : nil
     }
 
-    /// "Sam cancelled", on its day: no cost. Answers whether it was saved, so the screen can offer another day.
+    /// Its day has gone by, so the server takes it as a missed promise.
+    func isLate(_ promise: PromiseItem) -> Bool { (board?.days.first?.date).map { promise.day < $0 } ?? false }
+
+    /// "Sam cancelled", from its day on: no cost. Answers whether it was saved, so the screen can offer another day.
     @discardableResult
     func friendCancelled(_ promise: PromiseItem, friend: PromiseItem.Friend) async -> Bool {
         // The bubble leaves Today only when Sam was the last one still on it.
         let last = promise.openFriends.map(\.id) == [friend.id]
+        let late = isLate(promise)
+        let actionId = UUID().uuidString
         // Each friend's part is its own save: Priya's going through doesn't drop Sam's waiting for Try again.
         return await save("Friend cancelled", hiding: last ? promise.id : nil, bubble: "\(promise.id)/\(friend.id)") {
             [api] in
-            await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
+            late
+                ? await PromiseCalls.cancelledLate(
+                    api, id: promise.id, day: promise.day, friendId: friend.id, actionId: actionId)
+                : await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
         } then: { [weak self] _ in
             // Saved, even on a later Try again: "Sam can't make it. Another day?".
             if let self, self.sheet == nil { self.sheet = .newDay(promise, cancelled: friend) }
@@ -791,21 +792,16 @@ import SwiftUI
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     /// `again` is what Try again does instead of resending this very save; one no longer `wanted` when it fails says
     /// nothing. `ended`: an Undo that something newer has ended on the server; with no answer it isn't tried again.
-    /// `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it saves.
     /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered. With `answered`,
     /// that runs at the answer instead, and ends it unless something else goes in it.
     @discardableResult
     func save<Value: Sendable>(
-        _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
+        _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
         turn: ReminderTurn? = nil, answered: (() -> Void)? = nil, again: (() async -> Void)? = nil,
         wanted: () -> Bool = { true }, ended: () -> Bool = { false },
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
-        // Sent to tomorrow (Not today), it shows there while it saves; tomorrow as the board has it now, also on Try
-        // again after 3 AM. Any other answer hides it, also one sent to tomorrow before.
-        let wasSentTo = hiding.flatMap { sentTo[$0] }
-        if let hiding { sentTo[hiding] = toTomorrow ? board?.days.dropFirst().first?.date : nil }
         if let hiding {
             let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
@@ -824,12 +820,7 @@ import SwiftUI
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
         if let answered { answered() } else { turn?.end() }
         unanswered -= 1
-        if let hiding {
-            saving.remove(hiding)
-            // Not saved: back where it was before this answer. A Not today that failed sends nothing to tomorrow
-            // later; another answer that failed leaves a nudge already sent there on tomorrow.
-            if case .saved = answer {} else { sentTo[hiding] = wasSentTo }
-        }
+        if let hiding { saving.remove(hiding) }
         // In the same turn as `then` below, which sets the answer's pill and moments.
         if unanswered == 0 { clearing = false }
         switch answer {
@@ -879,7 +870,7 @@ import SwiftUI
                             self?.dropUndo(for: turn.id)
                         }
                         await self?.save(
-                            name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars, turn: turn,
+                            name, hiding: hiding, bubble: bubble, stars: stars, turn: turn,
                             attempt, then: then)
                     }
                 ))
@@ -916,7 +907,6 @@ import SwiftUI
         case "would_break": "It's its day now, so calling it off would break it."
         case "nothing_to_make_up": "There's nothing to make up for."
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
-        case "due_today": "It's due today, so it can't wait."
         case "not_skippable", "not_rhythm": "That isn't an answer for this one."
         case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: nil
@@ -927,7 +917,7 @@ import SwiftUI
 /// The sheets HomeView shows for Today's store, one at a time; setting another swaps it in place.
 enum TodaySheet {
     case card(PromiseSheet.Mode)
-    /// On its day: calling it off counts as broken, so it asks first.
+    /// From its day on, calling it off counts as a miss, so it asks first.
     case cantMakeIt(PromiseItem)
     /// Right after a call-off: Pick a new day, Remind me or Skip.
     case stillWant(PromiseItem)
@@ -945,6 +935,10 @@ enum TodaySheet {
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// Pick a day, on the question after a new reminder.
     case askedDay(PromiseQuestion)
+    /// "Also promise it?", after a new reminder that repeats.
+    case askedEvery(RepeatAsk)
+    /// "Did you catch up?", after a reminder about a friend is ticked.
+    case count(CountAsk)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
@@ -977,7 +971,7 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
-            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay:
+            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
             .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
@@ -1006,6 +1000,8 @@ enum TodaySheet {
         case .dayTaken(let promise, _): "day-taken-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .askedDay(let question): "asked-day-\(question.id)"
+        case .askedEvery(let asked): "asked-every-\(asked.id)"
+        case .count(let asked): "count-\(asked.id)"
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .streak: "streak"
@@ -1022,24 +1018,6 @@ enum TodaySheet {
 }
 
 extension TodayBoard {
-    /// The board with bubbles sent to another day (Not today), by id and that day's date, already there: off the day
-    /// they were on, after what's on their new day (a later day's board is its promises, then these), and their friends
-    /// in its pill and total, as the server counts them there. One the server already has there stays as it is; the
-    /// day it left keeps its counts until the next read, as with any answer.
-    func moving(_ sent: [String: String]) -> TodayBoard {
-        var board = self
-        for (id, date) in sent {
-            guard let to = board.days.firstIndex(where: { $0.date == date }),
-                !board.days[to].open.contains(where: { $0.id == id }),
-                let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id })
-            else { continue }
-            board.days = board.days.map { day in
-                day.date == date ? day.adding(item) : day.without(id)
-            }
-        }
-        return board
-    }
-
     /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
     func hiding(_ ids: Set<String>) -> TodayBoard {
         var board = self

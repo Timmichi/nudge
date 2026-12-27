@@ -108,8 +108,9 @@ final class TodayDaysJourneyTests: XCTestCase {
         }
     }
 
-    /// Fri's "Call Leo", however the bubble groups its words for VoiceOver.
+    /// Friday's promise to Noah, however the bubble groups its words for VoiceOver.
     private func fridaysBubble(in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Call Leo")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Help Noah move his couch"))
+            .firstMatch
     }
 }

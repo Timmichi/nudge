@@ -5,8 +5,8 @@ import Testing
 
 @testable import Nudge
 
-/// The streak sheet's month (main spec F7, "Streak"): a flame on each day that added one, a dot on a quiet day, the
-/// date alone on a missed one with what made it one, nothing on a day not settled yet; and the 1st under its weekday.
+/// The flame page's month (specs/008-stars-streak, "Screens"): a flame on each day it grew, a pause mark on each day it
+/// was paused, the date alone on the day it went out and on days not counted yet; and the 1st under its weekday.
 @MainActor struct StreakSheetTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
@@ -28,62 +28,32 @@ import Testing
         #expect(transport.requests.first?.path == "/v1/streak?month=2026-12")
     }
 
-    // GET /v1/streak's rows become the month's days, and a missed day lists everything that made it one, a line each,
-    // in order (Tim, 2026-12-16: a day can be missed for several reasons): a promise you didn't keep, and a thing you
-    // didn't answer. Break: a result read as another, a reason lost or merged into one line, or broken and unanswered
-    // swapped.
-    @Test func eachSettledDayShowsItsResultAndAMissedDayListsEachReason() async throws {
+    // GET /v1/streak's rows become the month's days. Leo due Tue, Dec 8: the flame grew that day, paused for the next
+    // two and went out on Fri, Dec 11. Break: a change read as another, or a day not counted yet drawn as one that grew.
+    @Test func eachDayShowsWhatTheFlameDid() async throws {
+        let row = { (day: String, change: String, old: String) in
+            #"{"day":"2026-12-\#(day)","change":"\#(change)","result":"\#(old)","leftOpen":[]}"#
+        }
+        let rows = [
+            row("08", "grew", "showed_up"), row("09", "paused", "missed"), row("10", "paused", "missed"),
+            row("11", "out", "missed"),
+        ]
         let read = try await read(
-            #"{"days":4,"best":41,"daysShowedUp":212,"nextMilestone":7,"month":["#
-                + #"{"day":"2026-12-07","result":"showed_up","leftOpen":[]},"#
-                + #"{"day":"2026-12-08","result":"missed","leftOpen":[{"title":"Bring Noah some soup","how":"unanswered"},"#
-                + #"{"title":"Basketball with Sam","how":"broken"}]},"#
-                + #"{"day":"2026-12-09","result":"quiet","leftOpen":[]}]}"#)
-        let grid = StreakRead.grid(today: "2026-12-15", firstWeekday: 1, month: read.month, left: read.left)
-        let day = { (number: Int) in grid.days[number - 1] }
-        #expect(day(7).result == .showedUp)
-        #expect(day(8).result == .missed)
-        #expect(
-            day(8).left == [
-                .init("Bring Noah some soup", "You didn’t answer it."),
-                .init("Basketball with Sam", "You didn’t keep this promise."),
-            ])
-        #expect(day(7).left.isEmpty)
-        #expect(day(8).date == "Tue, Dec 8")
-        #expect(day(9).result == .quiet)
-        // No row: not settled yet (today, and the days after it).
-        #expect(day(15).result == .notSettled && day(15).isToday)
+            #"{"days":0,"best":41,"daysShowedUp":0,"nextMilestone":7,"month":[\#(rows.joined(separator: ","))]}"#)
+        let grid = StreakRead.grid(today: "2026-12-15", firstWeekday: 1, month: read.month)
+        #expect(grid.days[7...10].map(\.result) == [.grew, .paused, .paused, .out])
+        #expect(grid.days[14].result == .notSettled && grid.days[14].isToday)
         #expect(grid.days.count == 31)
-        #expect(read.best == 41 && read.daysShowedUp == 212 && read.nextMilestone == 7)
+        #expect(read.tiles.map { "\($0.label): \($0.value)" } == ["Best flame: 41 days", "Next milestone: 7 days"])
     }
 
     // December 2026 starts on a Tuesday: two places before it with weeks from Sunday, one from Monday. Break: the 1st
     // always in the first column, or the phone's first weekday ignored.
     @Test(arguments: [(1, 2), (2, 1)]) func theFirstSitsUnderItsWeekday(firstWeekday: Int, leading: Int) {
-        let grid = StreakRead.grid(today: "2026-12-15", firstWeekday: firstWeekday, month: [:], left: [:])
+        let grid = StreakRead.grid(today: "2026-12-15", firstWeekday: firstWeekday, month: [:])
         #expect(grid.leading == leading)
     }
 
-    // Tim's sheet on Thu Dec 24 (2026-12-16): a flame on the 15th, today cleared with something done for a friend,
-    // and the 22nd and 23rd missed in a row. The server counts today in the streak and the total and sends its row
-    // once it counts. Break: the header calling the streak a total, a tile calling the total a streak, the month
-    // drawing fewer flames than the total, "1 days", or the streak called "in a row" (one missed day leaves it going).
-    @Test func theNumbersAndTheFlamesTellOneStory() async throws {
-        let read = try await read(
-            #"{"days":1,"best":1,"daysShowedUp":2,"nextMilestone":3,"month":["#
-                + #"{"day":"2026-12-15","result":"showed_up","leftOpen":[]},"#
-                + #"{"day":"2026-12-22","result":"missed","leftOpen":[{"title":"Text Sam","how":"unanswered"}]},"#
-                + #"{"day":"2026-12-23","result":"missed","leftOpen":[{"title":"Bring some soup","how":"broken"}]},"#
-                + #"{"day":"2026-12-24","result":"showed_up","leftOpen":[]}]}"#)
-        let grid = StreakRead.grid(today: "2026-12-24", firstWeekday: 1, month: read.month, left: read.left)
-        #expect(grid.days.filter { $0.result == .showedUp }.count == read.daysShowedUp)
-        #expect(grid.days[23].result == .showedUp && grid.days[23].isToday)
-        #expect(
-            read.tiles.map { "\($0.label): \($0.value)" } == [
-                "Best streak: 1 day", "In all: 2 days", "Next milestone: 3 days",
-            ])
-        #expect(StreakRead.missed(2) == "You missed 2 days")
-        #expect(StreakRead.missed(1) == "You missed 1 day")
-        #expect(StreakRead.missed(0) == nil)
-    }
+    // Break: "1 days".
+    @Test func oneDayIsOneDay() { #expect([0, 1, 2].map(StreakRead.days) == ["0 days", "1 day", "2 days"]) }
 }

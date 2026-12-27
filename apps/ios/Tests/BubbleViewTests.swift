@@ -35,6 +35,16 @@ struct BubbleViewTests {
         #expect(size(stars: 10).height == size(stars: 20).height)
     }
 
+    /// VoiceOver reads no number for it either. Break: "0 stars" read at the end.
+    @Test func noStarsReadsNoNumber() async throws {
+        let bubble = Bubble(
+            id: "b", kind: .justInTime, eyebrow: "Nudge", title: "Ask how the offer went", stars: 0,
+            person: .init(name: "Noah"))
+        try await VoiceOver.onScreen(BubbleView(bubble)) { view in
+            _ = try await VoiceOver.find("Noah, Nudge, Ask how the offer went", in: view)
+        }
+    }
+
     /// A promise Nudge is asking about fills in where it is: the same size before and after, whatever its words. Break:
     /// leaving out its hidden star row, or giving the "?" room in the line.
     @Test(arguments: ["Give it", "Give Sam the gift", "Give Sam the birthday jersey we both like"])
@@ -62,7 +72,7 @@ struct BubbleViewTests {
         let board = { (promised: Bool) in
             TodayView(
                 board: TodayBoard(hasFriends: true, days: [day]), photos: ContactPhotos(), stars: 0, onMenu: {},
-                pill: nil, pips: { _ in nil }, asking: (item("asked"), promised)
+                pill: nil, asking: (item("asked"), promised)
             ).bubbles
         }
         #expect(board(false).map(\.id) == ids + (open < 4 ? ["asked"] : []))

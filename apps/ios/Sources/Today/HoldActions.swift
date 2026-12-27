@@ -4,7 +4,7 @@ import NudgeUI
 /// What a held bubble can be dropped on (spec F6): pills around the friend, one meaning to each spot, as in the motion
 /// prototype. High on the right is done, lower on the right a commitment, the left edge at head height sets it aside.
 enum HoldAction: Equatable, CaseIterable {
-    case didIt, showedUp, promise, showUpNow, skip, notToday, callOff
+    case didIt, showedUp, promise, showUpNow, skip, callOff
 
     /// Done, high on the right; a commitment (Promise on a nudge, Show up now on a promise), lower on the right; or set
     /// aside, on the left edge.
@@ -14,13 +14,15 @@ enum HoldAction: Equatable, CaseIterable {
         switch self {
         case .didIt, .showedUp: .done
         case .promise, .showUpNow: .commit
-        case .skip, .notToday, .callOff: .aside
+        case .skip, .callOff: .aside
         }
     }
 
     /// Dropped here, the bubble goes (done or set aside); Promise, Show up now and Call it off send it home first, and
-    /// open their sheet.
-    var leavesTheBoard: Bool { ![.promise, .showUpNow, .callOff].contains(self) }
+    /// open their sheet. So does Did it on "Catch up with Leo", whose sheet asks what you did.
+    func leavesTheBoard(_ kind: Bubble.Kind) -> Bool {
+        ![.promise, .showUpNow, .callOff].contains(self) && !(self == .didIt && kind == .rhythm)
+    }
 
     var title: String {
         switch self {
@@ -29,7 +31,6 @@ enum HoldAction: Equatable, CaseIterable {
         case .promise: "Promise"
         case .showUpNow: "Show up now"
         case .skip: "Skip"
-        case .notToday: "Not today"
         case .callOff: "Call it off"
         }
     }
@@ -40,18 +41,17 @@ enum HoldAction: Equatable, CaseIterable {
         case .promise: "calendar.badge.plus"
         case .showUpNow: "paperplane"
         case .skip: "forward.end"
-        case .notToday: "moon.zzz"
         case .callOff: "xmark"
         }
     }
 
-    /// The top while over it. A bubble on Today is on its day, so calling it off counts as broken, and the words say
+    /// The top while over it. A bubble on Today is on its day, so calling it off counts as a miss, and the words say
     /// so; on a later day it's before its day, so they don't. They never say "free" or "cost" (decision log
     /// 2026-11-27). Done before its day while the bonus is on offer, they say it ends (Tim, 2026-12-16).
     func letGo(laterDay: Bool = false, endsBonus: Bool = false) -> String {
         switch self {
         case .showedUp where laterDay && endsBonus: "Let go: already showed up · ends the Kept your word bonus"
-        case .callOff: laterDay ? "Let go: call it off" : "Let go: call it off · counts as broken"
+        case .callOff: laterDay ? "Let go: call it off" : "Let go: call it off · counts as a miss"
         case .skip: "Let go: skip · won't count against you"
         default: "Let go: \(title.lowercased())"
         }
@@ -72,8 +72,8 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already
-    /// showed up, Show up now and Call it off. On a later day a promise has only Already showed up and Call it off
+    /// The pills for a bubble: a nudge Did it, Promise and Skip, but "Catch up with Leo" has no no (specs/008-stars-streak);
+    /// a promise Already showed up, Show up now and Call it off. On a later day a promise has only Already showed up and Call it off
     /// (Show up now is about today), and a nudge none: it's only to look at (Tim, 2026-12-15).
     static func actions(for bubble: Bubble, laterDay: Bool = false) -> [HoldAction] {
         guard laterDay else { return actions(for: bubble.kind) }
@@ -83,7 +83,7 @@ enum HoldAction: Equatable, CaseIterable {
     static func actions(for kind: Bubble.Kind) -> [HoldAction] {
         switch kind {
         case .promise: [.showedUp, .showUpNow, .callOff]
-        case .rhythm: [.didIt, .promise, .notToday]
+        case .rhythm: [.didIt, .promise]
         case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }
     }

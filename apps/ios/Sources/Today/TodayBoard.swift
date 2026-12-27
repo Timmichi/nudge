@@ -11,12 +11,12 @@ struct TodayBoard: Equatable, Sendable {
         let kind: Bubble.Kind
         /// The small line on top, as the server wrote it ("Promise · 6 PM").
         let label: String
-        let title: String
+        var title: String
         /// The line under the title ("This, or any catch-up by Fri").
         let line: String?
-        let stars: Int
+        var stars: Int
         /// What doing it counts as (Text, Call…).
-        let countsAs: CountsAs?
+        var countsAs: CountsAs?
         /// Who it's for, in the promise's order, shown in its chip.
         /// Only those still on it: not Sam once he cancelled.
         let friends: [Friend]
@@ -29,6 +29,10 @@ struct TodayBoard: Equatable, Sendable {
         var renewsRhythm: Bool { !renewsRhythmFor.isEmpty }
         /// The server's one-line line ("Text Jeun"), for a nudge's answering card; nil once its words change here.
         var shortSentence: String? = nil
+        /// Days past its day, or past the friend's due day, while it's still open; nil when it isn't late.
+        var daysLate: Int? = nil
+        /// The first day a late promise can still be done on; nil when it isn't late, and for a nudge.
+        var doneFrom: String? = nil
     }
 
     /// A nudge's own fields, for its details sheet.
@@ -40,10 +44,6 @@ struct TodayBoard: Equatable, Sendable {
         let yours: Bool
         /// Rerolls left on a rhythm nudge (3 to start); nil for any other.
         let rerollsLeft: Int?
-        /// Not today: nil when it isn't offered (not a rhythm nudge), or offered and allowed, or locked on the due day.
-        let notToday: NotToday?
-
-        enum NotToday: Equatable, Sendable { case allowed, lockedDueToday }
     }
 
     /// A friend on a bubble.
@@ -77,27 +77,6 @@ struct TodayBoard: Equatable, Sendable {
         let done: Int
         let total: Int
 
-        /// The day with `item` added after its bubbles, counted in its total and its friends' faces.
-        func adding(_ item: Item) -> Day {
-            var faces = faces
-            for friend in item.friends {
-                if let at = faces.firstIndex(where: { $0.friendID == friend.id }) {
-                    let face = faces[at]
-                    faces[at] = Face(
-                        friendID: face.friendID, name: face.name, contactId: face.contactId, count: face.count + 1)
-                } else {
-                    faces.append(
-                        Face(friendID: friend.id, name: friend.shortName, contactId: friend.contactId, count: 1))
-                }
-            }
-            return Day(date: date, name: name, open: open + [item], faces: faces, done: done, total: total + 1)
-        }
-
-        /// The day without the bubble `id` on its board; its counts wait for the next read.
-        func without(_ id: String) -> Day {
-            Day(date: date, name: name, open: open.filter { $0.id != id }, faces: faces, done: done, total: total)
-        }
-
         /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered.
         func left(for friendID: String) -> Int {
             open.filter { $0.friends.contains { $0.id == friendID } }.count
@@ -116,19 +95,21 @@ struct TodayBoard: Equatable, Sendable {
     /// All your stars, and this week's (Monday 3 AM to Monday 3 AM), for the stars chip; nil from a server that doesn't
     /// send them yet.
     var stars: Stars? = nil
-    /// The streak's days, counting today once it's cleared (specs/008-stars-streak, "The API"); 0 from a server that
-    /// doesn't send it yet.
+    /// The flame's days (specs/008-stars-streak, "The API"); 0 from a server that doesn't send it yet.
     var streak = 0
+    /// How the flame is doing; nil with nobody to keep up with, and from a server that doesn't send it yet.
+    var flame: Flame? = nil
+    /// The days letting go of a promise would put out: none once the flame is out.
+    var flameToLose: Int { flame?.state == .out ? 0 : streak }
     /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
     /// server that doesn't send it yet.
     var reminders: [ReminderItem] = []
-    /// What the newest day settled through the check-in did, until the app has shown it (GET /today's `finished`); nil
-    /// for none, and from a server that doesn't send it.
-    var finished: FinishedDay? = nil
 
     struct Stars: Equatable, Sendable {
         let total: Int
         let week: Int
+        /// The most stars a week pays; nil from a server that doesn't send it yet.
+        let weekLimit: Int?
     }
 
     /// Every contact on the board once, first seen first, to read their photos. Each day's faces include everyone on
@@ -181,7 +162,8 @@ struct TodayBoard: Equatable, Sendable {
                                         shortSentence: bubble.shortSentence), bubble),
                                 nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
                                 renewsRhythmFor: bubble.renewsRhythmFor?.map(\.friendId) ?? [],
-                                shortSentence: bubble.shortSentence)
+                                shortSentence: bubble.shortSentence, daysLate: bubble.daysLate,
+                                doneFrom: bubble.doneFrom)
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)
@@ -189,20 +171,29 @@ struct TodayBoard: Equatable, Sendable {
                         done: day.done,
                         total: day.total)
                 },
-                rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) },
-                streak: body.streak?.days ?? 0,
+                rerollsPaused: body.rerollsPaused,
+                stars: body.stars.map { Stars(total: $0.total, week: $0.week, weekLimit: $0.weekLimit) },
+                streak: body.streak?.days ?? 0, flame: body.streak.flatMap(flame),
                 reminders: (body.reminders ?? []).map {
                     ReminderItem(
                         id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
                         day: $0.day, pings: $0.pings.map { .init(day: $0.day, time: $0.time, sent: $0.sent) },
                         daysLate: $0.daysLate, done: $0.done, repeats: $0._repeat?.value1.words,
                         regularId: $0._repeat?.value1.regularId)
-                },
-                finished: body.finished.map { done in
-                    FinishedDay(
-                        day: done.day, cleared: done.cleared, streak: (done.streak.from, done.streak.to),
-                        pips: done.pips.map { .init(friendId: $0.friendId, from: $0.from, to: $0.to) })
                 }))
+    }
+
+    private static func flame(_ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload) -> Flame? {
+        let state: FlameState
+        switch streak.flame {
+        case .going: state = .going
+        case .paused: state = .paused
+        case .out: state = .out
+        case .some(.none), nil: return nil
+        }
+        return Flame(
+            state: state, late: (streak.late ?? []).map { .init(friendId: $0.friendId, daysLate: $0.daysLate) },
+            wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) })
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
@@ -217,8 +208,7 @@ struct TodayBoard: Equatable, Sendable {
 
     private static func nudge(_ bubble: Payload) -> Nudge {
         Nudge(
-            details: bubble.details, day: bubble.day, yours: bubble.writtenBy == .you, rerollsLeft: bubble.rerollsLeft,
-            notToday: bubble.notToday.map { $0 == .allowed ? .allowed : .lockedDueToday })
+            details: bubble.details, day: bubble.day, yours: bubble.writtenBy == .you, rerollsLeft: bubble.rerollsLeft)
     }
 
     /// The stamp on the rim: a promise, or which kind of nudge.
@@ -235,7 +225,7 @@ struct TodayBoard: Equatable, Sendable {
 }
 
 extension TodayBoard.Item {
-    /// What answering it needs (Did it, Skip, Not today): a promise's own card, or for a nudge the same fields, as if
+    /// What answering it needs (Did it, Skip): a promise's own card, or for a nudge the same fields, as if
     /// it were a promise on `day` with everyone on it still to do it.
     func answering(on day: String) -> PromiseItem? {
         if let promise { return promise }

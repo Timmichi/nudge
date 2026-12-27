@@ -100,7 +100,7 @@ struct TodayBoardTests {
         #expect(answered.left(for: "mom") == 1)
         let faces = TodayView(
             board: board.hiding(["n1", "p1", "j1"]), photos: ContactPhotos(), stars: 0, onMenu: {},
-            pill: nil, pips: { _ in nil }
+            pill: nil
         ).todayFaces
         #expect(faces.map(\.cleared) == [true, false])
     }

@@ -384,30 +384,30 @@ struct BubblePhysicsTests {
 
     // MARK: Dropping on an action (spec F6)
 
-    /// A rhythm nudge's pills as the hold stage draws them on a 402 pt wide stage: Did it high on the right, Promise
-    /// lower on the right, Not today tucked against the left edge at the same height.
+    /// A just-in-time nudge's pills as the hold stage draws them on a 402 pt wide stage: Did it high on the right, Promise
+    /// lower on the right, Skip tucked against the left edge at the same height.
     private let pills: [HoldAction: CGRect] = [
         .didIt: CGRect(x: 290, y: 117, width: 96, height: 30),
         .promise: CGRect(x: 276, y: 240, width: 110, height: 30),
-        .notToday: CGRect(x: 0, y: 240, width: 120, height: 30),
+        .skip: CGRect(x: 0, y: 240, width: 120, height: 30),
     ]
 
     /// Breaks if an action goes live with the finger beside its pill rather than on it (Tim, 2026-12-14: the bubble sat
-    /// between Not today and Promise, clearly off the Promise pill, and the top already said "Let go: promise"). Inside a
+    /// between the left pill and Promise, clearly off the Promise pill, and the top already said "Let go: promise"). Inside a
     /// pill, or within the 12 pt slack round it, is that action; anywhere else, nothing.
     @Test func onlyAFingerOnAPillPicksItsAction() {
         // On each pill.
         #expect(HoldAction.over(CGPoint(x: 338, y: 132), pills: pills) == .didIt)
         #expect(HoldAction.over(CGPoint(x: 331, y: 255), pills: pills) == .promise)
-        #expect(HoldAction.over(CGPoint(x: 60, y: 255), pills: pills) == .notToday)
+        #expect(HoldAction.over(CGPoint(x: 60, y: 255), pills: pills) == .skip)
         // Just inside the slack round a pill, and just outside it.
         #expect(HoldAction.over(CGPoint(x: 265, y: 255), pills: pills) == .promise)
         #expect(HoldAction.over(CGPoint(x: 263, y: 255), pills: pills) == nil)
         #expect(HoldAction.over(CGPoint(x: 338, y: 158), pills: pills) == .didIt)
         #expect(HoldAction.over(CGPoint(x: 338, y: 160), pills: pills) == nil)
-        #expect(HoldAction.over(CGPoint(x: 131, y: 255), pills: pills) == .notToday)
+        #expect(HoldAction.over(CGPoint(x: 131, y: 255), pills: pills) == .skip)
         #expect(HoldAction.over(CGPoint(x: 133, y: 255), pills: pills) == nil)
-        // Between Not today and Promise, 36 pt short of the Promise pill: nothing (the old 112 pt reach said Promise).
+        // Between Skip and Promise, 36 pt short of the Promise pill: nothing (the old 112 pt reach said Promise).
         #expect(HoldAction.over(CGPoint(x: 240, y: 255), pills: pills) == nil)
         // Between Did it and Promise, off both.
         #expect(HoldAction.over(CGPoint(x: 331, y: 200), pills: pills) == nil)
@@ -415,10 +415,11 @@ struct BubblePhysicsTests {
         #expect(HoldAction.over(CGPoint(x: 200, y: 400), pills: pills) == nil)
     }
 
-    /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6), a
-    /// rhythm nudge's no is Not today, any other nudge's is Skip, and a promise's is Call it off (CLAUDE.md, "Skip").
+    /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6),
+    /// a promise's no is Call it off, a nudge's is Skip, and "Catch up with Leo" has no way to set it aside (specs/
+    /// 008-stars-streak: no Skip and no Not today).
     @Test func eachKindGetsItsOwnActions() {
-        #expect(HoldAction.actions(for: .rhythm) == [.didIt, .promise, .notToday])
+        #expect(HoldAction.actions(for: .rhythm) == [.didIt, .promise])
         #expect(HoldAction.actions(for: .justInTime) == [.didIt, .promise, .skip])
         #expect(HoldAction.actions(for: .promise) == [.showedUp, .showUpNow, .callOff])
     }

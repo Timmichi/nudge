@@ -140,14 +140,16 @@ extension TodayBoard {
                 date: day.date, name: day.name,
                 open: day.open.map { item in
                     guard item.id == id, let nudge = item.nudge else { return item }
-                    return Item(
-                        id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
-                        stars: words.stars ?? item.stars, countsAs: words.countsAs, friends: item.friends,
-                        promise: item.promise,
-                        nudge: Nudge(
-                            details: words.details, day: nudge.day, yours: words.yours,
-                            rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
-                        renewsRhythmFor: item.renewsRhythmFor)
+                    var changed = item
+                    changed.title = words.text
+                    changed.countsAs = words.countsAs
+                    if let stars = words.stars { changed.stars = stars }
+                    changed.nudge = Nudge(
+                        details: words.details, day: nudge.day, yours: words.yours,
+                        rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft)
+                    // The server's own line has the old words in it.
+                    changed.shortSentence = nil
+                    return changed
                 }, faces: day.faces, done: day.done, total: day.total)
         }
         return board
@@ -161,8 +163,12 @@ extension TodayStore {
     ///
     /// When the rhythm nudge that floated off had your own words, the line is the top of a sheet instead, asking once
     /// "Still want to do this?" (the final Sheet/rhythm-kept · still want to?); with another sheet open, just the line.
-    func showRenewed(_ renewed: [PromiseCalls.Renewed], stillWant: PromiseCalls.StillWant? = nil) {
-        guard onToday, let words = Self.renewedWords(renewed) else { return }
+    ///
+    /// An earlier day that moved the flame says that instead (`flame`): what it goes to is what you logged it for.
+    func showRenewed(
+        _ renewed: [PromiseCalls.Renewed], stillWant: PromiseCalls.StillWant? = nil, flame: Int? = nil
+    ) {
+        guard onToday, let words = Self.renewedWords(renewed, flame: flame) else { return }
         let undone = undos
         let shown = pillsShown
         renewing = Task {
@@ -189,7 +195,16 @@ extension TodayStore {
     }
 
     /// "Rhythm with Noah renewed · next due Dec 16"; for two or more, "Rhythms with Noah & Sam renewed".
-    nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed]) -> String? {
+    /// After an earlier day that moved the flame, "Your flame is at 23 · Leo is due Jan 13".
+    nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed], flame: Int? = nil) -> String? {
+        if let flame {
+            let due = renewed.first.flatMap { friend in
+                friend.nextDueOn.map {
+                    " · \(plainName(friend.name)) is due \(LocalDay.words($0, .dateTime.month(.abbreviated).day()))"
+                }
+            }
+            return "Your flame is at \(flame)\(due ?? "")"
+        }
         guard let first = renewed.first else { return nil }
         if renewed.count > 1 {
             return "Rhythms with \(PromiseItem.joined(renewed.map { plainName($0.name) })) renewed"

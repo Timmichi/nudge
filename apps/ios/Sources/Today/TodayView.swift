@@ -18,9 +18,6 @@ struct TodayView: View {
     /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
     /// no other days to move to.
     var nextDays: [(date: String, bubbles: [Bubble])] = []
-    /// Each bubble's friend's pips, by bubble id, from Friends: under their name while it's held. Empty until Friends
-    /// has loaded.
-    var pips: [String: Int] = [:]
     /// Later days' promises whose Kept your word bonus is still on offer: done now, it ends (Tim, 2026-12-16).
     var bonusOnOffer: Set<String> = []
     /// ≡: opens the drawer.
@@ -50,15 +47,19 @@ struct TodayView: View {
     var clearing = false
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
-    /// This week's stars, for the header's pill near the week's limit ("770 / 800"); nil when not known.
+    /// This week's stars and the most a week pays, for the header's pill near the limit ("370 / 400"); nil when not
+    /// known.
     var week: Int?
+    var weekLimit: Int?
+    /// How the flame is doing; nil shows it as before the server sent it.
+    var flame: FlameState?
+    /// On the last day to save the flame, what is enough ("A call or a text to Leo is enough."); nil otherwise.
+    var lastDay: String?
     /// Tapping the pill: the streak and stars page.
     var onStreak: () -> Void = {}
-    /// The flame and its number glow while the streak goes up after the check-in (`FinishMoment`).
+    /// The flame and its number glow while it goes up (`FlameMoment`).
     var streakGlow = false
-    /// A tap or a scroll on the board: the chips after the check-in go.
-    var onTouch: () -> Void = {}
-    /// Whether a bubble was sent to another day (Not today), by its id (`TodayStore.isSentAway`): it floats into
+    /// Whether a bubble was sent to another day, by its id (`TodayStore.isSentAway`): it floats into
     /// tomorrow's pill as it leaves (`flies`).
     var sentAway: (String) -> Bool = { _ in false }
 
@@ -106,6 +107,7 @@ struct TodayView: View {
     /// Counts new boards: a slide begun on the board before (midnight came mid-slide) doesn't finish on this one.
     @State private var boardCount = 0
     @State private var boardWidth: CGFloat = 402
+    @State private var lastDayHeight: CGFloat = 0
     /// One change of day by swiping, ever: the days hint has done its job.
     @AppStorage("today.pagedOnce") private var pagedOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -140,9 +142,9 @@ struct TodayView: View {
                 title: name.title, spokenTitle: name.spoken, streak: streak,
                 stars: max(stars - effects.owed, 0),
                 // Stars still flying are held back from the week too, so it counts up as they land.
-                week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
+                week: TodayStore.chipWeek(week, limit: weekLimit, flying: effects.owed),
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow
+                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame
             )
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in
@@ -168,7 +170,7 @@ struct TodayView: View {
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
                     bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
-                    stage: HoldLayout.stage(area: geo.size, below: rowBelow), pips: pips,
+                    stage: HoldLayout.stage(area: geo.size, below: rowBelow),
                     onOpen: onOpen,
                     // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
                     // 2026-12-15).
@@ -207,16 +209,14 @@ struct TodayView: View {
                     hint: hintOn && other == nil ? hintWords : nil,
                     onScroll: {
                         hintOn = false
-                        onTouch()
                     },
                     onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay,
-                    // Not today sends a bubble to tomorrow, so from today it floats into tomorrow's pill.
+                    // A bubble sent to tomorrow floats from today into tomorrow's pill.
                     sentAway: { other == nil && flies($0) }, onSentAway: { floats($0) })
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
                     .id([selected, boardCount])
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                    .simultaneousGesture(TapGesture().onEnded { onTouch() })
                     .overlay {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
@@ -251,7 +251,7 @@ struct TodayView: View {
                         .nudgeFadesUnderGlass()
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
-                    // Centred under the strip, over the bubbles (the final frames' toast).
+                    // Centred under the strip, over the bubbles (the final frames' toast); "2 to answer" at the left.
                     .overlay(alignment: .top) {
                         ZStack {
                             if let pill {
@@ -260,6 +260,7 @@ struct TodayView: View {
                                     in: chrome, shown: !holding && chrome?.tab == .today, above: NudgeSpace.xs,
                                     overTray: pill.kind == "message"
                                 )
+                                .frame(maxWidth: .infinity, alignment: pill.kind == "to answer" ? .leading : .center)
                                 .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                                 .id(pill.kind)
                                 // Only the gap under the strip: further up, the board's top edge cuts it off.
@@ -300,6 +301,15 @@ struct TodayView: View {
             // a bubble let go there springs home over it, not under it.
             .clipShape(BoardClip(below: clipBelow))
             .zIndex(boardInFront ? 1 : 0)
+            if let lastDay, other == nil {
+                LastDayCard("Today is the last day to save your flame.", words: lastDay)
+                    .padding(.horizontal, NudgeChrome.side)
+                    .padding(.top, NudgeSpace.s)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { lastDayHeight = $0 }
+                    // A held bubble has the space down to the tabs.
+                    .opacity(holding ? 0 : 1)
+                    .nudgeFadesUnderGlass()
+            }
             // Room for the frame's bottom, which floats over this space.
             Color.clear.frame(height: bottomRoom)
         }
@@ -388,7 +398,7 @@ struct TodayView: View {
         }
     }
 
-    /// Bubble `id` is leaving Today for tomorrow (Not today), and can float into tomorrow's pill: not with Reduce Motion,
+    /// Bubble `id` is leaving Today for tomorrow, and can float into tomorrow's pill: not with Reduce Motion,
     /// nor before the pill or the bubble on tomorrow is known. Otherwise it leaves as an answered one does, and the
     /// pill has its friends at once.
     private func flies(_ id: String) -> Bool {
@@ -396,7 +406,7 @@ struct TodayView: View {
         return nextDays.first { $0.date == day }?.bubbles.contains { $0.id == id } == true
     }
 
-    /// A bubble left the board for tomorrow (Not today): it floats into tomorrow's pill.
+    /// A bubble left the board for tomorrow: it floats into tomorrow's pill.
     private func floats(_ sent: SentBubble) {
         guard let day = days.first?.id, let pill = pills[day],
             let bubble = nextDays.first(where: { $0.date == day })?.bubbles.first(where: { $0.id == sent.id })
@@ -416,9 +426,12 @@ struct TodayView: View {
     /// The room under the board for the frame's bottom (the action bar, the reminders button and the tabs).
     private var bottomRoom: CGFloat { (chrome?.bottomHeight ?? NudgeChrome.bottomHeight) + NudgeSpace.s }
 
-    /// What the hold stage takes below the board: the bottom's row (the action bar and the reminders button) and the gap
-    /// above it, down to the tabs.
-    private var rowBelow: CGFloat { NudgeSpace.s + (chrome?.rowHeight ?? NudgeChrome.rowHeight) + NudgeChrome.gap }
+    /// What the hold stage takes below the board: the last day's card, the bottom's row (the action bar and the
+    /// reminders button) and the gap above it, down to the tabs.
+    private var rowBelow: CGFloat {
+        NudgeSpace.s + (chrome?.rowHeight ?? NudgeChrome.rowHeight) + NudgeChrome.gap
+            + (lastDay != nil && selected == 0 ? lastDayHeight : 0)
+    }
 
     /// The one-time hint's words, until it has done its job: until the first hold-and-drop, "Hold a bubble…" while
     /// there's a bubble to hold; then, until the first change of day, "Swipe sideways…". After a change of day, none
@@ -625,6 +638,9 @@ private struct BoardClip: Shape {
                 today.bubbles = Array(today.bubbles.prefix(count))
             }
             let later = Set(today.nextDays.flatMap { $0.bubbles.map(\.id) })
+            let kinds = Dictionary(
+                (today.bubbles + today.nextDays.flatMap(\.bubbles)).map { ($0.id, $0.kind) },
+                uniquingKeysWith: { a, _ in a })
             let stars = Dictionary(
                 (today.bubbles + today.nextDays.flatMap(\.bubbles)).map { ($0.id, $0.stars) },
                 uniquingKeysWith: { a, _ in a })
@@ -635,7 +651,7 @@ private struct BoardClip: Shape {
             today.total += laterDone
             today.moment = moment
             today.onDrop = { id, action in
-                if action.leavesTheBoard { answered.insert(id) }
+                if let kind = kinds[id], action.leavesTheBoard(kind) { answered.insert(id) }
                 if action.role == .done, let won = stars[id] {
                     earned += won
                     doneMore += 1
@@ -655,23 +671,25 @@ private struct BoardClip: Shape {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
-            // Stars at the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40.
-            var sample = TodayView(
+            // In the server's order: promises, the birthday, the friend who's due, then Nudge's nudges.
+            var leo = Bubble(
+                id: "job", kind: .rhythm, eyebrow: "Rhythm · due today", title: "Catch up with Leo",
+                subline: "Maybe ask about the new job", stars: 40, person: .init(name: "Leo"))
+            leo.label = "Due today"
+            leo.starsUpTo = true
+            let sample = TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
                     Bubble(
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                         people: [.init(name: "Sam"), .init(name: "Priya Shah")], reminds: true),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 40,
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 20,
                         person: .init(name: "Noah")),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
                         stars: 10, person: .init(name: "Mom")),
-                    Bubble(
-                        id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                        subline: "This, or any catch-up by Fri", stars: 40, person: .init(name: "Leo")),
+                    leo,
                     Bubble(
                         id: "offer", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
                         stars: 10, person: .init(name: "Priya Shah")),
@@ -701,7 +719,7 @@ private struct BoardClip: Shape {
                             Bubble(
                                 id: "jersey", kind: .promise, eyebrow: "Promise · Wed",
                                 title: "Give Sam his jersey back",
-                                stars: 20, person: .init(name: "Sam"))
+                                stars: 40, person: .init(name: "Sam"))
                         ]
                     ),
                     (
@@ -722,10 +740,7 @@ private struct BoardClip: Shape {
                             Bubble(
                                 id: "couch", kind: .promise, eyebrow: "Promise · Fri",
                                 title: "Help Noah move his couch",
-                                stars: 40, person: .init(name: "Noah")),
-                            Bubble(
-                                id: "leo", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Call Leo", stars: 40,
-                                person: .init(name: "Leo")),
+                                stars: 40, person: .init(name: "Noah"))
                         ]
                     ),
                     // A day with nothing on it yet: only the board changes, never the header or the strip.
@@ -733,7 +748,6 @@ private struct BoardClip: Shape {
                 ],
                 // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
                 onDrop: { _, _ in })
-            sample.pips = ["basketball": 3, "birthday": 5, "job": 3, "offer": 2, "photos": 3]
             return sample
         }
     }

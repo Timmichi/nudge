@@ -1,0 +1,61 @@
+import NudgeUI
+import SwiftUI
+import Testing
+
+/// The parts of a due friend's sheet, the last day's card, and the flame's own milestone (spec 008; board "Flame
+/// rules, every step": Tap the due bubble, I did it earlier, The last day, Next morning).
+extension NudgeUISnapshotTests {
+    /// Break: a kind missing or worth its old stars, Another idea gone, or a day without its date.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func catchUpDue(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            CatchUpStates(.due), named: "catch-up-due-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: the picked day or the picked kind looking like the others, or the line saying what it does to the flame
+    /// gone.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func catchUpEarlier(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            CatchUpStates(.earlier), named: "catch-up-earlier-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a long name or a long suggestion cut short instead of wrapping.
+    @Test func catchUpLong() async throws {
+        try await assertSnapshot(CatchUpStates(.long), named: "catch-up-long", .light)
+    }
+
+    /// Break: "Thought of them" or a kind's stars cut short at a large text size. Only that part of the sheet, so the picture stays
+    /// under the 200 KB limit.
+    @Test func catchUpLargeText() async throws {
+        try await assertSnapshot(
+            SheetGroup("What did you do?") {
+                WhatYouDid(stars: [
+                    .text: 10, .thinkOfThem: 10, .call: 20, .play: 20, .give: 40, .help: 40, .meetUp: 40,
+                ]) { _ in }
+            }, named: "catch-up-large-text", .light, typeSize: .accessibility2)
+    }
+
+    /// Break: the last day's card without who to catch up with, a long name cut short, or good news beside a grey flame.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flameNotes(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameNoteStates(), named: "flame-notes-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: an answer that didn't save looking saved, or no way to send it again.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func checkInFailed(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            CheckInCardStates(.failed), named: "check-in-failed-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: "Monday cleared" or "days showing up" back on a flame that grows while nobody is late.
+    @Test func flameMilestone() async throws {
+        let small = 0.2
+        try await assertSnapshot(
+            StreakMilestone(days: 30, step: .after).frame(width: 402, height: 874)
+                .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
+            named: "flame-milestone-30", .light)
+    }
+}

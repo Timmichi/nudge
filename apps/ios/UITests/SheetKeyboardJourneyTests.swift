@@ -67,8 +67,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         assertSame(promise.frame, start, "Promise it should be where it was after the Day page")
     }
 
-    /// A fitted sheet, "We caught up". Break: its buttons moving when "Earlier?"'s days grow the sheet, or riding up
-    /// with the keyboard.
+    /// A sheet with fixed buttons, "We caught up". Break: its buttons moving when a day is picked, or riding up with
+    /// the keyboard.
     @MainActor
     func testAFittedSheetsButtonsStayPut() throws {
         let app = try launchWithJeun()
@@ -82,14 +82,16 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         let start = save.frame
         attachScreenshot(named: "caught-up-opened")
 
-        // "Earlier?" opens the days in place; the sheet grows upward to show them.
-        app.buttons["Earlier?"].tap()
-        sleep(1)
-        attachScreenshot(named: "caught-up-earlier")
-        assertSame(save.frame, start, "The main button shouldn't move when the days open")
-        let yesterday = app.buttons["Yesterday"]
+        // The day before today: the second of the seven.
+        let yesterday = app.buttons.matching(
+            NSPredicate(
+                format: "label == %@",
+                Date.now.addingTimeInterval(-86_400).formatted(
+                    .dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US"))))
+        ).firstMatch
         XCTAssertTrue(yesterday.isHittable, "The days should show")
-        XCTAssertLessThanOrEqual(yesterday.frame.maxY, save.frame.minY, "The days should show above the buttons")
+        yesterday.tap()
+        assertSame(save.frame, start, "The main button shouldn't move when a day is picked")
 
         // The keyboard covers the buttons where they are. iOS lifts a short sheet to full height while the keyboard is
         // up, so the field shows; a floating sheet is drawn a little smaller, so its buttons sit within a few points.

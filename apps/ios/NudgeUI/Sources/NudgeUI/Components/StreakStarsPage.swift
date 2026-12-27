@@ -12,18 +12,23 @@ public enum StreakStarsSide: Sendable {
 public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     let streak: Int
     let stars: Int
+    let flame: FlameState?
     let streakSide: StreakSide
     let starsSide: StarsSide
     @State private var side: StreakStarsSide
     @State private var cardRoom: CGFloat = 0
 
-    /// - Parameter opensOn: the tile that's picked when the page opens.
+    /// - Parameters:
+    ///   - flame: how the flame is doing (spec 008): "22 day flame", or grey over "22 days, paused". Nil is the streak
+    ///     before those rules ("41 day streak").
+    ///   - opensOn: the tile that's picked when the page opens.
     public init(
-        streak: Int, stars: Int, opensOn: StreakStarsSide = .streak,
+        streak: Int, stars: Int, flame: FlameState? = nil, opensOn: StreakStarsSide = .streak,
         @ViewBuilder streakSide: () -> StreakSide, @ViewBuilder starsSide: () -> StarsSide
     ) {
         self.streak = streak
         self.stars = stars
+        self.flame = flame
         self.streakSide = streakSide()
         self.starsSide = starsSide()
         _side = State(initialValue: opensOn)
@@ -32,10 +37,13 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     public var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                CountTile("\(streak)", "day streak", spoken: "\(streak) day streak", picked: side == .streak) {
+                CountTile(
+                    "\(streak)", words,
+                    spoken: flame?.spoken(days: streak) ?? "\(streak) day streak", picked: side == .streak
+                ) {
                     side = .streak
                 } art: {
-                    StreakFlame(days: streak, size: 58)
+                    StreakFlame(days: streak, size: 58, grey: flame == .paused || flame == .out)
                 }
                 CountTile(StarCount.shown(stars), "stars", spoken: "\(stars) stars", picked: side == .stars) {
                     side = .stars
@@ -55,6 +63,15 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .animation(NudgeMotion.settle, value: side)
+    }
+
+    /// The words under the flame's number.
+    private var words: String {
+        switch flame {
+        case nil: "day streak"
+        case .paused: streak == 1 ? "day, paused" : "days, paused"
+        case .going, .out: "day flame"
+        }
     }
 
     /// One side, clear while the other shows, so nobody sees it and VoiceOver skips it; the two never show together on

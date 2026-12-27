@@ -11,8 +11,9 @@ struct PromiseQuestion: Equatable {
     let reminder: ReminderItem
     let friend: FriendItem
     let ask: PromiseAsk
-    /// Answered with a day: the card has gone and the bubble fills in while the promise saves.
-    var promised = false
+    /// The day you answered with: the card has gone and the bubble fills in while the promise saves.
+    var day: String?
+    var promised: Bool { day != nil }
 
     init?(_ reminder: ReminderItem, friend: FriendItem?, id: String = UUID().uuidString.lowercased()) {
         guard let friend, let ask = PromiseAsk(about: reminder, friend: friend) else { return nil }
@@ -22,10 +23,11 @@ struct PromiseQuestion: Equatable {
         self.ask = ask
     }
 
-    /// The promise as Today will show it, so filling in changes nothing else. The stars are what the server gives its
-    /// kind (`STARS` in the API's promises).
-    var item: TodayBoard.Item {
-        let stars = [CountsAs.text: 10, .call: 40, .give: 40, .meetUp: 80][ask.countsAs] ?? 0
+    /// The promise as Today will show it. The stars are what the server will send: its kind, and 10 more for a promise
+    /// made for a later day than today (specs/008-stars-streak, "Kept your word").
+    func item(today: String) -> TodayBoard.Item {
+        let promisedFor = day ?? (ask.kind == .instead ? reminder.day : nil) ?? today
+        let stars = ask.countsAs.stars + (promisedFor > today ? 10 : 0)
         return TodayBoard.Item(
             id: id, kind: .promise, label: "Promise", title: ask.text, line: nil, stars: stars, countsAs: ask.countsAs,
             friends: [.init(id: friend.id, shortName: friend.name, contactId: friend.contactId)], promise: nil)
@@ -61,7 +63,7 @@ extension TodayStore {
     /// makes the promise and deletes the reminder, so a dropped connection never leaves both or neither.
     func promiseAsked(on day: String) async {
         guard var asked = question, !asked.promised else { return }
-        asked.promised = true
+        asked.day = day
         question = asked
         let instead = asked.ask.kind == .instead
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
