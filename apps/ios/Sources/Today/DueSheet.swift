@@ -75,7 +75,7 @@ struct DueSheet: View {
 
     /// The suggestion with Another nudge; a tap on its words types over them.
     private var suggestion: some View {
-        SuggestedWords(typing: typing) {
+        SuggestedWords {
             if typing {
                 TextField("Suggestion", text: words, prompt: Text("Your own words"), axis: .vertical)
                     .submitLabel(.done)
@@ -106,6 +106,7 @@ struct DueSheet: View {
                     await store.stillPaused()
                 }
             }
+        } reach: {
         }
         .disabled(rolling)
     }
