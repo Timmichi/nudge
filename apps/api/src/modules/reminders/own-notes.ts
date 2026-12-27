@@ -14,8 +14,8 @@ import {
 } from "../../rules/notifications.js";
 import { localAt } from "../../rules/reminders.js";
 import { addDays } from "../../rules/today.js";
-import { todayRows } from "../checkin/settle.js";
 import { inTransaction } from "../../db.js";
+import { openToday } from "../nudges/due-bubble.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { bubbleSentences } from "../promises/shape.js";
 import type { Apns } from "./apns.js";
@@ -32,10 +32,6 @@ interface Person {
 
 // A bubble as a notification names it: its one-line line ("Hotpot with Ingrid +2").
 const namedOf = (bubble: YourBubble): string => bubbleSentences(bubble).shortSentence;
-
-// Rows of the same bubble (one per friend) named once.
-const perBubble = (rows: { bubble: YourBubble }[]): string[] =>
-  [...new Map(rows.map((r) => [r.bubble.id, r.bubble])).values()].map(namedOf);
 
 const nonEmpty = <T>(list: T[]): [T, ...T[]] | null => {
   const [first, ...rest] = list;
@@ -60,9 +56,12 @@ async function tomorrowOf(db: Db, person: Person, today: string): Promise<string
   return found.sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99")).map(namedOf);
 }
 
-// What on Today still needs an answer today, one per bubble, in Today's order of days.
+// What's still open on Today of today's own. A late one isn't named: the check-in asks about it.
 async function openTodayOf(db: Db, person: Person, today: string): Promise<string[]> {
-  return perBubble((await todayRows(db, person, today)).filter((r) => r.required));
+  const open = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day <= $2", [
+    today,
+  ]);
+  return openToday(open, today).filter((b) => b.day === today).map(namedOf);
 }
 
 // What a note lists, read in the transaction that marks it: null when it was already marked, or lists nothing.

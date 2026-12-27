@@ -21,18 +21,15 @@ export interface BoardBubble {
 }
 
 // Whether an open bubble is on the board for `date`. Today: promises and nudges for today (specs/006-nudges: the job
-// makes a day's nudges before it starts), except a rhythm nudge sent to a later day with Not today, which is on that
-// day's board instead. A later day: its promises and those rhythm nudges. What you didn't get to stays on Today
-// (staysOnToday). A just-in-time nudge with no day (only staging's samples make one) stays on Today until answered.
-// A hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made
-// stay (specs/003-friends).
+// makes a day's nudges before it starts). A later day: its promises. What you didn't get to stays on Today
+// (staysOnToday). "Catch up with Leo" shows less often than this: modules/nudges/due-bubble.ts openToday. A
+// just-in-time nudge with no day (only staging's samples make one) stays on Today until answered. A hidden nudge (a
+// break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made stay
+// (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {
   if (date === today && staysOnToday(bubble, today)) return bubble.kind === "promise" || !nudgeHidden;
   if (bubble.kind === "promise") return bubble.day === date && date >= today;
-  if (nudgeHidden) return false;
-  if (bubble.day === null) return date === today;
-  if (date === today) return bubble.day === today;
-  return bubble.nudgeType === "rhythm" && bubble.day === date;
+  return !nudgeHidden && date === today && (bubble.day === null || bubble.day === today);
 }
 
 // An open bubble from an earlier day that stays on Today, late, until it's answered (specs/008-stars-streak "The
@@ -54,7 +51,7 @@ export const stillOverdue = (bubble: { nudgeType: NudgeType | null; day: string 
   bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.day < today && bubble.dueOn != null && bubble.dueOn < bubble.day;
 
 // What it costs to leave it, soonest first: 1 your promises, 2 birthdays (and, in v1.1, what a person sent you),
-// 3 rhythm nudges due that day or overdue, 4 Nudge's other nudges, 5 what costs nothing (none in v1).
+// 3 rhythm nudges, 4 Nudge's other nudges, 5 what costs nothing (none in v1).
 export function rankOf(bubble: BoardBubble, date: string): number {
   if (bubble.kind === "promise") return 1;
   if (bubble.nudgeType === "birthday") return 2;

@@ -68,7 +68,8 @@ describe("a friend's page as the chat reads it", () => {
     const next = (more: Partial<FriendProfile>) => profileSent("Mia", { ...mia, ...more }, TODAY).rhythmNudge;
     expect(next({ rhythmNudge: { on: TODAY, made: true } })).toBe("already on Today");
     expect(next({ rhythmNudge: { on: TODAY, made: false } })).toBe("today");
-    expect(next({ rhythmNudge: { coveredBy: "2026-12-26" } })).toBe("none for now: the promise on Sat, Dec 26 covers it");
+    expect(next({ rhythmNudge: { coveredBy: "2026-12-26" } })).toBe("none for now: the promise on Sat, Dec 26 stands in for it");
+    expect(next({ rhythmNudge: { none: "behind another" } })).toBe("none for now: Mia is due, and another bubble for Mia on Today comes first");
     expect(next({ rhythmNudge: { none: "no rhythm" } })).toBe("none: no rhythm is set for Mia");
     expect(next({ rhythmNudge: { none: "break" }, onBreak: { until: "2027-03-01" } })).toBe("none: you're on a break from Mia until Mon, Mar 1");
   });

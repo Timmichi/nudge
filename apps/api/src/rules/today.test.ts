@@ -258,14 +258,14 @@ describe("a friend you're taking a break from", () => {
   });
 });
 
-// specs/006-nudges: "Not today ... `day` = tomorrow; it shows on tomorrow's board". Break: a nudge read for a later day
-// staying on Today, or missing from the board of the day it was sent to.
-describe("a rhythm nudge sent to tomorrow with Not today", () => {
-  it("is on tomorrow's board, not today's or the day after's", () => {
-    const sent = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-09" }), dueOn: "2026-12-12" };
-    expect(isOnBoard(sent, today, today, false)).toBe(false);
-    expect(isOnBoard(sent, "2026-12-09", today, false)).toBe(true);
-    expect(isOnBoard(sent, "2026-12-10", today, false)).toBe(false);
+// specs/008-stars-streak, "Due days and being late": "Nothing about the due day shows on Today before it." Break: a
+// nudge made early on its day's board, or on today's.
+describe("a nudge for a later day", () => {
+  it("is on no board until its day", () => {
+    const early = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-09" }), dueOn: "2026-12-09" };
+    expect(isOnBoard(early, today, today, false)).toBe(false);
+    expect(isOnBoard(early, "2026-12-09", today, false)).toBe(false);
+    expect(isOnBoard(early, "2026-12-09", "2026-12-09", false)).toBe(true);
   });
 });
 

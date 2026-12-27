@@ -69,14 +69,15 @@ afterAll(async () => {
 describe("Next day and the check-in", () => {
   // Each Next day is a day passing (specs/008-stars-streak, "The check-in"): Saturday's open promise and Noah's nudge stay
   // on Today, a birthday nudge is gone, and Noah's due day is asked about the day after it, on Monday. Nothing closes.
-  // Dinner is with Priya: a promise with Noah would hide his rhythm nudge (specs/006-nudges). Break: anything vanishing,
+  // Dinner is with Priya, so it doesn't stand in for Noah's nudge. Break: anything vanishing,
   // or a day the app is shown on the real clock instead of the pretend one.
   it("keeps what's late on Today and asks about it", async () => {
     const priya = (await call("POST", "/v1/friends", { firstName: "Priya" })).json<{ id: string }>().id;
     const dinner = (await call("POST", "/v1/bubbles", { id: randomUUID(), text: "Dinner", countsAs: "meet_up", day: "2026-12-12", friendIds: [priya] })).json<{ id: string }>().id;
     const birthday = await nudge("birthday", "Plan something special");
     const playlist = await nudge("rhythm", "Send that playlist");
-    expect(await onToday()).toEqual(expect.arrayContaining([dinner, birthday, playlist]));
+    // Noah is due on Sunday, when his nudge comes.
+    expect((await onToday()).sort()).toEqual([dinner, birthday].sort());
 
     expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-13" });
     expect((await onToday()).sort()).toEqual([dinner, playlist].sort());

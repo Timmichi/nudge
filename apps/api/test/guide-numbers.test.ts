@@ -56,7 +56,6 @@ describe("the guide's numbers", () => {
     "Sushi with Priya would be 40 stars, since you'd be meeting up.",
     "Your call with Noah is 20 stars, or 30 if you keep it on the day you first picked.",
     "Your dinner with Noah is worth 40 stars.",
-    "Nudges come early so you have time to plan: 2 days before for a weekly friend, and 7 at most.",
     "The bars are pips. All 5 full means you've kept up; each broken promise takes one away.",
     "One pip comes back for every 3 separate days that you've done something with them.",
     "Noah's limit is on his page: pick 1, 2 or 3 nudges a day.",

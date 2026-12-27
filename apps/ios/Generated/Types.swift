@@ -106,7 +106,7 @@ internal protocol APIProtocol: Sendable {
     func restoreFriend(_ input: Operations.restoreFriend.Input) async throws -> Operations.restoreFriend.Output
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -134,7 +134,7 @@ internal protocol APIProtocol: Sendable {
     func deletePromise(_ input: Operations.deletePromise.Input) async throws -> Operations.deletePromise.Output
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -204,14 +204,14 @@ internal protocol APIProtocol: Sendable {
     func letGoPromise(_ input: Operations.letGoPromise.Input) async throws -> Operations.letGoPromise.Output
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
     func skipNudge(_ input: Operations.skipNudge.Input) async throws -> Operations.skipNudge.Output
-    /// Not today: a rhythm nudge goes to tomorrow
+    /// Going: Not today, which no nudge takes any more
     ///
-    /// A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with the same actionId changes nothing.
+    /// Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/not-today`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/not-today/post(notTodayNudge)`.
@@ -853,7 +853,7 @@ extension APIProtocol {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -909,7 +909,7 @@ extension APIProtocol {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -1077,7 +1077,7 @@ extension APIProtocol {
     }
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
@@ -1092,9 +1092,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Not today: a rhythm nudge goes to tomorrow
+    /// Going: Not today, which no nudge takes any more
     ///
-    /// A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with the same actionId changes nothing.
+    /// Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/not-today`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/not-today/post(notTodayNudge)`.

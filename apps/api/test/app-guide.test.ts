@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { APP_GUIDE } from "../src/modules/ai/app-guide.js";
 import { keptYourWord, starsOf } from "../src/rules/promises.js";
 import { defaultPromisePings, defaultReminderPings } from "../src/rules/reminders.js";
-import { daysEarly } from "../src/rules/rhythm.js";
+import { standsIn } from "../src/rules/rhythm.js";
 import { fittedTalk, claimsSave } from "../src/rules/talk-reply.js";
 
 // Spec 010, "Answers about Nudge itself": what the chat may say about the app, with the numbers the specs give. A rule's
@@ -19,7 +19,6 @@ describe("the guide to Nudge", () => {
   it.each([
     ["birthday nudges (006 \"Birthday\")", "7 days before a friend's birthday and on the day"],
     ["nudges a day (006, 3a)", "1, 2 or 3 nudges a day"],
-    ["a weekly rhythm's nudge (006 \"The rules\")", "2 days before for every week, 7 at most"],
     ["stars (008 \"Stars\")", "Text or Think of them 10, Call or Play 20, Give, Help or Meet up 40"],
     ["a kept promise's stars (008 \"Stars\")", "adds 10, once a day for each friend: 20, 30 or 50 in all"],
     ["the week's stars (008 \"Stars\")", "400 stars a week"],
@@ -28,12 +27,13 @@ describe("the guide to Nudge", () => {
     ["a pip up (008, 4)", "every 3 separate days"],
     ["the day's end (006 \"The rules\")", "Days end at 3 AM"],
     ["Recently deleted (005)", "30 days"],
-    ["a promise far ahead (012, 7)", "over 7 days ahead"],
+    ["a promise far ahead (012, 7)", "over 7 days away"],
   ])("says %s as the spec has it", (_, words) => {
     expect(guide).toContain(words);
   });
 
-  // Break: a rule with no constant of its own (an hour before, a quarter early, which promises earn more) changing under the guide.
+  // Break: a rule with no constant of its own (an hour before, which promise stands in, which promises earn more)
+  // changing under the guide.
   it("says what the rules do where they have no number to share", () => {
     const now = new Date("2026-12-23T20:00:00Z");
     const la = "America/Los_Angeles";
@@ -43,16 +43,18 @@ describe("the guide to Nudge", () => {
     expect(defaultPromisePings(la, now, { day: "2027-01-16", time: "19:00" }).map((p) => p.day)).toEqual(["2027-01-09", "2027-01-16"]);
     expect(guide).toContain("with none it waits");
     expect(defaultReminderPings(la, now, { happensOn: "2026-12-27" })).toEqual([]);
-    expect(guide).toContain("a quarter of the rhythm early");
-    expect([7, 14, 28, 90].map(daysEarly)).toEqual([2, 4, 7, 7]);
-    // Moved, it loses that (specs/005-promises, "Kept your word"); Not today is for any day but the due day (specs/006-nudges).
+    // specs/008-stars-streak, "Due days and being late".
+    expect(guide).toContain("on the day it's due, unless that friend has something else on Today");
+    expect(guide).toContain("A promise on or before the due day stands in for it; one after that doesn't move the due day");
+    expect(["2026-12-26", "2026-12-27", "2026-12-28"].map((day) => standsIn("2026-12-27", day, "2026-12-24"))).toEqual([true, true, false]);
+    // Moved, it loses that (specs/005-promises, "Kept your word").
     const row = { promisedOn: "2026-12-20", doneOn: "2026-12-26" } as Parameters<typeof keptYourWord>[1];
     const call = { firstDay: "2026-12-26", countsAs: "call" } as const;
     expect(guide).toContain("A promise made ahead and kept on the day you first picked adds");
     expect(starsOf({ ...call, moved: false }, row)).toEqual({ kind: 20, keptYourWord: 10 });
     expect([false, true].map((moved) => keptYourWord({ ...call, moved }, row))).toEqual([true, false]);
     expect(guide).toContain("one you move earns no extra stars");
-    expect(guide).toContain("Not today, which brings it back tomorrow (not on the day it's due)");
+    expect(guide).not.toContain("Not today");
   });
 
   // Spec: what the guide doesn't cover is offered as feedback. Break: people sent to Help and feedback in the menu, which

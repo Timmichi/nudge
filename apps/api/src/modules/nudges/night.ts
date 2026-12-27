@@ -91,7 +91,7 @@ const FRIENDS = `
            and p.state = 'open') as rhythm_open,
     array(select p.nudge_key from bubble_members p where p.user_id = f.user_id and p.friend_id = f.id
           and p.nudge_key like 'birthday:%') as birthday_keys,
-    coalesce((select json_agg(json_build_object('nudgeType', b.nudge_type, 'dueOn', b.due_on))
+    coalesce((select json_agg(json_build_object('nudgeType', b.nudge_type))
               from bubble_members p join bubbles b on b.id = p.bubble_id
               where p.user_id = f.user_id and p.friend_id = f.id and p.state = 'open' and b.kind = 'nudge'
                 and b.deleted_at is null

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Apns, Note } from "../../src/modules/reminders/apns.js";
 import { sendOwnNotes } from "../../src/modules/reminders/own-notes.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { dueBubble } from "../support/due-friend.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // Nudge's own notifications from the each-minute job (specs/012-reminders, spec 9; tasks S7), on the real database
@@ -121,6 +122,16 @@ describe("still open at 6 PM", () => {
       [{ title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" }],
       [],
     ]);
+  });
+
+  // specs/008-stars-streak "The bubbles". Break: naming "Catch up with Sam" while his promise is what Today shows.
+  it("leaves out a rhythm nudge that isn't on Today", async () => {
+    const a = await person();
+    const sam = await friend(a.who, "Sam");
+    await dueBubble(pool, a.who.id, sam, "2026-12-07", "2026-12-14");
+    await make(a.who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
+    await notes(at("2026-12-14T23:00:20Z"));
+    expect(a.got()).toEqual([{ title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" }]);
   });
 });
 

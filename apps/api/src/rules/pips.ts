@@ -1,7 +1,7 @@
 // Pips (nudge-rebuild-spec F7 "Each friend has five pips", Q34; specs/008-stars-streak "The rules"): what one settled
 // day does to one friend's pips. Pure: plain values in, no database and no clock. Days are your local dates.
-import { covers, stretchOf, type RhythmFriend } from "./rhythm.js";
-import { dayNumber } from "./today.js";
+import { stretchOf, type RhythmFriend } from "./rhythm.js";
+import { addDays, dayNumber } from "./today.js";
 
 export const MIN_PIPS = 1;
 export const MAX_PIPS = 5;
@@ -74,5 +74,5 @@ export function rhythmLoss(friend: RhythmFriend, day: string, promiseDays: strin
   const late = dayNumber(day) - dayNumber(stretch.dueOn);
   if (late === 0) return "rhythm_ran_out";
   if (late < 0 || late % Math.max(friend.rhythmDays ?? 0, 7) !== 0) return null;
-  return promiseDays.some((p) => covers(stretch, p, day)) ? null : "overdue";
+  return promiseDays.some((p) => p >= day && p <= addDays(day, 7)) ? null : "overdue";
 }

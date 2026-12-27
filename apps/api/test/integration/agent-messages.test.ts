@@ -8,6 +8,7 @@ import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { insertNudge } from "../../src/modules/nudges/birthday-nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { allowAi } from "../support/consent.js";
+import { dueBubble } from "../support/due-friend.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 import { formAnswer } from "../support/tell-form.js";
 
@@ -251,8 +252,8 @@ describe("POST /v1/agent/messages", () => {
   });
 
   // Spec 010, "Answers about Nudge itself": when the next rhythm nudge comes. Leo is weekly, last caught up Thu Aug 14,
-  // so due Thu Aug 21 and shown from Tue Aug 19. Break: a day read from another friend's nudge or promise, one sent to
-  // tomorrow with Not today still "on Today", or a nudge promised while a promise covers it.
+  // so due Thu Aug 21, when it comes. Break: a day read from another friend's nudge or promise, one that isn't due yet
+  // "on Today", or a nudge promised for the due day while a promise stands in for it.
   it("sends when each friend's next rhythm nudge comes", async () => {
     const a = await consented();
     const leo = await friend(a, "Leo");
@@ -262,23 +263,37 @@ describe("POST /v1/agent/messages", () => {
     await pool.query("update friends set rhythm_days = null where id = $1", [ana]);
     const next = async (text: string) => (await aboutFriends(a, text)).about?.rhythmNudge;
     expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
-      { name: "Leo", rhythmNudge: "on Tue, Aug 19" },
+      { name: "Leo", rhythmNudge: "on Thu, Aug 21" },
       { name: "Ana", rhythmNudge: "none: no rhythm is set for Ana" },
     ]);
 
-    const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-15", dueOn: "2031-08-21" };
+    const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-21", dueOn: "2031-08-21" };
     const open = await insertNudge(pool, a.id, leo, nudge, { text: "Call Leo", details: "", countsAs: "call" }, 0);
-    expect(await next("When will you nudge me about Leo?")).toBe("already on Today");
-    await pool.query("update bubbles set day = '2031-08-16' where id = $1", [open]);
-    expect(await next("When will you nudge me about Leo?")).toBe("on Sat, Aug 16");
+    expect(await next("When will you nudge me about Leo?")).toBe("on Thu, Aug 21");
 
     const promise = (await make(a, { text: "Dinner", friendIds: [leo, ana], day: "2031-08-20" })).json<{ id: string }>().id;
-    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 covers it");
+    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 stands in for it");
     expect((await call(a, "DELETE", `/v1/bubbles/${promise}`)).statusCode).toBe(204);
+    // Last caught up Fri Aug 8, so due today.
+    await pool.query("update friends set last_caught_up_on = '2031-08-08' where id = $1", [leo]);
+    await pool.query("update bubbles set day = '2031-08-15', due_on = '2031-08-15' where id = $1", [open]);
+    expect(await next("When will you nudge me about Leo?")).toBe("already on Today");
     // A break, then back the same day: the same nudge, a whole week on (specs/003-friends).
     expect((await call(a, "PUT", `/v1/friends/${leo}/break`, {})).statusCode).toBe(200);
     expect((await call(a, "DELETE", `/v1/friends/${leo}/break`)).statusCode).toBe(200);
-    expect(await next("When will you nudge me about Leo?")).toBe("on Wed, Aug 20");
+    expect(await next("When will you nudge me about Leo?")).toBe("on Fri, Aug 22");
+  });
+
+  // specs/008-stars-streak "The bubbles". Break: "already on Today" while Leo's birthday nudge shows there in its place.
+  it("says a due friend's nudge waits behind another of their bubbles", async () => {
+    const a = await consented();
+    const leo = await friend(a, "Leo");
+    await dueBubble(pool, a.id, leo, "2031-08-08", "2031-08-15");
+    const birthday = { nudgeType: "birthday" as const, key: `birthday:${leo}:2031:day`, day: "2031-08-15", text: "Call Leo", countsAs: "call" as const, onTheDay: true };
+    await insertNudge(pool, a.id, leo, birthday, { text: "Call Leo", details: "", countsAs: "call" }, 0);
+    expect((await aboutFriends(a, "When will you nudge me about Leo?")).about?.rhythmNudge).toBe(
+      "none for now: Leo is due, and another bubble for Leo on Today comes first",
+    );
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order

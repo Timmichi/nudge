@@ -176,30 +176,17 @@ describe("GET /v1/today", () => {
     expect(open(days[1])).toEqual([]);
   });
 
-  // specs/006-nudges: Not today "shows on tomorrow's board and, with its friend's photo, on tomorrow in the strip" (Tim,
-  // 2026-12-22); the nightly job's nudges for tomorrow, made in the hour before 3 AM, wait for their day. Break: the
-  // sent nudge left on Today or missing from tomorrow, its friend missing from tomorrow's pill, or the job's early
+  // The nightly job's nudges for tomorrow, made in the hour before 3 AM, wait for their day. Break: the job's early
   // nudge shown ahead of time, on the board or in the pill.
-  it("puts a rhythm nudge sent with Not today on tomorrow's board only, and keeps the job's early ones back", async () => {
+  it("keeps the job's early nudges back until their day", async () => {
     // 2:30 AM on Wednesday in Paris: still Tuesday's board.
     accounts.clock.now = new Date("2026-12-09T01:30:00Z");
     const a = await signedUp("Europe/Paris");
-    const sam = await friend(a.authorization, "Sam");
-    const sent = await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Text Sam", day: "2026-12-09" });
-    await pool.query(
-      `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new)
-       values ($1, $2, 'not_today', gen_random_uuid(), '{"day": "2026-12-08"}', '{}')`,
-      [a.id, sent],
-    );
     const leo = await friend(a.authorization, "Leo");
     await bubble(a.id, leo, { kind: "nudge", nudgeType: "rhythm", text: "Call Leo", day: "2026-12-09" });
     const { days } = await today(a.authorization);
     expect(open(days[0])).toEqual([]);
-    expect(days[1] && { open: open(days[1]), friends: days[1].friends, total: days[1].total }).toEqual({
-      open: ["Text Sam"],
-      friends: [{ id: sam, name: "Sam", count: 1 }],
-      total: 1,
-    });
+    expect(days[1] && { open: open(days[1]), friends: days[1].friends, total: days[1].total }).toEqual({ open: [], friends: [], total: 0 });
   });
 
   // Break: "today" taken from the server's clock in UTC instead of your time zone.
@@ -295,15 +282,13 @@ describe("GET /v1/today", () => {
     );
 
     const day = (await today(a.authorization)).days[0];
-    // An open part carries the last day the promise can move to and still renew that rhythm (specs/006-nudges), but
-    // only while no other open promise with that friend covers too: Priya is on Basketball and Dinner, so neither
-    // warns. Sam's cancel today renews his as if caught up (nudge-rebuild-spec F5), so his clock starts today, and a
-    // promise dated today can't move it: Basketball doesn't cover Sam, so his part carries none (specs/006-nudges
-    // "Covering", from the review of #231).
-    const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
+    // An open part carries that friend's due day while this promise alone stands in for it (specs/006-nudges, "A bubble
+    // reads"): Priya is on Basketball and Dinner, so neither carries hers. Sam's cancel today renews his as if caught
+    // up (nudge-rebuild-spec F5), so he's due Tue Dec 22.
+    const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null, rhythmDueOn: "2026-12-22", rhythmOverdue: false };
     const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
     const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
-    const samCancelled = { ...samOpen, state: "friend_cancelled" };
+    const samCancelled = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: null };
     expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([
       ["Basketball", "open", "Sam", [samOpen, priyaOpen]],
       ["Dinner", "open", "Priya", [samCancelled, priyaOpen]],

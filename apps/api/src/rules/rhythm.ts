@@ -1,6 +1,6 @@
-// A friend's rhythm (nudge-rebuild-spec F5; specs/006-nudges "The rules"): when the clock starts, the due day, the
-// day a rhythm nudge starts showing, what a promise covers, Not today, the days a promise from a rhythm nudge may take,
-// a rhythm change (5a), and what a catch-up or a "Sam cancelled" does. Pure: plain values in, no database and no
+// A friend's rhythm (nudge-rebuild-spec F5; specs/008-stars-streak "Due days and being late"): when the clock starts,
+// the due day, when "Catch up with Leo" (the rhythm nudge) shows, a rhythm change (5a), and what a catch-up or a "Sam
+// cancelled" does. Pure: plain values in, no database and no
 // clock. Days are Nudge days (YYYY-MM-DD) in your time zone (day.ts).
 import { addDays, dayNumber } from "./today.js";
 
@@ -20,11 +20,10 @@ export interface RhythmFriend {
   breakUntil: string | null;
 }
 
-// One stretch of the rhythm: it runs from start, is due on dueOn, and its rhythm nudge shows from showsFrom.
+// One stretch of the rhythm: it runs from start and is due on dueOn, the day its rhythm nudge comes.
 export interface Stretch {
   start: string;
   dueOn: string;
-  showsFrom: string;
 }
 
 const latest = (days: (string | null)[]): string | null =>
@@ -43,11 +42,6 @@ export function clockStart(friend: RhythmFriend): string {
   return latest([friend.addedOn, friend.breakUntil, caughtUp, firstCancel]) ?? friend.addedOn;
 }
 
-// How many days before the due day the rhythm nudge shows: a quarter of the rhythm, rounded, at least 1 and at most 7
-// (weekly 2, every 2 weeks 4, monthly 7). A daily rhythm shows on its due day only, so a catch-up today ends today's.
-export const daysEarly = (rhythmDays: number): number =>
-  Math.min(rhythmDays - 1, 7, Math.max(1, Math.round(rhythmDays / 4)));
-
 // The stretch as the dates say, break or not.
 function stretchAt(friend: RhythmFriend): Stretch | null {
   if (friend.rhythmDays === null) return null;
@@ -56,7 +50,7 @@ function stretchAt(friend: RhythmFriend): Stretch | null {
   // ending, a catch-up) gives a later due day than it, so taking the later of the two lets it go by itself; renew()
   // also empties it for a cancel dated before the change.
   const dueOn = latest([addDays(start, friend.rhythmDays), friend.rhythmDueOn]) ?? start;
-  return { start, dueOn, showsFrom: addDays(dueOn, -daysEarly(friend.rhythmDays)) };
+  return { start, dueOn };
 }
 
 // The stretch running today, or null with rhythm None or during a break.
@@ -64,7 +58,7 @@ export const stretchOf = (friend: RhythmFriend, today: string): Stretch | null =
   onBreakOn(friend, today) ? null : stretchAt(friend);
 
 // The new dates of a rhythm nudge still open from before their latest break, once that break is over (specs/003-friends
-// "Taking a break from a friend"): the new stretch's, on Today at once if it already shows. null while the break is on,
+// "Taking a break from a friend"): the new stretch's, today at the soonest. null while the break is on,
 // when the nudge has those dates, and when the rhythm has started again since (renew() saw to it).
 export function afterBreak(
   friend: RhythmFriend,
@@ -74,53 +68,57 @@ export function afterBreak(
   const stretch = stretchOf(friend, today);
   if (stretch === null || friend.breakStartedOn === null || stretch.start !== friend.breakUntil) return null;
   if (nudge.dueOn === stretch.dueOn && nudge.day >= stretch.start) return null;
-  return { day: latest([today, stretch.showsFrom]) ?? today, dueOn: stretch.dueOn };
+  return { day: latest([today, stretch.dueOn]) ?? today, dueOn: stretch.dueOn };
 }
 
 export const daysOverdue = (stretch: Stretch, today: string): number =>
   Math.max(0, dayNumber(today) - dayNumber(stretch.dueOn));
 
-// Whether an open promise with them on promiseDay covers the rhythm: it hides the rhythm nudge and renews the rhythm
-// when kept. Before the due day, any dated after the stretch's start up to the due day; once overdue, one dated today
-// to 7 days ahead (the days Promise offers then), so a promise months away never hides an overdue friend (Tim,
-// 2026-12-12). One dated on or before the day the clock started can't move it, so keeping it renews nothing and it
-// never covers: an old promise still open from before the last catch-up would otherwise hide the nudge for good.
-export const covers = (stretch: Pick<Stretch, "start" | "dueOn">, promiseDay: string, today: string): boolean =>
-  today > stretch.dueOn
-    ? promiseDay >= today && promiseDay <= addDays(today, 7)
-    : promiseDay > stretch.start && promiseDay <= stretch.dueOn;
+// Whether an open promise with them stands in for "Catch up with Leo" until its day: one dated from today to the due
+// day. It never moves the due day, so one for a later day changes nothing.
+export const standsIn = (dueOn: string, promiseDay: string, today: string): boolean => promiseDay >= today && promiseDay <= dueOn;
 
-// Not today: the rhythm nudge's new day (tomorrow), or null on its due day (its due_on), when it's locked. Overdue, it
-// can go to tomorrow again every day.
-export const notToday = (dueOn: string, today: string): string | null => (today === dueOn ? null : addDays(today, 1));
+// Whether "Catch up with Leo" is on Today. Never before its due day. On it, only when Leo has no other open bubble
+// there. After it, until something is done for him, except beside an open promise for the due day itself: that's the
+// same missed day, so it's asked about once.
+export function dueBubbleShows(dueOn: string, today: string, leo: { otherBubbleToday: boolean; promisedForDueDay: boolean }): boolean {
+  if (today < dueOn) return false;
+  return today === dueOn ? !leo.otherBubbleToday : !leo.promisedForDueDay;
+}
 
 // When their next rhythm nudge comes, for the chat to say (specs/010-nudge-agent, "Answers about Nudge itself"): `made` once
 // it's there, so today's is on Today, and so is one left open since an earlier day. `openOn` and
 // `openDueOn` are the open one's day and due day (after a break, its new ones), `promised` the days of your open promises
-// with them, `madeFor` the last day whose nudges are made. One held back a night by nudges a day isn't foreseen.
-export type NextRhythmNudge = { on: string; made: boolean } | { coveredBy: string } | { none: "no rhythm" | "break" };
+// with them, `madeFor` the last day whose nudges are made, `behindAnother` whether it's due and Today shows another of
+// their bubbles in its place (dueBubbleShows). `coveredBy` is a promise that stands in for it.
+export type NextRhythmNudge = { on: string; made: boolean } | { coveredBy: string } | { none: "no rhythm" | "break" | "behind another" };
+
+export interface RhythmNudgeNow {
+  madeFor: string | null;
+  openOn: string | null;
+  openDueOn: string | null;
+  promised: string[];
+  behindAnother: boolean;
+}
+
 export function nextRhythmNudge(
   friend: RhythmFriend,
   today: string,
-  { madeFor, openOn, openDueOn, promised }: { madeFor: string | null; openOn: string | null; openDueOn: string | null; promised: string[] },
+  { madeFor, openOn, openDueOn, promised, behindAnother }: RhythmNudgeNow,
 ): NextRhythmNudge {
   const stretch = stretchOf(friend, today);
   if (stretch === null) return { none: friend.rhythmDays === null ? "no rhythm" : "break" };
-  const coveredBy = latest(promised.filter((day) => covers(stretch, day, today)));
+  const coveredBy = latest(promised.filter((day) => standsIn(stretch.dueOn, day, today)));
   if (coveredBy !== null) return { coveredBy };
+  if (behindAnother) return { none: "behind another" };
   if (openOn !== null) {
-    const on = (openDueOn === null ? null : afterBreak(friend, { day: openOn, dueOn: openDueOn }, today)?.day) ?? openOn;
-    return { on: on >= today ? on : today, made: true };
+    // One made early by the server before this rule has its due day still ahead.
+    const on = (openDueOn === null ? null : afterBreak(friend, { day: openOn, dueOn: openDueOn }, today)?.day) ?? latest([openOn, openDueOn]);
+    return { on: latest([today, on]) ?? today, made: true };
   }
   const nextNight = madeFor === null ? today : addDays(madeFor, 1);
-  return { on: latest([today, stretch.showsFrom, nextNight]) ?? today, made: false };
+  return { on: latest([today, stretch.dueOn, nextNight]) ?? today, made: false };
 }
-
-// The days a promise made from a rhythm nudge may take: today to the due day; once overdue, today to 7 days ahead.
-export const promiseDays = (stretch: Stretch, today: string): { first: string; last: string } => ({
-  first: today,
-  last: today > stretch.dueOn ? addDays(today, 7) : stretch.dueOn,
-});
 
 export type RhythmSetting = Pick<RhythmFriend, "rhythmDays" | "rhythmDueOn" | "nextRhythmDays">;
 
@@ -142,7 +140,7 @@ export function changeRhythm(friend: RhythmFriend, today: string, rhythmDays: nu
 
 // What a catch-up, or a "Sam cancelled", dated `on` does, with the friend as it stands after. A catch-up is always
 // recorded and starts a waiting "less often" change. When the clock starts again, a "more often" due day is done with,
-// and the open rhythm nudge closes if the new stretch shows after today (done if it was the one done, else
+// and the open rhythm nudge closes if the new due day is after today (done if it was the one done, else
 // not_needed), or is re-dated if not (a backdated one). One that doesn't move the clock (dated before its start, or
 // a second cancel in a row) leaves the nudge as it is, re-dated only if the due day changed.
 export function renew(
@@ -164,23 +162,22 @@ export function renew(
   if (moved) after = { ...after, rhythmDueOn: null };
   const before = stretchAt(friend);
   const now = stretchAt(after);
-  if (moved && (now === null || now.showsFrom > today)) return { friend: after, nudge: "close" };
+  if (moved && (now === null || now.dueOn > today)) return { friend: after, nudge: "close" };
   return { friend: after, nudge: now?.dueOn !== before?.dueOn ? "redate" : "unchanged" };
 }
 
-// What a bubble with this friend renews if it's done on `on` (today, or a promise's day): while their rhythm is in its
-// window (from its shows-from day), the next due day it would give, for the "↻ Renews rhythm" mark (specs/006-nudges).
-// A promise renews it only if it covers it; the rhythm nudge itself isn't marked. null when it renews nothing now.
+// What a bubble with this friend renews if it's done on its day (a promise's day still ahead, else today): once they're
+// due, the next due day it would give, for the "↻ Renews rhythm" mark (specs/006-nudges). The rhythm nudge itself isn't
+// marked. null when nobody is due yet.
 export function renewsRhythm(
   friend: RhythmFriend,
   bubble: { kind: "nudge" | "promise" | "caught_up"; nudgeType: string | null; day: string | null },
   today: string,
 ): { nextDueOn: string } | null {
   const stretch = stretchOf(friend, today);
-  if (stretch === null || today < stretch.showsFrom || bubble.kind === "caught_up") return null;
+  if (stretch === null || today < stretch.dueOn || bubble.kind === "caught_up") return null;
   if (bubble.kind === "nudge" && bubble.nudgeType === "rhythm") return null;
-  const on = bubble.kind === "promise" && bubble.day !== null ? bubble.day : today;
-  if (bubble.kind === "promise" && !covers(stretch, on, today)) return null;
+  const on = bubble.kind === "promise" && bubble.day !== null && bubble.day > today ? bubble.day : today;
   const next = stretchOf(renew(friend, on, "catch_up", today).friend, on);
   return next === null ? null : { nextDueOn: next.dueOn };
 }
