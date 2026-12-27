@@ -24,7 +24,7 @@ import UIKit
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
-        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, pips: { _ in nil })
+        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find(says, in: view)
             #expect(pill.accessibilityHint == "Opens your streak and stars")
@@ -107,11 +107,11 @@ import UIKit
     @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
         try await VoiceOver.onScreen(sheet(Self.streakAndStars)) { view in
             #expect(try await VoiceOver.find("41 day streak", in: view).accessibilityTraits.contains(.selected))
-            #expect(VoiceOver.read(in: view).contains("In all, 212 days"))
+            #expect(VoiceOver.read(in: view).contains("Best flame, 41 days"))
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityActivate())
-            _ = try await VoiceOver.find("This week, 320 of 800 stars", in: view)
+            _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
             let read = VoiceOver.read(in: view)
-            #expect(read.contains("Meet up, 80 stars") && !read.contains("In all, 212 days"))
+            #expect(read.contains("Meet up, 40 stars") && !read.contains("Best flame, 41 days"))
         }
     }
 
@@ -119,15 +119,15 @@ import UIKit
     @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
         let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
         try await VoiceOver.onScreen(sheet(streakOnly)) { view in
-            _ = try await VoiceOver.find("Couldn’t load your streak and stars. Close this and try again.", in: view)
+            _ = try await VoiceOver.find("Couldn’t load your flame and stars. Close this and try again.", in: view)
         }
     }
 
     /// GET /v1/streak and GET /v1/stars in one answer, since the page asks for both at once.
     static let streakAndStars =
         #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[],"total":12400,"week":320,"#
-        + #""weekLimit":800,"values":{"text":10,"call":40,"think_of_them":20,"play":40,"give":40,"help":80,"#
-        + #""meet_up":80},"yourself":10}"#
+        + #""weekLimit":400,"values":{"text":10,"call":20,"think_of_them":10,"play":20,"give":40,"help":40,"#
+        + #""meet_up":40},"yourself":10}"#
 
     private func sheet(_ json: String) -> some View {
         let api = api(json)

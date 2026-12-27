@@ -17,18 +17,13 @@ struct TodayScreen: View {
     var onMenu: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
-    /// A friend's pips by their id, from Friends; nil until Friends has loaded.
-    let pips: (String) -> Int?
     /// While days wait in the check-in: the pill's words at a moment, and what Settle does (F7). Any other pill
     /// (a done, an Undo) shows first.
     var settle: (words: (Date) -> String?, open: () -> Void)? = nil
-    /// A friend by id, from Friends: the pip chip's names and faces after the check-in. Nil until the friends list has
-    /// been read (or failed), so the chip doesn't show without them.
-    var friend: ((String) -> FriendItem?)? = nil
-    /// The check-in sheet is up: the moment after it waits until it's gone.
+    /// The check-in sheet is up: the flame rolls up once it's gone.
     var checkInOpen = false
-    /// The moment after the check-in: the flame rolling up, then the chips (specs/008-stars-streak).
-    @State private var finish = FinishMoment()
+    /// The flame rolling up (specs/008-stars-streak).
+    @State private var flame = FlameMoment()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
@@ -46,11 +41,12 @@ struct TodayScreen: View {
             case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(
                     streak: board.streak, stars: store.starTotal ?? 0,
-                    week: store.chipWeek.map { ($0, TodayStore.weekLimit) }, onMenu: onMenu,
+                    week: store.chipWeek, onMenu: onMenu,
                     onStreak: { store.sheet = .streak }, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
-                    board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
+                    board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars,
+                    weekLimit: store.weekLimit, onMenu: onMenu,
                     onStreak: { store.sheet = .streak },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
@@ -67,9 +63,8 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing, undos: store.undos, pips: pips,
-                    streak: finish.streak(header: board.streak, waiting: board.finished), streakGlow: finish.glow,
-                    onTouch: { finish.end() }, sentAway: store.isSentAway,
+                    clearing: store.clearing, undos: store.undos,
+                    streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
                     asking: store.question.map { ($0.item, $0.promised) })
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
@@ -103,31 +98,19 @@ struct TodayScreen: View {
         .onAppear { follow(shown: shown) }
         .onChange(of: shown) { _, shown in follow(shown: shown) }
         // Today's own full screen (the milestone) covers it without leaving it.
-        .onDisappear { if finish.milestone == nil { leave() } }
-        // The moment after the check-in, about 2 s after its sheet closes (the Today read it brings, then a beat): only
-        // on Today, with no sheet over it. A sheet opening stops it; it plays once.
-        .task(id: FinishKey(day: store.board?.finished?.day, ready: finishReady)) {
-            guard finishReady, let finished = store.board?.finished else { return }
-            await finish.play(finished, reduceMotion: reduceMotion) { day in
-                // Its own task: tapping the chip opens a sheet, which ends this one, and the server still hears.
-                Task { await store.finishedShown(day) }
+        .onDisappear { if flame.milestone == nil { leave() } }
+        // Only on Today, with nothing over it. A sheet opening first makes it wait; it plays once.
+        .task(id: FlameKey(wentUp: store.board?.flame?.wentUp, ready: flameReady)) {
+            guard flameReady, let wentUp = store.board?.flame?.wentUp else { return }
+            await flame.play(wentUp, reduceMotion: reduceMotion) {
+                // Its own task: a sheet opening ends this one, and the server still hears.
+                Task { await store.streakShown(wentUp.to) }
             }
         }
-        // The flame rolling up: one medium haptic. Chips with no roll (a missed day, Reduce Motion): a light one.
-        .sensoryFeedback(.impact(weight: .medium), trigger: finish.glow) { was, now in !was && now }
-        .sensoryFeedback(.impact(weight: .light), trigger: finish.chipsShown) { was, now in
-            // Not after the full screen, which had its own (none with Reduce Motion, so then the chips have it).
-            !was && now && !finish.glow
-                && (reduceMotion || finish.playing.map { $0.rolls && StreakMilestone.at($0.streak.to) } != true)
-        }
-        // The flame's colour days: the full screen, in place of the roll; its tap brings the chips.
-        .fullScreenCover(isPresented: .constant(finish.milestone != nil)) {
-            if let milestone = finish.milestone {
-                StreakMilestone(
-                    days: milestone.streak.to, dayName: LocalDay.words(milestone.day, .dateTime.weekday(.wide))
-                ) { finish.carryOn() }
-                .task { await store.streakShown(milestone.streak.to) }
-            }
+        // The flame rolling up: one medium haptic. A colour day's full screen has its own.
+        .sensoryFeedback(.impact(weight: .medium), trigger: flame.shown) { _, _ in flame.milestone == nil }
+        .fullScreenCover(isPresented: .constant(flame.milestone != nil)) {
+            if let days = flame.milestone { StreakMilestone(days: days) { flame.carryOn() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
@@ -199,12 +182,9 @@ struct TodayScreen: View {
     /// The pill under the strip: the done pills, a change with Undo, a note, or "Couldn't save · Try again", which tries
     /// again when tapped. Each has its own id; its kind says what it can change into in place.
     private var pill: (id: String, kind: String, view: AnyView)? {
-        // A pill raised on another tab stays there. One raised here (an Undo) shows over the chips after the check-in.
+        // A pill raised on another tab stays there.
         if let pill = store.pill, pill.tab == .today {
             return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
-        }
-        if finish.chipsShown, let finished = finish.playing {
-            return ("finish \(finished.day)", "finish", AnyView(chips(finished)))
         }
         guard let settle, settle.words(.now) != nil else { return nil }
         // In the last hour it counts down, so it reads again each minute.
@@ -217,28 +197,12 @@ struct TodayScreen: View {
         )
     }
 
-    /// The chips after the check-in (frames `UpNext/check-in cleared · still`, `UpNext/missed day`): the dark one with
-    /// what the day came to, which opens the streak and stars page, and under it whose pips moved.
-    private func chips(_ finished: FinishedDay) -> some View {
-        let rows = finished.pipRows { id in friend?(id).map { ($0.name, photos.photo(for: $0.contactId)) } }
-        return VStack(spacing: NudgeSpace.s) {
-            Button {
-                finish.end()
-                store.sheet = .streak
-            } label: {
-                Toast(finished.chipTitle, streak: finished.cleared ? finished.streak.to : nil)
-            }
-            .buttonStyle(.plain)
-            if !rows.isEmpty { PipChanges(rows, plays: true) }
-        }
-    }
+    /// Today shows with nothing over it.
+    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen }
 
-    /// Today shows with nothing over it, and the friends list is in for the pip chip.
-    private var finishReady: Bool { shown && store.sheet == nil && !checkInOpen && friend != nil }
-
-    /// When the moment after the check-in can play: its day, once Today shows with nothing over it.
-    private struct FinishKey: Equatable {
-        let day: String?
+    /// When the flame can roll up: what it went up to, once Today shows with nothing over it.
+    private struct FlameKey: Equatable {
+        let wentUp: Flame.WentUp?
         let ready: Bool
     }
 
@@ -254,15 +218,16 @@ extension TodayView {
     /// the streak is the server's (at 0 the header shows the stars alone); the stars are your total, or this week's
     /// against its limit near it (`week`). `asking` is the promise a question is about, faint until it's promised.
     init(
-        board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
+        board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, weekLimit: Int? = nil,
+        onMenu: @escaping () -> Void,
         onStreak: @escaping () -> Void = {},
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false,
-        undos: Int = 0, pips: (String) -> Int?, streak: Int? = nil, streakGlow: Bool = false,
-        onTouch: @escaping () -> Void = {}, sentAway: @escaping (String) -> Bool = { _ in false },
+        undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
+        sentAway: @escaping (String) -> Bool = { _ in false },
         asking: (item: TodayBoard.Item, promised: Bool)? = nil
     ) {
         let face = { (face: TodayBoard.Day.Face) in
@@ -304,16 +269,17 @@ extension TodayView {
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
-        // The friend a bubble is for is its first one. Any day's: a later day's promise can be held too.
-        self.pips = board.days.flatMap(\.open).reduce(into: [:]) { all, item in
-            if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
-        }
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week
+        self.weekLimit = weekLimit
+        self.flame = board.flame?.state
+        let names = Dictionary(
+            (today?.open ?? []).flatMap(\.friends).map { ($0.id, $0.shortName) },
+            uniquingKeysWith: { first, _ in first })
+        self.lastDay = board.flame?.lastDayWords(promised: board.latePromises) { names[$0] }
         self.onStreak = onStreak
         self.streakGlow = streakGlow
-        self.onTouch = onTouch
         self.sentAway = sentAway
     }
 

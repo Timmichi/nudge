@@ -18,8 +18,6 @@ struct FloatingBubbles: View {
     let area: CGSize
     /// The hold stage on screen (`HoldLayout`): from `stageTop` below the board's top down to the tab bar.
     let stage: CGSize
-    /// Each bubble's friend's pips, by bubble id: shown under their name while it's held.
-    let pips: [String: Int]
     var onOpen: ((String) -> Void)?
     /// Dropping a bubble on an action, by its id; nil when there's nothing to do, and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
@@ -142,7 +140,7 @@ struct FloatingBubbles: View {
         let held = bubbles.first { $0.id == hold.id }
         ZStack(alignment: .topLeading) {
             if let held {
-                HoldFriend(bubble: held, pips: pips[held.id], stage: stage).offset(y: NudgeMotion.Hold.stageTop)
+                HoldFriend(bubble: held, stage: stage).offset(y: NudgeMotion.Hold.stageTop)
             }
             ForEach(bubbles) { bubble in
                 let node = motion.physics.body(bubble.id)
