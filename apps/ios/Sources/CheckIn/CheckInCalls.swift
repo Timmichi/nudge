@@ -31,6 +31,7 @@ import OpenAPIRuntime
                 return .saved(stars: StarsNow(total: stars.total, week: stars.week))
             // Sending a refused answer again can't help.
             case .conflict, .badRequest, .notFound: return .refused
+            case .undocumented(let status, _) where status >= 500: return .serverError
             case .unauthorized, .undocumented: return .failed
             }
         } catch {

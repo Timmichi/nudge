@@ -30,7 +30,7 @@ import Testing
     // Break: an answer thrown away because the server was down for a minute.
     @Test func aServerThatIsDownGetsItLater() async {
         let down = StubTransport(status: .init(code: 503), json: #"{"error":"unavailable"}"#)
-        #expect(await calls(down).answer(Self.send(.yes, to: CheckInRow.mom)) == .failed)
+        #expect(await calls(down).answer(Self.send(.yes, to: CheckInRow.mom)) == .serverError)
     }
 
     // specs/008-stars-streak, "The API": POST /check-in/answers. Break: what you did left out, so the server refuses a

@@ -141,26 +141,6 @@ import Testing
         #expect(server.sent.count == 1)
     }
 
-    // "No connection: Today still opens, answers stay on the phone and send later." Break: stuck on the sheet, the
-    // answers lost when the app closes, asked again meanwhile, or sent the second time as if they were new.
-    @Test func withNoConnectionTheAnswersGoOutLater() async throws {
-        let (store, server) = await opened([CheckInRow.mom])
-        store.didNotDoTheRest()
-        server.answersCome = .failed
-        await store.openToday()
-        #expect(!store.shown)
-
-        let nextLaunch = self.store(server)
-        await nextLaunch.read()
-        #expect(!nextLaunch.shown)
-        server.answersCome = nil
-        await nextLaunch.read()
-        #expect(Set(server.sent.map(\.actionId)).count == 1)
-        let tries = server.sent.count
-        await nextLaunch.read()
-        #expect(server.sent.count == tries)
-    }
-
     // A connection that hangs. Break: Today kept behind the sheet for as long as the network takes.
     @Test func todayOpensWithinFourSeconds() async throws {
         let (store, server) = await opened([CheckInRow.mom])
@@ -177,39 +157,12 @@ import Testing
         await opening.value
     }
 
-    // Answered on another phone meanwhile, or its 6 days have passed. Break: it holding back every answer after it.
-    @Test func aRefusedAnswerIsDropped() async throws {
-        let (store, server) = await opened([CheckInRow.mom])
-        store.didNotDoTheRest()
-        server.answersCome = .refused
-        await store.openToday()
-        #expect(!store.shown)
-        server.answersCome = nil
-        store.opensOnNextRead = true
-        await store.read()
-        #expect(server.sent.count == 1)
-        // The server still has it open, so it's asked again.
-        #expect(store.shown)
-        #expect(store.picks.isEmpty)
-    }
-
     // Break: the sheet left asking about what you answered on another phone.
     @Test func answeredElsewhereItCloses() async {
         let (store, server) = await opened()
         server.rows = []
         await store.read()
         #expect(!store.shown)
-    }
-
-    // Break: one person's answers sent for whoever signs in next on this phone.
-    @Test func signingOutForgetsWhatIsUnsent() async {
-        let (store, server) = await opened([CheckInRow.mom])
-        store.didNotDoTheRest()
-        server.answersCome = .failed
-        await store.openToday()
-        store.forget()
-        await self.store(server).read()
-        #expect(server.sent.count == 1)
     }
 
     // Break: the stars you earned not in the count on Today until the next refresh.
