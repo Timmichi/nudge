@@ -154,9 +154,9 @@ describe("staging samples and rhythms", () => {
     expect((await samples(staging, authorization)).json()).toEqual({ added: 7 });
   });
 
-  // Spec 008, "Due days and being late", 2: the idea is the line on Leo's own bubble, and "Popping the bubble with
-  // anything counts". Break: the idea left open, so it shows as a bubble of its own once you've caught up with Leo.
-  it("take the late friend's idea with them when you catch up", async () => {
+  // Spec 008, "Bubbles and what leaving one does": the suggestion is the line on Leo's own bubble, and "Popping the
+  // bubble with anything counts". Break: the suggestion left open, a bubble of its own once you've caught up with Leo.
+  it("take the late friend's suggestion with them when you catch up", async () => {
     staging.clock.now = new Date("2026-12-08T09:00:00Z"); // Tuesday 8 December, 10 am in Paris
     const authorization = await signedUp(staging);
     for (const firstName of ["Sam", "Priya", "Leo"]) {
