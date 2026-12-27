@@ -86,7 +86,9 @@ reminders tray and Nudge's own notifications.
    Undo brings them back.
 8. **Turn something into a reminder.** "Make it a reminder instead" on a promise before its day; "Remind me instead"
    on a just-in-time or birthday nudge opens the reminder card filled in (the friend, the nudge's words, the nudge's
-   day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16); Remind me in the
+   day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16).
+   Answered already, or its day over by then, the card says "This idea isn't on Today anymore. Save again to keep it as a
+   reminder." (Tim, 2026-12-27), and the next save makes the reminder alone. Remind me in the
    check-in, after a call-off and after a rhythm renewal makes one for today. Their "Soon" tags go. A reminder's menu
    in the tray offers "Make it a promise".
 9. **Nudge's own three notifications.** The evening before (8 PM), one lists tomorrow's promises, while moving or

@@ -96,7 +96,7 @@ import Testing
             Issue.record("not refused: \(made)")
             return
         }
-        #expect(ReminderCalls.why(reason) == "You already answered this idea. Save again to keep it as a reminder.")
+        #expect(ReminderCalls.why(reason) == "This idea isn't on Today anymore. Save again to keep it as a reminder.")
         let plain = try #require(draft.withoutItsNudge(after: reason))
         #expect(plain.fromBubbleId == nil && plain.what == what && plain.details == details)
         #expect(draft.withoutItsNudge(after: "past_ping") == nil)
