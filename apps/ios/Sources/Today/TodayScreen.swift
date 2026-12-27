@@ -17,9 +17,9 @@ struct TodayScreen: View {
     var onMenu: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
-    /// While days wait in the check-in: the pill's words at a moment, and what Settle does (F7). Any other pill
-    /// (a done, an Undo) shows first.
-    var settle: (words: (Date) -> String?, open: () -> Void)? = nil
+    /// The check-in's unanswered questions, behind the "2 to answer" pill. Any other pill (a done, an Undo) shows
+    /// first.
+    var toAnswer: (count: Int, open: () -> Void)? = nil
     /// The check-in sheet is up: the flame rolls up once it's gone.
     var checkInOpen = false
     /// The flame rolling up (specs/008-stars-streak).
@@ -187,15 +187,8 @@ struct TodayScreen: View {
         if let pill = store.pill, pill.tab == .today {
             return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
         }
-        guard let settle, settle.words(.now) != nil else { return nil }
-        // In the last hour it counts down, so it reads again each minute.
-        return (
-            "settle", "settle",
-            AnyView(
-                TimelineView(.everyMinute) { context in
-                    if let words = settle.words(context.date) { SettlePill(words, settle: settle.open) }
-                })
-        )
+        guard let toAnswer, toAnswer.count > 0 else { return nil }
+        return ("to answer", "to answer", AnyView(ToAnswerPill(toAnswer.count, open: toAnswer.open)))
     }
 
     /// Today shows with nothing over it.

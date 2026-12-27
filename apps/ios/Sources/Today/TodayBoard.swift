@@ -97,6 +97,8 @@ struct TodayBoard: Equatable, Sendable {
     var streak = 0
     /// How the flame is doing; nil with nobody to keep up with, and from a server that doesn't send it yet.
     var flame: Flame? = nil
+    /// The days letting go of a promise would put out: none once the flame is out.
+    var flameToLose: Int { flame?.state == .out ? 0 : streak }
     /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
     /// server that doesn't send it yet.
     var reminders: [ReminderItem] = []
