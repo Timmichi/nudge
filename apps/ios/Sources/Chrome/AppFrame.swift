@@ -114,7 +114,8 @@ private struct AppFrame: ViewModifier {
         if chrome.closesOnTapOutside {
             GeometryReader { page in
                 Color.clear.contentShape(
-                    TapOutsideArea(toasts: Array(chrome.toasts.values), origin: page.frame(in: .global).origin))
+                    TapOutsideArea(
+                        toasts: chrome.toasts.values.flatMap(\.self), origin: page.frame(in: .global).origin))
             }
             .ignoresSafeArea()
             .gesture(DragGesture(minimumDistance: 0).onEnded { _ in closeOutside() })
