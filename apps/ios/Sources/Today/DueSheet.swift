@@ -28,7 +28,7 @@ struct DueSheet: View {
     }
 
     /// The suggestion's changes, saved in place; nil until the first one, and again once a roll replaces them.
-    private var edits: InPlaceEdits? { store.inPlace[item.id] }
+    private var edits: InPlaceEdits? { store.sheetEdits(item.id) }
     /// A roll on its way: the words stay locked until it answers.
     private var rolling: Bool { store.rolling != nil }
 

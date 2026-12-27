@@ -152,7 +152,7 @@ struct PromiseSheet: View {
     }
 
     /// A promise's changes, saved in place; nil until the first one.
-    private var edits: InPlaceEdits? { promise.flatMap { store.inPlace[$0.id] } }
+    private var edits: InPlaceEdits? { promise.flatMap { store.sheetEdits($0.id) } }
 
     /// What the card shows: a new promise's fields, or a promise's as changed in place, which every change saves.
     private var draft: PromiseCalls.Fields {
@@ -196,7 +196,7 @@ struct PromiseSheet: View {
     private var onToday: PromiseItem? { bubble?.promise }
     private var bubble: TodayBoard.Item? {
         guard let promise else { return nil }
-        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
+        return store.sheetBoard?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
     }
 
     /// The days I did it earlier offers: up to 6 back, never before the promise was made. None when it isn't late.

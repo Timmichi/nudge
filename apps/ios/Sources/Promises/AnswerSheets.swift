@@ -12,9 +12,9 @@ extension View {
             } set: {
                 if !$0 { store.sheet = nil }
             },
-            height: store.sheet?.height ?? .fit, id: store.sheet?.id
+            height: store.sheetShown?.height ?? .fit, id: store.sheetShown?.id
         ) {
-            if let sheet = store.sheet {
+            if let sheet = store.sheetShown {
                 TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(sheet.id)
             }
         }
@@ -108,7 +108,7 @@ struct CantMakeItSheet: View {
     let photos: ContactPhotos
 
     var body: some View {
-        let flame = store.board?.flameToLose ?? 0
+        let flame = store.sheetBoard?.flameToLose ?? 0
         let today = store.board?.days.first?.date
         // The server takes "Mom cancelled" for 6 days after it.
         let canCancel = LocalDay.adding(6, to: promise.day) >= today ?? promise.day
