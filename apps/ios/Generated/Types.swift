@@ -141,7 +141,7 @@ internal protocol APIProtocol: Sendable {
     func promiseNudge(_ input: Operations.promiseNudge.Input) async throws -> Operations.promiseNudge.Output
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -559,7 +559,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
     func answerCheckIn(_ input: Operations.answerCheckIn.Input) async throws -> Operations.answerCheckIn.Output
-    /// Your stars this week against 800, and what each kind earns
+    /// Your stars this week against 400, and what each kind earns
     ///
     /// - Remark: HTTP `GET /v1/stars`.
     /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
@@ -921,7 +921,7 @@ extension APIProtocol {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -1841,7 +1841,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Your stars this week against 800, and what each kind earns
+    /// Your stars this week against 400, and what each kind earns
     ///
     /// - Remark: HTTP `GET /v1/stars`.
     /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.

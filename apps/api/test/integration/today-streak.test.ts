@@ -5,7 +5,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // GET /v1/today's streak, stars and "to settle" (specs/008-stars-streak "The API" and "Before 3 AM"), end to end on
-// the real database with the clock faked. Every expected answer is the spec's, worked out by hand: a Meet up is 80
+// the real database with the clock faked. Every expected answer is the spec's, worked out by hand: a Meet up is 40
 // stars, a Text 10. Days are Paris days; a day ends at 3 AM (02:00 UTC in December).
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -14,7 +14,7 @@ const at = (iso: string) => new Date(iso);
 
 interface Today {
   streak: { days: number; state: string; monthRing: boolean; wentUp: { from: number; to: number; milestone: number | null } | null; lost: unknown };
-  stars: { total: number; week: number };
+  stars: { total: number; week: number; weekLimit: number };
   toSettle: { count: number; closesAt: string | null } | null;
 }
 const today = async (who: Signed) => (await call(who, "GET", "/v1/today")).json<Today>();
@@ -42,11 +42,12 @@ afterAll(async () => {
 });
 
 describe("GET /v1/today: the streak and stars chips", () => {
-  // Break: the new fields missing, or a streak or stars that don't start at nothing.
-  it("starts at nothing", async () => {
+  // Sam, the first friend, gives 100, in no week. Break: the new fields missing, or a streak or week that doesn't start
+  // at nothing.
+  it("starts at nothing but your first friend's 100", async () => {
     expect(await today(a)).toMatchObject({
       streak: { days: 0, state: "none", monthRing: false, wentUp: null, lost: null },
-      stars: { total: 0, week: 0 },
+      stars: { total: 100, week: 0, weekLimit: 400 },
       toSettle: null,
     });
   });
@@ -60,8 +61,8 @@ describe("GET /v1/today: the streak and stars chips", () => {
     expect((await today(a)).streak).toMatchObject({ days: 0, state: "none" });
     const last = (await done(a, soup)).json<{ changeId: string }>();
     expect((await today(a)).streak).toEqual({ days: 1, state: "going", monthRing: false, wentUp: { from: 0, to: 1, milestone: null }, lost: null });
-    // Sam's stars once a day: the meet-up's 80 (the text after it adds nothing).
-    expect((await today(a)).stars).toEqual({ total: 80, week: 80 });
+    // Sam's stars once a day: the meet-up's 40 (the text after it adds nothing).
+    expect((await today(a)).stars).toEqual({ total: 140, week: 40, weekLimit: 400 });
     await call(a, "POST", `/v1/bubbles/${soup}/undo`, { changeId: last.changeId });
     expect((await today(a)).streak).toMatchObject({ days: 0, state: "none", wentUp: null });
   });

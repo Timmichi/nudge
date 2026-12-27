@@ -6,7 +6,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // GET and POST /v1/check-in (nudge-rebuild-spec F7 "Settling a day"; specs/008-stars-streak "The API"), end to end
 // on the real database with the clock faked. Every expected answer is the spec's, worked out by hand: Sam and Priya
-// start at 3 pips; a Meet up is 80 stars. Days are Paris days: Sat Dec 12 2026 is the promise's day, and it ends at
+// start at 3 pips; a Meet up is 40 stars. Days are Paris days: Sat Dec 12 2026 is the promise's day, and it ends at
 // 3 AM Sunday (02:00 UTC).
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -195,7 +195,7 @@ describe("POST /v1/check-in", () => {
     const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
     expect(answer.statusCode).toBe(200);
     expect(answer.json()).toEqual({
-      days: [{ day: "2026-12-12", result: "showed_up", pips: [], stars: { ...NO_STARS, kind: 80 } }],
+      days: [{ day: "2026-12-12", result: "showed_up", pips: [], stars: { ...NO_STARS, kind: 40 } }],
       streak: { days: 1, best: 1, atRisk: false },
     });
     expect(await stateOf(basketball, sam)).toEqual({ state: "done", done_on: "2026-12-12" });
@@ -203,7 +203,7 @@ describe("POST /v1/check-in", () => {
       "select day::text as day, sum(amount)::int as amount from star_events where bubble_id = $1 group by day",
       [basketball],
     );
-    expect(stars.rows).toEqual([{ day: "2026-12-12", amount: 80 }]);
+    expect(stars.rows).toEqual([{ day: "2026-12-12", amount: 40 }]);
     expect((await read(a)).days).toEqual([]);
   });
 
@@ -216,8 +216,8 @@ describe("POST /v1/check-in", () => {
     await submit(a, answers, actionId);
     const again = await submit(a, answers, actionId);
     expect([again.statusCode, again.json()]).toEqual([409, { error: "not_waiting" }]);
-    const total = await pool.query<{ n: number }>("select sum(amount)::int as n from star_events where user_id = $1", [a.id]);
-    expect(total.rows[0]?.n).toBe(80);
+    const total = await pool.query<{ n: number }>("select sum(amount)::int as n from star_events where user_id = $1 and reason <> 'first_friend'", [a.id]);
+    expect(total.rows[0]?.n).toBe(40);
   });
 
   // "a promise Yes (counts) or No (breaks it)"; a broken promise costs that friend a pip and the day.
@@ -397,7 +397,7 @@ describe("POST /v1/check-in, after a No", () => {
     const basketball = await basketballToday();
     accounts.clock.now = SUN_10AM;
     const answer = await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-12" }));
-    expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "showed_up", pips: [], stars: { kind: 80 } }] });
+    expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "showed_up", pips: [], stars: { kind: 40 } }] });
     expect(await stateOf(basketball, sam)).toEqual({ state: "done", done_on: "2026-12-12" });
   });
 
@@ -410,7 +410,7 @@ describe("POST /v1/check-in, after a No", () => {
     expect(answer.json()).toEqual({
       days: [
         { day: "2026-12-12", result: "missed", pips: [], stars: NO_STARS },
-        { day: "2026-12-13", result: "showed_up", pips: [], stars: { ...NO_STARS, kind: 80 } },
+        { day: "2026-12-13", result: "showed_up", pips: [], stars: { ...NO_STARS, kind: 40 } },
       ],
       streak: { days: 1, best: 1, atRisk: false },
     });

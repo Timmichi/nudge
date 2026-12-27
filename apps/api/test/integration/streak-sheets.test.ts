@@ -5,7 +5,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // GET /v1/stars, GET /v1/streak and POST /v1/streak/seen (specs/008-stars-streak "The API"), end to end on the real
-// database with the clock faked. Every expected answer is the spec's, worked out by hand: a Meet up is 80 stars; Paris
+// database with the clock faked. Every expected answer is the spec's, worked out by hand: a Meet up is 40 stars; Paris
 // days, each ending at 3 AM. Thursday Dec 10 showed up, then Friday and Saturday each broke a promise.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -39,13 +39,14 @@ afterAll(async () => {
 });
 
 describe("GET /v1/stars", () => {
-  // "At most 800 stars a week, Monday to Sunday"; the values are the spec's (Text 10 … meet up 80, yourself 10).
-  // Break: last week's stars in this week's, or a value that isn't the spec's.
-  it("gives this week's stars against 800, all of them, and what each kind earns", async () => {
-    const values = { text: 10, call: 40, think_of_them: 20, play: 40, give: 40, help: 80, meet_up: 80 };
-    expect((await call(a, "GET", "/v1/stars")).json()).toEqual({ total: 80, week: 80, weekLimit: 800, values, yourself: 10 });
+  // "At most 400 a week, Monday 3 AM to Monday 3 AM"; the values are the spec's (Text 10 to Meet up 40, yourself 10).
+  // The total has Sam's 100 too, your first
+  // friend. Break: last week's stars in this week's, the 100 counted in the week, or a value that isn't the spec's.
+  it("gives this week's stars against 400, all of them, and what each kind earns", async () => {
+    const values = { text: 10, call: 20, think_of_them: 10, play: 20, give: 40, help: 40, meet_up: 40 };
+    expect((await call(a, "GET", "/v1/stars")).json()).toEqual({ total: 140, week: 40, weekLimit: 400, values, yourself: 10 });
     accounts.clock.now = at("2026-12-14T09:00:00Z"); // the next Monday
-    expect((await call(a, "GET", "/v1/stars")).json()).toMatchObject({ total: 80, week: 0 });
+    expect((await call(a, "GET", "/v1/stars")).json()).toMatchObject({ total: 140, week: 0 });
   });
 });
 

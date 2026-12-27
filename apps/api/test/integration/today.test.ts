@@ -150,8 +150,8 @@ describe("GET /v1/today", () => {
     ]);
     const [tue, , thu] = days;
     expect(tue?.bubbles.filter((b) => b.state === "open").map((b) => [b.text, b.label, b.stars])).toEqual([
-      // Doubled star values (2026-12-07): meet up 80, give 40, text 10.
-      ["Basketball at the park", "Promise · 6 PM", 80],
+      // The spec's star values: meet up 40, give 40, text 10.
+      ["Basketball at the park", "Promise · 6 PM", 40],
       ["Bring some soup", "Promise", 40],
       ["Ask about the new job", "Rhythm · due today", 10],
     ]);
@@ -334,10 +334,10 @@ describe("GET /v1/today", () => {
 
     const day = (await today(a.authorization)).days[0];
     expect(day?.bubbles.map((b) => [b.text, b.keptYourWord, b.bonusStars])).toEqual([
-      ["Basketball", true, 40],
-      ["Coffee", false, 5],
-      ["Lunch", false, 5],
-      ["Dinner", false, 5],
+      ["Basketball", true, 10],
+      ["Coffee", false, 10],
+      ["Lunch", false, 10],
+      ["Dinner", false, 10],
     ]);
     expect(day?.bubbles[0]).toMatchObject({ place: "The park", firstDay: "2026-12-08", makesUpForBubbleId: null });
     // A sample from the release before has none of F4's fields: read as the migration fills them (made Dec 1 for today,
@@ -346,7 +346,7 @@ describe("GET /v1/today", () => {
     await pool.query("update bubbles set first_day = null, promised_counts_as = null where id = $1", [old]);
     await pool.query("update bubble_members set promised_on = null where bubble_id = $1", [old]);
     const sample = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Old sample");
-    expect(sample).toMatchObject({ firstDay: "2026-12-08", keptYourWord: true, bonusStars: 20 });
+    expect(sample).toMatchObject({ firstDay: "2026-12-08", keptYourWord: true, bonusStars: 10 });
     // A nudge never earns the bonus. Break: a bonus shown on a nudge. (Just-in-time: a rhythm nudge for Sam would be
     // hidden behind today's promises with him, specs/006-nudges "Covering".)
     await bubble(a.id, sam, { kind: "nudge", nudgeType: "just_in_time", text: "Ask how it went", countsAs: "meet_up", day: "2026-12-08" });

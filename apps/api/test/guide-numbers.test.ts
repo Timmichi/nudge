@@ -11,45 +11,51 @@ const left = (words: string, asked = "How does it work?", lookedUp = false) =>
 describe("the guide's numbers", () => {
   // Break: a right answer about Nudge dropped because it's told in other words than the guide's (fresh review, 2026-12-23).
   it.each([
-    "You get stars for showing up for a friend: 10 for a text, 40 for a call, 80 for meeting up. You can earn up to 800 a week.",
+    "You get stars for showing up for a friend: 10 for a text, 20 for a call, 40 for meeting up. You can earn up to 400 a week.",
     "You pick 1, 2 or 3 nudges a day on Noah's page.",
     "Pips are the 5 small bars under a friend's name. Every friend has 5, and one comes back after 3 separate days.",
-    "Meeting up is 80 stars, or 120 if you promised it ahead and kept it.",
+    "Meeting up is 40 stars, or 50 if you promised it ahead and kept it.",
     "Promises you delete stay for 30 days, then they're gone.",
     "Deleted reminders last 30 days.",
     "After 30 days promises you deleted are gone for good.",
-    "You get 10 stars for texts, 40 for catch-ups and 80 for plans.",
+    "You get 10 stars for texts, 20 for calls and 40 for plans.",
+    "Kept your word adds 10 more stars, once a day for each friend.",
+    "Keeping a promise on the day you first picked adds 10 bonus stars.",
+    "Keep a promise on the day you first picked and it adds 10 extra.",
+    "You get 10 extra for keeping a promise on the day you first picked.",
+    "Your first friend gives you 100 stars, once.",
+    "You get 100 stars to start, when you add your first friend.",
     "You have 30 days to bring them back from Recently deleted.",
-    "A call is 40 stars, or 60 if you kept your promise on the day you first picked.",
+    "A call is 20 stars, or 30 if you kept your promise on the day you first picked.",
     "A pip comes back after you've done something for them on 3 separate days.",
     "Recently deleted in Settings keeps what you've deleted for 30 days.",
     "It pings an hour before. For one more than 7 days out, it pings 7 days before and that morning.",
-    "If you've made a promise ahead and kept it on the day you first picked, meeting up gives you 120 stars instead of 80.",
+    "If you've made a promise ahead and kept it on the day you first picked, meeting up gives you 50 stars instead of 40.",
     "Once you've deleted something, you have 30 days to get it back from Recently deleted in Settings.",
     "One missed day keeps your streak. If you've missed 2 in a row, it starts over.",
     "A promise with a time pings an hour before. If it's over 7 days away, it also pings 7 days before and that morning.",
-    "Stars don't buy anything yet. You earn them when you've done something for a friend, from 10 for a text up to 80 for meeting up.",
-    "If you kept a promise you made ahead, a text is worth 15 stars instead of 10.",
+    "Stars don't buy anything yet. You earn them when you've done something for a friend, from 10 for a text up to 40 for meeting up.",
+    "If you kept a promise you made ahead, a text is worth 20 stars instead of 10.",
     "Each friend has 5 pips. One comes back once you've done something for them on 3 separate days.",
     "Noah's pips go up by one after 3 separate days you've done something for him.",
-    "A promise you've moved earns no extra stars, so a call is 40 and not 60.",
+    "A promise you've moved earns no extra stars, so a call is 20 and not 30.",
     "The 5 bars under Noah's name are his pips. They show how you've been keeping up with him.",
-    "Because you kept the promise on the day you first picked, it's worth half again, so a call goes from 40 to 60.",
-    "Texting Noah is 10 stars. Calling him is 40.",
-    "Calling Priya is worth 40 stars, or 60 if you promise it ahead and keep it on that day.",
+    "Because you kept the promise on the day you first picked, it's worth 10 more, so a call goes from 20 to 30.",
+    "Texting Noah is 10 stars. Calling him is 20.",
+    "Calling Priya is worth 20 stars, or 30 if you promise it ahead and keep it on that day.",
     "You've got 30 days to bring it back. Open Settings, then Recently deleted.",
     "If a promise is more than 7 days away, you get three pings: 7 days before, that morning and an hour before.",
     "Your streak is safe if you miss one day, but 2 missed days in a row start it over.",
     "They're the 5 bars under a friend's name, and they show how things are going. Break a promise and one goes away.",
     "Noah's pips come back one at a time: after you do something for him on 3 different days, one returns.",
-    "Once you've earned 800 stars in a week, the rest don't count until the next one.",
+    "Once you've earned 400 stars in a week, the rest don't count until the next one.",
     "When you've done something for a friend on 3 separate days, one of their 5 pips comes back.",
-    "Stars depend on what you did: 10, 20, 40 or 80. Keeping a promise you made ahead adds half again.",
-    "The most a promise with Noah can earn is 120 stars: meeting up is 80, plus half again when you've kept it on the first day you picked.",
-    "Dinner with Noah is worth 80 stars. If you keep it on Friday, the day you first picked, that's 120.",
-    "Sushi with Priya would be 80 stars, since you'd be meeting up.",
-    "Your call with Noah is 40 stars, or 60 if you keep it on the day you first picked.",
-    "Your dinner with Noah is worth 80 stars.",
+    "Stars depend on what you did: 10, 20 or 40. Keeping a promise you made ahead adds 10.",
+    "The most a promise with Noah can earn is 50 stars: meeting up is 40, plus 10 when you've kept it on the first day you picked.",
+    "Dinner with Noah is worth 40 stars. If you keep it on Friday, the day you first picked, that's 50.",
+    "Sushi with Priya would be 40 stars, since you'd be meeting up.",
+    "Your call with Noah is 20 stars, or 30 if you keep it on the day you first picked.",
+    "Your dinner with Noah is worth 40 stars.",
     "Nudges come early so you have time to plan: 2 days before for a weekly friend, and 7 at most.",
     "The bars are pips. All 5 full means you've kept up; each broken promise takes one away.",
     "One pip comes back for every 3 separate days that you've done something with them.",
@@ -57,23 +63,23 @@ describe("the guide's numbers", () => {
     "When you delete a promise it isn't gone: you have 30 days to change your mind.",
     "You can still get it back within 30 days of deleting it.",
     "Good question. Pips drop when you've let a catch-up run out, and they come back one by one, every 3 days you do something for that friend.",
-    "You kept it a day late, so it's the plain 80 stars instead of 120.",
-    "Noah's call is worth 40 stars.",
+    "You kept it a day late, so it's the plain 40 stars instead of 50.",
+    "Noah's call is worth 20 stars.",
     "Deleted reminders go to Recently deleted. They're kept for 30 days there.",
-    "The most stars in a week is 800.",
-    "The most stars a call gets is 60.",
-    "The total is 120 stars when you keep it on that day.",
+    "The most stars in a week is 400.",
+    "The most stars a call gets is 30.",
+    "The total is 50 stars when you keep it on that day.",
   ])("explain Nudge: %s", (words) => {
     expect(left(words)).toEqual([]);
   });
 
   // Break: a made-up count of yours or a friend's let through because the guide has the same number.
   it.each<[string, number[]]>([
-    ["You've met 3 times, so that's 40 stars.", [3, 40]],
-    ["You've earned 80 stars this week.", [80]],
+    ["You've met 3 times, so that's 20 stars.", [3, 20]],
+    ["You've earned 40 stars this week.", [40]],
     ["You have 10 stars.", [10]],
     ["Your streak is 5 days.", [5]],
-    ["You're at 40 stars.", [40]],
+    ["You're at 20 stars.", [20]],
     ["Noah has 3 pips.", [3]],
     ["Noah's pips: 2 of 5.", [2, 5]],
     ["A text is 10 stars. He's down to 2 pips.", [2]],
@@ -84,8 +90,8 @@ describe("the guide's numbers", () => {
     ["There are 3 promises with Noah coming up. The next nudge is on Friday.", [3]],
     ["Noah and Priya both have 3 pips.", [3]],
     ["You have 30 days of streak.", [30]],
-    ["That's 40 stars in the last 30 days.", [40, 30]],
-    ["That was 80 stars last Friday.", [80]],
+    ["That's 20 stars in the last 30 days.", [20, 30]],
+    ["That was 40 stars last Friday.", [40]],
     ["Noah just turned 30, so expect a nudge.", [30]],
   ])("never back up a count of yours: %s", (words, wrong) => {
     expect(left(words)).toEqual(wrong);
@@ -95,22 +101,25 @@ describe("the guide's numbers", () => {
     "You're on a 5-day streak.",
     "Your streak: 7 days.",
     "7 days straight. Your streak is growing.",
-    "The streak stands at 15 days.",
+    "The streak stands at 20 days.",
     "Your best streak was 30 days.",
-    "You now have 60 stars.",
-    "You have 40 stars.",
-    "You were at 60 stars after the call.",
-    "You just hit 800 stars.",
-    "You picked up 40 stars yesterday.",
-    "You're 40 stars short of 800.",
-    "Your stars add up to 120.",
-    "What you've earned is 120 stars.",
-    "That puts you at 120 stars.",
-    "I count 80 stars from Friday.",
-    "Dinner with Priya earned 80 stars.",
-    "Your promise on Friday earned you 60 stars.",
-    "After you kept your promise on Friday, you had 60 stars.",
-    "If you've kept count, that's 40 stars for you this week.",
+    "You now have 30 stars.",
+    "You have 20 stars.",
+    "You have 100 stars.",
+    "You have 10 more stars than last week.",
+    "You have 10 bonus stars.",
+    "You were at 30 stars after the call.",
+    "You just hit 400 stars.",
+    "You picked up 20 stars yesterday.",
+    "You're 20 stars short of 400.",
+    "Your stars add up to 50.",
+    "What you've earned is 50 stars.",
+    "That puts you at 50 stars.",
+    "I count 40 stars from Friday.",
+    "Dinner with Priya earned 40 stars.",
+    "Your promise on Friday earned you 30 stars.",
+    "After you kept your promise on Friday, you had 30 stars.",
+    "If you've kept count, that's 20 stars for you this week.",
     "There are 3 nudges waiting on Today.",
     "You already got 2 nudges about Priya today.",
     "Your nudges today: 3.",
@@ -122,13 +131,13 @@ describe("the guide's numbers", () => {
     "You're down 2 pips with Noah.",
     "He has 2 pips left, so call him.",
     "The drive is 7 miles, so leave early for your promise.",
-    "You're doing great because you have 120 stars.",
-    "Because you're at 40 stars, you can relax.",
+    "You're doing great because you have 50 stars.",
+    "Because you're at 20 stars, you can relax.",
     "Call Noah, because he has 2 pips.",
-    "Noah's total is 80 stars.",
+    "Noah's total is 40 stars.",
     "Yes, her pips are down to 2.",
-    "The total is 120 stars.",
-    "Noah got the most stars in a week: 120.",
+    "The total is 50 stars.",
+    "Noah got the most stars in a week: 50.",
     "His daughter is 5. Want a reminder for her birthday?",
     "It took 3 days. Pips come back slowly.",
   ])("never back up a count of yours: %s", (words) => {
@@ -138,61 +147,61 @@ describe("the guide's numbers", () => {
   // Break: "How many stars is a call?" answered with can't help for not saying "stars" again, or a bare number let through
   // when you asked for a count of your own.
   it("back up a short answer to a question about Nudge, but not to one about you", () => {
-    expect(left("40, or 60 if you promise it ahead and keep it on that day.", "How many stars is a call?")).toEqual([]);
+    expect(left("20, or 30 if you promise it ahead and keep it on that day.", "How many stars is a call?")).toEqual([]);
     expect(left("You have control over how many: 1, 2 or 3 a day for each friend.", "Can I get more nudges?")).toEqual([]);
-    expect(left("40.", "How many stars do I have?")).toEqual([40]);
-    expect(left("40, or 60 if more people come.", "How many plates should we get?")).toEqual([40, 60]);
+    expect(left("20.", "How many stars do I have?")).toEqual([20]);
+    expect(left("20, or 30 if more people come.", "How many plates should we get?")).toEqual([20, 30]);
   });
 
-  // Break: "40 stars." let through as your count, or the rule told beside it dropped (review, 2026-12-23).
+  // Break: "20 stars." let through as your count, or the rule told beside it dropped (review, 2026-12-23).
   it.each([
-    ["How many stars do I have?", "40 stars."],
-    ["How many stars do I have?", "Looks like 40 stars, so give Noah a call."],
+    ["How many stars do I have?", "20 stars."],
+    ["How many stars do I have?", "Looks like 20 stars, so give Noah a call."],
     ["What's my streak?", "5 days."],
     ["How many pips does Noah have?", "3."],
     ["How many pips is Noah at?", "3 pips."],
     ["Noah's pips?", "3."],
-    ["What's my star count?", "40."],
+    ["What's my star count?", "20."],
     ["How many days is my streak?", "5."],
     ["How long has my streak been?", "7 days."],
   ])("back up no count you asked for: %s %s", (asked, words) => {
     expect(left(words, asked)).not.toEqual([]);
   });
   it.each([
-    ["How many stars do I have?", "I can't see your stars from here. A call is 40 and meeting up is 80."],
+    ["How many stars do I have?", "I can't see your stars from here. A call is 20 and meeting up is 40."],
     ["How many pips does Noah have?", "I can't see his pips from here. They're the 5 bars under his name."],
     ["How many pips does a friend have?", "5."],
     ["How long are my deleted reminders kept?", "30 days."],
     ["How long do I have to bring back a deleted promise?", "30 days."],
     ["How does my streak work?", "One missed day keeps it, but 2 in a row start it over."],
-    ["How many stars do I have?", "I can't see your stars from here. Meeting up is 80 and calling is 40."],
+    ["How many stars do I have?", "I can't see your stars from here. Meeting up is 40 and calling is 20."],
     ["Did I lose the promise I deleted?", "It's in Recently deleted, which keeps it for 30 days."],
-    ["What's the most I can earn in a week?", "It's 800 a week. That's the limit on stars."],
-    ["Is dinner worth more than a call?", "Yes, dinner is 80 and a call is 40."],
-    ["Why did I get 60 stars for a call?", "You promised it ahead and kept it on the day you first picked, so the usual 40 became 60."],
-    ["What if I call and text Noah the same day?", "Only the bigger one counts, so you'd get 40 for the call. Stars are once a day for each friend."],
+    ["What's the most I can earn in a week?", "It's 400 a week. That's the limit on stars."],
+    ["Is dinner worth more than a call?", "Yes, dinner is 40 and a call is 20."],
+    ["Why did I get 30 stars for a call?", "You promised it ahead and kept it on the day you first picked, so the usual 20 became 30."],
+    ["What if I call and text Noah the same day?", "Only the bigger one counts, so you'd get 20 for the call. Stars are once a day for each friend."],
   ])("back up the rule you asked about: %s %s", (asked, words) => {
     expect(left(words, asked)).toEqual([]);
   });
 
-  // After a look-up the words count what's saved. Break: "How many stars is my dinner with Noah?" losing its 80, or a count
+  // After a look-up the words count what's saved. Break: "How many stars is my dinner with Noah?" losing its 40, or a count
   // of promises that no look-up gave let through.
   it("back up only what a thing is worth in stars after a look-up", () => {
     const asked = "How many stars is my dinner with Noah?";
     for (const words of [
-      "Dinner with Noah is worth 80 stars, or 120 if you keep it on Friday.",
-      "Your dinner with Noah on Friday is meeting up, so it's 80 stars, or 120 if you keep it on that day.",
-      "That's 80 stars. If you keep it on Friday, it's 120.",
-      "80 stars, or 120 if you keep it on Friday.",
-      "Dinner counts as meeting up: 80 stars.",
+      "Dinner with Noah is worth 40 stars, or 50 if you keep it on Friday.",
+      "Your dinner with Noah on Friday is meeting up, so it's 40 stars, or 50 if you keep it on that day.",
+      "That's 40 stars. If you keep it on Friday, it's 50.",
+      "40 stars, or 50 if you keep it on Friday.",
+      "Dinner counts as meeting up: 40 stars.",
     ]) expect(left(words, asked, true)).toEqual([]);
-    expect(left("Sushi with Priya earned 40 stars.", asked, true)).toEqual([40]);
+    expect(left("Sushi with Priya earned 20 stars.", asked, true)).toEqual([20]);
     expect(left("Most promises: Noah, 10, then Priya, 3.", asked, true)).toEqual([10, 3]);
-    expect(left("Most stars: Noah, 120, then Priya, 80.", "Who has the most stars?", true)).toEqual([120, 80]);
-    expect(left("Priya 80 stars, Noah 40 stars.", "Who has the most stars?", true)).toEqual([80, 40]);
-    expect(left("Noah. 120 stars.", "Who has the most stars?", true)).toEqual([120]);
-    expect(left("40.", "How many stars this week?", true)).toEqual([40]);
-    expect(left("It's 40 stars.", "And stars with Priya?", true)).toEqual([40]);
+    expect(left("Most stars: Noah, 50, then Priya, 40.", "Who has the most stars?", true)).toEqual([50, 40]);
+    expect(left("Priya 40 stars, Noah 20 stars.", "Who has the most stars?", true)).toEqual([40, 20]);
+    expect(left("Noah. 50 stars.", "Who has the most stars?", true)).toEqual([50]);
+    expect(left("20.", "How many stars this week?", true)).toEqual([20]);
+    expect(left("It's 20 stars.", "And stars with Priya?", true)).toEqual([20]);
     expect(left("It's 5.", "How many promises with Noah?", true)).toEqual([5]);
     expect(left("It's 3 promises. Each one earns stars.", asked, true)).toEqual([3]);
   });

@@ -12,8 +12,7 @@ export interface PromiseFacts {
   // It's off its first day, or it's a make-up: a move sets moved_at, moving back to its first day clears it (Tim,
   // 2026-12-16), and Pick a new day sets it when it makes the promise, so a make-up always counts as moved.
   moved: boolean;
-  // What it counted as when promised, and what it counts as now (or when done).
-  promisedCountsAs: CountsAs | null;
+  // What it counts as now (or when done).
   countsAs: CountsAs;
 }
 
@@ -27,11 +26,8 @@ export interface Row {
 export const memberStates = ["open", "done", "cancelled", "skipped", "missed", "friend_cancelled", "expired"] as const;
 export type MemberState = (typeof memberStates)[number];
 
-// The bonus: half the stars of the smaller of the promised kind and what it counts as (promised Meet up, did a Text:
-// 10 + 5). The doubled star values make it always whole.
-export function bonusStars(p: PromiseFacts): number {
-  return Math.min(starsFor(p.promisedCountsAs ?? p.countsAs), starsFor(p.countsAs)) / 2;
-}
+// The Kept your word bonus, the same for every kind (specs/008-stars-streak "Stars").
+export const BONUS_STARS = 10;
 
 // Promised before its day as first set and on it (never moved, or moved back): the bonus is there to earn, or was.
 const madeAhead = (p: PromiseFacts, row: Row): boolean =>
@@ -50,7 +46,7 @@ export const bonusOnOffer = (p: PromiseFacts, row: Row, today: string): boolean 
 // What one done row earns: its kind's stars, and the bonus.
 export const starsOf = (p: PromiseFacts, row: Row): Stars => ({
   kind: starsFor(p.countsAs),
-  keptYourWord: keptYourWord(p, row) ? bonusStars(p) : 0,
+  keptYourWord: keptYourWord(p, row) ? BONUS_STARS : 0,
 });
 
 // What a change asks for, as the on-its-day lock needs it.

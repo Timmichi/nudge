@@ -26,7 +26,7 @@ const Renewal = {
 };
 // What a keep paid in all, within the limits (specs/008-stars-streak "The API"): the kind's stars and the Kept your
 // word bonus for every friend on it; why nothing was added when nothing was, for the pill's second line; and
-// weekFull on the one that reached the week's 800. Those two are always sent, but optional here so the app's existing
+// weekFull on the one that reached the week's 400. Those two are always sent, but optional here so the app's existing
 // fixtures keep working until it reads them (iOS task 11).
 export const PaidStars = z.object({
   kind: z.int(),
@@ -120,8 +120,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of " +
             "those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if " +
             "for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is " +
-            "what this keep paid within the limits (once per friend a day, 800 a week), with " +
-            "noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
+            "what this keep paid within the limits (once per friend a day, 400 a week), with " +
+            "noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
             "in_check_in for a promise from an earlier day (F7).",
           security: [{ bearerAuth: [] }],
           params: BubbleId,

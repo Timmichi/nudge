@@ -6,6 +6,7 @@ import { onBreakOn } from "../../rules/rhythm.js";
 import { birthdayNudgeNow, endPassedBirthdayNudges, followBirthday } from "../nudges/birthday-nudges.js";
 import { changeRhythmOf, redateAfterBreaks } from "../nudges/renew.js";
 import type { makeDates } from "../regulars/dates.js";
+import { payFirstFriend } from "../promises/star-events.js";
 
 export interface Birthday {
   month: number;
@@ -299,6 +300,7 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
         const row = result.rows[0];
         if (row === undefined) return null;
         const added = friendFrom(row);
+        await payFirstFriend(db, userId);
         await birthdayNudgeNow(db, userId, added, today);
         return added;
       });

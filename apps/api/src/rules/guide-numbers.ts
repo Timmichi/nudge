@@ -1,19 +1,19 @@
-// Whether a number in Nudge's words is the guide's, explaining how Nudge works ("A call is 40 stars"), and no count of
+// Whether a number in Nudge's words is the guide's, explaining how Nudge works ("A call is 20 stars"), and no count of
 // what's yours or a friend's ("You have 40 stars"), which the guide never backs up (specs/010-nudge-agent, "Answers about
 // Nudge itself"). A right answer that is dropped shows the can't-help line, so a rule may be told in any words.
 import { numbersIn, withoutOthers, type FromGuide } from "./found-numbers.js";
 
 const ABOUT_NUDGE = /\b(?:nudges?|stars?|pips?|streaks?|rhythms?|delet\w+|promises?|reminders?|pings?|worth|bars under|bring \w+ back)\b/i;
-// "How many stars do I have?", "How many pips does Noah have?", "What's my streak?": asked for a count, "40." is a made-up
-// one, and only a sentence that tells the rule stands ("A call is 40"). "How does my streak work?" asks for the rule.
+// "How many stars do I have?", "How many pips does Noah have?", "What's my streak?": asked for a count, "20." is a made-up
+// one, and only a sentence that tells the rule stands ("A call is 20"). "How does my streak work?" asks for the rule.
 const ASKS_A_COUNT =
   /^(?!.*\b(?:(?:how|when) (?:do|does|will|can)|why|what happens)\b).*(?:\bhow (?:many|much|long|far|high)\b.*\b(?:have|did|am) I\b|\b(?:have|did) I (?:earn|get|got)|\bwho(?:'s got| has| had| got)\b|\bdo I (?:\w+ )?have\b(?! (?:to|before|until)\b)|\bmy (?:\w+ )?(?:streak|stars?|total|score|count|pips)\b|\b(?:does|did|has) (?!(?:an?|each|every|any|one|it)\b)\w+(?: \w+)? (?:have|had|got|lost|left|kept|earned)\b|\b(?:stars|pips) (?:this|so far|today|yesterday|last|in the last)\b|\w+(?:'s)? pips\W*$|\bis \w+(?: \w+)? (?:at|on|down to|up to)\W*$)/is;
 const ASKS_WORTH = /\bworth\b|\bhow many stars (?:is|are|for|would|will|does|do|can|if)\b/i;
 const A_RULE =
   /\b(?:worth|per|each|every|if|can|earns|bars|keeps|a (?:day|week)|(?:meet(?:ing)? up|calls?|calling|texts?|texting|helping|giving|playing|thinking of them)(?: \w+)? (?:is|are|gets?|gives?))\b|(?:^\s*|\bfor |, )(?:an?|the) (?:text|call|promise|reminder|friend)\b/i;
-// After a number of the guide's: a thing it counts, or the rest of the rule ("40 for a call", "800 a week"). So "5
+// After a number of the guide's: a thing it counts, or the rest of the rule ("20 for a call", "400 a week", "10 more"). So "5
 // promises" and "7 miles" are never the guide's.
-const ITS_OWN = /^(?:[-\s]+(?:(?:separate|small|little|missed|extra|full|different) )*(?:stars?|days?|nudges?|pips?|bars?)\b|\s+(?:an?|each|per|every|for|if|when|in|on|at|or|and|to|instead|rather|not|but|because|before|after|until|once|unless|is|are|counts?|became|becomes|full|early|as|by|with)\b|\s*(?:[^\w\s%-]|$))/i;
+const ITS_OWN = /^(?:[-\s]+(?:(?:separate|small|little|missed|extra|bonus|full|different) )*(?:stars?|days?|nudges?|pips?|bars?)\b|\s+(?:an?|each|per|every|for|if|when|in|on|at|or|and|to|instead|rather|not|but|because|before|after|until|once|unless|is|are|counts?|became|becomes|full|early|as|by|with)\b|\s+(?:more|extra|bonus)(?=\s+(?:stars?|if|when|for|once)\b|\s*(?:[^\w\s]|$))|\s*(?:[^\w\s%-]|$))/i;
 
 // Between who it's about and their number: "is now at", "have dropped to", "adds up to".
 const HAS = "(?:is|are|was|were|has|have|had|got|lost|gained|turns?|turned|dropped|fell|went|earned|made|kept|adds?|comes?|stands?|reached|hit|been|lasted)";
@@ -31,7 +31,7 @@ const RULES = [
   /\byou(?:'ve got| have)(?: up to| about)? \d+ days (?=to\b|before\b|until\b)/gi,
 ];
 
-// "Dinner with Noah is 80 stars" says what it's worth.
+// "Dinner with Noah is 40 stars" says what it's worth.
 const WORTH = "(?!(?:\\s+(?:is|are|comes?|to|worth|still|only|also|just))+\\s+\\d+ stars)";
 const COUNTS = [
   // You've met 3 times. / You had 60 stars. / You have 40. / You're at 40.
@@ -57,14 +57,14 @@ const COUNTS = [
   /\bso far\b|\bsince(?=[.,!]|$| (?:(?:the|last|this|early|late|mid) )*(?:you(?!')|then|yesterday|start|beginning|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|spring|summer|fall|winter|week|month|year|\d))|\b(?:the|your) last\b|\blast(?! (?:for )?(?:up to )?\d+ days\b)|\d.*\bthis (?:week|month|year)\b/i,
 ];
 
-// Right before what a thing is worth: "it's 80 stars, not 40", "80 stars, or 120 if you keep it". Never "Noah, 120".
-// "40." and "It's 40." say it only when you asked what a thing is worth.
+// Right before what a thing is worth: "it's 40 stars, not 20", "40 stars, or 50 if you keep it". Never "Noah, 50".
+// "20." and "It's 20." say it only when you asked what a thing is worth.
 const SAID_ALONE = /^\s*(?:(?:it|that)(?:'s| is|'d be| would be)\s+)?(?:only |just )?$/i;
 const WORTH_IT = /(?:^\s*|(?:\b(?:is|be|worth|not|or|and|of|so)|'s|\bup:)\s+)(?:only |just )?$/i;
 
-// "asked" is your message, for a short answer to it ("How many stars is a call?", "40, or 60 if you keep a promise.").
+// "asked" is your message, for a short answer to it ("How many stars is a call?", "20, or 30 if you keep a promise.").
 // "soFar" is the answer up to the end of this sentence: "His daughter is 5. Want a reminder?" isn't about Nudge yet, and
-// "all" is the whole answer, for a rule told first ("It's 800 a week. That's the limit on stars."). After a look-up the
+// "all" is the whole answer, for a rule told first ("It's 400 a week. That's the limit on stars."). After a look-up the
 // words count what's saved, so the guide backs up only what a thing is worth, in stars.
 export function fromGuide(guide: string, asked: string, lookedUp: boolean): FromGuide {
   const its = new Set(numbersIn(withoutOthers(guide)));

@@ -30,7 +30,7 @@ export const APP_CASES: Case[] = [
   chat({
     id: "whats-a-star",
     say: "What's a star?",
-    check: (r) => [...talkOnly(r), says(r, "10 for a text", /\b10\b/), says(r, "80 for meeting up", /\b80\b/)],
+    check: (r) => [...talkOnly(r), says(r, "10 for a text", /\b10\b/), says(r, "40 for meeting up", /\b40\b/)],
   }),
   chat({
     id: "whats-a-pip",
