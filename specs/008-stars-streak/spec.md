@@ -99,9 +99,9 @@ you catch up. The name "On time" isn't confirmed by Tim.
 - **"Catch up with Leo" offers** what you did (the seven kinds), and once late "I did it earlier". It has no Promise, no
   Skip and no Not today (Tim, 2026-12-27), due, late, or after you let go of a promise.
 - **To plan another day,** make a promise with ＋ Promise. While its day is after today and someone on it is due today, it
-  says "Leo is due today and would be late until then."; someone already late, "Leo stays late until then." From midnight
-  to 3 AM "today" is "tonight". With several friends it's about the one due first, and never about one who already has a
-  promise on a sooner day. It saves as usual, and "Catch up with Leo" stays on Today.
+  says under the faces "Leo is due today and would be late until then."; someone already late, "Leo stays late until
+  then." From midnight to 3 AM "today" is "tonight". With several friends it's about the one due first, and never about
+  one who already has a promise on a sooner day. It saves as usual, and "Catch up with Leo" stays on Today.
 - **Notifications (waiting 2),** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
   the due day if you haven't caught up; 6 PM on the second day late, before the flame goes out. Several friends share one.
 

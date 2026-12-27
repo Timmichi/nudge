@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The line under the day picker when the day picked is past the last day that keeps a friend's rhythm
 /// (specs/006-nudges "A bubble reads", copy approved 2026-12-13). Save still works; it only says what happens.
-struct MoveWarning: Equatable {
+struct MoveWarning: Hashable {
     let title: String
     var detail: String?
 

@@ -210,13 +210,17 @@ struct PromiseSheet: View {
             guard day > today else { return nil }
             let sooner = allPlans.values.joined().filter { $0.day >= today && $0.day < day }
                 .flatMap(\.openFriends).map(\.id)
-            return MoveWarning.new(
-                with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
+            return lateLine(
+                draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
                     friendList.all.first { $0.id == id }
-                }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
+                })
         }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)
+    }
+
+    private func lateLine(_ friends: [FriendItem]) -> MoveWarning? {
+        MoveWarning.new(with: friends, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
     }
     private var changed: Bool { draft != original || newRepeat != nil }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -397,6 +401,8 @@ struct PromiseSheet: View {
             if promise == nil {
                 NewPromiseWho(
                     who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
+                    warning: dayWarning(for: draft.day),
+                    possibleWarnings: Set(friendList.all.compactMap { lateLine([$0]) }),
                     onTap: tapFace)
             }
             if promise != nil { faceRow }
@@ -425,7 +431,6 @@ struct PromiseSheet: View {
                 whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(true, isEnabled: !adding)
             }
             .animation(NudgeMotion.settle, value: adding)
-            if promise == nil, let warning = dayWarning(for: draft.day) { MoveWarningLine(warning: warning) }
             if let promise = current, let reminder {
                 if let from = movedFrom,
                     let moved = PromiseRemindMe.moved(from: from.pings, to: reminder, today: today, now: .now)

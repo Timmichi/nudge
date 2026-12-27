@@ -115,6 +115,23 @@ import Testing
         }
     }
 
+    // It's said under the faces, with its room kept from the start. Break: the line behind Promise it, where you'd scroll
+    // to read it, or the rows below moving when it comes.
+    @Test func theLineIsInSightAndMovesNothing() async throws {
+        var rows: [CGFloat] = []
+        for day in ["2026-12-30", "2027-01-01"] {
+            try await card(["mom"], day: day) { view in
+                let row = try await VoiceOver.find("Counts as Meet up", in: view).accessibilityFrame
+                rows.append(row.minY)
+                if day == "2027-01-01" {
+                    let line = try await VoiceOver.find("Mom stays late until then.", in: view).accessibilityFrame
+                    #expect(line.maxY < row.minY)
+                }
+            }
+        }
+        #expect(rows[0] == rows[1])
+    }
+
     // "Never about one who already has a promise on a sooner day": you'll have caught up before this one. Break: Mom said
     // to stay late until Friday with a call promised tomorrow; or silence because of a promise after Friday or a late one.
     @Test(arguments: [("2026-12-30", false), ("2026-12-31", false), ("2027-01-02", true), ("2026-12-28", true)])
