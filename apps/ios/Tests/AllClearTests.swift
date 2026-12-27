@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Testing
 
 @testable import Nudge
@@ -16,5 +17,16 @@ struct AllClearTests {
         #expect(memory.played(on: "2026-12-08"))
         #expect(!memory.played(on: "2026-12-09"))
         #expect(!memory.played(on: "2027-12-08"))
+    }
+
+    /// Breaks if a tap and then the film's own timer both end it, or a tap before the film has started still lets the
+    /// start (and its haptic) through.
+    @Test func theFilmStartsAndEndsOnceAndNeverStartsAfterATap() {
+        var played = FilmCalls()
+        let calls = [played.start(), played.start(), played.end(), played.end()]
+        #expect(calls == [true, false, true, false])
+        var tappedFirst = FilmCalls()
+        let tapped = [tappedFirst.end(), tappedFirst.start()]
+        #expect(tapped == [true, false])
     }
 }
