@@ -74,7 +74,11 @@ struct HomeView: View {
         let today = TodayStore(api: api)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
+        _checkIn = State(
+            initialValue:
+                CheckInStore(source: CheckInCalls(api: api), account: account) {
+                    CheckInStore.today(shown: today.board?.days.first?.date)
+                })
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
@@ -289,6 +293,7 @@ struct HomeView: View {
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
+                    checkIn.sentLater = { refresh += 1 }
                     today.comingUpPromises = { [comingUp] in comingUp.promises }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
@@ -304,11 +309,12 @@ struct HomeView: View {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
                     } set: {
                         if !$0 { checkIn.shown = false }
-                    }, height: .fit
+                    }, height: .fit, swipesAway: false
                 ) {
                     CheckInSheet(
-                        store: checkIn, today: today.board?.days.first?.date ?? phoneToday,
-                        flameDays: today.board?.flameToLose ?? 0, photos: photos, close: { checkIn.shown = false })
+                        store: checkIn, flame: today.board.map { $0.flame ?? Flame(state: .going) },
+                        flameDays: today.board?.streak ?? 0, photos: photos,
+                        friendName: { id in friends.all.first { $0.id == id }?.name })
                 }
                 // The chat grows out of the box it was sent from, or the action bar's pill or orb, and shrinks back into
                 // the pill or orb (spec 010, "Opening and closing").
@@ -495,10 +501,11 @@ struct HomeView: View {
         }
     }
 
-    /// The notes not saved and the chat go from this phone, so the next account never sees them.
+    /// The notes and check-in answers not saved, and the chat, go from this phone, so the next account never sees them.
     private func signOutClearing() async {
         chat.forget()
         notes.forget()
+        checkIn.forget()
         await signOut()
     }
 
@@ -527,13 +534,12 @@ struct HomeView: View {
         } else {
             sends.seal()
         }
-        if outcome == .deleted { notes.forget() }
+        if outcome == .deleted {
+            notes.forget()
+            checkIn.forget()
+        }
         return outcome
     }
-
-    /// Today by the phone's clock, before the board has loaded: a Nudge day starts at 3 AM, so at 1:30 AM it's still
-    /// yesterday (/code-review).
-    private var phoneToday: String { NudgeDay.of(.now) }
 
     /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; who is
     /// due and the flame's open Today; a check-in warning from before, the check-in. The link in iOS Settings opens
@@ -546,7 +552,6 @@ struct HomeView: View {
         notificationsWaitForSettings = false
         chatShown = false
         addFriendShown = false
-        checkIn.shown = false
         today.sheet = nil
         today.friendPage = nil
         chrome.select(.today)
@@ -579,11 +584,11 @@ struct HomeView: View {
         }
     }
 
-    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again: an answer can move the
-    /// flame, the stars and the bubbles. A tapped notification closes the sheet even while it saves.
+    /// Once the check-in closes and its answers are in, Today reads again: they can move the flame, the stars and the
+    /// bubbles.
     private func leftCheckIn() {
         Task {
-            await checkIn.finishSaving()
+            await checkIn.sendUnsent()
             refresh += 1
         }
     }

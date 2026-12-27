@@ -204,10 +204,11 @@ struct FriendsView: View {
 
     /// Tapping a row opens the friend's page; holding it opens its menu (spec F2, flow 3).
     private func rows(_ friends: [FriendItem]) -> some View {
-        ForEach(friends) { friend in
+        let promises = today.board?.openPromises ?? [:]
+        return ForEach(friends) { friend in
             FriendRow(
                 name: friend.name, fullName: friend.initialsName, photo: photos.photo(for: friend.contactId),
-                status: friend.rowLine, tag: friend.standing?.tag
+                status: friend.rowLine(promises[friend.id]), tag: friend.standing?.tag
             ) {
                 opened = friend.id
             }
