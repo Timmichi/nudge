@@ -263,19 +263,16 @@ Product rules below come from the board. The numbers that do not (time limits, f
 - Moving between days (Q25): tap a day in the strip, or swipe sideways anywhere on the board; when a day's bubbles scroll (more than fit), the swipe scrolls them first and at their end goes on to the next day. The swipe must go 180 pt (the board follows at about half speed); it clicks when it passes the line, the next day's name waits at the edge and goes solid, and only past the line does it change day; the swap is clean, with no ghosts. The board goes forward from today only: past days are answered in the check-in, filled in by telling Nudge, and seen in the streak month and each friend's history. The one-time hints are "Hold a bubble, then drag it to an action", then "Swipe sideways to see other days": after the first hold-and-drop the second takes the first's place on the line under the bubbles, on the same rule (when Today opens, at most once a day, for 8 seconds), until the first change of day; then no hints, ever (Tim, 2026-12-13).
 - The daily rule is taught on one onboarding screen ("Clear your bubbles each day: do it, promise it, or push it") and by the 6 pm notification when something is left (Q23 c).
 - The reminders tray opens from the reminders button at the bottom right of Today: tap it, or swipe up on it (the app's frame). With more rows than fit, they fade out over 20 pt at the top and bottom of the list as it scrolls, instead of being cut on a line (Tim, 2026-12-22).
-- When the last open bubble of the day is done, the all-clear moment plays once that day (frame `UpNext/all-clear-moment`). After that, Today shows the quiet all-clear state (`UpNext/all-clear`) until the day ends (3 AM), including when the app is reopened. A new bubble arriving the same day replaces the quiet state; the moment does not play again that day. It plays after the last bubble's done moment, and when that answer earns Kept your word, after the gold pill and its stars too (F7), so the two never overlap (2026-12-14).
-- The all-clear moment, in starting numbers to tune in the motion prototype:
-  - Bloom (0 to 1.2 s): the friends done today rise in their own bubbles; small bubbles pop into stars.
-  - Collapse (1.6 to 1.95 s, ease-in): every bubble, face and star is pulled into the centre.
-  - Blink (1.95 to 2.2 s): one star flashes at the centre and is gone.
-  - Settle (2.2 to 2.6 s): "All clear for today" fades in.
-- Haptics, in starting numbers to tune in the motion prototype:
+- When the last bubble that counts today is done (the count is full, "2 / 2"; Nudge's optional bubbles don't hold it up), the all-clear moment fills the whole screen, over the header and the tabs, once that day at most: the day ends at 3 AM. Clearing Today again that day (an Undo, something added later) only ticks the count. After it, Today shows the quiet all-clear state (`UpNext/all-clear`) until the day ends, including when the app is reopened; a new bubble arriving the same day replaces it. The moment plays after the last bubble's done moment, and when that answer earns Kept your word, after the gold pill and its stars too (F7), so they never overlap (2026-12-14). Cleared somewhere else (a card on another tab, another phone), it doesn't play. (Tim, 2026-12-26: "the new all clear is good and it should only show a max of once a day".)
+- The all-clear moment, in starting numbers to tune on a phone:
+  - Swell (0 to 1 s): a bubble with Nudge inside grows from nothing to the middle of the screen, and its sky spreads out to fill it.
+  - Pop (about 1.3 s in the light film, 1.7 s in the dark one): the bubble bursts and Nudge hangs there, then drops.
+  - Landing (about 2.4 s in the light film, 2.3 s in the dark one): Nudge lands sitting, and "All clear" springs up letter by letter over it, with "That's everyone for today." under it. Nudge lands in the same spot in both. In light mode it's a blue sky and Nudge lands on a cloud (Tim, 2026-12-26: "Maybe the first one could be on a cloud"). In dark mode it's a night sky with small stars, and Nudge lands on a small planet (Tim, 2026-12-26: "like a night with stars in it, I mean, small stars").
+  - Fade: about a second after the film ends, over half a second, to Today. A tap goes to Today sooner.
+- Haptics, in starting numbers to tune on a phone:
   - Marking a bubble done plays the system success haptic.
-  - The all-clear moment plays one custom Core Haptics pattern, used nowhere else:
-    - four soft taps during the bloom, about 90 ms apart, intensity 0.4 rising to 0.7, sharpness 0.3;
-    - a continuous swell during the collapse, intensity 0.2 to 0.6 over 300 ms;
-    - one sharp tap at the blink, intensity 1.0, sharpness 0.8.
-- With Reduce Motion on, the moment is replaced by a fade to the quiet state, and the haptic still plays. The screen must make sense when the system skips the haptic.
+  - The all-clear moment plays one custom Core Haptics pattern, used nowhere else: a soft hum that grows with the bubble, a light crisp tap at the pop, a firm low hit at the landing, and small ticks as the letters come up. A tap that ends the moment ends the haptic.
+- With Reduce Motion on, the moment is its last picture with the words, fading in and out; only the landing plays. The screen must make sense when the system skips the haptic.
 
 **F4 Promises and Coming up**
 - A promise cannot be saved without a day.
@@ -404,7 +401,7 @@ The whole of it, with worked examples, is in `specs/008-stars-streak/spec.md` (T
 - A user picks one look from the existing set and can change it at any time. No image is generated.
 - When stars are earned, the celebration the user chose plays once.
 - A friend who isn't linked to you (not on Nudge, or on Nudge but not linked) shows their contact photo if they have one (read from Contacts on the phone, so it stays up to date), otherwise the ghost with their initials, and the app suggests adding a photo (`specs/003-friends/spec.md`, "Names and contact photo"); the user can switch between the two on that friend's page. Designs: `nudge-explore-social.pen`, board "friends without an avatar".
-- A moment big enough to celebrate beyond its bubble takes the full screen, never a slide-up sheet; the streak going up does only when the flame changes colour (F7, 2026-12-20; was every time); which others do (against F3's all-clear) is decided in the F10 spec. The Nudge character appears only in full-screen moments and transitions, never on bubbles or busy screens, and it acts rather than lectures. Designs: `nudge-explore-social.pen`, board "full-screen moments".
+- A moment big enough to celebrate beyond its bubble takes the full screen, never a slide-up sheet; the streak going up does only when the flame changes colour (F7, 2026-12-20; was every time); the all-clear does too, once a day (F3, 2026-12-26); which others do is decided in the F10 spec. The Nudge character appears only in full-screen moments and transitions, never on bubbles or busy screens, and it acts rather than lectures. Designs: `nudge-explore-social.pen`, board "full-screen moments".
 
 **F11 Reminders**
 - The evening before, one notification lists tomorrow's promises so the user can review them while moving or calling off still costs nothing.
