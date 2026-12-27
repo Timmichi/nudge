@@ -524,10 +524,15 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var queued: [Answer]
     private var everyRead: Answer?
+    private var ownAnswers: [String: Answer] = [:]
     private var sent: [(HTTPRequest, String)] = []
 
     /// Adds an answer once the test knows it (a card's ref is its chat item's id).
     func then(_ answer: Answer) { lock.withLock { queued.append(answer) } }
+
+    /// The answer to the next request to `path`, which no other request can take: for a card that reads something of
+    /// its own while the test saves.
+    func then(_ answer: Answer, for path: String) { lock.withLock { ownAnswers[path] = answer } }
 
     init(_ answers: [Answer]) { self.queued = answers }
 
@@ -551,6 +556,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         var answer = lock.withLock {
             sent.append((request, text))
             if let everyRead, request.path == "/v1/today" { return everyRead }
+            if let own = request.path.flatMap({ ownAnswers.removeValue(forKey: $0) }) { return own }
             return queued.isEmpty ? Answer.offline : queued.removeFirst()
         }
         if case .held(let held) = answer { answer = await held.wait() }
