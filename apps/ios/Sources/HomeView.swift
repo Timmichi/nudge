@@ -35,7 +35,6 @@ struct HomeView: View {
     /// because two pushes in one update can lose the second (a cold launch from a notification).
     @State private var notificationsWaitForSettings = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
-    @State private var checkIn: CheckInStore
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
@@ -74,7 +73,6 @@ struct HomeView: View {
         let today = TodayStore(api: api)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
@@ -98,8 +96,8 @@ struct HomeView: View {
                     ZStack {
                         tabPage(.today) {
                             TodayTab(
-                                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos,
-                                refresh: refresh, reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
+                                today: today, friends: friends, chrome: chrome, photos: photos, refresh: refresh,
+                                reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
                             )
                             .equatable()
                         }
@@ -170,7 +168,7 @@ struct HomeView: View {
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
-                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
+                        of: chatShown || settingsShown || addFriendShown || notePage != nil
                             || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
                     ) { _, now in today.covered = now }
                     .appFrame(
@@ -215,15 +213,13 @@ struct HomeView: View {
                     .onChange(of: friends.changes) { refresh += 1 }
                     // Known before a card opens, so its Repeats row never grows.
                     .onChange(of: comingUp.repeats) { _, now in today.repeats = now }
-                    .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
                     // tabs open on what's there (specs/005-promises, decision 5). Opening a tab doesn't load it again.
                     .task(id: refresh) {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
-                        async let checkInRead: Void = checkIn.read()
                         async let notesRead: Void = readNotes()
-                        _ = await (friendsRead, comingUpRead, checkInRead, notesRead)
+                        _ = await (friendsRead, comingUpRead, notesRead)
                     }
                     // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
                     .navigationDestination(
@@ -284,26 +280,12 @@ struct HomeView: View {
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
-                    // And the check-in: a catch-up or a promise answered on Today may answer a question there.
-                    today.afterSave = { [comingUp, friends, checkIn] in
-                        await checkIn.read()
+                    today.afterSave = { [comingUp, friends] in
                         await comingUp.load()
                         await friends.load()
                     }
                 }
                 .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }
-                // Waits for any other sheet, and the chat, to close first.
-                .nudgeSheet(
-                    isPresented: Binding {
-                        checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
-                    } set: {
-                        if !$0 { checkIn.shown = false }
-                    }, height: .fit
-                ) {
-                    CheckInSheet(
-                        store: checkIn, today: today.board?.days.first?.date ?? phoneToday,
-                        flameDays: today.board?.flameToLose ?? 0, photos: photos, close: { checkIn.shown = false })
-                }
                 // The chat grows out of the box it was sent from, or the action bar's pill or orb, and shrinks back into
                 // the pill or orb (spec 010, "Opening and closing").
                 .chatGrowing(chrome: chrome, isPresented: $chatShown) {
@@ -449,11 +431,7 @@ struct HomeView: View {
             if account == .ready { Task { await chat.checkForHelp() } }
             // Back from a Show up now: how did it go? (asked again once Today has read the board)
             today.cameBack()
-            // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
-            // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
-            checkIn.opensOnNextRead = true
             attempt += 1
-            Task { await checkIn.read() }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
@@ -525,10 +503,6 @@ struct HomeView: View {
         return outcome
     }
 
-    /// Today by the phone's clock, before the board has loaded: a Nudge day starts at 3 AM, so at 1:30 AM it's still
-    /// yesterday (/code-review).
-    private var phoneToday: String { NudgeDay.of(.now) }
-
     /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; "still
     /// open" opens Today; the check-in warning, the check-in. The link in iOS Settings opens Settings › Notifications.
     private func open(_ opened: PushNotifications.Open) {
@@ -539,7 +513,6 @@ struct HomeView: View {
         notificationsWaitForSettings = false
         chatShown = false
         addFriendShown = false
-        checkIn.shown = false
         today.sheet = nil
         today.friendPage = nil
         chrome.select(.today)
@@ -556,11 +529,8 @@ struct HomeView: View {
             }
         case .tomorrow:
             today.goToDay = 1
-        case .today:
+        case .today, .checkIn:
             today.goToDay = 0
-        case .checkIn:
-            checkIn.opensOnNextRead = true
-            Task { await checkIn.read() }
         case .notificationSettings:
             chrome.drawerOpen = false
             settingsShown = true
@@ -569,15 +539,6 @@ struct HomeView: View {
             } else {
                 notificationsWaitForSettings = true
             }
-        }
-    }
-
-    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again: an answer can move the
-    /// flame, the stars and the bubbles. A tapped notification closes the sheet even while it saves.
-    private func leftCheckIn() {
-        Task {
-            await checkIn.finishSaving()
-            refresh += 1
         }
     }
 
@@ -625,9 +586,7 @@ struct HomeView: View {
             return StagingTools(
                 addSamples: reloading { [api] in await TodaySamples.add(using: api) },
                 nextDay: { days in
-                    // A pretend new day is like opening the app on it: the check-in opens by itself if something waits.
-                    checkIn.opensOnNextRead = true
-                    return await reloading { [api] in await PretendDays.nextDay(using: api, days: days) }()
+                    await reloading { [api] in await PretendDays.nextDay(using: api, days: days) }()
                 },
                 startOver: reloading { [api] in await PretendDays.startOver(using: api) })
         #else
