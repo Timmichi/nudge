@@ -24,7 +24,7 @@ struct FriendsView: View {
     var onOpenPromise: (PromiseItem) -> Void = { _ in }
     var onOpenReminder: (ReminderItem) -> Void = { _ in }
     /// Where those are saved, for their pills on the page.
-    var today: TodayStore?
+    let today: TodayStore
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
@@ -119,7 +119,7 @@ struct FriendsView: View {
         switch shown {
         case .caughtUp(let friend):
             CaughtUpSheet(
-                friend: friend, photo: photos.photo(for: friend.contactId), store: store,
+                friend: friend, store: store, board: today, photos: photos,
                 saved: { store.show($0, with: plainName(friend.name)) }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)

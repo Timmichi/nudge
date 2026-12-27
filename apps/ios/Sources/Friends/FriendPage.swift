@@ -16,7 +16,7 @@ struct FriendPage: View {
     /// What's ahead with them, as Coming up last read it.
     var ahead: [ComingUpDay] = []
     /// Whose pills show here: Today's store, where what's opened from the page is saved.
-    var today: TodayStore?
+    let today: TodayStore
     /// What a tap on the page opens over it.
     var opens = Opens()
     @Environment(\.dismiss) private var dismiss
@@ -51,7 +51,7 @@ struct FriendPage: View {
 
     init(
         id: String, store: FriendsStore, photos: ContactPhotos, repeating: [RepeatItem], flame: FlameNow,
-        ahead: [ComingUpDay] = [], today: TodayStore? = nil, opens: Opens = .init()
+        ahead: [ComingUpDay] = [], today: TodayStore, opens: Opens = .init()
     ) {
         self.id = id
         self.store = store
@@ -93,7 +93,7 @@ struct FriendPage: View {
                 }
                 WontUsePill(store: knows.wontUse).padding(.horizontal, NudgeSpace.l)
                 // What a promise or reminder opened from here did: the tabs draw theirs under this page.
-                if let today, let pill = today.pill {
+                if let pill = today.pill {
                     TodayPill(pill: pill, store: today).padding(.horizontal, NudgeSpace.l)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -101,7 +101,7 @@ struct FriendPage: View {
             .padding(.top, NudgeSpace.xxl + NudgeSpace.l)
             .animation(NudgeMotion.settle, value: store.done)
             .animation(NudgeMotion.settle, value: knows.wontUse.pill)
-            .animation(NudgeMotion.settle, value: today?.pill?.id)
+            .animation(NudgeMotion.settle, value: today.pill?.id)
         }
         .toolbar(.hidden, for: .navigationBar)
         // Read again whenever your notes change: back from one, its last words are saved a moment later.
@@ -366,7 +366,7 @@ struct FriendPage: View {
         case .takeBreak(let friend): BreakSheet(friend: friend, store: store, flame: flame, close: close)
         case .caughtUp(let friend):
             CaughtUpSheet(
-                friend: friend, photo: photos.photo(for: friend.contactId), store: store,
+                friend: friend, store: store, board: today, photos: photos,
                 saved: { caughtUp($0, with: plainName(friend.name)) }, close: close)
         case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, flame: flame, close: close)
         }
