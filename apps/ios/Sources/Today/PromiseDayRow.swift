@@ -21,7 +21,7 @@ struct PromiseDayRow: View {
 
     var body: some View {
         SheetGroup(title) {
-            if let late = item.promiseIsLate {
+            if let late = item.promiseIsLate(on: today) {
                 Text(late).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
             if calendarShown {

@@ -69,9 +69,20 @@ import Testing
     // "Any other promise never moves the due day", so promising a later day says what it costs. Break: a tap on
     // tomorrow that looks as if it saves the flame.
     @Test func promisingALaterDaySaysLeoWouldBeLate() async throws {
-        #expect(try await item().promiseIsLate == "Leo is due today, so Leo would be late first.")
+        #expect(try await item().promiseIsLate(on: Self.today) == "Leo is due today, so Leo would be late first.")
         #expect(
-            try await item(label: "Rhythm · 2 days late", daysLate: 2).promiseIsLate == "Leo stays late until then.")
+            try await item(label: "Rhythm · 2 days late", daysLate: 2).promiseIsLate(on: Self.today)
+                == "Leo stays late until then.")
+    }
+
+    // Leo's bubble after you let go of a promise with him: he shows Drifting until you do something, but he isn't due,
+    // so a promise for tomorrow makes nobody late. Break: "Leo is due today" said on a day he isn't.
+    @Test func afterLettingGoNothingSaysLeoIsDue() async throws {
+        let letGo = try await item(label: "Rhythm")
+        #expect(letGo.bubbleTitle == "Catch up with Leo")
+        #expect(letGo.dueLabel(on: Self.today) == nil)
+        #expect(letGo.dueDetail(on: Self.today) == "Anything you do counts.")
+        #expect(letGo.promiseIsLate(on: Self.today) == nil)
     }
 
     // Board a2: Leo's promise on the due day stands in for "Catch up with Leo" and says Due today. Break: any promise

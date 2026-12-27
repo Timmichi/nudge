@@ -21,9 +21,11 @@ extension TodayBoard.Item {
         [dueLabel(on: today).map { "\($0)." }, "Anything you do counts."].compactMap(\.self).joined(separator: " ")
     }
 
-    /// Under the days to promise, each after the due day: a promise doesn't move it (specs/008-stars-streak).
-    var promiseIsLate: String? {
-        guard kind == .rhythm, let friend = friends.first.map({ plainName($0.shortName) }) else { return nil }
+    /// Under the days to promise, each after the due day: a promise doesn't move it (specs/008-stars-streak). nil when
+    /// nothing is due, as after you let go of a promise: then no day is late.
+    func promiseIsLate(on today: String) -> String? {
+        guard kind == .rhythm, dueLabel(on: today) != nil, let friend = friends.first.map({ plainName($0.shortName) })
+        else { return nil }
         return daysLate == nil
             ? "\(friend) is due today, so \(friend) would be late first." : "\(friend) stays late until then."
     }
