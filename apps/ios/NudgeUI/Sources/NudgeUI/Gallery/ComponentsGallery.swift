@@ -44,6 +44,7 @@ public struct ComponentsGallery: View {
                 StreakSheetStates(.noStreak)
                 StreakSheetStates(.threeReasons)
                 StarsSheetStates()
+                StarsPageStates()
                 FlameStates(.pills)
                 FlameStates(.paused)
                 FlameStates(.out)
