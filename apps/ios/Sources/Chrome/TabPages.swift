@@ -85,7 +85,7 @@ struct FriendsTab: View, Equatable {
 
     var body: some View {
         FriendsView(
-            store: friends, photos: photos, repeating: comingUp.repeating, onAdd: addFriend,
+            store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow, onAdd: addFriend,
             onPromise: { friend in
                 today.sheet = .card(
                     .new([.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open")]))
