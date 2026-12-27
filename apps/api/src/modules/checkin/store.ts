@@ -30,6 +30,7 @@ import {
   type Waiting,
   type You,
 } from "./settle.js";
+import { questionsFor, type Question } from "./questions.js";
 import { summaryOf, type Summary } from "./summary.js";
 import { streakReads, type StreakReads } from "./streak-reads.js";
 
@@ -70,6 +71,7 @@ export interface CheckInDay {
 export interface CheckIn {
   days: CheckInDay[];
   streak: number;
+  questions: Question[];
 }
 
 export interface Given {
@@ -331,7 +333,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
             answered: answered.filter((r) => r.day === day),
           });
         }
-        return { days, streak: streakOf(settled).days };
+        return { days, streak: streakOf(settled).days, questions: await questionsFor(db, person.id, today) };
       });
     },
     submit(person, now, given) {
