@@ -11,7 +11,6 @@ import SwiftUI
 struct TodayTab: View, Equatable {
     let today: TodayStore
     let friends: FriendsStore
-    let checkIn: CheckInStore
     let chrome: ChromeState
     let photos: ContactPhotos
     /// Bumped by HomeView to load Today again.
@@ -26,14 +25,12 @@ struct TodayTab: View, Equatable {
             onAddFriend: {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
                 addFriend("")
-            },
-            toAnswer: (count: checkIn.left, open: { checkIn.shown = true }),
-            checkInOpen: checkIn.shown
+            }
         )
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.today === b.today && a.friends === b.friends && a.checkIn === b.checkIn && a.chrome === b.chrome
+        a.today === b.today && a.friends === b.friends && a.chrome === b.chrome
             && a.photos === b.photos && a.refresh == b.refresh && a.reduceMotion == b.reduceMotion
     }
 }

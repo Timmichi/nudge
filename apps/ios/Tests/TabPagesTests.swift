@@ -33,7 +33,6 @@ struct TabPagesTests {
     private struct Stores {
         let today: TodayStore
         let friends: FriendsStore
-        let checkIn: CheckInStore
         let comingUp: ComingUpStore
         let notes: NoteListStore
         let chrome = ChromeState()
@@ -42,14 +41,13 @@ struct TabPagesTests {
         init(api: Client) {
             today = TodayStore(api: api)
             friends = FriendsStore(api: api)
-            checkIn = CheckInStore(source: CheckInCalls(api: api))
             comingUp = ComingUpStore(api: api)
             notes = NoteListStore(api: api, account: "ana", friends: { [] })
         }
 
         func todayPage(refresh: Int, addFriend: @escaping (String) -> Void) -> TodayTab {
             TodayTab(
-                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos, refresh: refresh,
+                today: today, friends: friends, chrome: chrome, photos: photos, refresh: refresh,
                 reduceMotion: false, onMenu: {}, addFriend: addFriend)
         }
 
