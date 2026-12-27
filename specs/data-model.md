@@ -7,6 +7,9 @@ Drafted 2026-12-03 for the founder's review.
 ```mermaid
 erDiagram
     USER ||--o{ FRIEND : "keeps up with"
+    FRIEND ||--o| INVITE : "has one open link to send"
+    FRIEND ||--o| LINK : "is linked to an account"
+    USER ||--o{ BLOCK : "has blocked"
     BUBBLE ||--|{ BUBBLE_MEMBER : "people in it"
     USER |o--o{ BUBBLE_MEMBER : "is in (v1.1: or a friend entry, for someone not on Nudge)"
     FRIEND |o--o{ BUBBLE_MEMBER : "is for"
@@ -61,7 +64,7 @@ erDiagram
 
 ## Choices that are hard to change later
 
-1. **A friend entry is not an account.** Adding a friend never needs them to be on Nudge. When they join, v1.1 adds a
+1. **A friend entry is not an account.** Adding a friend never needs them to be on Nudge. When they join, both of you confirm a
    **link** between your friend entry and their account; nothing is merged or moved. Each of you keeps your own entry
    for the other, with your own rhythm and tag.
 2. **One shape for nudges and promises.** Today, the day strip and Coming up all read one list of bubbles. Splitting
@@ -80,7 +83,8 @@ erDiagram
 
 ## Later (v1.1 and on), shown so v1 leaves room
 
-- **Link** (your friend entry ↔ their account) and **invite** (F13).
+- **Invite**, **link** (your friend entry ↔ their account) and **block** (F13), and nudges from a person (F14) come sooner, in the
+  first public launch: `specs/018-friend-links`.
 - **More people in a bubble** (more `bubble_member` rows), for shared promises (F15) and **groups** up to six (F16); **items on a bubble** (`bubble_item`: messages, voice notes, photos, links, details, numbered in order) and `reschedule_request`. Columns are in the spec's section 6.
 
 ## Which feature adds what
@@ -99,3 +103,5 @@ erDiagram
 | F10 Your avatar and celebration | the user's chosen look and celebration |
 | F11 Reminders | reminder, reminder ping, device |
 | F12 Regular promises | regular |
+| F13 Friend links | invite, link, block; the display name on user |
+| F14 Nudge a friend | on bubble: sent by, ask or hello, opened at, ends at |
