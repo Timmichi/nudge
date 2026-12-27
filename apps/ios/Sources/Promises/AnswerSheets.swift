@@ -34,6 +34,15 @@ struct TodaySheetView: View {
             RepeatAskSheet(asked: asked, store: store, photos: photos)
         case .count(let asked):
             CountAskSheet(asked: asked, store: store, photos: photos, friends: friends)
+        case .wasThatIt(let asked, let next, let log):
+            let next = next.map { TodaySheet.remember($0) }
+            WasThatItSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = next
+                Task { await store.thatWasIt(asked) }
+            } no: {
+                store.sheet = next
+                Task { await log() }
+            }
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, photos: photos, friends: friends)
         case .promiseDay(let id):
