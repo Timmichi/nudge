@@ -53,11 +53,11 @@ describe("GET /v1/streak", () => {
   // Dec 10 to 24 is 15 days. Break: a day missing or in the wrong month, who was late left out, or best falling with the
   // flame.
   it("gives the streak, best, next milestone, and each day of the month with who was late", async () => {
-    accounts.clock.now = at("2026-12-27T09:00:00Z");
+    accounts.clock.now = at("2026-12-28T09:00:00Z");
     const sheet = (await call(a, "GET", "/v1/streak")).json<{ month: { day: string }[] }>();
     expect(sheet).toMatchObject({ days: 0, best: 15, daysShowedUp: 15, nextMilestone: 3 });
-    expect(sheet.month).toHaveLength(18);
-    expect(sheet.month.slice(-4)).toEqual([
+    expect(sheet.month).toHaveLength(19);
+    expect(sheet.month.slice(-5, -1)).toEqual([
       { day: "2026-12-24", change: "grew", late: [], outBy: null, result: "showed_up", leftOpen: [] },
       { day: "2026-12-25", change: "paused", late: [{ friendId: sam, daysLate: 1 }], outBy: null, result: "quiet", leftOpen: [] },
       { day: "2026-12-26", change: "paused", late: [{ friendId: sam, daysLate: 2 }], outBy: null, result: "quiet", leftOpen: [] },
