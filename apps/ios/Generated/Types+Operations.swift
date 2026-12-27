@@ -4977,7 +4977,7 @@ internal enum Operations {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -5277,6 +5277,8 @@ internal enum Operations {
                                 internal var backLine: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/daysLate`.
                                 internal var daysLate: Swift.Int?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/suggestion`.
+                                internal var suggestion: Swift.String?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -5310,6 +5312,7 @@ internal enum Operations {
                                 ///   - renewsRhythmFor:
                                 ///   - backLine:
                                 ///   - daysLate:
+                                ///   - suggestion:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -5340,7 +5343,8 @@ internal enum Operations {
                                     birthdayToday: Swift.Bool? = nil,
                                     renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil,
                                     backLine: Swift.String? = nil,
-                                    daysLate: Swift.Int? = nil
+                                    daysLate: Swift.Int? = nil,
+                                    suggestion: Swift.String? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -5372,6 +5376,7 @@ internal enum Operations {
                                     self.renewsRhythmFor = renewsRhythmFor
                                     self.backLine = backLine
                                     self.daysLate = daysLate
+                                    self.suggestion = suggestion
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -5404,6 +5409,7 @@ internal enum Operations {
                                     case renewsRhythmFor
                                     case backLine
                                     case daysLate
+                                    case suggestion
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.

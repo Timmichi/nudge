@@ -5,25 +5,32 @@ import { isOnBoard } from "../../rules/today.js";
 import { nudgeHidden } from "../../rules/nudges.js";
 import type { Db, YourBubble } from "../promises/read.js";
 import { insertNudge } from "./birthday-nudges.js";
+import { withIdea } from "./ideas.js";
 
 const openWith = (bubble: YourBubble) => bubble.rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend] : []));
 
-// Your open bubbles on today's board, out of `mine`: all your open bubbles up to today, or more.
+const isDueBubble = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "rhythm";
+const isIdea = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "just_in_time";
+
+// Your open bubbles on today's board, out of `mine`: all your open bubbles up to today, or more. An idea of Nudge's for a
+// friend who's due or late is never a bubble of its own: it gives "Catch up with Leo" its words, unless you typed your own.
 export function openToday(mine: YourBubble[], today: string): YourBubble[] {
   const board = mine.filter((b) => {
     const friend = openWith(b)[0];
     return b.state === "open" && isOnBoard(b, today, today, friend !== undefined && nudgeHidden(friend, b.nudgeType, today));
   });
-  const isDueBubble = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "rhythm";
-  return board.filter((bubble) => {
+  const isDue = (b: YourBubble): boolean => isDueBubble(b) && b.dueOn != null && b.dueOn <= today;
+  const isMissed = (b: YourBubble): boolean => b.kind === "promise" && b.day !== null && b.day < today;
+  const waiting = new Set(board.filter((b) => isDue(b) || isMissed(b)).flatMap((b) => openWith(b).map((f) => f.id)));
+  const ideas = board.filter((b) => isIdea(b) && openWith(b).some((f) => waiting.has(f.id)));
+  return board.flatMap((bubble) => {
+    if (ideas.includes(bubble)) return [];
     const friend = openWith(bubble)[0];
     const dueOn = bubble.dueOn;
-    if (!isDueBubble(bubble) || friend === undefined || dueOn == null) return true;
-    const others = board.filter((b) => !isDueBubble(b) && openWith(b).some((f) => f.id === friend.id));
-    return dueBubbleShows(dueOn, today, {
-      otherBubbleToday: others.length > 0,
-      promisedForDueDay: others.some((b) => b.kind === "promise" && b.day === dueOn),
-    });
+    if (!isDueBubble(bubble) || friend === undefined || dueOn == null) return [bubble];
+    const his = (b: YourBubble): boolean => openWith(b).some((f) => f.id === friend.id);
+    if (!dueBubbleShows(dueOn, today, board.some((b) => b.kind === "promise" && b.day === dueOn && his(b)))) return [];
+    return [withIdea(bubble, ideas.filter(his), today)];
   });
 }
 

@@ -237,6 +237,22 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     expect(friend.recent).toEqual([]);
   });
 
+  // specs/008-stars-streak, "The bubbles": Nudge's idea for a friend who's due is the suggestion on "Catch up with Leo",
+  // "with Another idea (the reroll)". Break: the roll told of words you never saw, or the idea still there over the new ones.
+  it("rolls the idea Today shows, and the new words take its place", async () => {
+    const rhythm = await nudge("rhythm");
+    await pool.query("update bubbles set due_on = '2026-12-10' where id = $1", [rhythm]);
+    await nudge("just_in_time", "Ask how the offer went");
+    const suggestion = async () =>
+      (await request(a, "GET", "/v1/today")).json<{ days: { bubbles: object[] }[] }>().days[0]?.bubbles;
+    expect(await suggestion()).toMatchObject([{ id: rhythm, suggestion: "Ask how the offer went" }]);
+    replies.push(answer([coffee]));
+    expect((await reroll(a, rhythm, { how: "like_this" })).statusCode).toBe(200);
+    const content = sent[0]?.messages[0]?.content;
+    expect(JSON.parse(typeof content === "string" ? content : "{}")).toMatchObject({ current: { text: "Ask how the offer went" } });
+    expect(await suggestion()).toMatchObject([{ id: rhythm, suggestion: coffee.text }]);
+  });
+
   // Break: rolling for a friend whose rhythm was cleared since the nudge came (Claude told "every 0 days").
   // specs/015-notes, "What the AI reads, job by job": a reroll reads the friend's notes as the night's rhythm nudge
   // does. Break: a reroll sent without them, or with another friend's lines.

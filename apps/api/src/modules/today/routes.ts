@@ -44,6 +44,9 @@ const TodayBubble = BubbleShape.extend({
   backLine: z.string().optional(),
   // On an open promise from an earlier day, or a rhythm nudge past its due day: "1 day late".
   daysLate: z.int().optional(),
+  // On an open rhythm nudge, the small line under "Catch up with Leo": Nudge's idea for them, or your own words. The same
+  // as its text.
+  suggestion: z.string().optional(),
   // On a promise that stands in for a friend's "Catch up with Leo" (rules/rhythm.ts standsIn), that friend's due day,
   // so the app warns before a move past it. Left out when another open promise with them stands in too. Going:
   // rhythmOverdue, always false.
@@ -168,7 +171,7 @@ function presentToday(
     friend: friend === null ? null : personOf(friend),
     writtenBy: bubble.writtenBy,
     ...(bubble.rerollsLeft === null ? {} : { rerollsLeft: bubble.rerollsLeft }),
-    ...(rhythm ? { notToday: "locked_due_today" as const } : {}),
+    ...(rhythm ? { suggestion: bubble.text, notToday: "locked_due_today" as const } : {}),
   };
 }
 
@@ -224,8 +227,8 @@ export function todayRoutes(
           description:
             "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's " +
             "other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds " +
-            "its promises. A rhythm nudge comes on its due day, only when that friend has no other open bubble that " +
-            "day, and stays until something is done for them. Today also lists what you did today, after its open bubbles.",
+            "its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day " +
+            "stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.",
           security: [{ bearerAuth: [] }],
           response: { 200: Today, 401: Unauthorized, 404: NotFound },
         },
