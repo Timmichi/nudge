@@ -58,8 +58,8 @@ reminders tray and Nudge's own notifications.
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
    won't come) (Tim, 2026-12-16; the title says why the question came up, Tim, 2026-12-22). The tray
-   is on Today only, and reminders never count toward the streak or Today's count. Being built next: "The day's bonus
-   and Anytime" below changes where No day yet reminders sit and what the button counts.
+   is on Today only, and reminders never count toward the streak or Today's count. Being built next: "Today's and
+   Anytime" below changes where No day yet reminders sit and what the button counts.
 5. **"Still need it?"** A reminder still unticked 3 days after its day changes its row in the tray to "Send Sam the
    photos · 3 days late" with "Still need it? New day · Done · Delete" (Tim, 2026-12-16). No notification: Nudge
    doesn't nag. Each tap acts at once, with the Undo toast; there is no Submit, and it's not the check-in.
@@ -105,22 +105,17 @@ Wording (F11): a title names the friend and the thing and fits on one line; the 
 emoji, for the activity; never "free" or "cost" ("won't count against you").
 
 
-## The day's bonus and Anytime
+## Today's and Anytime
 
-DECIDED (Tim, 2026-12-23), not built; how it looks still needs his OK. The bonus is its own kind of row in the star
-ledger (`star_events`, reason `reminders`, no bubble and no friend), at most one a day (Tim, 2026-12-23).
+DECIDED (Tim, 2026-12-23); how it looks still needs Tim's OK. The ★10 for finishing a day's reminders was dropped on
+2026-12-26 ("drop the reminder stars"): reminders earn no stars.
 
 - **Two parts in one tray, no new tab.** On top, today's: every reminder there for its day or its ping, late ones
   included, soonest first. Below a line, **Anytime**: the No day yet ones. Given a day, one moves up when that day
   comes. "Done · N" stays last. The button counts today's only.
-- **One bonus a day, ★10,** the same for one reminder or ten, when the last of today's is finished. At least one has
-  to be done that day: moving or deleting them all earns nothing. The top then says "All done for today ★ +10".
-- **What counts as today's:** reminders whose day is today, and late ones. One that is only there early, for a ping
-  before its day, doesn't hold the bonus back, and nor does Anytime. A late one does, until it's done, moved or deleted.
-- **It never touches the streak,** pips or any friend's stars for the day. It counts in the week's 800.
-- **Undo, or a new reminder for today after the bonus:** Undo of a Done that leaves one of today's open takes the
-  bonus back, and finishing again pays it again. A reminder added later that day doesn't take it back, and the day
-  never pays twice.
+- **What counts as today's:** reminders whose day is today, late ones, and ones there early for a ping. When the last is
+  done the top says "All done for today", with no stars.
+- **It never touches the streak.** Ticking off one about a friend can count as catching up ("Does it count?" below).
 
 ## Acceptance criteria
 
@@ -207,7 +202,10 @@ and details he can see at a glance.
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
   Reminder opens over the tray, so it's still open when the card closes; ＋ Promise and Make it a promise do the same.
 
-## Promise it? (Tim, 2026-12-22)
+## Promise it? (Tim, 2026-12-22; widened 2026-12-26)
+
+Since 2026-12-26 it asks for anything that fits one of the seven kinds (text, call, think of them, play, give, help, meet up),
+and for a reminder that repeats too, where a yes promises every date.
 
 Board "Exploring · one job each" (DECIDED). A reminder about a friend is sometimes a promise, so Nudge may ask, on
 Today, right after a reminder is saved by hand. The app decides from the words, with no AI, only when a friend is on the
@@ -221,6 +219,13 @@ reminder, and asks once per reminder.
 - **Any other words get no question.**
 - **How it looks:** a small card in place of the ＋ chips, and a faint bubble on Today marked "PROMISE?". Tapped, the
   bubble fills in and the pill says "Promised for today · Undo". × or doing nothing leaves the reminder as it is.
+
+## Does it count? (Tim, 2026-12-26)
+
+Ticking off a reminder with a friend on it asks "Count this as catching up with Mom?", with the kind already picked from the words.
+Yes is a catch-up: that kind's stars, Mom's next due day, and never Kept your word. No only finishes the reminder. A
+repeating reminder asks each time, because each Sunday is its own catch-up. The tick is saved before the question, so
+closing it without an answer is a No.
 
 ## The day and its pings (design A, Tim, 2026-12-22)
 
