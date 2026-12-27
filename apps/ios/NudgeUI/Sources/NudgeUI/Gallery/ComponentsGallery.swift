@@ -77,6 +77,7 @@ public struct ComponentsGallery: View {
                 NudgeKnowsStates()
                 NudgeKnowsFirstStates()
                 FriendActionsStates()
+                ForEach(FriendSkyStates.Which.allCases, id: \.self) { FriendSkyStates($0) }
                 NudgeKnowsAllStates()
                 Text("Notes list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteDayRowStates()
