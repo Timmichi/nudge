@@ -185,7 +185,17 @@ flame breathes slowly and lets off small wisps; a paused one flickers low, and o
 tile you picked moves: tap the flame in the pill and the page opens on the flame; tap the star and it opens on the
 stars, where the big star tilts a little and glints. With Reduce Motion on nothing moves. The drawer shows the same
 flame as Today, grey over a 0 once it's out. The month shows a flame on each day it grew, a small pause mark on a paused
-day, and the date alone on a day it was out.
+day, and a ringed × on a day it was out.
+
+Once the flame is out (board `T7d4g`, Tim, 2026-12-26), its tile says "Out" over "since Tue, Dec 22", the month's marks
+at the top add the × ("out") when the month has one, and the card under the month says when it went out, how far it got,
+why, and who to catch up with: "It got to 22 days, then Leo was 3 days late. Catch up with Leo and a new one starts at
+1." Its button, "Catch up with Leo", opens what's waiting for Leo on Today. With two or more friends late the card names
+them and the button is "See who's late", which goes back to today's bubbles. Every missed promise still open to a late
+friend has to be kept too, and the card says so. What makes Leo late may have left Today, like a promise missed more than
+6 days ago: then the button opens Leo's page. If nobody is late (you let something go, or removed a late friend) there's
+no button: "A new one starts at 1 on the next day nobody is late." With no rhythms at all no day can start one, so it
+says "None of your friends has a rhythm. Set one and a new flame can start."
 
 Three full screens for the flame (board `CFrlT`, Tim, 2026-12-26). The first and last have Catch up and Not now; a tap closes
 the middle one:
