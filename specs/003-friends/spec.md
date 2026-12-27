@@ -193,6 +193,9 @@ Tim, 2026-12-26, on the moving mock-up: "The friends page looks good." Decision:
   nothing known or written yet, one row says what to tell Nudge ("Tell Nudge something about Mia", "A job, a birthday,
   a food they can't eat").
 - **Rhythm** opens the rhythm sheet, which also has Nudges a day.
+- **Note** opens a new note that starts with their name. Left with nothing after it, it isn't kept.
+- **What you do from here says so here:** the pill with Undo shows under the two top buttons, also for a promise or a
+  reminder opened from the page.
 - **⋯** has Edit, Show initials (or Show photo) and Remove. The switch is only there for a friend with a contact photo.
   It changes their face everywhere in the app and is kept on this phone, next to the photo itself; a new phone starts
   with photos.
