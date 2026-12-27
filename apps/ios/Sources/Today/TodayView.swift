@@ -57,10 +57,12 @@ struct TodayView: View {
     var weekLimit: Int?
     /// How the flame is doing; nil shows it as before the server sent it.
     var flame: FlameState?
+    /// How long it has been paused, which draws it lower.
+    var daysLate = 1
     /// On the last day to save the flame, what is enough ("A call or a text to Leo is enough."); nil otherwise.
     var lastDay: String?
     /// Tapping the pill: the streak and stars page.
-    var onStreak: () -> Void = {}
+    var onStreak: (StreakStarsSide) -> Void = { _ in }
     /// The flame and its number glow while it goes up (`FlameMoment`).
     var streakGlow = false
     /// Whether a bubble was sent to another day, by its id (`TodayStore.isSentAway`): it floats into
@@ -150,7 +152,8 @@ struct TodayView: View {
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, limit: weekLimit, flying: effects.owed),
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame
+                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame,
+                daysLate: daysLate
             )
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in

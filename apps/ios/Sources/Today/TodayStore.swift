@@ -938,8 +938,8 @@ enum TodaySheet {
     case dayTaken(PromiseItem, day: String)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
-    /// The pill at the top of Today: the streak and stars page.
-    case streak
+    /// The pill at the top of Today: the streak and stars page, open on the side that was tapped.
+    case streak(StreakStarsSide)
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// Pick a day, on the question after a new reminder.

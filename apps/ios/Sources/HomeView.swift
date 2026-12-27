@@ -212,6 +212,7 @@ struct HomeView: View {
                     ) {
                         Drawer(
                             name: "You", initials: nil, streak: today.board?.streak ?? 0, stars: today.starTotal ?? 0,
+                            flame: today.board?.flame?.state, daysLate: today.board?.flame?.daysLate ?? 0,
                             onSettings: {
                                 chrome.drawerOpen = false
                                 settingsShown = true
