@@ -12,7 +12,7 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    What (at most 40 characters, a counter from 30, "Remove the name"), Details, the day on a month calendar that
    shows what's on each day (two faces then "+3", maroon sections, "Show less" / "Show month"; any day can be picked,
    with no warning; it starts on the day Today's strip shows when ＋ Promise is tapped there, else today, Tim
-   2026-12-15), an optional time, Counts as (no star numbers while choosing, F7), and a place for Help and Meet
+   2026-12-15), an optional time, Counts as (each kind with its stars, F7), and a place for Help and Meet
    up. With friends on it, the card says "Only you see this. Nobody on it is told." If the words match one already on that day (ignoring capitals and extra spaces): "You already have 'Go
    for a run' on Tue. Add Sam to it?"; yes adds Sam to that promise.
 2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
@@ -132,9 +132,9 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   `first_day`, `moved_at` is empty and `done_on` is `first_day` (Tim, 2026-12-16: done early earns no bonus). `moved_at` is empty while the promise
   is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is 10 whatever the kind (F7, 2026-12-26), on top of
   the stars for what you did (promised Meet up, did a Text: 10 + 10). A person added on its day earns no bonus for their part.
-- **Stars** are per friend: each of your rows earns its kind's stars (Text and think of them 10, call and play 20, give, help and meet up 40; F7). They show on the bubble and in the done pill only, never while
-  choosing (counts as, "We caught up", sheets, menus; F7), apart from the Day page's bonus line (2026-12-16, OK'd
-  by Tim) and the sheet's line before its day. "I went
+- **Stars** are per friend: each of your rows earns its kind's stars (Text and think of them 10, call and play 20, give, help and meet up 40; F7). They show on the bubble, in the done pill and
+  beside each kind while you pick one (counts as, "We caught up"; Tim, 2026-12-26), in the Day page's bonus line
+  (2026-12-16, OK'd by Tim) and in the sheet's line before its day. "I went
   anyway" earns as if for Sam, bonus included. Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
