@@ -24,6 +24,8 @@ struct TodayScreen: View {
     var checkInOpen = false
     /// The flame rolling up (specs/008-stars-streak).
     @State private var flame = FlameMoment()
+    /// The all-clear moment is on the screen: the flame rolls up after it.
+    @State private var clearPlaying = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
@@ -63,9 +65,11 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing, undos: store.undos,
+                    clearing: store.clearing, covered: covered, onClearPlaying: { clearPlaying = $0 },
+                    undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
-                    asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) })
+                    asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) },
+                    pastMidnight: NudgeDay.isPastMidnight(.now))
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
                 // signing out, deleting or Friends.
@@ -112,13 +116,15 @@ struct TodayScreen: View {
         .fullScreenCover(isPresented: .constant(flame.milestone != nil)) {
             if let days = flame.milestone { StreakMilestone(days: days) { flame.carryOn() } }
         }
+        // Midnight: today's card says "Tonight", and a friend who's due "Due tonight".
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
-        // The server's words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so load again then.
+        // 3 AM: the day ends, and the new one's bubbles come in.
         .task(id: attempt) {
-            guard let sixPM = Self.nextSixPM(after: .now) else { return }
-            try? await Task.sleep(for: .seconds(sixPM.timeIntervalSinceNow))
+            guard let end = NudgeDay.end(after: .now) else { return }
+            // 2 seconds more, so a server clock a little behind the phone's is past 3 AM too.
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 2))
             if !Task.isCancelled { attempt += 1 }
         }
     }
@@ -191,19 +197,19 @@ struct TodayScreen: View {
         return ("to answer", "to answer", AnyView(ToAnswerPill(toAnswer.count, open: toAnswer.open)))
     }
 
+    /// Something is over Today: a sheet, the chat, the check-in, a question still to answer, or a colour day's full
+    /// screen. The all-clear moment waits for it.
+    private var covered: Bool {
+        store.sheet != nil || store.covered || store.question?.promised == false || flame.milestone != nil
+    }
+
     /// Today shows with nothing over it.
-    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen }
+    private var flameReady: Bool { shown && store.sheet == nil && !checkInOpen && !clearPlaying }
 
     /// When the flame can roll up: what it went up to, once Today shows with nothing over it.
     private struct FlameKey: Equatable {
         let wentUp: Flame.WentUp?
         let ready: Bool
-    }
-
-    /// The next 6 pm on this phone's clock, today's if it's still ahead.
-    nonisolated static func nextSixPM(after now: Date, calendar: Calendar = .current) -> Date? {
-        calendar.nextDate(
-            after: now, matching: DateComponents(hour: 18, minute: 0, second: 0), matchingPolicy: .nextTime)
     }
 }
 
@@ -219,10 +225,12 @@ extension TodayView {
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
-        clears: Int = 0, clearing: Bool = false,
+        clears: Int = 0, clearing: Bool = false, covered: Bool = false,
+        onClearPlaying: @escaping (Bool) -> Void = { _ in },
         undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
         sentAway: @escaping (String) -> Bool = { _ in false },
-        asking: (item: TodayBoard.Item, promised: Bool)? = nil
+        asking: (item: TodayBoard.Item, promised: Bool)? = nil,
+        pastMidnight: Bool = false
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -246,7 +254,7 @@ extension TodayView {
                 people: item.friends.map {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                 }, reminds: item.promise?.reminds == true)
-            bubble.label = item.bubbleLabel(on: day)
+            bubble.label = item.bubbleLabel(on: day, pastMidnight: pastMidnight)
             bubble.nudgeSays = item.nudgeSays
             bubble.starsUpTo = upTo != nil
             return bubble
@@ -259,7 +267,7 @@ extension TodayView {
             open.append(asked)
         }
         self.init(
-            date: Self.headerDate(today?.date ?? ""),
+            date: pastMidnight ? "Tonight" : Self.headerDate(today?.date ?? ""),
             bubbles: open,
             todayFaces: (today?.countedFaces ?? []).map(todayFace),
             streak: streak ?? board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
@@ -270,7 +278,8 @@ extension TodayView {
             onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, onDayShown: onDayShown,
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
-            day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
+            day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered,
+            onClearPlaying: onClearPlaying, undos: undos)
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.stillPromising = Set(

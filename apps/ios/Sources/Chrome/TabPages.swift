@@ -82,13 +82,11 @@ struct FriendsTab: View, Equatable {
     let addFriend: (String) -> Void
 
     var body: some View {
-        FriendsView(
+        let opens = FriendPage.Opens(over: today)
+        return FriendsView(
             store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow, onAdd: addFriend,
-            onPromise: { friend in
-                today.sheet = .card(
-                    .new([.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open")]))
-            },
-            onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
+            onPromise: opens.newPromise, onReminder: opens.newReminder, ahead: comingUp.with,
+            onOpenPromise: opens.promise, onOpenReminder: opens.reminder, today: today)
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {

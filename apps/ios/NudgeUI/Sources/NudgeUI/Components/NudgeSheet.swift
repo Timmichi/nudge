@@ -777,18 +777,20 @@ public struct NudgeField<Value: View>: View {
 extension View {
     /// Presents `sheet` as Nudge's glass, floating sheet: as tall as what's on it (`.fit`), or at full height for a
     /// sheet that lists or picks (`.full`), so its buttons never sit over the answers. A new `id` is a new sheet in
-    /// the same place (Today's one presentation for all its sheets): it opens at its own height again.
+    /// the same place (Today's one presentation for all its sheets): it opens at its own height again. One that has to
+    /// be answered (`swipesAway: false`, the morning check-in) has no handle and stays open when swiped down.
     public func nudgeSheet<Sheet: View>(
-        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, id: AnyHashable? = nil,
+        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, id: AnyHashable? = nil, swipesAway: Bool = true,
         @ViewBuilder sheet: @escaping () -> Sheet
     ) -> some View {
         self.sheet(isPresented: isPresented) {
             SheetHeight(height: height, id: id, sheet: sheet())
                 // A sheet opened from a row of a FieldGroup draws its own fields' boxes.
                 .environment(\.inFieldGroup, false)
-                .presentationDragIndicator(.visible)
+                .environment(\.nudgeSheetStaysOpen, !swipesAway)
+                .presentationDragIndicator(swipesAway ? .visible : .hidden)
                 .presentationCornerRadius(NudgeRadius.sheet)
-                .modifier(SheetBackground())
+                .modifier(SheetBackground(cloudy: !swipesAway))
         }
     }
 }
@@ -797,6 +799,9 @@ extension View {
 /// full height (board "Exploring · sheet glass and spacing", decided 2026-12-15: the frosting under a 62–75% white
 /// tint read as solid white). In dark, Obsidian's near-black sheet with its hairline, as before.
 private struct SheetBackground: ViewModifier {
+    /// The morning check-in stands in front of Today until it's answered: its glass is cloudy, so the day strip's dark
+    /// card doesn't show through behind its title (board "The morning check-in").
+    let cloudy: Bool
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
@@ -804,6 +809,10 @@ private struct SheetBackground: ViewModifier {
             content.presentationBackground {
                 let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
                 shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
+            }
+        } else if cloudy {
+            content.presentationBackground {
+                Rectangle().fill(.regularMaterial).overlay(NudgeColor.background.opacity(0.75))
             }
         } else {
             content

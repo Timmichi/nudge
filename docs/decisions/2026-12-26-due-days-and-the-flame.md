@@ -27,4 +27,4 @@ Founder's words:
 - Earlier days: "If we do it up to 6 days back, sure, but we would have to consider the streak."
 - The check-in: "yes, only ask about those two and never close".
 
-Not answered yet: the six questions in the spec's "Questions for the founder".
+The six questions left open here were answered the same day: `2026-12-26-the-flames-open-questions.md`.

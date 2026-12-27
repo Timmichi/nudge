@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Moving between days on Today with a sideways swipe (spec F3, Q25), ported from the motion prototype: anywhere on the
-/// board when the bubbles sit still, and when they scroll (five or more), only once they're at the end the swipe goes
+/// board when the bubbles sit still, and when they scroll (more than fit), only once they're at the end the swipe goes
 /// that way. The board follows the finger at about a third of its speed, and only past 180 pt of finger travel does it
 /// change day; past the first and last day it barely moves. Plain numbers, so a test can check every rule.
 struct DayPaging {
@@ -21,7 +21,7 @@ struct DayPaging {
     let days: Int
 
     /// Whether a drag that has moved `translation` should change day rather than scroll the bubbles. With no strip
-    /// (four or fewer) every sideways swipe pages; with one, only past its end in that direction.
+    /// (they all fit) every sideways swipe pages; with one, only past its end in that direction.
     static func pages(_ translation: CGSize, hasStrip: Bool, atStart: Bool, atEnd: Bool) -> Bool {
         pastEnds(translation.width, hasStrip: hasStrip, atStart: atStart, atEnd: atEnd) && clearlySideways(translation)
     }

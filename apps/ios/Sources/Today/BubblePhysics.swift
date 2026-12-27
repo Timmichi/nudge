@@ -18,7 +18,7 @@ struct BubblePhysics {
         var velocity: CGVector = .zero
         var scale: CGFloat
         var opacity: Double
-        /// On a strip of five or more: how big it should be (a share of its own size) and how visible.
+        /// On a strip: how big it should be (a share of its own size) and how visible.
         var size: CGFloat = 1
         var fade: Double = 1
         /// How near the front it's drawn: the lower of two is in front, so its badge, at its top right, isn't washed out
@@ -36,8 +36,8 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
-    /// The board's width for a cluster of four or fewer, in the board's points: no bubble's edge goes past either side,
-    /// where the screen would cut it off (Tim, 2026-12-14). Unbounded on a strip of five or more, whose next bubble peeks
+    /// The board's width for a cluster, in the board's points: no bubble's edge goes past either side,
+    /// where the screen would cut it off (Tim, 2026-12-14). Unbounded on a strip, whose next bubble peeks
     /// in off the right edge on purpose.
     private(set) var width: CGFloat = .infinity
     /// Each cluster bubble's place in the arrangement, before the whole cluster is moved to the middle (`gather`).
@@ -62,7 +62,7 @@ struct BubblePhysics {
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged, and one
     /// that leaves and comes straight back (its save failed) isn't measured again.
-    private var radii: [String: CGFloat] = [:]
+    private(set) var radii: [String: CGFloat] = [:]
     /// The bubble being held, if any: it stays where the finger has it, and pushes the others without being pushed.
     private(set) var held: String?
     /// The bubble just let go, until it's nearly home: drawn over the ones it passes, so its words never show through
@@ -87,9 +87,9 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead. With `inPlace`
+    /// With `inOrder` (a strip), each bubble takes the spot at its own place instead. With `inPlace`
     /// (another day sliding in) new bubbles appear already in place instead of growing in, once `settle` has every one
-    /// where it rests. A cluster of four or fewer (a `floor` and a `width`) settles in the middle of them (`gather`).
+    /// where it rests. A cluster (a `floor` and a `width`) settles in the middle of them (`gather`).
     mutating func arrange(
         _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, width: CGFloat = .infinity,
         inOrder: Bool = false, inPlace: Bool = false
@@ -141,6 +141,8 @@ struct BubblePhysics {
                     opacity: still ? 1 : 0)
             body.spot = spots[slot]
             body.radius = radii[id] ?? 0
+            // About to show for the first time as the cluster turns out not to fit: it starts on the strip.
+            if inOrder, body.opacity < 0.05, body.fade == 1, id != held { body.position = spots[slot] }
             if !inOrder {
                 body.size = 1
                 body.fade = 1
@@ -233,7 +235,7 @@ struct BubblePhysics {
         springOntoBoard()
     }
 
-    /// Four or fewer, with room to gather in.
+    /// A cluster, with room to gather in.
     private var gathers: Bool { width.isFinite && floor.isFinite }
 
     /// Rests the cluster in the middle of its room (Tim, 2026-12-23: "it should always gravitate towards the middle"):
@@ -263,6 +265,24 @@ struct BubblePhysics {
                 pushing = -1
             }
             bodies[i].spot = spot
+        }
+    }
+
+    /// Whether `ids` rest side by side as a cluster, or some end up pressed over each other because there's no room; nil
+    /// until every one is measured.
+    func fits(_ ids: [String], on spots: [CGPoint], floor: CGFloat, width: CGFloat) -> Bool? {
+        guard ids.allSatisfy({ radii[$0] ?? 0 > 0 }) else { return nil }
+        var trial = BubblePhysics()
+        trial.still = true
+        trial.radii = radii
+        // Each one's spot is then where it rests (`gather`).
+        trial.arrange(ids, on: spots, entry: .zero, floor: floor, width: width)
+        let bodies = trial.bodies
+        return bodies.indices.allSatisfy { i in
+            bodies[(i + 1)...].allSatisfy { other in
+                hypot(bodies[i].spot.x - other.spot.x, bodies[i].spot.y - other.spot.y)
+                    >= (bodies[i].radius + other.radius) * F.fitsAt
+            }
         }
     }
 

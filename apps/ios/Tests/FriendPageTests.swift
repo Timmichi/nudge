@@ -8,7 +8,7 @@ import Testing
 
 /// Noah's page as the phone shows it: what repeats with Noah (specs/016-repeats, rule 9).
 @MainActor struct FriendPageTests {
-    // Break: the page waiting for Noah's own answer, so what repeats came in late and pushed "Nudges about Noah" down;
+    // Break: the page waiting for Noah's own answer, so what repeats came in late and pushed the rows under it down;
     // Priya's showing on Noah's page; or Noah's own answer, once here, not taking over.
     @Test func opensOnWhatComingUpReadThenShowsTheFriendsOwn() async throws {
         let server = RepeatsLater()
@@ -39,7 +39,7 @@ import Testing
     @Test func whatIsUnderTheHistoryWaitsForIt() async throws {
         let server = RepeatsLater(holdsHistory: true)
         try await VoiceOver.onScreen(await page(server)) { view in
-            _ = try await VoiceOver.find("Edit Noah", in: view)
+            _ = try await VoiceOver.find("More about Noah", in: view)
             #expect(!showsSettings(view))
             await server.answerHistory()
             #expect(await eventually { showsSettings(view) })
@@ -50,9 +50,28 @@ import Testing
     // Break: a server that never answers the history leaving no way to take a break from Noah.
     @Test func whatIsUnderTheHistoryShowsWithoutItInTheEnd() async throws {
         try await VoiceOver.onScreen(await page(RepeatsLater(holdsHistory: true))) { view in
-            _ = try await VoiceOver.find("Edit Noah", in: view)
+            _ = try await VoiceOver.find("More about Noah", in: view)
             #expect(await eventually { showsSettings(view) })
         }
+    }
+
+    // Break: "Caught up" on the page keeping its pill to itself, so it's gone, and Undo with it, once the page is left.
+    @Test func caughtUpShowsItsPillHereAfterLeavingTooAndUndoTakesItBack() async throws {
+        let server = RepeatsLater()
+        let friends = await store(server)
+        let first = page(friends)
+        try await VoiceOver.onScreen(first) { view in
+            _ = try await VoiceOver.find("More about Noah", in: view)
+            first.caughtUp(.init(bubbleId: "b1", changeId: "c1", kind: .call, stars: 20), with: "Noah")
+            _ = try await VoiceOver.find("Undo", in: view)
+        }
+        try await VoiceOver.onScreen(page(friends)) { view in
+            let undo = try await VoiceOver.find("Undo", in: view)
+            #expect(undo.accessibilityActivate())
+            #expect(await eventually { friends.pill == nil })
+        }
+        for _ in 0..<200 where await server.undone.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await server.undone == ["/v1/bubbles/b1/undo"])
     }
 
     private func showsSettings(_ view: UIView) -> Bool {
@@ -61,22 +80,29 @@ import Testing
 
     /// Noah's page, opened after Coming up read a repeat with Noah and one with Priya.
     private func page(_ server: RepeatsLater) async -> some View {
+        page(await store(server)).environment(\.scenePhase, .active)
+    }
+
+    private func store(_ server: RepeatsLater) async -> FriendsStore {
         let friends = FriendsStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
                 accessToken: { realToken }))
         await friends.load()
-        return FriendPage(
+        return friends
+    }
+
+    private func page(_ friends: FriendsStore) -> FriendPage {
+        FriendPage(
             id: "f1", store: friends, photos: ContactPhotos(),
             repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")],
             flame: FlameNow()
         )
-        .environment(\.scenePhase, .active)
     }
 
     /// What repeats once the page is up, while Noah's own answer is still on its way.
     private func opensOn(_ view: UIView) async throws -> [String] {
-        let isUp = await eventually { VoiceOver.read(in: view).contains("Edit Noah") }
+        let isUp = await eventually { VoiceOver.read(in: view).contains("More about Noah") }
         try #require(isUp, "Noah's page should be up; VoiceOver reads \(VoiceOver.read(in: view))")
         _ = await eventually { !repeats(in: view).isEmpty }
         return repeats(in: view)
@@ -105,6 +131,7 @@ import Testing
 private actor RepeatsLater: ClientTransport {
     private var repeats: (HTTPResponse.Status, String)?
     private(set) var answered = false
+    private(set) var undone: [String] = []
     private var holdsHistory: Bool
 
     init(holdsHistory: Bool = false) { self.holdsHistory = holdsHistory }
@@ -124,6 +151,10 @@ private actor RepeatsLater: ClientTransport {
                 + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true}]},"#
                 + #"{"group":"taking_a_break","friends":[]}]}"#
         )
+        if let path = request.path, path.hasSuffix("/undo") {
+            undone.append(path)
+            json = #"{"ok":true}"#
+        }
         if operationID == "getFriendHistory" {
             while holdsHistory { try await Task.sleep(for: .milliseconds(5)) }
             json =

@@ -139,7 +139,7 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 | "What's a star?" | "You get stars for showing up for a friend: 10 for a text, 40 for a call, 80 for meeting up. They don't buy anything yet." |
 | "When will you nudge me about Noah?", a weekly catch-up due Sun, Dec 27 | "Noah's next nudge comes on Fri, Dec 25. The catch-up is due Sun, Dec 27." |
 | The same, with dinner with Noah promised for Sat, Dec 26 | "No nudge for now: your promise on Sat, Dec 26 covers the catch-up due Sun, Dec 27." |
-| "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, under Nudges about Sam." |
+| "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, near the bottom." |
 | "What's Noah's number?", with "Noah's new number is 415 555 0142" noted on Dec 20 | "Noah's number is 415 555 0142.", with the note's day under it |
 | "Can I share a promise with Noah?", which the guide doesn't cover | "I don't know that one. Want to send it as feedback?" |
 | "yes" after that | "Here it is as feedback. Change anything you like, then send it." with the feedback card (item 10), and "Can I share a promise with Noah?" as its words. Code reads a plain yes when that offer is all Nudge last asked. Nothing is sent until you tap Send feedback |
