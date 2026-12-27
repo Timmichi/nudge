@@ -74,17 +74,38 @@ final class PromiseTextJourneyTests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 3), "The tap shouldn't open Details")
     }
 
-    /// Break: the faces and the card under the title moving down a line as the title wraps.
+    /// Break: an empty line kept under a short title, or the faces covered by a title that wraps (Tim, 2026-12-27: they
+    /// move down a line as it wraps, and back up when it's one line again).
     @MainActor
-    func testTheCardStaysPutAsTheTitleWraps() throws {
+    func testTheCardMakesRoomOnlyAsTheTitleWraps() throws {
         let app = try newPromiseForJeun()
         let day = app.buttons["promise-day"]
         XCTAssertTrue(day.waitForExistence(timeout: 5), "The new promise shows its day")
+        let title = app.descendants(matching: .any)["sheet-title-field"]
+        // The small one under the title: Friends, behind the sheet, has a row for Jeun too.
+        let face = try XCTUnwrap(
+            app.buttons.matching(NSPredicate(format: "label == 'Jeun'")).allElementsBoundByIndex
+                .first { $0.frame.width < 100 && $0.frame.minY > title.frame.minY }, "Jeun's face should show")
+        title.typeText("Dinner")
+        sleep(1)
+        attachScreenshot(named: "title-short")
         let start = day.frame.minY
-        app.descendants(matching: .any)["sheet-title-field"].typeText("Pick up the jersey from the dry cleaner")
+        let line = title.frame.height
+        XCTAssertLessThan(face.frame.minY - title.frame.maxY, 24, "No spare line should show under a short title")
+
+        title.typeText(" with everyone from the league")
         sleep(1)
         attachScreenshot(named: "title-wrapped")
-        XCTAssertEqual(day.frame.minY, start, accuracy: 1, "The day's row shouldn't move as the title wraps")
+        // A line of the title and the small "4 left" under it.
+        XCTAssertGreaterThan(day.frame.minY - start, line * 0.8, "The card should make room for the second line")
+        XCTAssertLessThan(day.frame.minY - start, line * 2, "The card should move down about one line")
+        let left = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'characters left'")).firstMatch
+        XCTAssertGreaterThanOrEqual(left.frame.minY, title.frame.maxY - 1, "What's left should be under the words")
+        XCTAssertGreaterThanOrEqual(face.frame.minY, left.frame.maxY - 1, "The words shouldn't cover the faces")
+
+        title.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30))
+        sleep(1)
+        XCTAssertEqual(day.frame.minY, start, accuracy: 1, "The card should come back up with the words deleted")
     }
 
     /// Break: the name typed to find a friend showing the title's "0 left", as if it were the promise's words.
@@ -98,11 +119,40 @@ final class PromiseTextJourneyTests: XCTestCase {
         let title = app.descendants(matching: .any)["sheet-title-field"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "＋ Promise should open with Who is it with?")
         sleep(1)
+        let day = app.buttons["promise-day"].frame.minY
         title.typeText("Jeun and everyone from the Saturday league")
         sleep(1)
         attachScreenshot(named: "finding-a-name")
         let counter = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'characters left'")).firstMatch
         XCTAssertFalse(counter.exists, "Finding a name shouldn't show the title's counter")
+        XCTAssertEqual(
+            app.buttons["promise-day"].frame.minY, day, accuracy: 1, "The rows should stay put while a name is typed")
+    }
+
+    /// Break: at a large text size, the question on two lines drawn over the faces after Return picks a friend.
+    @MainActor
+    func testALargeQuestionDoesNotCoverTheFaces() throws {
+        let app = try launchWithJeun()
+        app.terminate()
+        app.launchArguments = [
+            "-appearance", "light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+        ]
+        app.launch()
+        tab(app, "Today")
+        let new = app.buttons["New promise"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "＋ Promise should show on Today")
+        new.tap()
+        let title = app.descendants(matching: .any)["sheet-title-field"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "＋ Promise should open with Who is it with?")
+        sleep(1)
+        title.typeText("Jeu\n")
+        sleep(1)
+        attachScreenshot(named: "large-question")
+        let face = try XCTUnwrap(
+            app.buttons.matching(NSPredicate(format: "label == 'Jeun'")).allElementsBoundByIndex
+                .first { $0.frame.width < 100 && $0.frame.minY > title.frame.minY }, "Jeun's face should show")
+        XCTAssertGreaterThan(
+            face.frame.minY - title.frame.minY, title.frame.height * 1.8, "The faces should be under both lines")
     }
 
     /// A new promise from Jeun's menu, the keyboard on its title.
