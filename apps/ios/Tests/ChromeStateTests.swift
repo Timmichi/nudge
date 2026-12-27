@@ -65,6 +65,44 @@ struct ChromeStateTests {
         #expect(!chrome.pillInFront)
     }
 
+    /// Tim, 2026-12-26: a pill on Coming up and Friends sat too close to the filters. It keeps the same clear space under
+    /// them however tall larger text makes them. Break: the pill at a fixed height again, over taller filters.
+    @Test func aListsPillClearsItsFilters() {
+        let chrome = ChromeState()
+        chrome.filtersHeight = [.comingUp: 33, .friends: 149]
+        #expect(chrome.pillTop(on: .comingUp) == 59)
+        #expect(chrome.pillTop(on: .friends) == 175)
+    }
+
+    /// From the review on #1293: with words in Friends' search the filters go, and the pill stayed a row too low. Break:
+    /// the pill keeping their room, not getting it back once search closes, or moving on Coming up, which keeps its own.
+    @Test func aPillOnFriendsMovesUpWhileSearchHidesTheFilters() {
+        let chrome = ChromeState()
+        chrome.filtersHeight = [.comingUp: 33, .friends: 33]
+        chrome.select(.friends)
+        chrome.searchOpen = true
+        #expect(chrome.pillTop(on: .friends) == 59)
+        chrome.searchText = "Sam"
+        #expect(chrome.pillTop(on: .friends) == 26)
+        #expect(chrome.pillTop(on: .comingUp) == 59)
+        chrome.closeSearch()
+        #expect(chrome.pillTop(on: .friends) == 59)
+        chrome.select(.comingUp)
+        chrome.searchText = "Sam"
+        #expect(chrome.pillTop(on: .comingUp) == 59)
+        #expect(chrome.pillTop(on: .friends) == 59)
+    }
+
+    /// From /code-review: "Met up with ..." and another message can show on Friends together. Break: both at the same
+    /// place, one over the other's Undo.
+    @Test func aSecondPillOnFriendsRestsUnderTheDoneOne() {
+        let chrome = ChromeState()
+        chrome.filtersHeight = [.friends: 33]
+        chrome.donePillHeight = 34
+        #expect(chrome.pillTop(on: .friends) == 59)
+        #expect(chrome.pillTop(on: .friends, underDone: true) == 101)
+    }
+
     /// Tim, 2026-12-21: tapping Undo with the reminders tray open closed the tray, and the Undo never happened. A tap
     /// on a pill isn't outside; one beside it, on the page, still is. Break: the area over the page covering the pills
     /// again, or a pill's hole landing in the wrong place once the page has moved (the drawer open).
@@ -107,6 +145,34 @@ struct ChromeStateTests {
             #expect(await eventually { !isOutside(gold.midX, gold.midY, chrome, view) }, "The gold pill is a pill too")
             #expect(!isOutside(undo.midX, undo.maxY - 1, chrome, view), "Undo's 44 pt should all get the tap")
             #expect(isOutside(undo.midX, gold.midY, chrome, view), "Beside the gold pill should still close search")
+        }
+    }
+
+    /// Friends' pill moves up while search hides the filters, and back down once the words are deleted. Break: the part
+    /// of the page left out for it staying where it was, so its Undo only closes search.
+    @Test func undoOnFriendsPillIsNotOutsideOnceSearchMovesIt() async throws {
+        let friends = offlineFriends()
+        let chrome = ChromeState()
+        chrome.select(.friends)
+        chrome.searchOpen = true
+        let page = FriendsView(store: friends, photos: ContactPhotos(), repeating: []).environment(chrome)
+        try await VoiceOver.onScreen(page) { view in
+            friends.show(.init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80), with: "Sam")
+            let height = try await VoiceOver.find("Undo", in: view).accessibilityFrame.height
+            #expect(
+                await eventually { chrome.toasts.values.flatMap(\.self).map(\.height) == [height] }, "The pill at rest")
+            let low = try await VoiceOver.find("Undo", in: view).accessibilityFrame
+            #expect(!isOutside(low.midX, low.midY, chrome, view), "Undo under the filters")
+            let filters = try #require(chrome.filtersHeight[.friends])
+
+            chrome.searchText = "S"
+            #expect(await eventually { isOutside(low.midX, low.maxY - 1, chrome, view) }, "Its old place is the page")
+            #expect(!isOutside(low.midX, low.midY - filters, chrome, view), "Undo, moved up by the filters' height")
+
+            chrome.searchText = ""
+            #expect(
+                await eventually { isOutside(low.midX, low.minY - filters + 1, chrome, view) }, "The filters are back")
+            #expect(!isOutside(low.midX, low.midY, chrome, view), "Undo, back under them")
         }
     }
 
