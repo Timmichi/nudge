@@ -29,8 +29,8 @@ import SwiftUI
             /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
             case renewed(String)
             /// A nudge promised in one tap: "Promised for today · Add a time" (board "Exploring · one-tap promise",
-            /// DECIDED 2026-12-15), or "Promised for Wed · renews rhythm" for a rhythm nudge (no time asked there).
-            case promised(String, bubbleId: String, renewsRhythm: Bool)
+            /// DECIDED 2026-12-15).
+            case promised(String, bubbleId: String)
         }
 
         let id: String
@@ -327,10 +327,6 @@ import SwiftUI
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
-        // A rhythm nudge's day sheet (a drop on Promise) reads the same list.
-        if case .promiseDay(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
-            sheet = nil
-        }
         // So does Show up now's, once its bubble has been answered or can't be shown up for.
         if case .showUp(let id) = sheet, board.showUp(id) == nil {
             sheet = nil
@@ -573,8 +569,6 @@ import SwiftUI
             text: words?.text ?? nudge.title, details: words?.details ?? nudge.nudge?.details ?? "",
             countsAs: words?.countsAs ?? nudge.editableCountsAs, day: day, time: nil, place: "",
             friendIds: nudge.friends.map(\.id))
-        // Only a rhythm nudge's pill says so; any other offers Add a time, even one that also renews a rhythm.
-        let renews = nudge.kind == .rhythm
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
@@ -588,16 +582,15 @@ import SwiftUI
             self?.promised = made
             // Undo gives back the same nudge (specs/011-one-tap-promise, I3), while the server still would.
             self?.show(
-                .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id, renewsRhythm: renews),
+                .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id),
                 undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: started) })
         }
     }
 
     /// A sheet a drop opens once the bubble has floated home: unless a sheet opened meanwhile or the bubble left
-    /// Today; the day row only while it's still a nudge (a reload may have made it a promise).
+    /// Today.
     func openAfterDrop(_ sheet: TodaySheet, for id: String) {
-        guard self.sheet == nil, let item = board?.days.first?.open.first(where: { $0.id == id }) else { return }
-        if case .promiseDay = sheet, item.nudge == nil { return }
+        guard self.sheet == nil, board?.days.first?.open.contains(where: { $0.id == id }) == true else { return }
         self.sheet = sheet
     }
 
@@ -988,8 +981,6 @@ enum TodaySheet {
     case welcomeBack(WaitingShowUp)
     /// After a done on a Text, Call or Meet up from Show up now: anything to remember about them?
     case remember(RememberAsk)
-    /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
-    case promiseDay(String)
     /// The reminder card, new: for a friend or nobody (nil), starting on `day` (nil for today). From Remind me instead,
     /// with the nudge's words and the nudge it answers.
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
@@ -1009,7 +1000,7 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
+        case .card, .nudge, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
             .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count, .wasThatIt,
             .alreadyPromised:
             nil
@@ -1053,7 +1044,6 @@ enum TodaySheet {
         case .wasThatIt(let asked, _, _): "was-that-it-\(asked.promise.id)"
         case .alreadyPromised(let asked, _): "already-promised-\(asked.promise.id)"
         case .nudge(let id): "nudge-\(id)"
-        case .promiseDay(let id): "promise-day-\(id)"
         case .streak: "streak"
         case .showUp(let id): "show-up-\(id)"
         case .welcomeBack(let waiting): "welcome-back-\(waiting.bubbleId)"

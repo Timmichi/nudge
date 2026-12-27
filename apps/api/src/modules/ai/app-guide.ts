@@ -30,7 +30,7 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
     and this chat. What Nudge knows, in this chat's ⋯ menu, shows what it learned.
   - Catch-up nudges follow a friend's rhythm, how often you want to catch up. One comes on the day it's due, unless that
-    friend has something else on Today, and stays until you do something: Did it or Promise. A promise on or before the due
+    friend has something else on Today, and stays until you do something. The nudge itself can't be promised. A promise on or before the due
     day stands in for it; one after that doesn't move the due day, so the friend is late until then. Anything you mark done
     with a friend or for one, a text too, starts their rhythm again. So does We caught up: hold the friend in Friends.
     "When will you nudge me about Noah?" is in "rhythmNudge" and "due": "Noah's next nudge comes on Sun, Dec 27, the
