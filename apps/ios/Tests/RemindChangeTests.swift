@@ -62,13 +62,42 @@ struct RemindChangeTests {
         #expect(try shown(late, atSeven, untimed, now: at(18, 35)) == "off 2026-12-26 19:35")
     }
 
-    // Off with nothing to come may be your own switch, which the server leaves off (`byHand`) and doesn't tell the app
-    // about. Break: a 5 PM reminder promised that never comes.
+    // Without the server's `byHand` (one from before it), off with nothing to come may be your own switch, which the
+    // server leaves off. Break: a 5 PM reminder promised that never comes.
     @Test func aReminderThatWasOffIsNeverPromised() throws {
         let (atTwo, evening) = (basketball(Self.today, time: "14:00"), basketball(Self.today, .evening))
         #expect(try shown(reminder(on: false), atTwo, evening, now: at(15)) == "off 2026-12-26 17:00")
         let once = try TimeOfDay.expected(reminder(on: false), from: atTwo, to: evening, now: at(15))
         #expect(!once.on)
+    }
+
+    // The server says which you changed (`byHand`), so the card says at once what a new time of day does. Break: "No
+    // reminder" for a 5 PM that comes, as Morning's 9 AM had gone by before the promise was made; or 5 PM promised after
+    // you switched it off.
+    @Test func whatYouChangedYourselfIsTheServersToSay() throws {
+        let (morning, evening) = (basketball(Self.today, .morning), basketball(Self.today, .evening))
+        func answered(_ reminder: ReminderItem, times: Bool = false, switched: Bool = false) -> ReminderItem {
+            var reminder = reminder
+            reminder.byHand = .init(times: times, switched: switched)
+            return reminder
+        }
+        let goneBy = reminder(on: false)
+        #expect(try shown(answered(goneBy), morning, evening, now: at(13)) == "on 2026-12-26 17:00")
+        #expect(try shown(answered(goneBy, switched: true), morning, evening, now: at(13)) == "off 2026-12-26 17:00")
+        // 11 AM was an hour from when it was made, so nobody picked it.
+        let (untimed, eleven) = (basketball(Self.today), ReminderItem.Ping(day: Self.today, time: "11:00"))
+        let made = reminder(on: false, eleven)
+        #expect(try shown(answered(made), untimed, evening, now: at(10, 30)) == "on 2026-12-26 17:00")
+        #expect(try shown(answered(made, times: true), untimed, evening, now: at(10, 30)) == "off 2026-12-26 11:00")
+        // Switched on yourself with no time of day, it stays on once Evening is taken off.
+        let five = reminder(.init(day: Self.today, time: "17:00"))
+        #expect(try shown(answered(five, switched: true), evening, untimed, now: at(8)) == "on 2026-12-26 09:00")
+        // It's about the promise as saved. A 9 AM picked for the evening is Morning's own by the time the day changes too,
+        // so more than a week ahead it brings the one 7 days before.
+        let nine = reminder(.init(day: Self.today, time: "09:00"))
+        #expect(
+            try shown(answered(nine, times: true), evening, basketball("2027-01-09", .morning), now: at(8))
+                == "on 2027-01-02 09:00 2027-01-09 09:00")
     }
 
     // 7:30 PM today to tomorrow afternoon, at 5:30 PM: today's afternoon is over, but it's saved in two steps and nobody

@@ -11,6 +11,11 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
         /// Already sent: a change keeps it, and it can't be changed.
         var sent = false
     }
+    /// A new time of day leaves these as they are.
+    struct ByHand: Equatable, Sendable {
+        let times: Bool
+        let switched: Bool
+    }
 
     let id: String
     /// nil for Just me.
@@ -27,6 +32,8 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     var daysLate: Int?
     /// A promise's reminder with its Remind me row switched off keeps its pings but sends none.
     var on = true
+    /// Which of a promise's own you changed yourself; nil on one made by hand, and from a server before this field.
+    var byHand: ByHand?
     /// Ticked today: under Done in the tray until the day ends (spec 012, point 4).
     var done = false
     /// How often it comes back, in the server's words ("Every day"); nil when it doesn't.
@@ -294,7 +301,8 @@ enum ReminderCalls {
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
             pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
-            on: reminder.on, done: reminder.done, repeats: reminder._repeat?.value1.words,
+            on: reminder.on, byHand: reminder.byHand.map { .init(times: $0.times, switched: $0._switch) },
+            done: reminder.done, repeats: reminder._repeat?.value1.words,
             regularId: reminder._repeat?.value1.regularId, next: reminder.next)
     }
 
