@@ -66,15 +66,6 @@ struct RepeatAsk {
 }
 
 extension CountsAs {
-    /// The stars doing it earns (spec 008, "Stars"), shown before the server answers with what it paid.
-    var stars: Int {
-        switch self {
-        case .text, .thinkOfThem: 10
-        case .call, .play: 20
-        case .give, .help, .meetUp: 40
-        }
-    }
-
     /// Kept your word, the same for every kind.
     static let keptYourWord = 10
 }
