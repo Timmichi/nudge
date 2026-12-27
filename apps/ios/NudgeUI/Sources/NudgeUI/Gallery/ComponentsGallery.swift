@@ -41,6 +41,10 @@ public struct ComponentsGallery: View {
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Morning check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                CheckInAskStates(.opens)
+                CheckInAskStates(.answered)
+                CheckInAskStates(.away)
+                CheckInAskStates(.long)
                 CheckInCardStates(.yes)
                 CheckInCardStates(.letGo)
                 CheckInCardStates(.long)
