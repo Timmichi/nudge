@@ -1,6 +1,6 @@
 // The flame as it stands today, for the header of Today (specs/008-stars-streak "The API", GET /today).
 import { saveUsed } from "../../rules/flame.js";
-import { daysLateFrom, lateFrom } from "../../rules/late.js";
+import { daysLateFrom, lateFrom, promiseOpenOn, reasonOn, type Miss } from "../../rules/late.js";
 import { nextMonth } from "../../rules/today.js";
 import type { Db } from "../promises/read.js";
 import { countStreak, type CountedFriend } from "./count.js";
@@ -8,6 +8,8 @@ import { countStreak, type CountedFriend } from "./count.js";
 export interface LateFriend {
   friendId: string;
   daysLate: number;
+  // What still has to be put right from the day they're late from.
+  reason: Miss["reason"];
 }
 
 export interface FlameNow {
@@ -27,6 +29,8 @@ export interface FlameNow {
   };
   // Who is late, longest first.
   late: LateFriend[];
+  // Whose missed promise still needs its answer, for Nudge's notifications. GET /today doesn't send it.
+  promiseOpen: string[];
 }
 
 const FLAME = { grew: "going", paused: "paused", out: "out" } as const;
@@ -36,7 +40,8 @@ export const lateOn = (friends: CountedFriend[], day: string): LateFriend[] =>
   friends
     .flatMap(({ friendId, misses }) => {
       const from = lateFrom(misses, day);
-      return from === null ? [] : [{ friendId, daysLate: daysLateFrom(from, day) }];
+      const miss = misses.find((m) => m.day === from);
+      return miss === undefined ? [] : [{ friendId, daysLate: daysLateFrom(miss.day, day), reason: reasonOn(miss, day) }];
     })
     .sort((a, b) => b.daysLate - a.daysLate);
 
@@ -55,10 +60,11 @@ async function outSince(db: Db, userId: string): Promise<{ outOn: string | null;
 export async function flameNow(db: Db, userId: string, today: string): Promise<FlameNow> {
   const counted = await countStreak(db, userId, today);
   const late = lateOn(counted.friends, today);
+  const promiseOpen = counted.friends.filter((f) => promiseOpenOn(f.misses, today)).map((f) => f.friendId);
   const { today: flame, lastSave } = counted;
   const saveNow = flame?.change === "paused" ? flame.save : undefined;
   const save = { open: saveNow === "open", savedToday: saveNow === "used", nextOn: saveUsed(lastSave, today) ? nextMonth(today) : null };
-  if (flame === null) return { days: 0, flame: "none", outOn: null, gotTo: null, save, late };
+  if (flame === null) return { days: 0, flame: "none", outOn: null, gotTo: null, save, late, promiseOpen };
   const out = flame.change === "out" ? await outSince(db, userId) : { outOn: null, gotTo: null };
-  return { days: flame.count, flame: FLAME[flame.change], ...out, save, late };
+  return { days: flame.count, flame: FLAME[flame.change], ...out, save, late, promiseOpen };
 }

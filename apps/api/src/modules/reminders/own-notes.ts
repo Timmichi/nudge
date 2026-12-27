@@ -1,32 +1,49 @@
 // Nudge's own notifications (specs/012-reminders, spec 9; plan.md "API"), sent by the each-minute job after the pings,
-// each once a Nudge day at its time in Settings, only while you've opened the app in the last 3 days: the evening review
-// and the due-today one. Each is marked for its day before it's sent (at most once: a phone Apple didn't take misses
-// that day's), in one transaction with reading what it says, so an error reading leaves it for the next minute's run.
-// One person's error is reported and the others go on. The real clock, as for pings.
+// each once a Nudge day: the evening review and the due-today one at their times in Settings, only while you've opened
+// the app in the last 3 days, and the flame's two. Each is marked for its day before it's sent (at most once: a phone
+// Apple didn't take misses that day's), in one transaction with reading what it says, so an error reading leaves it for
+// the next minute's run. One person's error is reported and the others go on. The real clock, as for pings.
 import type pg from "pg";
-import { dueDay, dueTodayNote, QUIET_AFTER_HOURS, reviewNote, type Lines, type OwnNote } from "../../rules/notifications.js";
+import {
+  dueDay,
+  dueTodayNote,
+  LAST_DAY_AT,
+  lastDayNote,
+  QUIET_AFTER_HOURS,
+  reviewNote,
+  SAVE_AT,
+  saveNote,
+  type Lines,
+  type OwnNote,
+  type WaitingFor,
+} from "../../rules/notifications.js";
 import { plainName } from "../../rules/friend-names.js";
 import { localAt } from "../../rules/reminders.js";
 import { standsIn, stretchOf } from "../../rules/rhythm.js";
 import { addDays } from "../../rules/today.js";
 import { inTransaction } from "../../db.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { lockYou } from "../nudges/answers.js";
 import { openToday } from "../nudges/due-bubble.js";
 import { rhythmFriends } from "../nudges/renew.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { bubbleSentences } from "../promises/shape.js";
 import { countFriends } from "../streak/count.js";
-import { lateOn } from "../streak/flame-now.js";
+import { flameNow, lateOn } from "../streak/flame-now.js";
 import type { Apns } from "./apns.js";
 import { toPhones } from "./pings.js";
 
 interface Person {
   id: string;
   timeZone: string;
+  daysAhead: number;
+  // The app opened in the last 3 days.
+  opened: boolean;
   reviewOn: boolean;
   reviewAt: string;
   stillOpenOn: boolean;
   stillOpenAt: string;
+  flameOn: boolean;
 }
 
 // One of the notifications for a person: when it's due, where its day is marked, and what it says, or null to send
@@ -34,7 +51,7 @@ interface Person {
 interface Own {
   on: boolean;
   at: string;
-  column: "review_sent_for" | "still_open_sent_for";
+  column: "review_sent_for" | "still_open_sent_for" | "last_day_sent_for" | "save_sent_for";
   id: string;
   note: (db: Db, person: Person, day: string) => Promise<OwnNote | null>;
 }
@@ -85,7 +102,7 @@ async function review(db: Db, person: Person, today: string): Promise<OwnNote | 
 }
 
 // Whose "Catch up with Leo" is on Today on its due day. Not a friend who is already late, from a missed promise: a call
-// isn't enough for them.
+// isn't enough for them, and the flame's two are about them.
 async function dueToday(db: Db, person: Person, today: string): Promise<OwnNote | null> {
   const open = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day <= $2", [
     today,
@@ -96,9 +113,29 @@ async function dueToday(db: Db, person: Person, today: string): Promise<OwnNote 
   return names === null ? null : dueTodayNote(names);
 }
 
+// A flame note for the day someone is `daysLate` days late, about everyone late by that or more, while the flame is still
+// there to keep: on the second day it goes out tomorrow, and it's only still there on the third while it can be saved, so
+// anyone on their third needs catching up with too. Counted
+// for Today's day, Next day's pretend days (staging) included, as every other count of the flame is.
+const flameNote =
+  (daysLate: number, write: (late: WaitingFor, days: number) => OwnNote): Own["note"] =>
+  async (db, person, day) => {
+    const flame = await flameNow(db, person.id, addDays(day, person.daysAhead));
+    if (flame.flame !== "paused" || flame.days === 0 || !flame.late.some((l) => l.daysLate === daysLate)) return null;
+    const named = (promised: boolean) =>
+      namesOf(
+        db,
+        person.id,
+        flame.late.filter((l) => l.daysLate >= daysLate && flame.promiseOpen.includes(l.friendId) === promised).map((l) => l.friendId),
+      );
+    return write({ catchUp: await named(false), promised: await named(true) }, flame.days);
+  };
+
 const ownOf = (person: Person): Own[] => [
-  { on: person.reviewOn, at: person.reviewAt, column: "review_sent_for", id: "review", note: review },
-  { on: person.stillOpenOn, at: person.stillOpenAt, column: "still_open_sent_for", id: "due-today", note: dueToday },
+  { on: person.opened && person.reviewOn, at: person.reviewAt, column: "review_sent_for", id: "review", note: review },
+  { on: person.opened && person.stillOpenOn, at: person.stillOpenAt, column: "still_open_sent_for", id: "due-today", note: dueToday },
+  { on: person.flameOn, at: LAST_DAY_AT, column: "last_day_sent_for", id: "last-day", note: flameNote(2, lastDayNote) },
+  { on: person.flameOn, at: SAVE_AT, column: "save_sent_for", id: "save", note: flameNote(3, saveNote) },
 ];
 
 // Marks `column` for `day`; false when it already was (another run, or earlier this hour).
@@ -119,11 +156,13 @@ export async function sendOwnNotes(
   report: (error: unknown, userId: string) => void,
 ): Promise<{ sent: number; failed: string[] }> {
   const people = await pool.query<Person>(
-    `select u.id, u.time_zone as "timeZone", u.review_on as "reviewOn", to_char(u.review_at, 'HH24:MI') as "reviewAt",
-            u.still_open_on as "stillOpenOn", to_char(u.still_open_at, 'HH24:MI') as "stillOpenAt"
+    `select u.id, u.time_zone as "timeZone", u.days_ahead as "daysAhead",
+            coalesce(u.opened_at > $1::timestamptz - make_interval(hours => $2), false) as opened,
+            u.review_on as "reviewOn", to_char(u.review_at, 'HH24:MI') as "reviewAt",
+            u.still_open_on as "stillOpenOn", to_char(u.still_open_at, 'HH24:MI') as "stillOpenAt",
+            u.check_in_warning_on as "flameOn"
      from users u
-     where (u.review_on or u.still_open_on) and u.opened_at > $1::timestamptz - make_interval(hours => $2)
-       and exists (select 1 from devices d where d.user_id = u.id)`,
+     where (u.review_on or u.still_open_on or u.check_in_warning_on) and exists (select 1 from devices d where d.user_id = u.id)`,
     [now, QUIET_AFTER_HOURS],
   );
   let sent = 0;
@@ -134,7 +173,11 @@ export async function sendOwnNotes(
       for (const own of ownOf(person)) {
         const day = own.on ? dueDay(own.at, local) : null;
         if (day === null) continue;
-        const note = await inTransaction(pool, async (db) => ((await mark(db, person, own.column, day)) ? own.note(db, person, day) : null));
+        const note = await inTransaction(pool, async (db) => {
+          // Before the mark, as everything that counts the flame takes it first.
+          await lockYou(db, person.id);
+          return (await mark(db, person, own.column, day)) ? own.note(db, person, day) : null;
+        });
         if (note === null) continue;
         const result = await toPhones(pool, apns, person.id, note, `${own.id}:${day}`);
         if (result.took) sent += 1;

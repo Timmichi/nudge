@@ -93,11 +93,12 @@ const Today = z.object({
     outOn: z.string().nullable().optional(),
     // The number it got to before it went out, while it's out ("It got to 22 days"). Always sent, like save.
     gotTo: z.int().nullable().optional(),
-    // Once a calendar month you can save it. open: today's the last day, and catching up with everyone in late who is 3
-    // days late keeps it. nextOn: this month's is used, so the first of next month.
+    // Once a calendar month you can save it. open: today's the last day, and it's kept once everyone in late who is 3
+    // days late is caught up with, or has their missed promise answered. nextOn: this month's is used, so the first of next month.
     save: z.object({ open: z.boolean(), savedToday: z.boolean(), nextOn: z.string().nullable() }).optional(),
-    // Who is late, longest first.
-    late: z.array(z.object({ friendId: z.string(), daysLate: z.int() })).optional(),
+    // Who is late, longest first, and what for: a missed due_day ends with any catch-up, a missed promise with its own
+    // answer (kept, cancelled or let go) while it can still be answered. Always sent.
+    late: z.array(z.object({ friendId: z.string(), daysLate: z.int(), reason: z.enum(["due_day", "promise"]).optional() })).optional(),
     // Going: flame in the TestFlight app's words. at_risk is paused, none is out; on_hold is no longer sent.
     state: z.enum(["going", "at_risk", "on_hold", "none"]),
     // Going: always false.

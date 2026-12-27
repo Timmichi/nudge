@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueTodayNote, inTheHourAfter, reviewNote } from "../src/rules/notifications.js";
+import { dueTodayNote, inTheHourAfter, lastDayNote, reviewNote, saveNote } from "../src/rules/notifications.js";
 
 // Nudge's own notifications (specs/012-reminders, spec 9): when they're due and what they say.
 describe("inTheHourAfter", () => {
@@ -48,6 +48,33 @@ describe("the words", () => {
     expect([dueTodayNote(["Leo"]), dueTodayNote(["Leo", "Mom"]).title]).toEqual([
       { title: "Leo is due today", body: "A call or a text is enough.", open: "today" },
       "Leo & Mom are due today",
+    ]);
+  });
+
+  // Spec 9's words, and several friends in one. Break: a friend who has to be caught up with left out.
+  it("says who the flame waits for", () => {
+    const leo = { catchUp: ["Leo"], promised: [] };
+    const both = { catchUp: ["Leo", "Mom"], promised: [] };
+    expect([lastDayNote(leo, 22), lastDayNote(both, 22).body]).toEqual([
+      { title: "Today is the last day to save your 22-day flame", body: "A call or a text to Leo is enough.", open: "today" },
+      "A call or a text each to Leo & Mom is enough.",
+    ]);
+    expect([saveNote(leo, 22), saveNote(both, 22).body]).toEqual([
+      { title: "Your flame is going out", body: "Catch up with Leo today and it stays at 22.", open: "today" },
+      "Catch up with Leo & Mom today and it stays at 22.",
+    ]);
+  });
+
+  // From /code-review and specs/008-stars-streak, "Coming back": a missed promise needs keeping, so a call isn't enough.
+  // Break: telling you a call to Mom saves the flame when it doesn't.
+  it("asks for what you promised when that's what the flame waits for", () => {
+    const mom = { catchUp: [], promised: ["Mom"] };
+    const mixed = { catchUp: ["Leo"], promised: ["Mom"] };
+    expect([mom, mixed].flatMap((late) => [lastDayNote(late, 22).body, saveNote(late, 22).body])).toEqual([
+      "Do what you promised Mom to save it.",
+      "Do what you promised Mom today and it stays at 22.",
+      "Catch up with Leo and do what you promised Mom to save it.",
+      "Catch up with Leo and do what you promised Mom today and it stays at 22.",
     ]);
   });
 });

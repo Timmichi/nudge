@@ -60,3 +60,38 @@ export function reviewNote(promises: Lines | null, due: Lines | null): OwnNote |
 
 // 6 PM on the due day, for friends you haven't caught up with.
 export const dueTodayNote = (due: Lines): OwnNote => ({ title: `${areDue(due)} today`, body: "A call or a text is enough.", open: "today" });
+
+// The flame's two come at set times, with one switch in Settings, and after 3 days without an open too: those are the
+// days it goes out.
+export const LAST_DAY_AT = "18:00";
+export const SAVE_AT = "10:00";
+
+// Who the flame waits for, by name: friends a catch-up is enough for, and those with a missed promise, which needs keeping
+// (specs/008-stars-streak, "Coming back").
+export interface WaitingFor {
+  catchUp: string[];
+  promised: string[];
+}
+
+const whatToDo = ({ catchUp, promised }: WaitingFor): string => {
+  const promise = `o what you promised ${joined(promised)}`;
+  if (catchUp.length === 0) return `D${promise}`;
+  return `Catch up with ${joined(catchUp)}${promised.length === 0 ? "" : ` and d${promise}`}`;
+};
+
+// On the second day they're late: tomorrow is the third, when the flame goes out.
+export const lastDayNote = (late: WaitingFor, days: number): OwnNote => ({
+  title: `Today is the last day to save your ${String(days)}-day flame`,
+  body:
+    late.promised.length === 0
+      ? `A call or a text ${late.catchUp.length === 1 ? "to" : "each to"} ${joined(late.catchUp)} is enough.`
+      : `${whatToDo(late)} to save it.`,
+  open: "today",
+});
+
+// On the third day, while this month's save is unused.
+export const saveNote = (late: WaitingFor, days: number): OwnNote => ({
+  title: "Your flame is going out",
+  body: `${whatToDo(late)} today and it stays at ${String(days)}.`,
+  open: "today",
+});

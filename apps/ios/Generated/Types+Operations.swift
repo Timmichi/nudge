@@ -5558,21 +5558,32 @@ internal enum Operations {
                                 internal var friendId: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/daysLate`.
                                 internal var daysLate: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/reason`.
+                                internal enum reasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case due_day = "due_day"
+                                    case promise = "promise"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/reason`.
+                                internal var reason: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload.reasonPayload?
                                 /// Creates a new `latePayloadPayload`.
                                 ///
                                 /// - Parameters:
                                 ///   - friendId:
                                 ///   - daysLate:
+                                ///   - reason:
                                 internal init(
                                     friendId: Swift.String,
-                                    daysLate: Swift.Int
+                                    daysLate: Swift.Int,
+                                    reason: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload.reasonPayload? = nil
                                 ) {
                                     self.friendId = friendId
                                     self.daysLate = daysLate
+                                    self.reason = reason
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case friendId
                                     case daysLate
+                                    case reason
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
