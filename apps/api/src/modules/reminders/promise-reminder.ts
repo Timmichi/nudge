@@ -11,6 +11,7 @@ import {
   reminderDay,
   remindsByDefault,
   shiftPings,
+  timesByHand,
   type Ping,
 } from "../../rules/reminders.js";
 import { addPings, unique, type Db, type SavedPing } from "./store.js";
@@ -156,8 +157,7 @@ export async function movePromiseReminder(
   const hasPart = from.partOfDay !== null || to.partOfDay !== null;
   if (before.length === 0 && !hasPart) return null;
   const timeZone = await timeZoneOf(db, userId);
-  // With none left to come (Morning's came at 9 AM, and now it's Evening), the ones sent tell whether you picked them.
-  const isDefault = byDefault(timeZone, reminder.madeAt, from, before.length === 0 ? reminder.pings : before);
+  const isDefault = !timesByHand(timeZone, reminder.madeAt, from, reminder.pings);
   const staysAlike = (from.time === null) === (to.time === null) && from.partOfDay === to.partOfDay;
   if (staysAlike && !(hasPart && isDefault)) {
     if (before.length === 0) return null;

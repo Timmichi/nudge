@@ -29,7 +29,7 @@ interface Bubble {
   time: string | null;
   partOfDay: string | null;
   label: string;
-  reminder: { id: string; on: boolean; pings: { day: string; time: string }[] } | null;
+  reminder: { id: string; on: boolean; pings: { day: string; time: string }[]; byHand?: { times: boolean; switch: boolean } } | null;
 }
 const FRI = "2026-12-18";
 // "evening, on: 18 17:00"
@@ -108,6 +108,35 @@ describe("a promise for a part of the day", () => {
     const off = await dinner(a);
     await pickReminder(a, off, { on: false });
     expect((await change(a, off.id, { partOfDay: "afternoon" })).bubble.reminder?.on).toBe(false);
+  });
+
+  // The card says a new time of day's reminder before it's saved, from what you changed yourself. Break: a reminder that is
+  // off only because its time had gone by read as switched off by you, so the card says "No reminder" for Evening's 5 PM.
+  it("says whether you changed the reminder's times or its switch", async () => {
+    const a = await signedUp("America/New_York");
+    const promise = await dinner(a);
+    expect(promise.reminder?.byHand).toEqual({ times: false, switch: false });
+    const changed = async (body: object) =>
+      (await call(a, "PATCH", `/v1/reminders/${promise.reminder?.id ?? ""}`, body)).json<Bubble["reminder"]>()?.byHand;
+    expect(await changed({ pings: [{ day: FRI, time: "18:00" }] })).toEqual({ times: true, switch: false });
+    expect(await changed({ pings: [{ day: FRI, time: "17:00" }] })).toEqual({ times: false, switch: false });
+    expect(await changed({ on: false })).toEqual({ times: false, switch: true });
+    // Morning, promised at 2 PM the same day: 9 AM has gone by and there is nothing to come.
+    accounts.clock.now = new Date("2026-12-14T19:00:00Z");
+    const late = await dinner(a, { day: "2026-12-14", partOfDay: "morning" });
+    expect(late.reminder).toMatchObject({ on: false, pings: [], byHand: { times: false, switch: false } });
+    const evening = (await change(a, late.id, { partOfDay: "evening" })).bubble;
+    expect(said(evening)).toBe("evening, on: 14 17:00");
+    expect(evening.reminder?.byHand).toEqual({ times: false, switch: false });
+    // An hour from when it was made, 3 PM, is still nobody's pick at 2:30 PM.
+    const anyTime = await dinner(a, { day: "2026-12-14", partOfDay: undefined });
+    accounts.clock.now = new Date("2026-12-14T19:30:00Z");
+    const [read] = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: Bubble[] }[] }>().days.flatMap((d) => d.bubbles).filter((b) => b.id === anyTime.id);
+    expect(read?.reminder).toMatchObject({ pings: [{ time: "15:00" }], byHand: { times: false, switch: false } });
+    // One made by hand belongs to no promise, so it has nothing to say.
+    const own = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Buy milk" });
+    expect(own.statusCode).toBe(201);
+    expect(own.json()).not.toHaveProperty("byHand");
   });
 
   // "Evening on another day reminds you at 5 PM that day", a week before too when it's over 7 days ahead; one you picked

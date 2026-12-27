@@ -139,6 +139,13 @@ export function byDefault(timeZone: string, madeAt: Date, promise: { day: string
   return pings.every((ping) => made.some((d) => d.day === ping.day && d.time === ping.time));
 }
 
+// Whether you picked a promise's times: those not sent yet, or with none left (Morning's came at 9 AM, and now it's
+// Evening), the ones sent.
+export function timesByHand(timeZone: string, madeAt: Date, promise: { day: string } & Timing, pings: (Ping & { sent: boolean })[]): boolean {
+  const toCome = pings.filter((ping) => !ping.sent);
+  return !byDefault(timeZone, madeAt, promise, toCome.length === 0 ? pings : toCome);
+}
+
 // The Nudge day a ping comes on: before 3 AM on the clock is the day before.
 export const pingNudgeDay = (ping: Ping): string =>
   minutesOf(ping.time) < DAY_ENDS_AT * 60 ? addDays(ping.day, -1) : ping.day;

@@ -12,6 +12,7 @@ import { defaultsToSwitchOn } from "./promise-reminder.js";
 import { reminderColumns, savedNames, shown, type Rule, type StoredName } from "./shape.js";
 import { lastUndo, undoOf } from "./undo.js";
 import { oneOfEachRepeat } from "../../rules/repeats.js";
+import type { Timing } from "../../rules/part-of-day.js";
 import type { CountsAs } from "../../rules/stars.js";
 
 export type Db = Pick<pg.PoolClient, "query">;
@@ -38,14 +39,22 @@ export interface Reminder {
   promiseId: string | null;
   // A promise's Remind me row; always true for one made by hand.
   on: boolean;
+  // Which of a promise's own you changed yourself, its times or its switch: a new time of day leaves that one as it is
+  // (promise-reminder.ts movePromiseReminder). Left out on one made by hand.
+  byHand?: { times: boolean; switch: boolean };
   done: boolean;
   // The repeat it is one date of ("Every day"); left out when it doesn't repeat.
   repeat?: { words: string; regularId: string };
 }
 
-// A reminder as reminderColumns reads it: the friends and Counts as its line is made from, in place of the line, and
-// its repeat's rule, in place of the words.
-export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repeat"> & {
+// What a promise's `byHand` is worked out from: its switch, and when its default times were made and for what.
+export type MadeFor = { switchedByHand: boolean; madeAt: string; timeZone: string; day: string } & Timing;
+
+// A reminder as reminderColumns reads it: the friends and Counts as its line is made from, in place of the line, its
+// repeat's rule, in place of the words, and what `byHand` is worked out from.
+export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repeat" | "byHand"> & {
+  // null on one made by hand.
+  madeFor: MadeFor | null;
   names: StoredName[];
   countsAs: CountsAs | null;
   regular: Rule | null;
