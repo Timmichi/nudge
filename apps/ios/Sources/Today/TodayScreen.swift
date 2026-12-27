@@ -273,6 +273,8 @@ extension TodayView {
             day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
+        self.stillPromising = Set(
+            board.days.flatMap(\.open).filter { $0.kind == .promise && $0.promise == nil }.map(\.id))
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state

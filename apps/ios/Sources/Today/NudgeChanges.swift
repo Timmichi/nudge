@@ -19,7 +19,7 @@ extension TodayStore {
                 words: .init(
                     text: bubble.text, details: bubble.details,
                     countsAs: CountsAs(rawValue: bubble.countsAs.rawValue) ?? after.countsAs, stars: bubble.stars,
-                    yours: bubble.text != before.text || board?.item(id)?.nudge?.yours == true))
+                    yours: bubble.text != before.text || serverBoard?.item(id)?.nudge?.yours == true))
         }
         await load()
         switch answer {
@@ -107,11 +107,11 @@ extension TodayStore {
         return edits
     }
 
-    /// Whether Today shows the nudge with what the save changed (trimmed, as sent); the rest may have changed
-    /// elsewhere.
+    /// Whether Today, as the server sent it, has the nudge with what the save changed (trimmed, as sent); the rest may
+    /// have changed elsewhere. Promised meanwhile, it may already show as a promise here, or be gone.
     private func shows(_ id: String, _ before: PromiseCalls.Fields, _ after: PromiseCalls.Fields) -> Bool {
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard let item = board?.item(id) else { return false }
+        guard let item = serverBoard?.item(id) else { return false }
         return (trim(after.text) == trim(before.text) || item.title == trim(after.text))
             && (trim(after.details) == trim(before.details) || item.nudge?.details == trim(after.details))
             && (after.countsAs == before.countsAs || item.countsAs == after.countsAs)
@@ -158,16 +158,22 @@ extension TodayBoard {
         }
     }
 
+    /// This board with `nudge` back where its promise is.
+    func with(_ nudge: Item) -> TodayBoard {
+        changingAny(nudge.id) { _ in nudge }
+    }
+
     /// This board with `id` changed, while it's still a nudge.
     private func changing(_ id: String, _ change: (Item, Nudge) -> Item) -> TodayBoard {
+        changingAny(id) { item in item.nudge.map { change(item, $0) } ?? item }
+    }
+
+    private func changingAny(_ id: String, _ change: (Item) -> Item) -> TodayBoard {
         var board = self
         board.days = days.map { day in
             Day(
-                date: day.date, name: day.name,
-                open: day.open.map { item in
-                    guard item.id == id, let nudge = item.nudge else { return item }
-                    return change(item, nudge)
-                }, faces: day.faces, done: day.done, total: day.total)
+                date: day.date, name: day.name, open: day.open.map { $0.id == id ? change($0) : $0 }, faces: day.faces,
+                done: day.done, total: day.total)
         }
         return board
     }
