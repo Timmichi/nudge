@@ -10,11 +10,14 @@ miss twice, cleared and quiet days, a check-in that closes after 12 hours, 800 s
 
 1. **The due day** is the last catch-up plus the friend's rhythm. Any catch-up moves it: a text on Monday to a weekly
    friend due Wednesday makes them due next Monday. A friend with rhythm None has no due day.
-2. **On the due day** a bubble says "Catch up with Leo", unless Leo has another bubble that day. Nothing about the due
-   day shows on Today before it. In code it's still the `rhythm` nudge.
+2. **On the due day** a bubble says "Due today" and "Catch up", under Leo's chip, unless a promise with Leo stands in for
+   it (rule 5). An idea Nudge had for Leo is the small line on it, and Leo's birthday nudge is a bubble of its own beside
+   it. Nothing about the due day shows on Today before it. In code it's still the `rhythm` nudge.
 3. **Late starts the day after.** Leo is due Wednesday and nothing happened: on Thursday Leo is 1 day late.
 4. **A missed promise makes you late the same way,** from the promise's day, even when that friend's own due day is weeks
-   away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts.
+   away, and even if you caught up another way that day. With two reasons to be late, the earlier day counts, and it's
+   the reason Today gives: a missed due day needs a catch-up, a missed promise needs its own answer. After 6 days a
+   promise can't be answered any more and any catch-up ends it, so Today gives it as a missed due day.
 5. **A promise never moves a due day.** Leo is due Wednesday and you promise a call on Friday: Leo is late on Thursday,
    and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
    for the due bubble until its day, and one missed day is never two misses.
@@ -46,6 +49,8 @@ The flame counts days in a row that nobody was late. "Three strikes and you're o
   friend. It grows on days you did nothing, because nobody was waiting.
 - **Paused** while anyone is 1 or 2 days late. The number stays.
 - **Out** on the third day anyone is late. It stays out until nobody is late, then starts again at 1 that day.
+- **One save a month** (Tim, 2026-12-26). On that third day, catching up before it ends at 3 AM keeps the flame and its
+  number, and it grows again the next day. The next third day in the same calendar month puts it out at once.
 - **Letting go of a missed promise puts it out.** So does taking a break from a friend who is due or late, setting their
   rhythm to None, or deleting them. It starts again the next day nobody is late. (Tim, 2026-12-26: otherwise None or
   deleting would dodge it.) Calling off a promise on its own day puts it out too.
@@ -94,8 +99,9 @@ you catch up. The name "On time" isn't confirmed by Tim.
   about the new job", with Another nudge (the reroll) and your own words. Popping the bubble with anything counts.
 - **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
   Skip and no Not today.
-- **Notifications,** three at most and never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on
-  the due day if you haven't caught up; 6 PM on the second day late, before the flame goes out. Several friends share one.
+- **Notifications** (Tim, 2026-12-26), never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on the due
+  day if you haven't caught up and aren't already late with them; 6 PM on the second day late, before the flame goes out; 10 AM on the third day late, if you
+  can still save it. Several friends share one. Their words are in `specs/012-reminders`, spec 9.
 
 ## The morning check-in
 
@@ -166,7 +172,7 @@ Wednesday and it reads 25 on Saturday, with no miss.
 | Route | Change |
 |---|---|
 | `GET /friends`, `GET /friends/:id` | adds `standing: { tag, daysLate, dueOn }`; the page also gets `onTime: { good, of }` and `stars` |
-| `GET /today` | `streak: { days, state: going \| paused \| out \| none, outOn, late: [{ friendId, daysLate }] }`, `stars.weekLimit`, `toAnswer: { count }`; a rhythm bubble gets `daysLate` and `suggestion` |
+| `GET /today` | `streak: { days, state: going \| paused \| out \| none, outOn, late: [{ friendId, daysLate, reason: due_day \| promise }] }`, `stars.weekLimit`, `toAnswer: { count }`; a rhythm bubble gets `daysLate` and `suggestion` |
 | `GET /check-in`, `POST /check-in/answers` | rows are promises and due days only; answers `yes` (with `countsAs`, `doneOn`), `not_yet`, `cancelled`, `let_go`; no closing times |
 | `POST /friends/:id/caught-up` | `day` from 6 days ago; answers with the streak as counted again |
 | `POST /bubbles/:id/let-go` | new: ends a missed promise |
