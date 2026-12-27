@@ -81,6 +81,8 @@ struct AllClearView: View {
                 try await Task.sleep(until: beat + NudgeMotion.AllClear.after, clock: .continuous)
             }
         } catch { return }
+        // Covered just as the wait ended.
+        guard !Task.isCancelled else { return }
         still { playing = true }
     }
 

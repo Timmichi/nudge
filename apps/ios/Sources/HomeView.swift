@@ -183,8 +183,8 @@ struct HomeView: View {
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
-                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
-                            || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                        of: crisisShown || chatShown || settingsShown || addFriendShown || checkIn.shown
+                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
                     ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -280,10 +280,11 @@ struct HomeView: View {
                     \.notePages,
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
+                .environment(\.crisisShown, crisisShown)
                 // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.sheet != nil && flameScreens.showing == nil
+                        today.sheet != nil && flameScreens.showing == nil && !crisisShown
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
@@ -312,7 +313,7 @@ struct HomeView: View {
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
-                            && flameScreens.showing == nil
+                            && flameScreens.showing == nil && !crisisShown
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit, swipesAway: false
@@ -356,10 +357,7 @@ struct HomeView: View {
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
                 .onChange(of: chat.crisisShown, initial: true) { _, shown in
-                    guard shown else { return }
-                    // A full screen of the flame's would hide it.
-                    flameScreens.close()
-                    chatShown = true
+                    if shown { chatShown = true }
                 }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
@@ -486,6 +484,9 @@ struct HomeView: View {
             attempt += 1
         }
     }
+
+    /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
+    private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
 
     /// Opens a blank page, or one that starts with an example's words.
     private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
