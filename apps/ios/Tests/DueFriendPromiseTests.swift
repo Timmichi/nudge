@@ -5,8 +5,52 @@ import Testing
 
 @testable import Nudge
 
-/// "Catch up with Mom" can't be promised (specs/008-stars-streak, "Bubbles and what leaving one does").
+/// "Catch up with Mom" can't be promised, and a new promise for a later day says what it leaves late
+/// (specs/008-stars-streak, "Bubbles and what leaving one does"). Today is Wed, Dec 30.
 @MainActor struct DueFriendPromiseTests {
+    private typealias Promised = WasThatItTests.Promised
+
+    /// Your friends, each with how they stand today: "due", or late by some days.
+    private static func friends(_ standing: [(id: String, tag: String, late: Int)]) async -> FriendsStore {
+        let friends = standing.map { id, tag, late in
+            #"{"id":"\#(id)","firstName":"\#(id.capitalized)","shortName":"\#(id.capitalized)","rhythmDays":14,"#
+                + #""birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"status":"","nudgesADay":1,"#
+                + #""birthdayNudges":true,"standing":{"tag":"\#(tag)","daysLate":\#(late),"dueOn":"2026-12-28"}}"#
+        }
+        let server = FakeServer([
+            .json(.ok, #"{"groups":[{"group":"everyone_else","friends":[\#(friends.joined(separator: ","))]}]}"#)
+        ])
+        let store = FriendsStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }))
+        await store.load()
+        return store
+    }
+
+    private static func line(
+        _ standing: [(id: String, tag: String, late: Int)], pastMidnight: Bool = false
+    ) async -> String? {
+        MoveWarning.new(with: await friends(standing).all, pastMidnight: pastMidnight)?.title
+    }
+
+    /// A new promise's card for `day`, with these friends on it.
+    private func card(
+        _ on: [String], day: String, promised: [Promised] = [], _ check: (UIView) async throws -> Void
+    ) async throws {
+        let (store, _) = await WasThatItTests().store(promised)
+        let friends = await Self.friends([("mom", "drifting", 2), ("leo", "caught_up", 0)])
+        let mode = PromiseSheet.Mode.new(
+            on.map { PromiseItem.Friend(id: $0, shortName: $0.capitalized, contactId: nil, state: "open") },
+            text: "Dinner", day: day)
+        try await VoiceOver.onScreen(
+            TodaySheetView(sheet: .card(mode), store: store, photos: ContactPhotos(), friends: friends)
+        ) { view in
+            _ = try await VoiceOver.find("Promise it", in: view)
+            try await check(view)
+        }
+    }
+
     // "The due bubble itself can't be promised: what's due today can't be put off" (Tim, 2026-12-27). Break: days to
     // promise back on its sheet.
     @Test func theDueSheetOffersNoDayToPromise() async throws {
@@ -16,6 +60,53 @@ import Testing
             _ = try await VoiceOver.find("What did you do?", in: view)
             let read = VoiceOver.read(in: view)
             #expect(!read.contains { $0.localizedCaseInsensitiveContains("promise") || $0 == "Another day" })
+        }
+    }
+
+    // The spec's words, "tonight" from midnight to 3 AM. Break: today said at 1 AM, a late friend said to be due today,
+    // or a line about someone who isn't due (caught up, or Drifting after you let go of a promise).
+    @Test func itSaysWhoWouldBeLate() async {
+        #expect(await Self.line([("leo", "due", 0)]) == "Leo is due today and would be late until then.")
+        #expect(
+            await Self.line([("leo", "due", 0)], pastMidnight: true)
+                == "Leo is due tonight and would be late until then.")
+        #expect(await Self.line([("leo", "drifting", 2)]) == "Leo stays late until then.")
+        #expect(await Self.line([("leo", "drifting", 0)]) == nil)
+        #expect(await Self.line([("leo", "caught_up", 0)]) == nil)
+        #expect(await Self.line([]) == nil)
+    }
+
+    // "With several friends it's about the one due first." Break: whoever comes first on the card.
+    @Test func withSeveralItsTheOneDueFirst() async {
+        #expect(
+            await Self.line([("leo", "due", 0), ("sam", "drifting", 1), ("mom", "drifting", 4)])
+                == "Mom stays late until then.")
+        #expect(
+            await Self.line([("sam", "caught_up", 0), ("leo", "due", 0)])
+                == "Leo is due today and would be late until then.")
+    }
+
+    // The card says it for a later day, about who is on it. Break: nothing said, or said on a promise for today, which
+    // makes nobody late, or about a friend who isn't on it.
+    @Test func theCardSaysItForALaterDay() async throws {
+        try await card(["mom"], day: "2027-01-01") { view in
+            _ = try await VoiceOver.find("Mom stays late until then.", in: view)
+        }
+        try await card(["mom"], day: "2026-12-30") { view in
+            #expect(!VoiceOver.read(in: view).contains("Mom stays late until then."))
+        }
+        try await card(["leo"], day: "2027-01-01") { view in
+            #expect(!VoiceOver.read(in: view).contains { $0.contains("until then") })
+        }
+    }
+
+    // "Never about one who already has a promise on a sooner day": you'll have caught up before this one. Break: Mom said
+    // to stay late until Friday with a call promised tomorrow; or silence because of a promise after Friday or a late one.
+    @Test(arguments: [("2026-12-30", false), ("2026-12-31", false), ("2027-01-02", true), ("2026-12-28", true)])
+    func aSoonerPromiseTakesItsPlace(_ promisedFor: String, says: Bool) async throws {
+        let promised = Promised(day: promisedFor, late: promisedFor < "2026-12-30" ? 2 : nil)
+        try await card(["mom"], day: "2027-01-01", promised: [promised]) { view in
+            #expect(VoiceOver.read(in: view).contains("Mom stays late until then.") == says)
         }
     }
 }

@@ -203,8 +203,19 @@ struct PromiseSheet: View {
         return EarlierDay.before(today).filter { $0 >= from }
     }
 
-    /// The move warning for `day`, about the friends still on it.
-    private func moveWarning(for day: String) -> MoveWarning? {
+    /// What `day` means for the friends still on it: a new promise's for someone due now, unless they have a promise
+    /// sooner; else the move warning.
+    private func dayWarning(for day: String) -> MoveWarning? {
+        if promise == nil {
+            guard day > today else { return nil }
+            let sooner = (store.board?.days ?? []).flatMap(\.open).filter { item in
+                item.promise.map { $0.day >= today && $0.day < day } == true
+            }.flatMap(\.friends).map(\.id)
+            return MoveWarning.new(
+                with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
+                    friendList.all.first { $0.id == id }
+                }, pastMidnight: NudgeDay.isPastMidnight(.now))
+        }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)
     }
@@ -415,6 +426,7 @@ struct PromiseSheet: View {
                 whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(true, isEnabled: !adding)
             }
             .animation(NudgeMotion.settle, value: adding)
+            if promise == nil, let warning = dayWarning(for: draft.day) { MoveWarningLine(warning: warning) }
             if let promise = current, let reminder {
                 if let from = movedFrom,
                     let moved = PromiseRemindMe.moved(from: from.pings, to: reminder, today: today, now: .now)
@@ -899,7 +911,7 @@ struct PromiseSheet: View {
     private var dayPage: some View {
         DayPage(
             day: fields.day, today: today, plans: plans, back: backWords,
-            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: moveWarning(for:)
+            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: dayWarning(for:)
         ) {
             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingDay = false }
         }
