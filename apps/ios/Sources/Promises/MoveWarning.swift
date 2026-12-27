@@ -32,8 +32,9 @@ struct MoveWarning: Equatable {
 
     /// On a new promise for a later day, when someone on it is due now: it doesn't move the due day (specs/
     /// 008-stars-streak, "Bubbles and what leaving one does"). With several friends, the one due first.
-    static func new(with friends: [FriendItem], pastMidnight: Bool) -> MoveWarning? {
-        let due = friends.filter { $0.standing.map { $0.tag == .due || $0.daysLate > 0 } == true }
+    static func new(with friends: [FriendItem], today: String, pastMidnight: Bool) -> MoveWarning? {
+        // By the due day too: a promise you let go of has them Drifting on the day they're due.
+        let due = friends.filter { $0.standing.map { $0.dueOn == today || $0.daysLate > 0 } == true }
         guard let first = due.max(by: { $0.standing?.daysLate ?? 0 < $1.standing?.daysLate ?? 0 }) else { return nil }
         let name = plainName(first.name)
         let late = first.standing.map { $0.daysLate > 0 } == true

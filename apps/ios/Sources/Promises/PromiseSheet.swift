@@ -208,13 +208,12 @@ struct PromiseSheet: View {
     private func dayWarning(for day: String) -> MoveWarning? {
         if promise == nil {
             guard day > today else { return nil }
-            let sooner = (store.board?.days ?? []).flatMap(\.open).filter { item in
-                item.promise.map { $0.day >= today && $0.day < day } == true
-            }.flatMap(\.friends).map(\.id)
+            let sooner = allPlans.values.joined().filter { $0.day >= today && $0.day < day }
+                .flatMap(\.openFriends).map(\.id)
             return MoveWarning.new(
                 with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
                     friendList.all.first { $0.id == id }
-                }, pastMidnight: NudgeDay.isPastMidnight(.now))
+                }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
         }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)

@@ -27,7 +27,7 @@ import Testing
     // Break: "due on Friday" said on the due day itself.
     @Test func onTheDueDayItSaysToday() {
         let warning = MoveWarning.of([noah(dueOn: "2026-12-11")], picked: "2026-12-12", today: "2026-12-11")
-        #expect(warning?.detail.hasSuffix("but Noah will show as due today.") == true)
+        #expect(warning?.detail?.hasSuffix("but Noah will show as due today.") == true)
     }
 
     // Break: the before-the-due-day words used once overdue, or the day the nudge stays until isn't picked minus 7.
