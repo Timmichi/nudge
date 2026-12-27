@@ -15,15 +15,21 @@ import Testing
             status: "Rhythm due Dec 21")
     }
 
-    // Break: the due day missing or in the API's form, a pronoun guessed from the name, or a waiting rhythm not said.
+    // Board "Leo's page" (Tim, 2026-12-26), which replaced "The longest you want to go without…". Break: the due day
+    // missing or in the API's form, "is due" for a day that passed, or a waiting rhythm not said.
     @Test func theRhythmRowSaysWhenTheyreDue() {
         #expect(NudgesAbout.rhythmTitle(noah()) == "Rhythm · Every 2 weeks")
+        let line = { NudgesAbout.rhythmLine($0, today: $1) }
         #expect(
-            NudgesAbout.rhythmLine(noah())
-                == "The longest you want to go without catching up with Noah. Noah is due Mon Dec 21.")
-        #expect(NudgesAbout.rhythmLine(noah(rhythm: 7, next: 30)).hasSuffix("Monthly after your next catch-up."))
+            line(noah(), "2026-12-22") == "Noah was due Mon, Dec 21. Anything you do for Noah starts a new 2 weeks.")
+        #expect(line(noah(), "2026-12-21").hasPrefix("Noah is due today."))
+        #expect(line(noah(), "2026-12-20").hasPrefix("Noah is due Mon, Dec 21."))
+        #expect(
+            line(noah(rhythm: 7, next: 30), "2026-12-20")
+                == "Noah is due Mon, Dec 21. Monthly after your next catch-up."
+        )
         // On a break nothing is due: no date.
-        #expect(!NudgesAbout.rhythmLine(noah(dueOn: nil)).contains("due"))
+        #expect(!line(noah(dueOn: nil), "2026-12-20").contains("due"))
         #expect(NudgesAbout.rhythmTitle(noah(rhythm: nil, dueOn: nil)) == "Rhythm · None")
     }
 
@@ -35,8 +41,8 @@ import Testing
             rhythmDays: 14, rhythmDueOn: "2026-12-22", nextRhythm: nil, birthday: .init(month: 3, day: 4, year: nil),
             pips: 3, onBreak: nil, status: "Rhythm due Dec 22")
         #expect(
-            NudgesAbout.rhythmLine(ingrid)
-                == "The longest you want to go without catching up with Ingrid. Ingrid is due Tue Dec 22.")
+            NudgesAbout.rhythmLine(ingrid, today: "2026-12-20")
+                == "Ingrid is due Tue, Dec 22. Anything you do for Ingrid starts a new 2 weeks.")
         #expect(NudgesAbout.birthdayLine(ingrid)?.hasPrefix("Ingrid's birthday is Mar 4.") == true)
     }
 
