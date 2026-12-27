@@ -59,9 +59,9 @@ your tap on a card; no tool writes.
 | Table | What it holds | Read by | Written by (after your tap) | Never reachable |
 |---|---|---|---|---|
 | users | Your account: time zone, consent, the pause, notification settings, what the streak sheet showed | Every tool, for your time zone only (code works out today; Claude never sees the row) | No tool | Consent, the pause, settings, sign-in: never |
-| friends | Each friend: names, rhythm, last catch-up, pips, break, birthday, pronouns, nudges a day | find_notes, find_promises, friend_numbers, days, find_reminders, find_nudges, find_done (labels and plain short names); friend_numbers (rhythm, pips, break; pronouns to filter or count); days (birthday). For the friends the chat is about, birthday, pronouns, break and nudges a day go with the message (spec, decision 11) | propose_rhythm, propose_break (Later) | Contact id, other names, hidden patterns, last names beyond the list sent |
+| friends | Each friend: names, rhythm, last catch-up, break, birthday, pronouns, nudges a day | find_notes, find_promises, friend_numbers, days, find_reminders, find_nudges, find_done (labels and plain short names); friend_numbers (rhythm, tag, break; pronouns to filter or count); days (birthday). For the friends the chat is about, birthday, pronouns, break and nudges a day go with the message (spec, decision 11) | propose_rhythm, propose_break (Later) | Contact id, other names, hidden patterns, last names beyond the list sent |
 | friend_changes | History of what you changed by hand on a friend (rhythm now) | friend_numbers, to replay past rhythms (Later) | No tool (routes write it) |  |
-| pip_changes | History of each friend's pips and why they moved | No tool for now (friend_numbers reads today's pips from friends) | No tool (the check-in writes it) | Reasons and history, for now |
+| pip_changes | History of each friend's pips and why they moved | No tool: pips are going (specs/008-stars-streak) | No tool (the check-in writes it) | Reasons and history, for now |
 | bubbles | Every promise, nudge and "We caught up": what, day, time, kind, place, moves, drafts | find_promises, days, friend_numbers, find_nudges, find_done | propose_promise (Now, today's cards), propose_change, propose_call_off, propose_done, propose_delete (Next), propose_restore, propose_new_day (Later) | Text drafts, the reroll count, place and details (only the promise's line goes) |
 | bubble_members | Who each bubble is with, and each person's answer (open, done, called off, skipped...) | find_promises, days, friend_numbers, find_nudges, find_done | Same as bubbles | The nudge key |
 | bubble_changes | One row per move, call-off or done, for Undo and a promise's move history | No tool (moved counts come from bubbles.moved_at) | No tool (routes write it with each change) | Old and new values beyond the day |
@@ -87,7 +87,7 @@ phrasings are what you might type; Claude picks the tool and fills in the filter
 |---|---|---|---|---|---|---|
 | `find_notes` | read | words: 0 to 5 words Claude picks (the thing and close words); friends: labels, empty for all; when: your words for when it was written, or empty | Every friend with a match: name, how many lines matched, and up to 2 as quotes (up to 20 when one friend is named), each with written day, date, who it may reach; facts from What Nudge knows. A safety limit of 100 quoted lines; past it every friend is still listed by name and count, and the result says how many friends and lines were left unquoted | note_lines, note_tags, note_line_dates, notes, friends | "Which of my friends would be down to grab sushi?"; "What did I note about Sam's job?"; "Did Mom have an operation?"; "Who's into hiking?"; "What did I write about Priya last week?" | Now |
 | `find_promises` | read | friends: labels, or empty for all; when: day words or empty for all time; states: open, kept, called_off, broken, they_cancelled, moved; kinds: Counts as kinds; words: in the title, or empty; count_by: none, friend, month, state or kind | Counts (made, kept, called off, broken, they cancelled, open), grouped by count_by, and up to 20 promises newest first, each with a ref for a proposal | bubbles, bubble_members, friends | "How many promises have I made with Noah since September?"; "Who do I make the most plans with?"; "How many promises did I break last month?"; "What did I promise Priya?" | Now |
-| `friend_numbers` | read | friends: labels, empty for all; pronouns: she, he, they, not_set, empty for all; days: 7 to 365 (default 90); sort: most_done, most_met_up, rhythm_kept, longest_since; most: 1 to 20; count_by: none or pronouns | Per friend: rhythm, days kept on rhythm, last time you did something, last meet-up, how many of each, promises counted, pips, on a break; with count_by pronouns, how many friends have each | friends, bubbles, bubble_members, friend_changes (Later) | "Who are my closest friends?"; "Who do I keep the rhythm with the most?"; "Who haven't I seen in a while?"; "How am I doing with Leo?"; "What's my ratio of girls to guys?"; "Which of my guy friends haven't I seen in a while?" | Now |
+| `friend_numbers` | read | friends: labels, empty for all; pronouns: she, he, they, not_set, empty for all; days: 7 to 365 (default 90); sort: most_done, most_met_up, on_time, longest_since; most: 1 to 20; count_by: none or pronouns | Per friend: rhythm, their page's tag and on time number, last time you did something, last meet-up, how many of each, promises counted, on a break; with count_by pronouns, how many friends have each | friends, bubbles, bubble_members, friend_changes (Later) | "Who are my closest friends?"; "Who do I keep the rhythm with the most?"; "Who haven't I seen in a while?"; "How am I doing with Leo?"; "What's my ratio of girls to guys?"; "Which of my guy friends haven't I seen in a while?" | Now |
 | `days` | read | when: day words ("this weekend", "last Saturday"), at most 92 days; empty for the next 14 | Each day's promises, reminders, friends' birthdays and (for today) nudges, at most 30, each with a ref (a birthday has none) | bubbles, bubble_members, reminders, friends | "What do I have this weekend?"; "Whose birthday is coming up?"; "Am I free Friday night?"; "What's on next week?"; "What did I do last Saturday?" | Now |
 | propose_promise, propose_reminder, propose_note | write (proposal) | Today's card fields (what, day words, time words, friends, Counts as, ping) | A filled card; the tap saves it through POST /v1/bubbles, POST /v1/reminders, POST /v1/notes/today/lines | bubbles, bubble_members, reminders, reminder_pings, notes, note_lines | "Dinner with Noah Friday at 7"; "Remind me to call Mom Sunday"; "Add to my notes: Priya's vegetarian"; "Noah is going to Indonesia in 4 months" | Now (built: the answer form's cards) |
 | `find_reminders` | read | friends; when; state: open, done, no_day; words | Up to 20 reminders with day, next ping and a ref | reminders, reminder_pings, friends | "What are my reminders for Mom?"; "When will it remind me about Ana's birthday?"; "Which reminders have no day?"; "Did I get Priya the card?" | Next |
@@ -163,25 +163,24 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
 **`friend_numbers`: what code counts about friends.**
 - Input: `{ "friends": [], "pronouns": [], "days": 90, "sort": "most_done", "most": 10, "count_by": "none" }`.
   `friends`: labels, or [] for all. `pronouns`: any of `she`, `he`, `they`, `not_set`, or [] for all (see
-  "Pronouns" below). `days`: 7 to 365. `sort`: `most_done`, `most_met_up`, `rhythm_kept` or `longest_since`. `most`:
+  "Pronouns" below). `days`: 7 to 365. `sort`: `most_done`, `most_met_up`, `on_time` or `longest_since`. `most`:
   1 to 20. `count_by`: `none`, or `pronouns`.
-- Gives back: `{ "since": "2026-09-24", "of": 23, "friends": [{ "friend": "f2", "name": "Priya", "rhythm": "every 2
-  weeks", "rhythmKept": { "days": 84, "of": 90 }, "lastDid": "2026-12-19", "lastDidDaysAgo": 4,
+- Gives back: `{ "since": "2026-09-24", "onTimeSince": "2026-09-24", "of": 23, "friends": [{ "friend": "f2", "name": "Priya", "rhythm": "every 2
+  weeks", "tag": "Caught up", "onTime": { "good": 13, "of": 16 }, "lastDid": "2026-12-19", "lastDidDaysAgo": 4,
   "lastMetUp": "2026-12-12", "lastMetUpDaysAgo": 11, "done": 11,
   "metUp": 9, "promises": { "made": 7, "kept": 5, "calledOff": 1, "broken": 0, "theyCancelled": 0, "open": 1 },
-  "pips": 5, "onBreak": false }] }`, sorted by code, ties by first name. With `count_by: "pronouns"` it also gives
+  "onBreak": false }] }`, sorted by code, ties by first name. With `count_by: "pronouns"` it also gives
   back `"byPronouns": { "she": 9, "he": 7, "they": 2, "notSet": 5 }`, counted over every friend the filters match
   (friends on a break included), not only the `most` listed. Friend rows never carry a `pronouns` field.
 - How code counts (pure functions in `rules/`, beside `rules/patterns.ts`, which counts What Nudge knows' patterns the
   same way):
   - `done`: days in the window you did something for them (any bubble with them done, as a catch-up counts), and
     `lastDid` the latest, with how many days ago that was, so the chat never works it out. `metUp` and `lastMetUp`: the same for bubbles done as Meet up.
-  - `rhythmKept`: of the window's days (fewer for a friend added since, and leaving out days on their latest break),
-    the days their rhythm wasn't overdue, worked out day by day with `stretchOf` in `rules/rhythm.ts` from the
-    catch-ups and "Sam cancelled" days up to that day. With rhythm None, `null`. Today's rhythm stands for every day
-    (Later: replay changes from `friend_changes`).
+  - `tag` and `onTime`: what the friend's page shows, counted by the same code (specs/008-stars-streak, "The tag" and
+    "On time, last 90 days"). `onTime` is always the last 90 days, from `onTimeSince`, whatever `days` asks for, and
+    `null` when nothing has counted yet.
   - `promises`: as `find_promises` counts them, in the window.
-- Never: contact details, stars, pip history. Its rows don't carry birthdays or pronouns, which nothing here counts per friend.
+- Never: contact details, stars. Its rows don't carry birthdays or pronouns, which nothing here counts per friend.
 
 **Pronouns** (specs/003-friends, "Pronouns"; decision 2026-12-22). Each friend can have She/her, He/him or
 They/them, set by you on Add a friend or Edit friend, or nothing.
