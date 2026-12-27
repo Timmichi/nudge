@@ -148,6 +148,34 @@ struct ChromeStateTests {
         }
     }
 
+    /// Friends' pill moves up while search hides the filters, and back down once the words are deleted. Break: the part
+    /// of the page left out for it staying where it was, so its Undo only closes search.
+    @Test func undoOnFriendsPillIsNotOutsideOnceSearchMovesIt() async throws {
+        let friends = offlineFriends()
+        let chrome = ChromeState()
+        chrome.select(.friends)
+        chrome.searchOpen = true
+        let page = FriendsView(store: friends, photos: ContactPhotos(), repeating: []).environment(chrome)
+        try await VoiceOver.onScreen(page) { view in
+            friends.show(.init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80), with: "Sam")
+            let height = try await VoiceOver.find("Undo", in: view).accessibilityFrame.height
+            #expect(
+                await eventually { chrome.toasts.values.flatMap(\.self).map(\.height) == [height] }, "The pill at rest")
+            let low = try await VoiceOver.find("Undo", in: view).accessibilityFrame
+            #expect(!isOutside(low.midX, low.midY, chrome, view), "Undo under the filters")
+            let filters = try #require(chrome.filtersHeight[.friends])
+
+            chrome.searchText = "S"
+            #expect(await eventually { isOutside(low.midX, low.maxY - 1, chrome, view) }, "Its old place is the page")
+            #expect(!isOutside(low.midX, low.midY - filters, chrome, view), "Undo, moved up by the filters' height")
+
+            chrome.searchText = ""
+            #expect(
+                await eventually { isOutside(low.midX, low.minY - filters + 1, chrome, view) }, "The filters are back")
+            #expect(!isOutside(low.midX, low.midY, chrome, view), "Undo, back under them")
+        }
+    }
+
     /// Undo tapped where it's drawn, just as shorter words take the pill's place (from /code-review). Break: the pill's
     /// part of the page getting its new width at once, while the pill on screen is still easing from the old one.
     @Test func aPillStillGettingNarrowerIsNotOutside() async throws {
