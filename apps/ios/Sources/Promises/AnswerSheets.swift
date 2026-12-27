@@ -1,7 +1,27 @@
 import NudgeUI
 import SwiftUI
 
-/// The sheet Today's store asks for (`TodaySheet`), drawn by HomeView over either tab.
+extension View {
+    /// Today's one presentation for all its sheets, over either tab.
+    func todaySheet(
+        _ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: Bool = false
+    ) -> some View {
+        nudgeSheet(
+            isPresented: Binding {
+                store.sheet != nil && !waits
+            } set: {
+                if !$0 { store.sheet = nil }
+            },
+            height: store.sheet?.height ?? .fit, id: store.sheet?.id
+        ) {
+            if let sheet = store.sheet {
+                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(sheet.id)
+            }
+        }
+    }
+}
+
+/// The sheet Today's store asks for (`TodaySheet`), drawn over either tab.
 struct TodaySheetView: View {
     let sheet: TodaySheet
     let store: TodayStore
