@@ -1084,7 +1084,8 @@ struct PromiseSheet: View {
     /// 'Go for a run' on Tue", which says it, nor on a resend, which may find the promise the first try made.
     private func promiseIt() {
         if match == nil, sent == nil,
-            let asked = store.alreadyPromised(draft.countsAs, with: draft.friendIds, on: draft.day)
+            let asked = store.alreadyPromised(
+                draft.countsAs, with: draft.friendIds, on: draft.day, repeats: newRepeat?.pick?.sent(from: draft.day))
         {
             ask(asked)
         } else {
