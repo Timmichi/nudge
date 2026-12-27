@@ -303,8 +303,8 @@ struct FriendPage: View {
     }
 }
 
-/// The words in "Nudges about Noah" that depend on the friend. The server works out every date.
-enum NudgesAbout {
+/// The rhythm's words in "Nudges about Noah". The server works out every date.
+extension NudgesAbout {
     /// "Rhythm · Every 2 weeks", or "Rhythm · None".
     static func rhythmTitle(_ friend: FriendItem) -> String {
         "Rhythm · \(friend.rhythmDays.map(Rhythm.words) ?? "None")"
@@ -326,28 +326,4 @@ enum NudgesAbout {
         guard let today, due <= today else { return "\(name) is due \(FriendItem.day(due)). \(then)" }
         return due == today ? "\(name) is due today. \(then)" : "\(name) was due \(FriendItem.day(due)). \(then)"
     }
-
-    /// "Noah's birthday is Mar 4. Nudge suggests planning something a week before, and saying happy birthday on the
-    /// day." nil without a birthday.
-    static func birthdayLine(_ friend: FriendItem) -> String? {
-        guard let birthday = friend.birthday else { return nil }
-        // A leap year, so Feb 29 has a day to name; only the month and day are shown.
-        let day = String(format: "2000-%02d-%02d", birthday.month, birthday.day)
-        let words = LocalDay.words(day, .dateTime.month(.abbreviated).day())
-        return
-            "\(plainName(friend.name))'s birthday is \(words). Nudge suggests planning something a week before, and saying "
-            + "happy birthday on the day."
-    }
-}
-
-/// What makes the page read what happened with them again.
-private struct HistoryRead: Equatable {
-    let isActive: Bool
-    let friend: FriendItem
-}
-
-/// A choice on the friend's page still saving.
-struct Pending<Value> {
-    let value: Value
-    let tap: Int
 }
