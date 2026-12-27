@@ -2,7 +2,8 @@ import AVFoundation
 import SwiftUI
 
 /// The film of the flame dying beside a sad Nudge: it plays once, with no sound, and stays on its last picture. With Reduce
-/// Motion on it's that last picture from the start.
+/// Motion on it's that last picture from the start. Its background is `FlameScreenColor.night` as it falls behind it on
+/// `FlameScreen`: change those colours, its place or its size, and the film has to be made again.
 struct FlameFilm: View {
     /// When the flame dies, counting the moment the film takes to load.
     static let diesAt = 2.5
@@ -19,26 +20,18 @@ struct FlameFilm: View {
             }
         }
         .frame(width: side, height: side)
-        // Its edges fade into the night behind it; Nudge sits close to the left one.
-        .mask { Self.fade([0, 0.035, 0.86, 1], .leading, .trailing) }
-        .mask { Self.fade([0, 0.1, 0.89, 1], .top, .bottom) }
-        // Nudge's shadow runs off the bottom left corner.
-        .mask {
-            RadialGradient(
-                colors: [.clear, .black], center: .bottomLeading, startRadius: 0.12 * side, endRadius: 0.3 * side)
-        }
-        // The film cuts Nudge's shadow off at its left edge, so this carries it on to a soft end.
-        .background {
-            Ellipse().fill(.black.opacity(0.32)).frame(width: 0.24 * side, height: 0.1 * side)
-                .blur(radius: 0.018 * side).position(x: 0.05 * side, y: 0.773 * side)
-        }
+        // The picture's background is the screen's own night, and its edges fade too, so no box shows around Nudge.
+        .mask { Self.fade(.leading, .trailing) }
+        .mask { Self.fade(.top, .bottom) }
         .accessibilityHidden(true)
     }
 
-    private static func fade(_ stops: [CGFloat], _ start: UnitPoint, _ end: UnitPoint) -> LinearGradient {
-        let colors: [Color] = [.clear, .black, .black, .clear]
-        return LinearGradient(
-            stops: zip(colors, stops).map { .init(color: $0, location: $1) }, startPoint: start, endPoint: end)
+    private static func fade(_ start: UnitPoint, _ end: UnitPoint) -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                .init(color: .black, location: 0.94), .init(color: .clear, location: 1),
+            ], startPoint: start, endPoint: end)
     }
 }
 

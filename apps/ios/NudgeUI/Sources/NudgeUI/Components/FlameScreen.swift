@@ -45,7 +45,7 @@ public struct FlameScreen: View {
             }
             switch kind {
             case .goingOut(let days): night(k, at) { trying(days: days, k, at) }
-            case .out: night(k, at) { FlameFilm(side: 326 * k).position(at(0, 303)) }
+            case .out: night(k, at) { FlameFilm(side: 399.4 * k).position(at(0, 303)) }
             case .saved(let days): saved(days: days, k, at)
             }
         }
