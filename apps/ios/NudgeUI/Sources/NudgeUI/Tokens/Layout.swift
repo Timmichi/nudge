@@ -329,6 +329,41 @@ public enum NudgeMotion {
         public static let swellTo: Double = 1
         public static let blinkIntensity: Double = 1
         public static let blinkSharpness: Double = 0.8
+
+        // The film's own numbers (`AllClearFilm`). The ones above are the moment Today plays until it uses the film.
+        /// The bubble grows from nothing, then the sky inside it spreads from `fillsAt`, taking `fill` s.
+        public static let swell = Animation.spring(response: 0.55, dampingFraction: 0.72)
+        public static let fillsAt: Double = 0.3
+        public static let fill: Double = 0.55
+        /// The film starts to move, a little faster than it was made.
+        public static let filmAt: Double = 0.45
+        public static let rate: Double = 1.15
+        /// The film's bubble bursts, Nudge touches the ground, and the words come up. The two films differ a little.
+        public static func popFilm(dark: Bool) -> Double { dark ? 1.42 : 1 }
+        public static func landingFilm(dark: Bool) -> Double { dark ? 2.13 : 2.25 }
+        public static let wordsFilm: Double = 2.28
+        /// When something `film` seconds into the film happens in the moment.
+        public static func time(ofFilm film: Double) -> Double { filmAt + film / rate }
+        /// The letters spring up one after another; the line under them fades in after `lineAfter` s.
+        public static let letter = Animation.spring(response: 0.42, dampingFraction: 0.52)
+        public static let letterGap: Double = 0.035
+        public static let lineAfter: Double = 0.45
+        /// The last picture stays this long, then the moment fades to Today over `fade` s.
+        public static let stays: Double = 1.1
+        public static let fade: Double = 0.45
+        /// With Reduce Motion, the last picture and its words stay this long.
+        public static let stillHold: Double = 2.5
+        /// A film that isn't ready by now is skipped: Today is there instead.
+        public static let loadWithin: Double = 1
+        /// The haptic: a hum up to `humPeak` as the bubble grows, a crisp tap at the pop, a firm low hit at the landing
+        /// and a small tick for each letter.
+        public static let hum: Double = 1
+        public static let humPeak: Double = 0.45
+        public static let popIntensity: Double = 0.55
+        public static let landingIntensity: Double = 1
+        public static let tickIntensity: Double = 0.25
+        /// The first tick comes this long after the words start, clear of the landing.
+        public static let tickAfter: Double = 0.12
     }
 
     /// Swiping a reminder in the tray (Tim, 2026-12-21: "the same feel as the motion prototype"): the prototype's

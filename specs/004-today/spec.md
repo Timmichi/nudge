@@ -12,8 +12,9 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
 2. The day strip shows today's card (its friends' photo circles and "done / total"; it never changes colour, even after 6 pm, Q23 c) and
    the next 6 days with who's on them (photo circles: their contact photo, or initials). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
 3. Tapping today's card opens "Today's people": each friend, their bubbles, open ones first.
-4. When the last bubble that counts is done, the all-clear moment plays once. A just-in-time nudge still open floats on, and
-   doing it later doesn't play the moment again. With nothing left on the board, the quiet all-clear stays until 3 AM.
+4. When the last bubble that counts today is done, the all-clear moment fills the screen, once a day at most. A
+   just-in-time nudge still open floats on, and doing it later doesn't play the moment again. With nothing left on the
+   board, the quiet all-clear stays until 3 AM.
    A new bubble for today ends it (main spec, Today): the board shows the new bubble, it counts in today's card and
    Today's people like any other, and the moment doesn't play again that day.
 
