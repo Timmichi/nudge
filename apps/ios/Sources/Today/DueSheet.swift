@@ -36,7 +36,8 @@ struct DueSheet: View {
         if takingABreak, let friend {
             BreakSheet(
                 friend: friend, store: friends, flame: store.flameNow, taken: { store.sheet = nil },
-                close: { takingABreak = false })
+                // Not once the break is taken: the sheet slides away as it is.
+                close: { if store.sheet != nil { takingABreak = false } })
         } else if pickingADay {
             EarlierDaySheet(item: item, today: today, store: store, photos: photos, friend: friend)
         } else {

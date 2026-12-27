@@ -34,16 +34,27 @@ import UIKit
             + #""stars":{"kind":20,"keptYourWord":0,"noneBecause":null},"starTotal":360,"changeId":"change-1","#
             + #""rhythmRenewed":[],"stillWant":null,"streak":null}"#)
 
-    /// Shows `sheet` over an empty page, as Home does.
+    private static let leo =
+        #"{"id":"leo","firstName":"Leo","shortName":"Leo","rhythmDays":7,"birthday":null,"pips":2,"#
+        + #""lastCaughtUpOn":null,"onBreak":null,"status":"No rhythm","nudgesADay":1,"birthdayNudges":true}"#
+    private static let friendList = FakeServer.Answer.json(
+        .ok, #"{"groups":[{"group":"needs_you","friends":[\#(leo)]}]}"#)
+
+    /// Shows `sheet` over an empty page, as Home does; `friends` answers what Friends asks.
     private func open(
-        _ server: FakeServer, _ sheet: (TodayBoard) throws -> TodaySheet,
+        _ server: FakeServer, friends: [FakeServer.Answer] = [], _ sheet: (TodayBoard) throws -> TodaySheet,
         _ check: (UIView, TodayStore) async throws -> Void
     ) async throws {
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
         let store = TodayStore(api: api, clock: clock, retryPause: .zero)
         await store.load()
-        let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: FriendsStore(api: api))
+        let known = FriendsStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(friends),
+                accessToken: { realToken }))
+        await known.load()
+        let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: known)
         try await VoiceOver.onScreen(page) { view in
             store.sheet = try sheet(try #require(store.board))
             #expect(await eventually { Self.sheetView(over: view) != nil }, "The sheet never opened")
@@ -141,6 +152,115 @@ import UIKit
         }
     }
 
+    /// Everything read on the sheet from now until it's gone.
+    private func readWhileClosing(over page: UIView) async throws -> Set<String> {
+        var (words, looks) = (Set<String>(), 0)
+        while let sheet = Self.sheetView(over: page) {
+            words.formUnion(VoiceOver.read(in: sheet))
+            looks += 1
+            try #require(looks < 500, "The sheet never closed")
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(looks > 5, "It should slide away")
+        return words
+    }
+
+    // "Take a break" from Leo's sheet. Break: once taken, the sheet goes back to "Catch up with Leo" as it slides away.
+    @Test func aTakenBreakStaysOnScreenAsItsSheetCloses() async throws {
+        let server = FakeServer([])
+        server.today = Self.today(Self.bubble("\"rhythm\"", "Catch up", day: "2026-12-30"))
+        try await open(server, friends: [Self.friendList, .json(.ok, Self.leo), Self.friendList]) { _ in
+            .nudge("b1")
+        } _: { page, store in
+            try await press("Take a break from Leo", over: page)
+            try await press("Take a break", over: page)
+            #expect(await eventually { store.sheet == nil }, "The break was never taken")
+            let words = try await readWhileClosing(over: page)
+            #expect(words.contains("Take a break from Leo?") && !words.contains("Catch up with Leo"), "\(words)")
+        }
+    }
+
+    // Leo's sheet closed on its break page and tapped open again before it's gone. Break: it opens on that page.
+    @Test func aSheetOpenedAgainWhileItClosesStartsAfresh() async throws {
+        let server = FakeServer([])
+        server.today = Self.today(Self.bubble("\"rhythm\"", "Catch up", day: "2026-12-30"))
+        try await open(server, friends: [Self.friendList]) { _ in
+            .nudge("b1")
+        } _: { page, store in
+            try await press("Take a break from Leo", over: page)
+            let sheet = try #require(Self.sheetView(over: page))
+            _ = try await VoiceOver.find("Take a break from Leo?", in: sheet)
+            store.sheet = nil
+            try await Task.sleep(for: .milliseconds(100))
+            try #require(Self.sheetView(over: page) != nil, "It should still be sliding away")
+            store.sheet = .nudge("b1")
+            var words: [String] = []
+            #expect(
+                await eventually {
+                    words = Self.sheetView(over: page).map(VoiceOver.read) ?? []
+                    return words.contains("Catch up with Leo") && !words.contains("Take a break from Leo?")
+                }, "\(words)")
+        }
+    }
+
+    // Basketball is promised, its sheet closes and Today is read again with it. Break: the sheet slides away saying
+    // "Already on Wed" about the promise it made.
+    @Test func aNewPromiseIsntFoundAlreadyThereAsItsSheetCloses() async throws {
+        let server = FakeServer([])
+        server.today = Self.today("")
+        try await open(server) { _ in
+            .card(.new([.init(id: "leo", shortName: "Leo", contactId: nil, state: "open")], text: "Basketball"))
+        } _: { page, store in
+            _ = try await VoiceOver.find("New promise · Leo", in: try #require(Self.sheetView(over: page)))
+            server.today = Self.today(Self.bubble("null", "Basketball", kind: "promise", day: "2026-12-30"))
+            // What Promise it does once the server has made it.
+            store.sheet = nil
+            await store.load()
+            let words = try await readWhileClosing(over: page)
+            #expect(!words.contains { $0.localizedCaseInsensitiveContains("already on") }, "\(words)")
+        }
+    }
+
+    // Return in a new reminder's title as its sheet slides away. Break: the reminder you closed is saved.
+    @Test func returnOnAClosingReminderSavesNothing() async throws {
+        let server = FakeServer([])
+        server.today = Self.today("")
+        try await open(server) { _ in
+            .reminder(friendId: nil, day: nil, what: "Water the plants")
+        } _: { page, store in
+            let sheet = try #require(Self.sheetView(over: page))
+            var title: (any UITextInput)?
+            #expect(
+                await eventually {
+                    title = Self.first(in: sheet)
+                    return title != nil
+                }, "The title should be there")
+            store.sheet = nil
+            title?.insertText("\n")
+            _ = try await readWhileClosing(over: page)
+            #expect(server.requests.filter { $0.method != .get }.map { $0.path ?? "" } == [])
+        }
+    }
+
+    // ＋ Promise closed before its keyboard has come. Break: the keyboard comes up as the sheet slides away.
+    @Test func aSheetClosedAtOnceBringsNoKeyboard() async throws {
+        let server = FakeServer([])
+        server.today = Self.today("")
+        try await open(server) { _ in
+            .card(.new([]))
+        } _: { page, store in
+            store.sheet = nil
+            var looks = 0
+            while let sheet = Self.sheetView(over: page) {
+                let title: (any UITextInput)? = Self.first(in: sheet)
+                try #require((title as? UIView)?.isFirstResponder != true, "The title took the keyboard")
+                looks += 1
+                try #require(looks < 500, "The sheet never closed")
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+    }
+
     // The time wheel is still turning as the promise's sheet slides away. Break: the new time is saved after you closed
     // it, or on a promise you had answered.
     @Test func aWheelStillTurningAsItClosesChangesNothing() async throws {
@@ -154,7 +274,7 @@ import UIKit
             var wheel: UIDatePicker?
             #expect(
                 await eventually {
-                    wheel = Self.wheel(in: sheet)
+                    wheel = Self.first(in: sheet)
                     return wheel != nil
                 }, "The time wheel should be open")
             store.sheet = nil
@@ -170,7 +290,7 @@ import UIKit
         }
     }
 
-    private static func wheel(in view: UIView) -> UIDatePicker? {
-        view as? UIDatePicker ?? view.subviews.lazy.compactMap(wheel).first
+    private static func first<Kind>(in view: UIView) -> Kind? {
+        view as? Kind ?? view.subviews.lazy.compactMap { first(in: $0) }.first
     }
 }

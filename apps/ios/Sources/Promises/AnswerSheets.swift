@@ -12,12 +12,12 @@ extension View {
             } set: {
                 if !$0 { store.sheet = nil }
             },
-            height: store.sheetShown?.height ?? .fit, id: store.sheetShown?.id
+            height: store.sheetShown?.height ?? .fit, id: store.sheetShownId
         ) {
-            if let sheet = store.sheetShown {
-                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(sheet.id)
+            if let sheet = store.sheetShown, let id = store.sheetShownId {
+                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(id)
                     // Answered: nothing on it does more as it slides away.
-                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(sheet.id) { store.sheet?.id == sheet.id })
+                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(id) { store.sheet != nil && store.sheetShownId == id })
                     .allowsHitTesting(store.sheet != nil)
             }
         }

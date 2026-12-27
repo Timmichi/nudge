@@ -1035,7 +1035,7 @@ struct PromiseSheet: View {
     /// Coming up; this promise left out.
     private var allPlans: [String: [PromiseItem]] {
         var plans = comingUp
-        for day in store.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
+        for day in store.sheetBoard?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
         return plans.mapValues { $0.filter { $0.id != promise?.id } }
     }
 

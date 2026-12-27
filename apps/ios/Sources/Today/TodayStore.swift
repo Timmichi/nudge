@@ -111,6 +111,7 @@ import SwiftUI
         didSet {
             if sheet != nil {
                 closing = nil
+                if oldValue == nil { opening += 1 }
             } else if let oldValue {
                 closing = Closing(sheet: oldValue, board: board, edits: oldValue.editing.flatMap { inPlace[$0] })
             }
@@ -133,6 +134,9 @@ import SwiftUI
     }
     /// What the sheet on screen shows: the open one, or the one sliding away.
     var sheetShown: TodaySheet? { sheet ?? closing?.sheet }
+    /// Which opening of it this is: opened again while it still slides away, a sheet starts afresh.
+    private var opening = 0
+    var sheetShownId: String? { sheetShown.map { "\($0.id)-\(opening)" } }
     /// The board that sheet reads.
     var sheetBoard: TodayBoard? { closing == nil ? board : closing?.board }
     /// The changes it shows for a bubble.
