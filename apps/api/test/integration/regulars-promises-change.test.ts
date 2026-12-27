@@ -70,9 +70,9 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     // Its date on Dec 21, past Today's 7 days, is changed too.
     accounts.clock.now = new Date("2026-12-15T15:00:00Z");
     expect((await lines(a)).at(-1)).toBe("21 Swim 18:00 The pool meet_up");
-    // A call has no place, so changing the kind empties it; no time is any time.
+    // A call has no place, so changing the kind empties it; no time is any time. Monday's, now late, stays as it was.
     await changed(a, id, { countsAs: "call", remove: ["time"] });
-    expect(await lines(a)).toEqual(["18 Swim call", "21 Swim call"]);
+    expect(await lines(a)).toEqual(["14 Swim 18:00 The pool meet_up", "18 Swim call", "21 Swim call"]);
   });
 
   // Break: the place left on the rule, so later dates get it again, or on a date already made; or one place kept and

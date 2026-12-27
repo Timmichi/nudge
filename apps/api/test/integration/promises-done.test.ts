@@ -117,13 +117,17 @@ describe("POST /v1/bubbles/:id/done", () => {
     expect(await caughtUp(a, sam)).toBeNull();
   });
 
-  // Break: keeping a broken or called-off promise, or one waiting for the check-in.
-  it("refuses one called off, and one from an earlier day", async () => {
+  // specs/008-stars-streak "The bubbles": a promise you didn't get to stays on Today, late. Break: a late promise that
+  // can't be ticked there, or a called-off one that can.
+  it("keeps one from an earlier day, done today, and refuses one called off", async () => {
     const basketball = await madeThursday();
     const coffee = await madeThursday({ text: "Coffee", countsAs: "text" });
     await pool.query("update bubble_members set state = 'cancelled' where bubble_id = $1", [coffee]);
     accounts.clock.now = at("2026-12-13");
-    expect((await done(a, basketball)).json()).toEqual({ error: "in_check_in" });
+    expect((await done(a, basketball)).json()).toMatchObject({
+      bubble: { state: "done", friends: [{ doneOn: "2026-12-13" }, { doneOn: "2026-12-13" }] },
+      stars: { keptYourWord: 0 },
+    });
     expect((await done(a, coffee)).json()).toEqual({ error: "not_open" });
   });
 

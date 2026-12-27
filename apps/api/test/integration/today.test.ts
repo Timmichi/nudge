@@ -71,6 +71,7 @@ async function bubble(userId: string, friendId: string, b: NewBubble): Promise<s
 }
 
 interface Shown {
+  daysLate?: number;
   text: string;
   state: string;
   keptYourWord: boolean;
@@ -211,7 +212,8 @@ describe("GET /v1/today", () => {
     await bubble(a.id, sam, { kind: "promise", text: "Wednesday's", day: "2026-12-09" });
     const { days } = await today(a.authorization);
     expect(days[0]?.date).toBe("2026-12-09");
-    expect(open(days[0])).toEqual(["Wednesday's"]);
+    expect(open(days[0]).sort()).toEqual(["Tuesday's", "Wednesday's"]);
+    expect(days[0]?.bubbles.find((b) => b.text === "Tuesday's")?.daysLate).toBe(1);
   });
 
   // specs/003-friends, "Taking a break": no nudges for them; promises you made stay.

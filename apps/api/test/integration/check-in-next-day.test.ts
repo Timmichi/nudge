@@ -144,7 +144,7 @@ describe("Next day and the check-in", () => {
     expect(await onToday()).toEqual(expect.arrayContaining([dinner, birthday, playlist]));
 
     expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-13" });
-    expect(await onToday()).toEqual([]);
+    expect((await onToday()).sort()).toEqual([dinner, playlist].sort());
     const waiting = (await call("GET", "/v1/check-in")).json<{ days: { day: string; closesAt: string; rows: { bubbleId: string; kind: string }[] }[] }>();
     expect(waiting.days.map((d) => d.day)).toEqual(["2026-12-12"]);
     // Shown now (on the real clock), so it closes 12 hours from now.

@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { notToday } from "../../rules/rhythm.js";
 import { nudgeHidden } from "../../rules/nudges.js";
-import { stillOverdue } from "../../rules/today.js";
+import { staysOnToday } from "../../rules/today.js";
 import { insertedId, knownAction, lockYours } from "../promises/change.js";
 import { fingerprint, readBubble, type Db, type YourBubble } from "../promises/read.js";
 import { inTransaction } from "../../db.js";
@@ -62,10 +62,10 @@ async function recordChange(
 }
 
 // Whether it's on no board today: from a later day (the job makes a day's nudges in the hour before 3 AM, Not today
-// sends one to tomorrow), from an earlier day (it waits in the check-in, F7; not an overdue rhythm nudge, which stays:
-// rules/today.ts stillOverdue), or hidden (a break, birthday nudges off: rules/nudges.ts nudgeHidden).
+// sends one to tomorrow), from an earlier day (not a late rhythm nudge, which stays: rules/today.ts
+// staysOnToday), or hidden (a break, birthday nudges off: rules/nudges.ts nudgeHidden).
 const offTheBoard = (bubble: YourBubble, today: string): boolean =>
-  (bubble.day !== null && bubble.day !== today && !stillOverdue(bubble, today)) ||
+  (bubble.day !== null && bubble.day !== today && !staysOnToday(bubble, today)) ||
   bubble.rows.some((r) => r.friend !== null && nudgeHidden(r.friend, bubble.nudgeType, today));
 
 // One answer at a time for you, as keeping and Undo take it, so a resend that arrives while the first is still saving

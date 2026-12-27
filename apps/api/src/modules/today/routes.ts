@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { covers, notToday, promiseDays, renewsRhythm, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
-import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
+import { addDays, boardOrder, daysLateOf, isOnBoard } from "../../rules/today.js";
 import { backLine, birthdayWords, type Now, type PromiseChange } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { nudgeHidden } from "../../rules/nudges.js";
@@ -41,6 +41,8 @@ const TodayBubble = BubbleShape.extend({
   renewsRhythmFor: z.array(z.object({ friendId: z.string(), nextDueOn: z.string() })).optional(),
   // On a rhythm nudge back today because a promise stopped covering it: "Back: dinner moved to Sat".
   backLine: z.string().optional(),
+  // On an open promise from an earlier day, or a rhythm nudge past its due day: "1 day late".
+  daysLate: z.int().optional(),
   // On a promise that covers a friend's rhythm, that friend's (open) last day it can move to and still renew it: the
   // due day, or once overdue today + 7 (rules/rhythm.ts promiseDays), so the app warns before a move past it, and
   // whether they're overdue, which picks the warning's words. Left out when another open promise with them covers too.
@@ -141,6 +143,7 @@ function presentToday(
   // A promise made from a birthday nudge keeps its nudge type, but reads as a promise.
   const birthday = bubble.kind === "nudge" && bubble.nudgeType === "birthday" ? (friend?.birthday ?? null) : null;
   const shown = present(bubble, now, stars);
+  const late = bubble.state === "open" ? daysLateOf(bubble, now.date) : null;
   // Only an open bubble still has something to renew.
   const renews = (bubble.state === "open" ? friendsOn(bubble) : []).flatMap((f) => {
     const rhythm = rhythms.get(f.id);
@@ -166,6 +169,7 @@ function presentToday(
       ? backLineOf(rhythmStart(rhythms, friend.id, now.date), bubble.dueOn, now.date, changes.filter((c) => c.friendId === friend.id))
       : {}),
     ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
+    ...(late === null ? {} : { daysLate: late }),
     friend: friend === null ? null : personOf(friend),
     writtenBy: bubble.writtenBy,
     ...(bubble.rerollsLeft === null ? {} : { rerollsLeft: bubble.rerollsLeft }),
@@ -188,14 +192,14 @@ const backLineOf = (start: string | null, dueOn: string, today: string, changes:
 };
 
 // The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated after the day their
-// clock started and on or before the due day hides it (one from an earlier day too, until its check-in settles it);
+// clock started and on or before the due day hides it (one from an earlier day too, until it's answered);
 // once overdue, one dated today to 7 days ahead. Hidden, it stays open and needs no answer, so it never stops a day
-// clearing; it comes back the moment nothing covers it. `waiting` are your open promises from earlier days.
-const openPromises = (mine: YourBubble[], waiting: YourBubble[]): YourBubble[] =>
-  [...mine, ...waiting].filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
+// clearing; it comes back the moment nothing covers it.
+const openPromises = (mine: YourBubble[]): YourBubble[] =>
+  mine.filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
 
-function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Set<string> {
-  const promises = openPromises(mine, waiting);
+function covered(mine: YourBubble[], rhythms: Rhythms, today: string): Set<string> {
+  const promises = openPromises(mine);
   const hidden = new Set<string>();
   for (const nudge of mine) {
     const friend = firstFriend(nudge);
@@ -210,9 +214,9 @@ function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, to
 }
 
 // How many of your open promises cover each friend's rhythm (the same rule as above, from each friend's own stretch).
-function coverersOf(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Map<string, number> {
+function coverersOf(mine: YourBubble[], rhythms: Rhythms, today: string): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const promise of openPromises(mine, waiting)) {
+  for (const promise of openPromises(mine)) {
     // Each friend once per promise, however many rows name them.
     const friendIds = new Set(promise.rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : [])));
     for (const friendId of friendIds) {
@@ -274,9 +278,8 @@ export function todayRoutes(
         const summary = await checkIns.summary(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
-        const [mine, waiting, changes, hasFriends, rerollsPaused, stars, tray] = await Promise.all([
+        const [mine, changes, hasFriends, rerollsPaused, stars, tray] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
-          bubbles.waiting(request.userId, now.date),
           bubbles.changedToday(request.userId, now.date),
           bubbles.hasFriends(request.userId),
           // The caps count real days, never Next day's pretend ones.
@@ -294,8 +297,8 @@ export function todayRoutes(
         );
         const friendIds = new Set(mine.flatMap((b) => b.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]))));
         const rhythms = await bubbles.rhythms(request.userId, [...friendIds]);
-        const hidden = covered(mine, waiting, rhythms, now.date);
-        const coverers = coverersOf(mine, waiting, rhythms, now.date);
+        const hidden = covered(mine, rhythms, now.date);
+        const coverers = coverersOf(mine, rhythms, now.date);
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(

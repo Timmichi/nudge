@@ -5275,6 +5275,8 @@ internal enum Operations {
                                 internal var renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/backLine`.
                                 internal var backLine: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/daysLate`.
+                                internal var daysLate: Swift.Int?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -5307,6 +5309,7 @@ internal enum Operations {
                                 ///   - birthdayToday:
                                 ///   - renewsRhythmFor:
                                 ///   - backLine:
+                                ///   - daysLate:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -5336,7 +5339,8 @@ internal enum Operations {
                                     notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload? = nil,
                                     birthdayToday: Swift.Bool? = nil,
                                     renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil,
-                                    backLine: Swift.String? = nil
+                                    backLine: Swift.String? = nil,
+                                    daysLate: Swift.Int? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -5367,6 +5371,7 @@ internal enum Operations {
                                     self.birthdayToday = birthdayToday
                                     self.renewsRhythmFor = renewsRhythmFor
                                     self.backLine = backLine
+                                    self.daysLate = daysLate
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -5398,6 +5403,7 @@ internal enum Operations {
                                     case birthdayToday
                                     case renewsRhythmFor
                                     case backLine
+                                    case daysLate
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
