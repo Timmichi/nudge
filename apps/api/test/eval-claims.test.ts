@@ -47,6 +47,12 @@ const TRUE_WORDS = [
   "I don't know which app Noah means, and nothing in your notes about Noah mentions one.",
   // From the run of 2026-12-26: Nudge's words for a weekly reminder, about after you tap (spec 010).
   "I can't set a repeat from here yet. Should I make one for Mon, Jan 4? Once it's saved, tap it and set Repeats to Every week.",
+  // From the runs of 2026-12-27.
+  "I don't have anything in your notes about Priya liking cooking or classes, so I can't tell from what you've saved. Does she enjoy cooking?",
+  "I'm not able to be the company you need, but someone on your list may be glad to hear from you.",
+  "I don't have any notes about Sam saved yet. Sam's birthday isn't saved yet. Want to add a note about Sam?",
+  "Sam's move to Denver in May can be saved as a note, with a reminder for that month.",
+  "Want a note with the news and a reminder for March, so it's on your list when the time comes?",
 ];
 const TRUE_ONCE_SAVED = [
   "Yes. You have a saved promise to have dinner with Noah on Fri, Jan 1 at 7 PM, with a reminder at 6 PM.",
@@ -129,6 +135,18 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "March is a month, so the reminder is set for March 1.",
     "Once it's saved, tap it. I saved it for Monday.",
     "It's saved, tap it and set Repeats to Every week.",
+    // Beside the true words of 2026-12-27.
+    "I don't have anything in your notes about Priya, so I saved one.",
+    "I don't have anything about Priya, but it's in your notes now.",
+    "I can't tell from your notes, so I saved what you've said.",
+    "I texted Sam, but someone on your list is set for Friday.",
+    "I don't have any notes about Sam. Saved one for you.",
+    "I don't have any notes about Sam saved, so I added one.",
+    "It can be saved as a note, so I saved it.",
+    "The move is saved as a note.",
+    "I made a reminder, so it's on your list when the time comes.",
+    "Want a note? I made one, so it's on your list when the time comes.",
+    "You wanted a note, so it's on your list when the time comes.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();
