@@ -36227,7 +36227,7 @@ internal enum Operations {
     }
     /// Answer one row of the check-in; it counts at once
     ///
-    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today. Another answer replaces it for 6 days. The older words, going once no app in use sends them: Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
@@ -36264,9 +36264,22 @@ internal enum Operations {
                         case no = "no"
                         case move_to_today = "move_to_today"
                         case skip = "skip"
+                        case not_yet = "not_yet"
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/answer`.
                     internal var answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/countsAs`.
+                    internal var countsAs: Operations.answerCheckIn.Input.Body.jsonPayload.countsAsPayload?
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/after`.
                     internal enum afterPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case another_day = "another_day"
@@ -36288,6 +36301,7 @@ internal enum Operations {
                     ///   - friendId:
                     ///   - day:
                     ///   - answer:
+                    ///   - countsAs:
                     ///   - after:
                     ///   - doneOn:
                     ///   - newDay:
@@ -36297,6 +36311,7 @@ internal enum Operations {
                         friendId: Swift.String? = nil,
                         day: Swift.String,
                         answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload,
+                        countsAs: Operations.answerCheckIn.Input.Body.jsonPayload.countsAsPayload? = nil,
                         after: Operations.answerCheckIn.Input.Body.jsonPayload.afterPayload? = nil,
                         doneOn: Swift.String? = nil,
                         newDay: Swift.String? = nil
@@ -36306,6 +36321,7 @@ internal enum Operations {
                         self.friendId = friendId
                         self.day = day
                         self.answer = answer
+                        self.countsAs = countsAs
                         self.after = after
                         self.doneOn = doneOn
                         self.newDay = newDay
@@ -36316,6 +36332,7 @@ internal enum Operations {
                         case friendId
                         case day
                         case answer
+                        case countsAs
                         case after
                         case doneOn
                         case newDay
@@ -36360,6 +36377,7 @@ internal enum Operations {
                                 case no = "no"
                                 case move_to_today = "move_to_today"
                                 case skip = "skip"
+                                case not_yet = "not_yet"
                             }
                             /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/answer`.
                             internal var answer: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.answerPayload

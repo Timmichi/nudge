@@ -5,10 +5,14 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import { PaidStars } from "../promises/answer-routes.js";
+import { countsAsKinds } from "../../rules/stars.js";
+import type { Reply } from "./answer-question.js";
 import { QuestionShape, shownQuestion } from "./question-shape.js";
 import { checkInRowOf, type CheckInRow, type CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
+// The new check-in's words beside the old: an answer to one of its questions.
+const ReplyWord = z.enum([...AnswerWord.options, "not_yet"]);
 const Row = z.object({
   bubbleId: z.string(),
   // Who the row is for, as on a bubble. contactId is left out when they have none.
@@ -101,7 +105,9 @@ const Settled = z.object({
   streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
 });
 const RowKey = z.object({ bubbleId: z.string(), friendId: z.string().nullable(), day: z.iso.date() });
-// One tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on. After a No on a promise:
+// An answer to a question: yes (with countsAs for a due day, and doneOn when you did it on another of the last 6 days or
+// today) or not_yet.
+// Going, once no app in use sends it: one tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on. After a No on a promise:
 // Did it another day (doneOn, one of the last 7 days, today included; a friend's part only), "Priya cancelled" (a
 // friend's part only), Pick a new day (newDay, one of the next 7 days) or Remind me (a reminder for today).
 const Tap = z.object({
@@ -109,7 +115,9 @@ const Tap = z.object({
   bubbleId: z.string(),
   friendId: z.string().nullish(),
   day: z.iso.date(),
-  answer: AnswerWord,
+  answer: ReplyWord,
+  // What you did, with a Yes to a due day.
+  countsAs: z.enum(countsAsKinds).optional(),
   after: Then.optional(),
   doneOn: z.iso.date().optional(),
   newDay: z.iso.date().optional(),
@@ -117,7 +125,7 @@ const Tap = z.object({
 const Tapped = z.object({
   // This answer's change.
   changeId: z.string(),
-  row: RowKey.extend({ answer: AnswerWord, after: Then.nullable(), doneOn: z.string().nullable(), newDay: z.string().nullable() }),
+  row: RowKey.extend({ answer: ReplyWord, after: Then.nullable(), doneOn: z.string().nullable(), newDay: z.string().nullable() }),
   // What this answer paid (a Yes on its row's day; Did it another day on that day).
   stars: PaidStars,
   // Your stars now, for the stars chip.
@@ -129,6 +137,14 @@ const Tapped = z.object({
   // What its day comes to as it stands now (as on GET /v1/check-in).
   standing: Standing,
 });
+// The body as an answer to a question, or null for one of the old check-in's words. A Yes with nothing beside it means
+// the same in both.
+function replyOf({ answer, after, newDay, friendId, ...rest }: z.infer<typeof Tap>): Reply | null {
+  if (answer === "no" || answer === "move_to_today" || answer === "skip") return null;
+  if (after !== undefined || newDay !== undefined || friendId == null) return null;
+  if (answer === "yes" && rest.countsAs === undefined && rest.doneOn === undefined) return null;
+  return { ...rest, friendId, answer };
+}
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const NotWaiting = z.object({ error: z.literal("not_waiting") });
 
@@ -202,7 +218,10 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           operationId: "answerCheckIn",
           summary: "Answer one row of the check-in; it counts at once",
           description:
-            "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
+            "A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did " +
+            "it on another of the last 6 days or today; not_yet, which leaves it on Today. " +
+            "Another answer replaces it for 6 days. The older " +
+            "words, going once no app in use sends them: Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
             "today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or " +
             "before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, " +
             "new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for " +
@@ -218,7 +237,26 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const result = await checkIns.answer(account, clock(), { ...request.body, friendId: request.body.friendId ?? null });
+        const { answer, countsAs, ...tap } = request.body;
+        const answered = replyOf(request.body);
+        if (answered !== null) {
+          const replied = await checkIns.reply(account, clock(), answered);
+          if (replied.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+          if (replied.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
+          return {
+            changeId: replied.changeId,
+            row: { ...replied.row, after: null, newDay: null },
+            stars: replied.stars,
+            starsNow: replied.starsNow,
+            closed: replied.closed,
+            dayAnswered: replied.dayAnswered,
+            standing: replied.dayAnswered ? ("quiet" as const) : ("open" as const),
+          };
+        }
+        if (answer === "not_yet" || countsAs !== undefined) {
+          return reply.code(400).send({ error: "bad_request" });
+        }
+        const result = await checkIns.answer(account, clock(), { ...tap, answer, friendId: tap.friendId ?? null });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
         return {

@@ -184,7 +184,7 @@ export interface Standing extends Picked {
 export async function standingAnswers(db: Db, you: You, from: string): Promise<Standing[]> {
   const found = await db.query<Change>(
     `select c.id, c.bubble_id, c.kind, c.old, c.new, c.created_at from bubble_changes c
-     where c.user_id = $1 and c.undone_at is null and c.new ? 'checkIn' and (c.new->'checkIn'->>'day')::date >= $2::date
+     where c.user_id = $1 and c.undone_at is null and c.new ? 'checkIn' and not c.new->'checkIn' ? 'question' and (c.new->'checkIn'->>'day')::date >= $2::date
        and not exists (select 1 from settled_days s where s.user_id = c.user_id and s.day = (c.new->'checkIn'->>'day')::date)
      order by c.new->'checkIn'->>'day', c.created_at, c.id`,
     [you.id, from],
