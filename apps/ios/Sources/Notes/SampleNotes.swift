@@ -186,7 +186,11 @@
             let day = at.map { notes[$0].day } ?? NudgeDay.of(.now)
             let lines = saved.lines.map { line in
                 let before = at.flatMap { at in notes[at].lines.first { $0.id == line.id && $0.text == line.text } }
-                return before ?? Self.line(line.id, line.text, day, friends)
+                if let before { return before }
+                var new = Self.line(line.id, line.text, day, friends)
+                // As the reading call asks about a "He" it can't place.
+                if line.text.split(separator: " ").contains("He") { new.unsure = [.init(said: "He", friendIds: [])] }
+                return new
             }
             let note = Note(id: id, day: day, version: UUID().uuidString, lines: lines)
             if let at { notes[at] = note } else { notes.insert(note, at: 0) }
