@@ -58,8 +58,7 @@ struct DueSheet: View {
             }
             SheetGroup("What did you do?") {
                 WhatYouDid(stars: CountsAs.worth) { kind in
-                    store.sheet = nil
-                    Task { await store.caughtUp(item, by: kind) }
+                    store.logOrAsk(item, as: kind) { await store.caughtUp(item, by: kind) }
                 }
             }
             PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
