@@ -158,7 +158,7 @@ struct FloatingBubbles: View {
                     .scaleEffect(size * lift)
                     // Only the dimming takes this ease: the held one's size keeps the lift and return springs.
                     .animation(NudgeMotion.Hold.stagedFade) {
-                        $0.opacity(hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity)
+                        $0.opacity(motion.physics.isFaint(bubble.id) ? NudgeMotion.Hold.stagedOpacity : 1)
                     }
                     .opacity(node?.opacity ?? 0)
                     .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
