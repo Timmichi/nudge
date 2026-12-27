@@ -9,7 +9,7 @@ import { withIdea } from "./ideas.js";
 
 const openWith = (bubble: YourBubble) => bubble.rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend] : []));
 
-const isDueBubble = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "rhythm";
+export const isDueBubble = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "rhythm";
 const isIdea = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "just_in_time";
 
 // Your open bubbles on today's board, out of `mine`: all your open bubbles up to today, or more. An idea of Nudge's for a
