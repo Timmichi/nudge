@@ -8,14 +8,16 @@ import { todayFor } from "../../rules/day.js";
 import { ANSWER_DAYS } from "../../rules/late.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
+import { renewRhythms, rhythmChangedSince } from "../nudges/renew.js";
 import { insertedId, knownAction, lockYours } from "../promises/change.js";
 import { keepRows } from "../promises/done.js";
+import { madeUpParts } from "../promises/new-day.js";
 import { isBubbleId, type Db } from "../promises/read.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { putBack, type After, type Before } from "../promises/undo.js";
-import { doneWithPromise } from "../reminders/promise-reminder.js";
+import { doneWithPromise, silencePromiseReminder } from "../reminders/promise-reminder.js";
 import { countStreak } from "../streak/count.js";
-import { answersOf, questionsFor, missedRows, type Missed, type QuestionKind } from "./questions.js";
+import { answersOf, questionsFor, missedRows, type Missed, type QuestionAnswer, type QuestionKind } from "./questions.js";
 import type { Person } from "./store.js";
 import { starsOf, type StarTotals } from "./summary.js";
 
@@ -28,8 +30,7 @@ export interface MissedKey {
 
 export interface Reply extends MissedKey {
   actionId: string;
-  // Cancelled and let_go come next.
-  answer: "yes" | "not_yet";
+  answer: QuestionAnswer;
   // With a Yes: what you did, for a due day; and the day you did it, when it wasn't the day itself.
   countsAs?: CountsAs | undefined;
   doneOn?: string | undefined;
@@ -99,6 +100,7 @@ async function standing(db: Db, userId: string, key: MissedKey, today: string): 
 }
 
 // Puts an answer back. False, and nothing written, when the bubble has changed since outside the check-in: that stands.
+// So does a rhythm you set since, a make-up promise for that friend, or their next "Catch up with Leo" already open.
 // Another friend's answer on the same promise is no such change, and Not yet wrote nothing to put back.
 async function takeBack(db: Db, userId: string, change: Change, now: Date): Promise<boolean> {
   if (change.kind !== "not_yet") {
@@ -108,6 +110,14 @@ async function takeBack(db: Db, userId: string, change: Change, now: Date): Prom
       [change.bubble_id, change.created_at, change.id],
     );
     if (later.rowCount !== 0) return false;
+    if (await rhythmChangedSince(db, userId, change.old.rhythm ?? [])) return false;
+    if ((await madeUpParts(db, userId, change.bubble_id)).includes(change.new.checkIn.friendId)) return false;
+    const next = await db.query(
+      `select 1 from bubble_members o join bubble_members m on m.nudge_key = o.nudge_key and m.user_id = o.user_id
+       where m.bubble_id = $1 and m.user_id = $2 and o.bubble_id <> m.bubble_id and o.state = 'open' limit 1`,
+      [change.bubble_id, userId],
+    );
+    if (next.rowCount !== 0) return false;
     const bubble = await lockYours(db, userId, change.bubble_id);
     if (bubble === null || bubble.deletedAt !== null) return false;
     await putBack(db, userId, bubble, change, now);
@@ -120,6 +130,13 @@ async function takeBack(db: Db, userId: string, change: Change, now: Date): Prom
 async function apply(db: Db, userId: string, { bubble, friend, day }: Missed, reply: Reply, today: string, now: Date) {
   const mine = bubble.rows.filter((r) => r.friend?.id === friend.id);
   const rows = mine.map((r) => ({ friendId: friend.id, state: r.state, doneOn: r.doneOn, starsEarned: null }));
+  const set = (state: string) =>
+    db.query("update bubble_members set state = $4 where bubble_id = $1 and user_id = $2 and friend_id = $3 and state = 'open'", [
+      bubble.id,
+      userId,
+      friend.id,
+      state,
+    ]);
   switch (reply.answer) {
     case "yes": {
       const on = reply.doneOn ?? day;
@@ -128,6 +145,18 @@ async function apply(db: Db, userId: string, { bubble, friend, day }: Missed, re
       const { awards, caughtUp, rhythm } = await keepRows(db, userId, { ...bubble, countsAs }, mine, on, today);
       const reminderDone = await doneWithPromise(db, userId, now, bubble.id);
       return { kind: "done", old: { rows, rhythm, counts_as: bubble.countsAs }, new: { doneOn: on, caughtUp, reminderDone }, awards };
+    }
+    case "cancelled": {
+      // It costs nothing, and counts as caught up from its day.
+      const { before } = await renewRhythms(db, userId, [friend.id], day, "cancelled", today);
+      await set("friend_cancelled");
+      const reminderDone = await doneWithPromise(db, userId, now, bubble.id);
+      return { kind: "friend_cancelled", old: { rows, rhythm: before }, new: { doneOn: day, reminderDone }, awards: [] };
+    }
+    case "let_go": {
+      await set("missed");
+      const reminder = await silencePromiseReminder(db, userId, now, bubble.id);
+      return { kind: "let_go", old: { rows, ...(reminder === null ? {} : { reminder }) }, new: { on: today }, awards: [] };
     }
     case "not_yet":
       return { kind: "not_yet", old: {}, new: {}, awards: [] };
