@@ -260,6 +260,8 @@ import SwiftUI
     /// never left for (the call cancelled at "Call Noah?", which only covers Nudge for a moment): it's forgotten, so
     /// switching apps later for something else asks nothing.
     func cameBack(now: Date = .now) {
+        // An answer that finished in the background read Today then.
+        outdated()
         if let waiting = showUps.read(), !waiting.left { showUps.clear() }
         askWelcomeBack(now: now)
     }

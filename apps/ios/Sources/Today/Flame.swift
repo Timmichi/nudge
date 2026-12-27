@@ -193,6 +193,14 @@ extension Flame {
 }
 
 extension TodayStore {
+    /// The flame screen's button: what makes the friend late, else their bubble, or their page with nothing on today.
+    /// Not over what opened meanwhile (the check-in, say).
+    func catchUp(with friendId: String) {
+        guard sheet == nil, !covered, let board else { return }
+        sheet = board.sheet(forLate: friendId) ?? board.lateBubble(for: friendId).flatMap { board.sheet(for: $0.id) }
+        if sheet == nil { friendPage = friendId }
+    }
+
     /// The flame page's button once it's out.
     func startANewFlame(_ next: FlameOut.Next) {
         switch next {

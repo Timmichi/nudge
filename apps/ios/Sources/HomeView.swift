@@ -226,7 +226,7 @@ struct HomeView: View {
                     // Back from Settings (samples may have been added there), or a change made on Friends: load Today
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
-                    .onChange(of: friends.changes) { refresh += 1 }
+                    .onChange(of: friends.changes) { changedElsewhere() }
                     // Known before a card opens, so its Repeats row never grows.
                     .onChange(of: comingUp.repeats) { _, now in today.repeats = now }
                     .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
@@ -299,10 +299,7 @@ struct HomeView: View {
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
-                    checkIn.sentLater = {
-                        today.outdated()
-                        refresh += 1
-                    }
+                    checkIn.sentLater = { changedElsewhere() }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
                         await checkIn.read()
@@ -358,7 +355,12 @@ struct HomeView: View {
                 }
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
-                .onChange(of: chat.crisisShown, initial: true) { _, shown in if shown { chatShown = true } }
+                .onChange(of: chat.crisisShown, initial: true) { _, shown in
+                    guard shown else { return }
+                    // A full screen of the flame's would hide it.
+                    flameScreens.close()
+                    chatShown = true
+                }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
                 .onChange(of: chatShown) { _, shown in
@@ -390,7 +392,7 @@ struct HomeView: View {
                         return friends.all.contains { $0.id == id }
                     }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
-                    chat.afterSave = { refresh += 1 }
+                    chat.afterSave = { changedElsewhere() }
                     #if DEBUG
                         if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
                     #endif
@@ -593,6 +595,12 @@ struct HomeView: View {
                 notificationsWaitForSettings = true
             }
         }
+    }
+
+    /// A change Today didn't make itself: what it shows may be from before it, until it's read again.
+    private func changedElsewhere() {
+        today.outdated()
+        refresh += 1
     }
 
     /// Once the check-in closes and its answers are in, Today reads again: they can move the flame, the stars and the
