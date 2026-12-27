@@ -98,23 +98,37 @@ struct StreakAndStarsSheet: View {
     var flame: Flame? = nil
     /// Late friends whose missed promise is still open.
     var promised: Set<String> = []
+    /// No friend has a rhythm, so no day can start a new flame.
+    var noRhythms = false
     /// A friend's name by id.
     var name: (String) -> String? = { _ in nil }
     /// The side of the pill that was tapped.
     var opensOn: StreakStarsSide = .streak
+    /// The button once the flame is out: open what's waiting for this friend, or Today when several are late.
+    var onNext: (FlameOut.Next) -> Void = { _ in }
     @State private var read: (streak: StreakRead, stars: StarsRead)?
     @State private var failed = false
 
     var body: some View {
         NudgeSheet {
             if let read {
+                // Today can be older than the number read here: a flame with days isn't out.
+                let flame = read.streak.days > 0 && flame?.state == .out ? Flame(state: .going) : flame
                 StreakStarsPage(
                     streak: read.streak.days, stars: read.stars.total, flame: flame?.state,
-                    daysLate: flame?.daysLate ?? 0, opensOn: opensOn
+                    daysLate: flame?.daysLate ?? 0, outSince: flame?.outSince, opensOn: opensOn
                 ) {
                     month(read.streak)
-                    let card = (flame ?? Flame(state: .going)).card(today: today, promised: promised, name: name)
-                    RuleCard(card.title, words: card.words, systemImage: "flame", tint: NudgeColor.maroon)
+                    if let out = flame?.out(
+                        today: today, promised: promised, noRhythms: noRhythms, name: name)
+                    {
+                        FlameOutCard(out.title, words: out.words, button: out.button?.title) {
+                            if let next = out.button?.next { onNext(next) }
+                        }
+                    } else {
+                        let card = (flame ?? Flame(state: .going)).card(today: today, promised: promised, name: name)
+                        RuleCard(card.title, words: card.words, systemImage: "flame", tint: NudgeColor.maroon)
+                    }
                     StatTiles(read.streak.tiles.map { .init($0.label, $0.value) })
                 } starsSide: {
                     StarsWeek(week: read.stars.week, limit: read.stars.weekLimit)

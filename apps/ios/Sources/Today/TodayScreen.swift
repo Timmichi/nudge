@@ -17,12 +17,9 @@ struct TodayScreen: View {
     var onMenu: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
-    /// The check-in's unanswered questions, behind the "2 to answer" pill. Any other pill (a done, an Undo) shows
-    /// first.
-    var toAnswer: (count: Int, open: () -> Void)? = nil
     /// The check-in sheet is up: the flame rolls up once it's gone.
     var checkInOpen = false
-    /// The check-in may still open by itself: it goes before the flame's full screens, since its answers can change them.
+    /// The check-in may still open by itself: it goes before everything of the flame's, since its answers can change it.
     var checkInFirst = false
     /// The flame's full screens, HomeView's one copy.
     let flameScreens: FlameScreens
@@ -30,6 +27,8 @@ struct TodayScreen: View {
     var friendName: (String) -> String? = { _ in nil }
     /// The flame rolling up (specs/008-stars-streak).
     @State private var flame = FlameMoment()
+    /// The all-clear moment is on the screen: the flame rolls up after it.
+    @State private var clearPlaying = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
@@ -56,14 +55,16 @@ struct TodayScreen: View {
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars,
                     weekLimit: store.weekLimit, onMenu: onMenu,
                     onStreak: { store.sheet = .streak($0) },
-                    onOpen: { open($0, board: board) },
+                    onOpen: { id in if let sheet = board.sheet(for: id) { store.sheet = sheet } },
                     onDrop: { id, action in drop(id, on: action, board: board) },
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing || flameFirst, covered: fullScreen, undos: store.undos,
+                    clearing: store.clearing || flameFirst, covered: covered,
+                    onClearPlaying: { clearPlaying = $0 }, undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
-                    asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) })
+                    asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) },
+                    pastMidnight: NudgeDay.isPastMidnight(.now))
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
                 // signing out, deleting or Friends.
@@ -131,13 +132,15 @@ struct TodayScreen: View {
                 StreakMilestone(days: days) { flame.carryOn() }
             }
         }
+        // Midnight: today's card says "Tonight", and a friend who's due "Due tonight".
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
-        // The server's words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so load again then.
+        // 3 AM: the day ends, and the new one's bubbles come in.
         .task(id: attempt) {
-            guard let sixPM = Self.nextSixPM(after: .now) else { return }
-            try? await Task.sleep(for: .seconds(sixPM.timeIntervalSinceNow))
+            guard let end = NudgeDay.end(after: .now) else { return }
+            // 2 seconds more, so a server clock a little behind the phone's is past 3 AM too.
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 2))
             if !Task.isCancelled { attempt += 1 }
         }
     }
@@ -152,17 +155,6 @@ struct TodayScreen: View {
         store.leftToday()
     }
 
-    /// A promise opens its card; a nudge its details sheet. Any day's: a promise on another day opens its card too. A
-    /// nudge's sheet answers it, and answering happens on its day, so only today's nudge opens one.
-    private func open(_ id: String, board: TodayBoard) {
-        guard let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id }) else { return }
-        if let promise = item.promise {
-            store.sheet = .card(.edit(promise))
-        } else if item.nudge != nil, board.days.first?.open.contains(where: { $0.id == id }) == true {
-            store.sheet = .nudge(id)
-        }
-    }
-
     /// The flame screen's button: once it has closed, the friend's bubble opens, or their page with nothing on today.
     private func catchUp(with friendId: String) {
         afterDrop?.cancel()
@@ -172,7 +164,7 @@ struct TodayScreen: View {
             catchingUp = false
             guard !Task.isCancelled, store.sheet == nil, let board = store.board else { return }
             if let bubble = board.lateBubble(for: friendId) {
-                open(bubble.id, board: board)
+                if let sheet = board.sheet(for: bubble.id) { store.sheet = sheet }
             } else {
                 store.friendPage = friendId
             }
@@ -230,24 +222,28 @@ struct TodayScreen: View {
     /// again when tapped. Each has its own id; its kind says what it can change into in place.
     private var pill: (id: String, kind: String, view: AnyView)? {
         // A pill raised on another tab stays there.
-        if let pill = store.pill, pill.tab == .today {
-            return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
-        }
-        guard let toAnswer, toAnswer.count > 0 else { return nil }
-        return ("to answer", "to answer", AnyView(ToAnswerPill(toAnswer.count, open: toAnswer.open)))
+        guard let pill = store.pill, pill.tab == .today else { return nil }
+        return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
+    }
+
+    /// Something is over Today: a sheet, the chat, the check-in, a question still to answer, or a full screen of
+    /// the flame's. The all-clear moment waits for it.
+    private var covered: Bool {
+        store.sheet != nil || store.covered || store.question?.promised == false || fullScreen
     }
 
     /// Today shows with no sheet or page over it.
     private var inSight: Bool { shown && store.sheet == nil && store.friendPage == nil && !checkInOpen }
 
-    /// No full screen of the flame's is on its way either, nor the sheet its button opens.
-    private var flameReady: Bool { inSight && !flameFirst && !catchingUp }
+    /// Neither the check-in nor a full screen of the flame's is on its way either, nor the sheet its button opens.
+    private var flameReady: Bool { inSight && !checkInFirst && !flameFirst && !catchingUp && !clearPlaying }
 
     private var flameDue: FlameScreens.Screen? { flameScreens.due(store.board, name: friendName) }
 
     /// The check-in has had its turn, the board was read since, and nothing covers Today.
     private var screenReady: Bool {
         inSight && store.fresh && !store.settling && !store.covered && !checkInFirst && flame.milestone == nil
+            && !clearPlaying
     }
 
     private var fullScreen: Bool { flame.milestone != nil || flameScreens.showing != nil }
@@ -264,12 +260,6 @@ struct TodayScreen: View {
         let wentUp: Flame.WentUp?
         let ready: Bool
     }
-
-    /// The next 6 pm on this phone's clock, today's if it's still ahead.
-    nonisolated static func nextSixPM(after now: Date, calendar: Calendar = .current) -> Date? {
-        calendar.nextDate(
-            after: now, matching: DateComponents(hour: 18, minute: 0, second: 0), matchingPolicy: .nextTime)
-    }
 }
 
 extension TodayView {
@@ -285,9 +275,11 @@ extension TodayView {
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false, covered: Bool = false,
+        onClearPlaying: @escaping (Bool) -> Void = { _ in },
         undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
         sentAway: @escaping (String) -> Bool = { _ in false },
-        asking: (item: TodayBoard.Item, promised: Bool)? = nil
+        asking: (item: TodayBoard.Item, promised: Bool)? = nil,
+        pastMidnight: Bool = false
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -311,7 +303,7 @@ extension TodayView {
                 people: item.friends.map {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                 }, reminds: item.promise?.reminds == true)
-            bubble.label = item.bubbleLabel(on: day)
+            bubble.label = item.bubbleLabel(on: day, pastMidnight: pastMidnight)
             bubble.nudgeSays = item.nudgeSays
             bubble.starsUpTo = upTo != nil
             return bubble
@@ -324,7 +316,7 @@ extension TodayView {
             open.append(asked)
         }
         self.init(
-            date: Self.headerDate(today?.date ?? ""),
+            date: pastMidnight ? "Tonight" : Self.headerDate(today?.date ?? ""),
             bubbles: open,
             todayFaces: (today?.countedFaces ?? []).map(todayFace),
             streak: streak ?? board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
@@ -335,7 +327,8 @@ extension TodayView {
             onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, onDayShown: onDayShown,
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
-            day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered, undos: undos)
+            day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered,
+            onClearPlaying: onClearPlaying, undos: undos)
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week

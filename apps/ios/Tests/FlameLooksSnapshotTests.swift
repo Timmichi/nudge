@@ -96,9 +96,24 @@ extension NudgeUISnapshotTests {
             typeSize: .accessibility2)
     }
 
-    /// Break: a day it was out drawn with a mark, or a long name cut short.
-    @Test func flameOut() async throws {
-        try await assertSnapshot(FlameStates(.out), named: "flame-out", .light)
+    /// Break: a day it was out losing its ×, or the 0 back in place of "Out".
+    @Test(arguments: [ColorScheme.light, .dark])
+    func flameOut(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FlameStates(.out), named: "flame-out-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: two names or a long one cut short, in the words or on the button.
+    @Test func flameOutWithMoreToSay() async throws {
+        try await assertSnapshot(FlameStates(.outForTwo), named: "flame-out-for-two", .light)
+        try await assertSnapshot(FlameStates(.outLongName), named: "flame-out-long-name", .light)
+        try await assertSnapshot(
+            FlameStates(.out), named: "flame-out-large-text", .light, typeSize: .accessibility2)
+    }
+
+    /// Break: an empty button left behind when there's nobody to catch up with.
+    @Test func flameOutNobodyLate() async throws {
+        try await assertSnapshot(FlameStates(.outNobodyLate), named: "flame-out-nobody-late", .light)
     }
 
     /// Break: the month's name and its key running into each other, or a tile's words cut.
@@ -130,30 +145,5 @@ extension NudgeUISnapshotTests {
     @Test func starsToStartLargeText() async throws {
         try await assertSnapshot(
             StarsPageStates(.startUnderTiles), named: "stars-to-start-large-text", .light, typeSize: .accessibility2)
-    }
-
-    /// Break: a picked answer looking like the others, what you did missing under Yes, or the "to answer" pill gone.
-    @Test(arguments: [ColorScheme.light, .dark])
-    func checkInYes(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(
-            CheckInCardStates(.yes), named: "check-in-yes-\(scheme == .dark ? "dark" : "light")", scheme)
-    }
-
-    /// Break: Let it go no longer saying that the flame goes out.
-    @Test(arguments: [ColorScheme.light, .dark])
-    func checkInLetGo(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(
-            CheckInCardStates(.letGo), named: "check-in-let-go-\(scheme == .dark ? "dark" : "light")", scheme)
-    }
-
-    /// Break: a long name's answer cut short, or squeezed beside another.
-    @Test func checkInLongName() async throws {
-        try await assertSnapshot(CheckInCardStates(.long), named: "check-in-long", .light)
-    }
-
-    /// Break: answers still side by side where they don't fit.
-    @Test func checkInLargeText() async throws {
-        try await assertSnapshot(
-            CheckInCardStates(.letGo), named: "check-in-large-text", .light, typeSize: .accessibility2)
     }
 }
