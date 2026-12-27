@@ -3,17 +3,17 @@
 // Nudge itself"). A right answer that is dropped shows the can't-help line, so a rule may be told in any words.
 import { numbersIn, withoutOthers, type FromGuide } from "./found-numbers.js";
 
-const ABOUT_NUDGE = /\b(?:nudges?|stars?|pips?|streaks?|rhythms?|delet\w+|promises?|reminders?|pings?|worth|bars under|bring \w+ back)\b/i;
+const ABOUT_NUDGE = /\b(?:nudges?|stars?|pips?|streaks?|flames?|check-ins?|rhythms?|delet\w+|promises?|reminders?|pings?|worth|(?:small|[0-9]) bars|bars under|bring \w+ back)\b/i;
 // "How many stars do I have?", "How many pips does Noah have?", "What's my streak?": asked for a count, "20." is a made-up
 // one, and only a sentence that tells the rule stands ("A call is 20"). "How does my streak work?" asks for the rule.
 const ASKS_A_COUNT =
-  /^(?!.*\b(?:(?:how|when) (?:do|does|will|can)|why|what happens)\b).*(?:\bhow (?:many|much|long|far|high)\b.*\b(?:have|did|am) I\b|\b(?:have|did) I (?:earn|get|got)|\bwho(?:'s got| has| had| got)\b|\bdo I (?:\w+ )?have\b(?! (?:to|before|until)\b)|\bmy (?:\w+ )?(?:streak|stars?|total|score|count|pips)\b|\b(?:does|did|has) (?!(?:an?|each|every|any|one|it)\b)\w+(?: \w+)? (?:have|had|got|lost|left|kept|earned)\b|\b(?:stars|pips) (?:this|so far|today|yesterday|last|in the last)\b|\w+(?:'s)? pips\W*$|\bis \w+(?: \w+)? (?:at|on|down to|up to)\W*$)/is;
+  /^(?!.*\b(?:(?:how|when) (?:do|does|will|can)|why|what happens)\b).*(?:\bhow (?:many|much|long|far|high)\b.*\b(?:have|did|am) I\b|\b(?:have|did) I (?:earn|get|got)|\bwho(?:'s got| has| had| got)\b|\bdo I (?:\w+ )?have\b(?! (?:to|before|until)\b)|\bmy (?:\w+ )?(?:streak|flame|stars?|total|score|count|pips)\b|\b(?:does|did|has) (?!(?:an?|each|every|any|one|it)\b)\w+(?: \w+)? (?:have|had|got|lost|left|kept|earned)\b|\b(?:stars|pips) (?:this|so far|today|yesterday|last|in the last)\b|\w+(?:'s)? pips\W*$|\bis \w+(?: \w+)? (?:at|on|down to|up to)\W*$)/is;
 const ASKS_WORTH = /\bworth\b|\bhow many stars (?:is|are|for|would|will|does|do|can|if)\b/i;
 const A_RULE =
   /\b(?:worth|per|each|every|if|can|earns|bars|keeps|a (?:day|week)|(?:meet(?:ing)? up|calls?|calling|texts?|texting|helping|giving|playing|thinking of them)(?: \w+)? (?:is|are|gets?|gives?))\b|(?:^\s*|\bfor |, )(?:an?|the) (?:text|call|promise|reminder|friend)\b/i;
 // After a number of the guide's: a thing it counts, or the rest of the rule ("20 for a call", "400 a week", "10 more"). So "5
 // promises" and "7 miles" are never the guide's.
-const ITS_OWN = /^(?:[-\s]+(?:(?:separate|small|little|missed|extra|bonus|full|different) )*(?:stars?|days?|nudges?|pips?|bars?)\b|\s+(?:an?|each|per|every|for|if|when|in|on|at|or|and|to|instead|rather|not|but|because|before|after|until|once|unless|is|are|counts?|became|becomes|full|early|as|by|with)\b|\s+(?:more|extra|bonus)(?=\s+(?:stars?|if|when|for|once)\b|\s*(?:[^\w\s]|$))|\s*(?:[^\w\s%-]|$))/i;
+const ITS_OWN = /^(?:[-\s]+(?:(?:separate|small|little|missed|extra|bonus|full|different) )*(?:stars?|days?|nudges?|pips?|bars?)\b|\s+(?:an?|each|per|every|for|if|when|in|on|at|or|and|to|instead|rather|not|but|because|before|after|until|once|unless|while|from|is|are|counts?|became|becomes|full|early|as|by|with)\b|\s+(?:more|extra|bonus)(?=\s+(?:stars?|if|when|for|once)\b|\s*(?:[^\w\s]|$))|\s*(?:[^\w\s%-]|$))/i;
 
 // Between who it's about and their number: "is now at", "have dropped to", "adds up to".
 const HAS = "(?:is|are|was|were|has|have|had|got|lost|gained|turns?|turned|dropped|fell|went|earned|made|kept|adds?|comes?|stands?|reached|hit|been|lasted)";
@@ -23,6 +23,8 @@ const UP_TO = "(?:\\s+(?:" + HAS + "|now|at|up|down|to|from|on|for|going|an?|abo
 // "what you've deleted", "You have 30 days to bring it back". Taken out before looking for a count.
 const RULES = [
   /\b(?:if|when|whenever|once|after|until|unless|before) (?:you|he|she|they|it|Friend)(?:'\w+)?(?: \w+)?/gi,
+  // "Your streak pauses while anyone is 1 or 2 days late", never "while Noah is 2 days late", which counts his.
+  /\bwhile (?:(?:any|some|no)(?:one|body)|a friend)(?:'s| is)\b|\bwhile Friend(?:'s| is)(?= 1 or 2 days\b)/gi,
   // Never the "because you have 120 stars" that says what is so.
   new RegExp("\\b(?:because|since(?= you (?:moved|kept|picked|made)\\b)) (?:you|he|she|they|it|Friend)(?!(?:'\\w+)?" + UP_TO + ")(?:'\\w+)?(?: \\w+)?", "gi"),
   /\b(?:they(?:'re| are)|it(?:'s| is)) kept for\b/gi,
@@ -39,15 +41,15 @@ const COUNTS = [
   new RegExp("\\byou(?: now| still| already| currently)?(?:'re| are| were| have)" + UP_TO, "i"),
   /\bI (?:count|see|found)\b|\b(?<!can )(?:puts?|brings?|takes?) you (?:up )?(?:at|to) \d/i,
   // Your streak is 5 days. / Your stars add up to 120. / Your 40 stars
-  new RegExp("\\b(?:your(?: \\w+){0,2} (?:streak|stars|total|count|week|pips|nudges|promises|reminders)(?: \\w+){0,3}?|the streak|(?:Friend's|his|her|their) (?:total|score|stars|pips))\\s+" + HAS + UP_TO + "(?!\\d* (?:small|bars))", "i"),
+  new RegExp("\\b(?:your(?: \\w+){0,2} (?:streak|flame|stars|total|count|week|pips|nudges|promises|reminders)(?: \\w+){0,3}?|the (?:streak|flame)|(?:Friend's|his|her|their) (?:total|score|stars|pips))\\s+" + HAS + UP_TO + "(?!\\d* (?:small|bars))", "i"),
   /\b(?:your|those) \d+ (?:stars|days|pips)\b|\bthe (?:total|score) is \d+(?: stars?)?(?: now)?(?:[.!,;]|$)/i,
   // Noah has 3 pips. / Noah's pips are at 3. / He's down to 2 pips. ("Friend" is a name taken out.)
   new RegExp("\\bFriend(?:'s(?: (?!is\\b|worth\\b)\\w+){0,3}?)?" + WORTH + UP_TO),
   new RegExp("\\b(?:he|she|they)(?:'s|'re|'ve)?" + WORTH + UP_TO, "i"),
   // Promises with Noah: 5. / Your streak: 7 days.
   /\b(?:(?:your|his|her|their|this)(?: [\w-]+){1,3}|Friend(?:'s(?: \w+){1,2})?|(?:promises|reminders|notes|nudges|times|days)(?: \w+){0,2}): \d+(?: \w+)?(?=[.!;]|$|,? (?:and|so)\b)/i,
-  // That's a 7 day streak. / a streak of 5 / 7 days straight; "Miss 2 days in a row and it starts over" is the rule.
-  /\b\d+[- ]days? (?:of )?(?:\w+ )?streak|\bstreak of \d/i,
+  // That's a 7 day streak. / a flame of 5 / 7 days straight; "Miss 2 days in a row and it starts over" is the rule.
+  /\b\d+[- ]days? (?:of )?(?:\w+ )?(?:streak|flame)|\b(?:streak|flame) of \d/i,
   /^(?!.*\b(?:miss\w*|skip\w*|without|over)\b).*\bdays (?:in a row|straight|running)\b/i,
   // Sushi with Priya earned 40 stars. / That was 80 stars. / There are 3 nudges waiting. / 2 of 5
   /(?<!\b(?:is|are|be) )\bearned\b|\b(?:was|were) \d/i,

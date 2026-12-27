@@ -34,11 +34,8 @@ const Row = z.object({
   // The row's two answers, in the order shown: Yes first.
   answers: z.array(AnswerWord),
 });
-// streakAtRisk: settling the day as missed would end the streak (never miss twice), for "Settle by 8:40 PM to keep
-// your 12-day streak" rather than "Monday counts as missed at 8:40 PM"; streak is the streak's length now.
 const Then = z.enum(["another_day", "friend_cancelled", "new_day", "remind_me"]);
-// A row answered by tap whose day hasn't settled (specs/008-stars-streak "Each tap counts"): the sheet opened again
-// shows it answered, and another tap still changes it.
+// A row answered today: the sheet opened again shows it answered, and another tap still changes it.
 const AnsweredRow = Row.extend({
   answer: AnswerWord,
   after: Then.nullable(),
@@ -47,9 +44,8 @@ const AnsweredRow = Row.extend({
   changeId: z.string(),
   stars: PaidStars,
 });
-// What a day comes to as it stands, if nothing more is answered (specs/008-stars-streak "Finishing the check-in"): open
-// while a row that needs an answer waits, else the result settling it would write (showed_up, quiet or missed), worked
-// out by the settling code, so it counts what happened on Today that day too.
+// Going, once no app in use reads days: open while a row of the day waits, else quiet. showed_up and missed are no longer
+// sent.
 const Standing = z.enum(["showed_up", "quiet", "missed", "open"]);
 const Day = z.object({
   day: z.string(),
@@ -58,14 +54,14 @@ const Day = z.object({
   standing: Standing,
   streak: z.int(),
   rows: z.array(Row),
-  // Its rows answered by tap; a day all answered has rows empty until it settles.
+  // Its rows answered today.
   answered: z.array(AnsweredRow),
 });
 // questions: what the check-in asks, oldest day first, with no closing time. Optional so the app's existing fixtures keep
 // decoding. days: going once no app in use reads it.
 const Waiting = z.object({ days: z.array(Day), questions: z.array(QuestionShape).optional() });
+// Going, with Submit: read so an old build's Submit gets the polite 409.
 const Submit = z.object({
-  // The app's id for this Submit. A resend finds the days already settled and changes nothing.
   actionId: z.uuid(),
   answers: z
     .array(
@@ -74,14 +70,10 @@ const Submit = z.object({
         // Always sent: every row is for a friend. Optional as the installed app's client has it.
         friendId: z.string().nullish(),
         answer: AnswerWord,
-        // After a No on a promise with a friend: "Did it another day" (with doneOn, one of the last 7 days, today
-        // included) or "Priya cancelled" (takes the No back: no pip, the day not missed for it, her rhythm renewed).
-        // Pick a new day and Remind me are their own routes, after Submit.
         after: z.enum(["another_day", "friend_cancelled"]).optional(),
         doneOn: z.iso.date().optional(),
       }),
     )
-    // Every waiting row can be answered at once: 7 days of many promises with several friends each.
     .max(5000),
 });
 const PipLine = z.object({
@@ -90,13 +82,11 @@ const PipLine = z.object({
   to: z.int(),
   reason: z.enum(["broken_promise", "rhythm_ran_out", "overdue", "earned", "made_up"]),
 });
-// Per day settled: its result, the pips that moved and the stars this Submit paid on it (a Yes counts on its row's
-// day); then the streak after it.
+// Going, with Submit: no longer sent.
 const Settled = z.object({
   days: z.array(
     z.object({
       day: z.string(),
-      // null on a day that had settled before this Submit paid stars on it (its result stands).
       result: z.enum(["showed_up", "quiet", "missed"]).nullable(),
       pips: z.array(PipLine),
       stars: PaidStars,
@@ -107,9 +97,7 @@ const Settled = z.object({
 const RowKey = z.object({ bubbleId: z.string(), friendId: z.string().nullable(), day: z.iso.date() });
 // An answer to a question: yes (with countsAs for a due day, and doneOn when you did it on another of the last 6 days or
 // today), not_yet, cancelled or let_go.
-// Going, once no app in use sends it: one tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on. After a No on a promise:
-// Did it another day (doneOn, one of the last 7 days, today included; a friend's part only), "Priya cancelled" (a
-// friend's part only), Pick a new day (newDay, one of the next 7 days) or Remind me (a reminder for today).
+// Going, once no app in use sends them: no with after (Did it another day with doneOn, or "Priya cancelled") and newDay.
 const Tap = z.object({
   actionId: z.uuid(),
   bubbleId: z.string(),
@@ -134,7 +122,6 @@ const Tapped = z.object({
   closed: z.array(RowKey),
   // Every row on its day that needs an answer has one.
   dayAnswered: z.boolean(),
-  // What its day comes to as it stands now (as on GET /v1/check-in).
   standing: Standing,
 });
 const BadRequest = z.object({ error: z.literal("bad_request") });
