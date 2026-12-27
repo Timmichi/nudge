@@ -85,7 +85,7 @@ public struct SuggestedWords<Words: View, Another: View>: View {
                     HStack(spacing: NudgeSpace.s) {
                         line.lineLimit(1)
                         Spacer(minLength: 0)
-                        another
+                        another.fixedSize()
                     }
                     VStack(alignment: .leading, spacing: NudgeSpace.s) {
                         line.fixedSize(horizontal: false, vertical: true)
@@ -124,7 +124,8 @@ public struct AnotherIdeaLabel: View {
             Text("Another nudge").foregroundStyle(NudgeColor.ink)
         }
         .font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
-        .lineLimit(1).fixedSize()
+        // Two lines at the largest text on a narrow phone, where one runs off the row.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, NudgeSpace.m)
         .frame(minHeight: 38)
         .background(NudgeColor.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: NudgeRadius.small + 2))
