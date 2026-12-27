@@ -352,12 +352,7 @@ struct BubblePhysics {
                 b.position = heldPoint ?? b.position
                 b.velocity = .zero
             } else {
-                // Raised if its bubble is too big to rest there and bob without reaching the floor; moved in off a side.
-                // Let go with nothing answered, it goes back to where it was before the lift.
-                let spot =
-                    staged
-                    ? rest(b, rise: rise, reach: b.radius + F.floatHeight)
-                    : home(b) ?? rest(b, rise: rise, reach: b.radius + F.floatHeight)
+                let spot = staged ? rest(b, rise: rise, reach: b.radius + F.floatHeight) : headed(b)
                 let bob = bob(b)
                 b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
                 b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
@@ -367,6 +362,17 @@ struct BubblePhysics {
             b.scale += ((b.id == held ? 1 : size * b.size) - b.scale) * ease
             b.opacity += (b.fade - b.opacity) * Double(ease)
             bodies[i] = b
+        }
+        if let id = landing {
+            // Before the homes go, below: without them, one its neighbours keep off its spot counts as on its way.
+            let onItsWay =
+                body(id).map { b in
+                    let end = headed(b)
+                    return hypot(b.position.x - end.x, b.position.y - end.y) > b.radius / 2
+                } ?? false
+            // Once they all push at full strength again, that keeps their words apart.
+            let apart = homes.isEmpty && pushing == 1
+            if apart || !onItsWay && !bodies.contains(where: { isFaint($0.id) }) { landing = nil }
         }
         if !staged, !homes.isEmpty {
             homingLeft -= dt
@@ -380,10 +386,6 @@ struct BubblePhysics {
             }
             if allHome || homingLeft <= 0 { homes = [:] }
         }
-        let onItsWay = landing.flatMap { body($0) }.map { b in
-            home(b).map { hypot(b.position.x - $0.x, b.position.y - $0.y) > b.radius / 2 } ?? false
-        }
-        if onItsWay != true, !bodies.contains(where: { isFaint($0.id) }) { landing = nil }
         // Picked up while they glide, they push from then on, but still gently at first.
         if staged { pushing = max(0, pushing) }
         pushing = staged || homes.isEmpty ? min(1, pushing + dt / H.pushBack) : 0
@@ -504,6 +506,12 @@ struct BubblePhysics {
         }
     }
 
+    /// Where a bubble is headed with none held: back where it was before the lift, or to its spot if that's new. Raised
+    /// if it's too big to rest there and bob without reaching the floor; moved in off a side.
+    private func headed(_ b: Body) -> CGPoint {
+        home(b) ?? rest(b, rise: 1, reach: b.radius + F.floatHeight)
+    }
+
     /// Where a bubble going home after a hold is headed: where it was, kept on the board as it is now (the floor, the
     /// sides and its size can change on the way), like `rest`.
     private func home(_ b: Body) -> CGPoint? {
@@ -529,11 +537,11 @@ struct BubblePhysics {
 
     /// Whether `mover`'s way home, from where it is now, crosses another's words: where they are, or will be at home.
     private func passes(_ mover: Body, over other: Body) -> Bool {
-        guard let end = home(mover) else { return false }
+        let end = headed(mover)
         let start = mover.position
         let way = CGVector(dx: end.x - start.x, dy: end.y - start.y)
         let words = mover.radius + other.radius - 2 * BubbleView.margin
-        return [other.position, home(other) ?? other.position].contains { point in
+        return [other.position, headed(other)].contains { point in
             let along = (point.x - start.x) * way.dx + (point.y - start.y) * way.dy
             let share = min(max(along / max(way.dx * way.dx + way.dy * way.dy, 1), 0), 1)
             return hypot(point.x - start.x - way.dx * share, point.y - start.y - way.dy * share) < words
