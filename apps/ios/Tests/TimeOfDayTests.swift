@@ -58,6 +58,11 @@ struct TimeOfDayTests {
             ([("2026-12-27", "09:00")], "2027-01-03", "Reminds you tomorrow at 9 AM"),
             // Before 3 AM it's the next date by the clock, and said so.
             ([("2026-12-31", "00:30")], "2026-12-30", "Reminds you Thu at 12:30 AM"),
+            // Soonest first, so that one comes last.
+            (
+                [("2026-12-30", "17:00"), ("2026-12-31", "00:30")], "2026-12-30",
+                "Reminds you at 5 PM, and Thu at 12:30 AM"
+            ),
         ] as [([(String, String)], String, String)])
     func theLineSaysWhen(_ pings: [(String, String)], _ day: String, _ words: String) {
         let toCome = pings.map { ReminderItem.Ping(day: $0.0, time: $0.1) }
@@ -88,8 +93,18 @@ struct TimeOfDayTests {
         #expect(expected(leo(on: "2027-01-09", .evening), at(10)) == ["2027-01-02 09:00", "2027-01-09 17:00"])
         // 5 PM has gone by and Evening hasn't: an hour from now. An exact time an hour before, or at it once that's gone.
         #expect(expected(leo(on: "2026-12-26", .evening), at(19, 10)) == ["2026-12-26 20:10"])
+        // With no time of day, 9 AM, or an hour from now once that's gone.
+        #expect(expected(leo(on: "2026-12-26"), at(10, 20)) == ["2026-12-26 11:20"])
         #expect(expected(leo(on: "2026-12-26", time: "19:00"), at(18, 30)) == ["2026-12-26 19:00"])
         #expect(expected(leo(on: "2026-12-26", time: "19:00"), at(20)) == [])
+    }
+
+    // A phone set to the Buddhist calendar, where 2026 is 2569. Break: a ping 543 years away.
+    @Test func anHourFromNowIsOnTheUsualCalendar() {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = .current
+        let late = TimeOfDay.late(leo(on: "2026-12-26", .evening), now: at(19, 10), calendar: buddhist)
+        #expect(late.map { "\($0.day) \($0.time)" } == ["2026-12-26 20:10"])
     }
 
     // Break: a tap on another part changing a reminder you moved or turned off yourself, or a default one staying at the
@@ -101,7 +116,7 @@ struct TimeOfDayTests {
                 pings: [.init(day: "2026-12-30", time: ping)], on: on)
         }
         let (morning, evening) = (leo(on: "2026-12-30", .morning), leo(on: "2026-12-30", .evening))
-        let after = { TimeOfDay.expected($0, from: morning, to: $1, today: "2026-12-26", now: at(10)) }
+        let after = { TimeOfDay.expected($0, from: morning, to: $1, now: at(10)) }
         #expect(after(reminder("09:00", true), evening).pings.map(\.time) == ["17:00"])
         #expect(after(reminder("08:15", true), evening).pings.map(\.time) == ["08:15"])
         #expect(after(reminder("09:00", false), evening).on == false)

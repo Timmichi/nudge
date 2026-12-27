@@ -115,7 +115,7 @@ extension TodayStore {
             if case .saved = moved { rest.day = after.day }
         }
         var own = after.remind
-        own.pings = own.pings.map { RemindChange.moved($0, from: before, to: rest) }
+        own.pings = own.pings(for: rest)
         let reminded = await changeReminder(of: id, to: own, inPlace[id]?.repeating?.reminder)
         if case .refused = moved { return moved }
         return reminded

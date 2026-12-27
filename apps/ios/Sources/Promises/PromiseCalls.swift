@@ -443,11 +443,10 @@ enum NewReminder: Equatable, Sendable {
         Array(Set(picked + (defaults ?? []))).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
     }
 
-    /// What the New promise card's row sends: what it shows, since on with no time differs from the server's default.
-    static func from(
-        on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?, repeats: Bool = false
-    ) -> NewReminder {
-        guard shownOn(on: on, picked: picked, defaults: defaults, repeats: repeats) else { return .off }
+    /// What the New promise card's row sends: its switch as you left it, since on with no time differs from the server's
+    /// default. On with every default time passed goes as on: the server starts it off, and knows you didn't.
+    static func from(on: Bool, picked: [ReminderItem.Ping]?) -> NewReminder {
+        guard on else { return .off }
         return picked.map { .pings($0) } ?? .on
     }
 

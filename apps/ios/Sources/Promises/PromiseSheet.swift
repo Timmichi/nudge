@@ -935,7 +935,7 @@ struct PromiseSheet: View {
         let saved = edits?.saved ?? original
         return savedReminder.map {
             current?.repeats == nil
-                ? TimeOfDay.expected($0, from: saved, to: draft, today: today, now: .now)
+                ? TimeOfDay.expected($0, from: saved, to: draft, now: .now)
                 : draft.remind.shown(on: $0, from: saved, to: draft)
         }
     }
@@ -950,14 +950,20 @@ struct PromiseSheet: View {
             ? InPlaceEdits.why("pings_out_of_reach") : nil
     }
 
-    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]) {
+    /// Its switch, with `toCome` once a ping was changed, added or taken off.
+    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]? = nil) {
         guard let savedReminder else { return }
-        draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: edits?.saved ?? original, to: draft)
+        let before = edits?.saved ?? original
+        if let toCome {
+            draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: before, to: draft)
+        } else {
+            draft.remind.turn(on: on, savedReminder, from: before, to: draft)
+        }
     }
 
     /// What a new promise sends for its reminder, and its switch as shown.
     private var newReminder: NewReminder {
-        .from(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+        .from(on: newOn, picked: newPicked)
     }
     private var newShownOn: Bool {
         NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
@@ -1013,7 +1019,7 @@ struct PromiseSheet: View {
                         reminder: reminder, promise: promise, store: store, pick: openPingPage,
                         day: promise.repeats == nil ? promise.day : draft.day,
                         hold: promise.repeats == nil
-                            ? nil : { holdRemindMe(on: $0, toCome: PromiseRemindMe.toCome(reminder)) })
+                            ? nil : { holdRemindMe(on: $0) })
                 }
             }
         } footer: {
