@@ -58,7 +58,7 @@ extension RepeatItem {
             pings: regular.remind.on ? pings : [], place: regular.place,
             reminder: ReminderItem(
                 id: regular.id, friendId: regular.friendIds.first, what: regular.text, details: regular.details,
-                happensOn: next, day: next, pings: pings, on: regular.remind.on),
+                happensOn: next, day: next, pings: pings, on: regular.remind.on, regularId: regular.id),
             shortSentence: regular.shortSentence, partOfDay: part)
     }
 
