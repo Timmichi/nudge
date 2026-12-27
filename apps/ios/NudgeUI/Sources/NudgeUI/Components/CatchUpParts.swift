@@ -64,6 +64,8 @@ public struct SheetGroup<Content: View>: View {
 /// on the words changes them, and nothing under them moves while you type.
 public struct SuggestedWords<Words: View, Another: View, Reach: View>: View {
     let fromNudge: Bool
+    /// The alien's space stays once it has stood there, so the words hold still when you type over its own.
+    @State private var hasRoom: Bool
     let words: Words
     let another: Another
     let reach: Reach
@@ -78,6 +80,7 @@ public struct SuggestedWords<Words: View, Another: View, Reach: View>: View {
         @ViewBuilder reach: () -> Reach
     ) {
         self.fromNudge = fromNudge
+        _hasRoom = State(initialValue: fromNudge)
         self.words = words()
         self.another = another()
         self.reach = reach()
@@ -86,12 +89,16 @@ public struct SuggestedWords<Words: View, Another: View, Reach: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             HStack(spacing: NudgeSpace.s) {
-                if fromNudge { LittleNudge(height: 32).accessibilityHidden(true) }
+                if fromNudge || hasRoom {
+                    LittleNudge(height: 32).opacity(fromNudge ? 1 : 0).accessibilityHidden(true)
+                        .animation(NudgeMotion.settle, value: fromNudge)
+                }
                 line.fixedSize(horizontal: false, vertical: true)
             }
             another
             reach
         }
+        .onChange(of: fromNudge) { if fromNudge { hasRoom = true } }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(NudgeSpace.l)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
