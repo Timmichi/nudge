@@ -4,7 +4,7 @@ import { birthdayNudgesToCome, checkWritten, firstPassing, nightNudges, noteKey,
 import { countsAsKinds } from "./stars.js";
 import { titleFits } from "./title.js";
 
-// specs/006-nudges "Example rows": Noah weekly, last caught up Mon Dec 7, so due Mon Dec 14, shows from Sat Dec 12;
+// specs/006-nudges "Example rows": Noah weekly, last caught up Mon Dec 7, so due Mon Dec 14;
 // Priya's birthday Sat Dec 19. Every expected value below is worked out from the spec's rules by hand.
 const friend = (changes: Partial<NightFriend>): NightFriend => ({
   id: "noah",
@@ -33,13 +33,13 @@ const none = made();
 const keysOf = (made: { key: string }[]) => made.map((m) => m.key);
 
 describe("a rhythm nudge", () => {
-  // Break: making it before its shows-from day, or a second while one is open (the key is unique among open rows).
-  it("comes on its shows-from night, due on the due day, and never twice while one is open", () => {
-    expect(nudgesFor(noah, "2026-12-11", none, [])).toEqual([]);
-    expect(nudgesFor(noah, "2026-12-12", none, [])).toEqual([
-      { nudgeType: "rhythm", key: "rhythm:noah", day: "2026-12-12", dueOn: "2026-12-14" },
+  // Break: making it before the due day, or a second while one is open (the key is unique among open rows).
+  it("comes on the due day, and never twice while one is open", () => {
+    expect(nudgesFor(noah, "2026-12-13", none, [])).toEqual([]);
+    expect(nudgesFor(noah, "2026-12-14", none, [])).toEqual([
+      { nudgeType: "rhythm", key: "rhythm:noah", day: "2026-12-14", dueOn: "2026-12-14" },
     ]);
-    expect(nudgesFor(noah, "2026-12-13", made("rhythm:noah"), [])).toEqual([]);
+    expect(nudgesFor(noah, "2026-12-15", made("rhythm:noah"), [])).toEqual([]);
   });
 
   // Break: making nudges for a friend you're taking a break from.
@@ -170,27 +170,15 @@ describe("the birthday nudges still to come", () => {
 
 describe("nudges a day", () => {
   const both = { ...noah, birthday: { month: 12, day: 19, year: null } };
-  const plan: OnBoard = { nudgeType: "birthday", dueOn: null };
-
-  // Break: ignoring the setting, or the wrong order over it (birthday before rhythm).
-  it("at 1, the birthday comes before the rhythm nudge, which waits for a later night", () => {
-    expect(keysOf(nudgesFor(both, "2026-12-12", none, []))).toEqual(["birthday:noah:2026:before"]);
-    expect(keysOf(nudgesFor({ ...both, nudgesADay: 2 }, "2026-12-12", none, []))).toEqual([
-      "birthday:noah:2026:before",
-      "rhythm:noah",
-    ]);
-    // The next night the birthday nudge is on the board, so the rhythm nudge still waits.
-    expect(nudgesFor(both, "2026-12-13", made("birthday:noah:2026:before"), [plan])).toEqual([]);
-  });
+  const plan: OnBoard = { nudgeType: "birthday" };
 
   // Break: counting a due rhythm nudge against the setting, so "when Noah is due, that nudge always gets through"
   // fails.
   it("never holds back a rhythm nudge that's due, and doesn't count one on the board", () => {
-    // It waited since Dec 12, so it starts on tonight's board, never one it wasn't on.
     expect(nudgesFor(both, "2026-12-14", made("birthday:noah:2026:before"), [plan])).toEqual([
       { nudgeType: "rhythm", key: "rhythm:noah", day: "2026-12-14", dueOn: "2026-12-14" },
     ]);
-    const due: OnBoard = { nudgeType: "rhythm", dueOn: "2026-12-14" };
+    const due: OnBoard = { nudgeType: "rhythm" };
     expect(keysOf(nudgesFor(both, "2026-12-14", made("rhythm:noah"), [due]))).toEqual(["birthday:noah:2026:before"]);
   });
 
@@ -221,14 +209,13 @@ describe("nudges from notes", () => {
   });
 
   // Break: the wrong order over the setting.
-  it("at 1 a day, a dated note beats the birthday's week-before nudge, which beats an undated note, which beats rhythm", () => {
+  it("at 1 a day, a dated note beats the birthday's week-before nudge, which beats an undated note", () => {
     const both = { ...noah, birthday: { month: 12, day: 19, year: null } };
     const dated = note("noah", "interview", true);
     const undated = note("noah", "sick", false);
     expect(keysOf(nudgesFor(both, "2026-12-12", none, [], [undated, dated]))).toEqual([dated.key]);
     expect(keysOf(nudgesFor(both, "2026-12-12", none, [], [undated]))).toEqual(["birthday:noah:2026:before"]);
-    expect(keysOf(nudgesFor(noah, "2026-12-12", none, [], [undated]))).toEqual([undated.key]);
-    expect(keysOf(nudgesFor({ ...noah, nudgesADay: 2 }, "2026-12-12", none, [], [undated]))).toEqual([undated.key, "rhythm:noah"]);
+    expect(keysOf(nudgesFor({ ...both, nudgesADay: 2 }, "2026-12-12", none, [], [undated, dated]))).toEqual([dated.key, "birthday:noah:2026:before"]);
   });
 
   // Break: a note nudge pushing out a birthday's own nudge or a due rhythm nudge, which always come.
@@ -243,21 +230,22 @@ describe("nudges from notes", () => {
 
   // Break: no cap across friends, or one that keeps undated notes over dated ones.
   it("makes at most 3 a morning in all, dated ones first, and gives the room back to the friend who lost one", () => {
-    const friends = ["a", "b", "c", "d"].map((id) => ({ ...noah, id }));
+    const friends = ["a", "b", "c", "d", "e"].map((id) => ({ ...noah, id, birthday: id === "e" ? { month: 12, day: 19, year: null } : null }));
     const input = friends.map((f, i) => ({
       friend: f,
       made: none,
       onBoard: [],
-      // d's note is dated, the others' aren't.
-      notes: [note(f.id, `line-${f.id}`, i === 3)],
+      // c's note isn't dated, the others' are.
+      notes: [note(f.id, `line-${f.id}`, i !== 2)],
     }));
     const tonight = nightNudges(input, "2026-12-12");
     expect(tonight.map(keysOf)).toEqual([
-      ["note:a:line-a:undated"],
-      ["note:b:line-b:undated"],
-      // c's note lost out: their rhythm nudge takes the room.
-      ["rhythm:c"],
+      ["note:a:line-a:2026-12-12"],
+      ["note:b:line-b:2026-12-12"],
+      [],
       ["note:d:line-d:2026-12-12"],
+      // e's note lost out: their birthday nudge takes the room.
+      ["birthday:e:2026:before"],
     ]);
   });
 });

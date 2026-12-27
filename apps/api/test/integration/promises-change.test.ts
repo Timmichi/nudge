@@ -66,14 +66,14 @@ describe("PATCH /v1/bubbles/:id", () => {
     await patch(a, basketball, { day: "2026-12-12", actionId: randomUUID() });
     accounts.clock.now = saturday;
     const kept = await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
-    expect(kept.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 } });
+    expect(kept.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 } });
 
     accounts.clock.now = thursday;
     const run = (await make(a, { text: "Run", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
     await patch(a, run, { day: "2026-12-13", actionId: randomUUID() });
     accounts.clock.now = new Date("2026-12-13T09:00:00Z");
     const late = await call(a, "POST", `/v1/bubbles/${run}/done`, { actionId: randomUUID() });
-    expect(late.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 } });
+    expect(late.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 } });
   });
 
   // Break: a make-up (Pick a new day counts as moved: no bonus) earning one by being moved away and back to its day,
@@ -123,14 +123,23 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "locked_on_its_day" });
   });
 
-  // Promised a Text, made it Meet up: on its day the bonus stays half the Text (5); before it, half the Meet up (40).
-  // Break: the promised kind following a change on its day, so raising the kind raises the bonus.
-  it("lets the promised kind follow a change only before its day", async () => {
+  // Late is "from the promise's day" (specs/008-stars-streak). Break: Priya, added the day after, late for a day nobody
+  // promised her.
+  it("adds nobody once its day has passed", async () => {
+    const priya = await friend(a, "Priya");
+    accounts.clock.now = new Date(saturday.getTime() + 24 * 60 * 60 * 1000);
+    expect((await patch(a, basketball, { friendIds: [sam, priya] })).json()).toEqual({ error: "locked_on_its_day" });
+    expect((await patch(a, basketball, { friendIds: [sam], text: "Basketball at noon" })).statusCode).toBe(200);
+  });
+
+  // "Kept your word is always 10." Promised a Text, made it Meet up, before its day or on it. Break: the bonus
+  // following the kind.
+  it("keeps Kept your word at 10 when the kind changes", async () => {
     const text = (await make(a, { countsAs: "text", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
-    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { bonusStars: 40 } });
+    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, bonusStars: 10 } });
     await patch(a, text, { countsAs: "text" });
     accounts.clock.now = saturday;
-    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 80, bonusStars: 5 } });
+    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, bonusStars: 10 } });
   });
 
   // Break: a place left on a kind that can't have one, or remove not clearing.

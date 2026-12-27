@@ -8,8 +8,8 @@ import { createNudgeMaker, type Person } from "../../src/modules/nudges/night.js
 import { allowAi } from "../support/consent.js";
 
 // The nightly job's work (specs/006-nudges "The nightly job and the AI") against the real database; Anthropic and the
-// clock are faked. Noah is weekly and added on Tue Dec 8 2026 in New York: due Tue Dec 15, so his rhythm nudge shows
-// from Sun Dec 13 (a weekly rhythm shows 2 days early, "The rules").
+// clock are faked. Noah is weekly and added on Sun Dec 6 2026 in New York, so he's due Sun Dec 13, when his rhythm
+// nudge comes.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 afterAll(() => pool.end());
 
@@ -22,11 +22,11 @@ async function person(): Promise<Person> {
   return { id, timeZone: "America/New_York", daysAhead: 0 };
 }
 
-// A weekly friend added at noon on Tue Dec 8 in New York.
+// A weekly friend added at noon on Sun Dec 6 in New York.
 async function weeklyFriend(userId: string, name = "Noah"): Promise<string> {
   const friend = await pool.query<{ id: string }>(
     `insert into friends (user_id, name, first_name, rhythm_days, created_at)
-     values ($1, $2, $2, 7, '2026-12-08T17:00:00Z') returning id`,
+     values ($1, $2, $2, 7, '2026-12-06T17:00:00Z') returning id`,
     [userId, name],
   );
   return friend.rows[0]?.id ?? "";
@@ -67,7 +67,7 @@ describe("preparing a day", () => {
     const noah = await weeklyFriend(a.id);
     const job = createNudgeMaker(pool, null);
 
-    // Saturday is before it shows: nothing, but the day is done.
+    // Saturday is before he's due: nothing, but the day is done.
     expect(await job.prepare(a, "2026-12-12", NOW)).toEqual([]);
     expect(await madeFor(a.id)).toBe("2026-12-12");
 
@@ -78,7 +78,7 @@ describe("preparing a day", () => {
         friend_id: noah,
         nudge_key: `rhythm:${noah}`,
         day: "2026-12-13",
-        due_on: "2026-12-15",
+        due_on: "2026-12-13",
         text: FROM_LIST,
         rerolls_left: 3,
         written_by: "nudge",
@@ -150,26 +150,5 @@ describe("preparing a day", () => {
     expect(made).toEqual([]);
     expect(await nudgesOf(a.id)).toEqual([]);
     expect(await madeFor(a.id)).toBeNull();
-  });
-});
-
-describe("nudges a day", () => {
-  // Spec: nudges a day counts Nudge's nudges "on the board today"; a birthday nudge hidden by the switch is on none.
-  // Break: counting it, so Noah's rhythm nudge waits behind a nudge nobody can see.
-  it("doesn't count a birthday nudge hidden by the switch", async () => {
-    const a = await person();
-    const noah = await weeklyFriend(a.id);
-    await pool.query("update friends set birthday_month = 12, birthday_day = 16, birthday_nudges = false where id = $1", [noah]);
-    const plan = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, nudge_type, text, counts_as, day, written_by) values ('nudge', 'birthday', 'Plan something special', 'think_of_them', '2026-12-09', 'nudge') returning id",
-    );
-    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, nudge_key) values ($1, $2, $3, $4)", [
-      plan.rows[0]?.id,
-      a.id,
-      noah,
-      `birthday:${noah}:2026:before`,
-    ]);
-    const made = await createNudgeMaker(pool, null).prepare(a, "2026-12-13", NOW);
-    expect(made.map((m) => m.nudgeType)).toEqual(["rhythm"]);
   });
 });
