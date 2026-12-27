@@ -8,7 +8,7 @@ import Testing
 
 /// Noah's page as the phone shows it: what repeats with Noah (specs/016-repeats, rule 9).
 @MainActor struct FriendPageTests {
-    // Break: the page waiting for Noah's own answer, so what repeats came in late and pushed "Nudges about Noah" down;
+    // Break: the page waiting for Noah's own answer, so what repeats came in late and pushed the rows under it down;
     // Priya's showing on Noah's page; or Noah's own answer, once here, not taking over.
     @Test func opensOnWhatComingUpReadThenShowsTheFriendsOwn() async throws {
         let server = RepeatsLater()
@@ -39,7 +39,7 @@ import Testing
     @Test func whatIsUnderTheHistoryWaitsForIt() async throws {
         let server = RepeatsLater(holdsHistory: true)
         try await VoiceOver.onScreen(await page(server)) { view in
-            _ = try await VoiceOver.find("Edit Noah", in: view)
+            _ = try await VoiceOver.find("More about Noah", in: view)
             #expect(!showsSettings(view))
             await server.answerHistory()
             #expect(await eventually { showsSettings(view) })
@@ -50,7 +50,7 @@ import Testing
     // Break: a server that never answers the history leaving no way to take a break from Noah.
     @Test func whatIsUnderTheHistoryShowsWithoutItInTheEnd() async throws {
         try await VoiceOver.onScreen(await page(RepeatsLater(holdsHistory: true))) { view in
-            _ = try await VoiceOver.find("Edit Noah", in: view)
+            _ = try await VoiceOver.find("More about Noah", in: view)
             #expect(await eventually { showsSettings(view) })
         }
     }
@@ -76,7 +76,7 @@ import Testing
 
     /// What repeats once the page is up, while Noah's own answer is still on its way.
     private func opensOn(_ view: UIView) async throws -> [String] {
-        let isUp = await eventually { VoiceOver.read(in: view).contains("Edit Noah") }
+        let isUp = await eventually { VoiceOver.read(in: view).contains("More about Noah") }
         try #require(isUp, "Noah's page should be up; VoiceOver reads \(VoiceOver.read(in: view))")
         _ = await eventually { !repeats(in: view).isEmpty }
         return repeats(in: view)

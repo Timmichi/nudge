@@ -234,8 +234,8 @@ struct HomeView: View {
                         }
                     ) { id in
                         FriendPage(
-                            id: id, store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow
-                        )
+                            id: id, store: friends, photos: photos, repeating: comingUp.repeating,
+                            flame: today.flameNow, ahead: comingUp.with(id), today: today, opens: .init(over: today))
                     }
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(

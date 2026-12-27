@@ -331,7 +331,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
   if nothing renews the rhythm any more.
 - **E.** An unanswered nudge stays on Today until F7's check-in; Next day and Start over make that testable now.
 - **G.** AI log rows stay, with no owner, when an account is deleted.
-- **H.** The birthday nudges switch is in the friend's "Nudges about Noah" section (screen 2, decided 2026-12-12).
+- **H.** The birthday nudges switch is on the friend's page (screen 2, decided 2026-12-12; its place there: spec 003, "A friend's page").
 - **I.** F7 takes the pip, together with the check-in.
 - **F, 8a** (2026-12-11). A catch-up **renews** a rhythm (a new full stretch, nothing lost), and the date says
   "next due", not "till": chip "↻ Renews rhythm", after a done "Rhythm with Noah renewed · next due Dec 16", the

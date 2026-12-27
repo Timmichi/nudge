@@ -19,6 +19,12 @@ struct FriendsView: View {
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
     var onPromise: (FriendItem) -> Void = { _ in }
     var onReminder: (FriendItem) -> Void = { _ in }
+    /// What's ahead with a friend, and opening one of them from their page.
+    var ahead: (String) -> [ComingUpDay] = { _ in [] }
+    var onOpenPromise: (PromiseItem) -> Void = { _ in }
+    var onOpenReminder: (ReminderItem) -> Void = { _ in }
+    /// Where those are saved, for their pills on the page.
+    var today: TodayStore?
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
@@ -74,7 +80,11 @@ struct FriendsView: View {
             if let sheet { sheetView(sheet) }
         }
         .navigationDestination(item: $opened) { id in
-            FriendPage(id: id, store: store, photos: photos, repeating: repeating, flame: flame)
+            FriendPage(
+                id: id, store: store, photos: photos, repeating: repeating, flame: flame, ahead: ahead(id),
+                today: today,
+                opens: .init(
+                    promise: onOpenPromise, reminder: onOpenReminder, newPromise: onPromise, newReminder: onReminder))
         }
     }
 

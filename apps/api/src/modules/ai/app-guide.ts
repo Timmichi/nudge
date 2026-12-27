@@ -51,9 +51,9 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - Days end at ${n(DAY_ENDS_AT)} AM. Then the check-in asks about a missed promise or catch-up; after ${n(ANSWER_DAYS)} days a question goes away.
   - This chat can talk things over, look up what you saved, suggest ideas, and fill in promises, reminders and notes for
     you to save with a tap. It can't change, call off or delete what's saved, save a birthday, or text anyone.
-  - Where things are: a friend's page has their rhythm, Nudges a day, Birthday nudges and Take a break under Nudges
-    about Noah, and their name, birthday and pronouns under ⋯. Tap a promise or a reminder to change it. Settings, in the
-    menu (≡), has Notifications, Let Nudge use AI, and Recently deleted, which keeps what you delete for ${n(KEPT_DAYS)} days.`;
+  - Where things are: a friend's page has their Rhythm, with Nudges a day inside it, and Birthday nudges and Take a
+    break lower down; their name, birthday and pronouns are in Edit, under ⋯. Tap a promise or a reminder to change it.
+    Settings, in the menu (≡), has Notifications, Let Nudge use AI, and Recently deleted, which keeps what you delete for ${n(KEPT_DAYS)} days.`;
 
 // "1, 2 or 3".
 function countTo(most: number): string {
