@@ -11,7 +11,7 @@ what building needs.
    Good friends, Keeping in touch) → the rhythm shows under it, already set (every week, 2 weeks, month, 3 months),
    changeable to any rhythm or None → optional birthday → optional pronouns (see "Pronouns") → the friend is in the
    list at once.
-2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with the tag (F7) and one status line.
+2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with the tag (F7) and what to do next ("The list").
 3. Holding a row opens its menu: change rhythm, take a break, edit, delete. ("We caught up" needs bubbles, so it comes
    with F4.)
 
@@ -174,6 +174,20 @@ ALTER TABLE "friends" VALIDATE CONSTRAINT "friends_pronouns";
 
 Adding a column that can be empty changes no row, and the release before simply doesn't read it, so a rollback is
 safe. Prisma: `pronouns String? @map("pronouns")` on `Friend`.
+
+## The list
+
+The line under a name on Friends says what to do next. The first of these that fits:
+
+- A promise you missed that's still open, when it's what makes you late: "Call, 2 days late". It names what you promised, because catching up doesn't answer a missed promise.
+- Late on their rhythm: "Catch up, 1 day late".
+- A promise for today: "Call today, you promised".
+- On a break: "Back Mon, Jan 11", or "Until you're ready".
+- Due today: "Catch up today".
+- Due later: "Catch up by Jan 5".
+- No rhythm: "No rhythm".
+
+The tag comes from the server, and the promise from the Today the app already has. Until Today has loaded, a friend shows the line for their rhythm; one on a break shows "2 days late". A long name wraps; the line stays whole.
 
 ## A friend's page
 
