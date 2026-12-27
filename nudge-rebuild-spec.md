@@ -76,7 +76,7 @@ Everything outside that loop is scope that has to earn its place.
 | Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 
-On screen a rhythm is always "due": "Rhythm due Fri", "Rhythm due today", "Rhythm due tonight" (from 6 pm), "9 days late"; a promise is "due tonight" on its day. "Runs out" and "ran out" are not used on screen.
+On screen a rhythm is always "due": "Rhythm due Fri", "Rhythm due today", "9 days late". On Today it's "Due today", and "Due tonight" from midnight until the day ends at 3 AM; a promise says "Today" and its time. "Runs out" and "ran out" are not used on screen.
 
 Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, your nudge (2026-11-27: what you make is a promise or a reminder). They do not appear in new code. In code a regular promise is `regular`. Retired 2026-12-26: pips, strike, never miss twice, cleared day, quiet day, missed day, overdue (now late), Not today. Let it go is back, only as the answer that ends a missed promise. Also retired 2026-11-30 and 12-01: Dismiss and Let it go (now Skip), pass (never miss twice). Also retired 2026-11-27 and 28: Later (now the day strip and Coming up), Up Next (now Today), Tell Nudge as a name (now the action bar; the placeholder keeps "Tell Nudge anything…"), GlassChip (now Chip).
 
