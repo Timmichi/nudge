@@ -15,8 +15,6 @@ struct NewPromiseWho: View {
     var canType = true
     /// Said under the line: who the day picked leaves late.
     var warning: MoveWarning?
-    /// Every warning a pick can bring, so the rows below stay put when one comes.
-    var possibleWarnings: Set<MoveWarning> = []
     let onTap: (String) -> Void
 
     var body: some View {
@@ -30,17 +28,12 @@ struct NewPromiseWho: View {
             // and when the pick is made.
             ZStack(alignment: .topLeading) {
                 ForEach(Array(typingLines), id: \.self) { Text($0).hidden() }
-                ForEach(Array(possibleWarnings), id: \.self) { underFaces(Self.onlyYou, $0).hidden() }
-                underFaces(line(ringed: ringed), warning)
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    Text(line(ringed: ringed)).foregroundStyle(NudgeColor.inkSoft)
+                    if let warning { MoveWarningLine(warning: warning).transition(NudgeMotion.makingRoom) }
+                }
             }
             .font(NudgeFont.rowStatus)
-        }
-    }
-
-    private func underFaces(_ line: String, _ warning: MoveWarning?) -> some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            Text(line).foregroundStyle(NudgeColor.inkSoft)
-            if let warning { MoveWarningLine(warning: warning) }
         }
     }
 
@@ -69,7 +62,7 @@ struct NewPromiseWho: View {
     /// "Tap a face or type a name." while choosing, with "Return picks Noah." once a name typed matches; then who sees
     /// it.
     private func line(ringed: String?) -> String {
-        guard who.choosing else { return Self.onlyYou }
+        guard who.choosing else { return "Only you see this. Nobody on it is told." }
         if people.isEmpty { return Self.noFaces(friends) }
         guard canType else { return "Tap a face." }
         if typed.trimmingCharacters(in: .whitespaces).isEmpty { return Self.nothingTyped }
@@ -77,7 +70,6 @@ struct NewPromiseWho: View {
         return Self.match(friend.name)
     }
 
-    private static let onlyYou = "Only you see this. Nobody on it is told."
     private static let nothingTyped = "Tap a face or type a name."
     private static let noMatch = "Nobody by that name. Tap a face."
     private static func match(_ name: String) -> String { "\(nothingTyped) Return picks \(plainName(name))." }

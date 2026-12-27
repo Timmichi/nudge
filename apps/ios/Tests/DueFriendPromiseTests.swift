@@ -115,21 +115,21 @@ import Testing
         }
     }
 
-    // It's said under the faces, with its room kept from the start. Break: the line behind Promise it, where you'd scroll
-    // to read it, or the rows below moving when it comes.
-    @Test func theLineIsInSightAndMovesNothing() async throws {
-        var rows: [CGFloat] = []
-        for day in ["2026-12-30", "2027-01-01"] {
+    // It's said under the faces, and room is made for it only when there's something to say (Tim, 2026-12-27, of a gap on
+    // this page). Break: the line behind Promise it, where you'd scroll to read it, or a gap on a promise for today.
+    @Test func theLineIsUnderTheFacesAndLeavesNoGapWithoutIt() async throws {
+        var gaps: [CGFloat] = []
+        for (day, last) in [
+            ("2026-12-30", "Only you see this. Nobody on it is told."), ("2027-01-01", "Mom stays late until then."),
+        ] {
             try await card(["mom"], day: day) { view in
+                let line = try await VoiceOver.find(last, in: view).accessibilityFrame
                 let row = try await VoiceOver.find("Counts as Meet up", in: view).accessibilityFrame
-                rows.append(row.minY)
-                if day == "2027-01-01" {
-                    let line = try await VoiceOver.find("Mom stays late until then.", in: view).accessibilityFrame
-                    #expect(line.maxY < row.minY)
-                }
+                gaps.append(row.minY - line.maxY)
             }
         }
-        #expect(rows[0] == rows[1])
+        #expect(gaps[0] > 0)
+        #expect(abs(gaps[0] - gaps[1]) < 1, "The same space under the last line, with and without the late one")
     }
 
     // "Never about one who already has a promise on a sooner day": you'll have caught up before this one. Break: Mom said

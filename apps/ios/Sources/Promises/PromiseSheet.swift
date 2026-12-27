@@ -210,17 +210,13 @@ struct PromiseSheet: View {
             guard day > today else { return nil }
             let sooner = allPlans.values.joined().filter { $0.day >= today && $0.day < day }
                 .flatMap(\.openFriends).map(\.id)
-            return lateLine(
-                draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
+            return MoveWarning.new(
+                with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
                     friendList.all.first { $0.id == id }
-                })
+                }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
         }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)
-    }
-
-    private func lateLine(_ friends: [FriendItem]) -> MoveWarning? {
-        MoveWarning.new(with: friends, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
     }
     private var changed: Bool { draft != original || newRepeat != nil }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -401,9 +397,7 @@ struct PromiseSheet: View {
             if promise == nil {
                 NewPromiseWho(
                     who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
-                    warning: dayWarning(for: draft.day),
-                    possibleWarnings: Set(friendList.all.compactMap { lateLine([$0]) }),
-                    onTap: tapFace)
+                    warning: dayWarning(for: draft.day), onTap: tapFace)
             }
             if promise != nil { faceRow }
             FieldGroup {
@@ -510,6 +504,8 @@ struct PromiseSheet: View {
         // A new promise's title is typed as it opens: room for two lines, so the faces and the card under it never
         // move as the words wrap (40 characters is two lines).
         .sheetTitleLines(promise == nil ? 2 : 1)
+        // The rows slide down as the line about who would be late comes under the faces, and back up as it goes.
+        .animation(reduceMotion ? nil : NudgeMotion.settle, value: promise == nil ? dayWarning(for: draft.day) : nil)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
         .faceMenu(open: $menuFace, label: { id in "Remove \(name(of: id))" }) { id in
