@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Today (spec F3): the header, the day strip and the bubbles scattered across the board, above the app frame's bottom
 /// (spec 009: the action bar, the reminders button and the tabs, drawn by `HomeView`). Bubbles come in the server's order (what it costs to leave them): four or fewer sit in a cluster,
-/// the first in its middle; five or more scroll sideways, the next one peeking in off the right edge.
+/// the first in its middle; more than fit scroll sideways, the next one peeking in off the right edge.
 struct TodayView: View {
     let date: String
     /// The open bubbles, in the server's order.
@@ -127,7 +127,7 @@ struct TodayView: View {
         let to: CGPoint
     }
 
-    /// Four or fewer: the arrangement, most important first, each bubble's centre on a 402 × 478 pt board: the first in
+    /// A cluster: the arrangement, most important first, each bubble's centre on a 402 × 478 pt board: the first in
     /// the middle, the next two high on the left and right, the fourth below the middle. The motion prototype's spots
     /// (0.5, 0.5), (0.25, 0.18), (0.76, 0.19) and (0.5, 0.84) of the board. Each bubble is as big as its words, and the
     /// physics moves the whole group to the middle of the clear space.
@@ -639,6 +639,8 @@ private struct BoardClip: Shape {
 
         private var today: TodayView {
             var today = TodayView.sample
+            // -long: names, titles and Nudge's words at their longest, to look at bubbles that don't fit together.
+            if CommandLine.arguments.contains("-long") { today.bubbles = TodayView.longest }
             // -bubbles N: only the first N, to look at a cluster of four or fewer.
             if let at = CommandLine.arguments.firstIndex(of: "-bubbles"), at + 1 < CommandLine.arguments.count,
                 let count = Int(CommandLine.arguments[at + 1])
@@ -679,6 +681,27 @@ private struct BoardClip: Shape {
 
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
+        static var longest: [Bubble] {
+            var late = Bubble(
+                id: "late", kind: .rhythm, eyebrow: "", title: "Catch up",
+                subline: "Ask how the thesis defense went last Fri", stars: 40,
+                person: .init(name: "Christopher-James"))
+            late.label = "12 days late"
+            late.starsUpTo = true
+            late.nudgeSays = true
+            return [
+                late,
+                Bubble(
+                    id: "couch", kind: .promise, eyebrow: "Promise · Today, 11:30 AM",
+                    title: "Help carry the couch up to the apartment", stars: 50,
+                    people: [.init(name: "Alexandria-Rose"), .init(name: "Sam"), .init(name: "Leo")]),
+                Bubble(
+                    id: "photos", kind: .justInTime, eyebrow: "Nudge",
+                    title: "Send the photos from the birthday dinner",
+                    stars: 10, person: .init(name: "Bartholomew-Lee")),
+            ]
+        }
+
         static var sample: TodayView {
             // In the server's order: promises, the birthday, the friend who's due, then Nudge's nudges.
             var leo = Bubble(
