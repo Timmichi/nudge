@@ -151,6 +151,9 @@ import SwiftUI
     private var retries: [(bubble: String?, words: String?, send: () async -> Void)] = []
     /// Those Try again is sending, still to go out.
     private var resending: [(bubble: String?, words: String?, send: () async -> Void)] = []
+    /// The Skips of nudges a kept promise answered that are still out, by the promise's change: each gives back the
+    /// Skip's change, or nil when it didn't save.
+    private var skipping: [String: Task<Undo.Nudge?, Never>] = [:]
     /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
     var inPlace: [String: InPlaceEdits] = [:]
     /// What Coming up last said of each repeat, for its question's words.
@@ -457,21 +460,26 @@ import SwiftUI
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds, day: day)
         } then: { [weak self] kept in
             self?.finish(done, kept, undoing: promise.id)
-            if let nudgeId { Task { await self?.answerToo(nudgeId, with: kept.changeId) } }
+            if let nudgeId { self?.answerToo(nudgeId, with: kept.changeId) }
         }
     }
 
     /// The nudge a kept promise answered leaves Today at no cost, and the promise's Undo brings it back. The server may
     /// have ended it with the promise, so a refusal says nothing.
-    private func answerToo(_ nudgeId: String, with changeId: String) async {
+    private func answerToo(_ nudgeId: String, with changeId: String) {
         let actionId = UUID().uuidString
-        await save(
-            "Skip", hiding: nudgeId, wanted: { false },
-            { [api] in await NudgeCalls.skip(api, id: nudgeId, actionId: actionId) },
-            then: { [weak self] skipped in
-                guard self?.pill?.undo?.changeId == changeId else { return }
-                self?.pill?.undo?.nudge = .init(id: nudgeId, changeId: skipped)
-            })
+        skipping[changeId] = Task {
+            var answered: Undo.Nudge?
+            await save(
+                "Skip", hiding: nudgeId, wanted: { false },
+                { [api] in await NudgeCalls.skip(api, id: nudgeId, actionId: actionId) },
+                then: { [self] skipped in
+                    answered = .init(id: nudgeId, changeId: skipped)
+                    if pill?.undo?.changeId == changeId { pill?.undo?.nudge = answered }
+                })
+            skipping[changeId] = nil
+            return answered
+        }
     }
 
     /// Something done on its way to the server: whose bubble left, what was done and with whom, and the stars the
@@ -712,6 +720,9 @@ import SwiftUI
     /// In line with what else is sent for a reminder.
     private func sendUndo(_ change: Undo) async {
         guard change.reminder != nil else {
+            var change = change
+            // Undo tapped before the nudge's Skip was answered: it takes that back too, so wait to hear its change.
+            if change.nudge == nil, let skip = skipping[change.changeId] { change.nudge = await skip.value }
             _ = await send(change, in: nil)
             return
         }
