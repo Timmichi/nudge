@@ -14,8 +14,6 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
         let state: String
         /// While this promise alone keeps their rhythm: the last day it can move to and still renew it (Today only).
         var rhythmDueOn: String? = nil
-        /// They're already past the rhythm's due day, which picks the move warning's words.
-        var rhythmOverdue = false
     }
 
     /// How the promise repeats (specs/016-repeats): in the server's words ("Every Tue"), and the repeat's own id.

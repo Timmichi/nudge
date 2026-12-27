@@ -21,7 +21,7 @@ struct SheetFitTests {
                 NudgeField("Time") { Text("6 PM") }
                 if opened.extra { Color.clear.frame(height: 200) }
             } footer: {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
             }
         }
     }

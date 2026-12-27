@@ -317,11 +317,12 @@ struct TodayPill: View {
             return only(Toast(title, detail: detail, ownWords: !sentence, undo: undo))
         case .renewed(let words):
             return only(Toast(words, systemImage: "arrow.triangle.2.circlepath"))
-        case .promised(let day, let id, let renewsRhythm):
-            if renewsRhythm {
+        case .promised(let day, let id, let inTimeFor):
+            if let inTimeFor {
                 return only(
                     Toast(
-                        "Promised for \(day) · renews rhythm", systemImage: "arrow.triangle.2.circlepath", undo: undo))
+                        "Promised for \(day) · in time for \(inTimeFor)", systemImage: "arrow.triangle.2.circlepath",
+                        undo: undo))
             }
             return only(
                 Toast(

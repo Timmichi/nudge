@@ -64,7 +64,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Add a time"].isHittable, "The time row should be in the card")
         XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "Counts as should be in the card")
         XCTAssertFalse(app.staticTexts["Details"].exists, "Details should wait for a swipe up")
-        let shown = app.buttons["Already showed up"]
+        let shown = app.buttons["Did it"]
         XCTAssertTrue(shown.isHittable)
         let start = shown.frame
 
@@ -83,8 +83,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
         sleep(1)
         attachScreenshot(named: "time-saved")
-        XCTAssertTrue(shown.isHittable, "Already showed up should stay while the time is changed")
-        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Already showed up shouldn't move")
+        XCTAssertTrue(shown.isHittable, "Did it should stay while the time is changed")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Did it shouldn't move")
         XCTAssertLessThanOrEqual(
             app.datePickers.firstMatch.frame.maxY, shown.frame.minY, "The wheel should show whole above the buttons")
         let picked = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch
