@@ -192,6 +192,11 @@ extension UIColor {
     }
 }
 
+/// The flame's own full screens (board `CFrlT`): night while it's going out or out, and gold's fill once it's saved.
+enum FlameScreenColor {
+    static let night = [Color(hex: 0x04133A), Color(hex: 0x041942), Color(hex: 0x0B1A3C)]
+}
+
 /// The streak milestone screen's colours (boards `Moment/streak milestone · 1 · day 29`, `· 2`, `· 3 · gold`; the other
 /// colours on the explore board's "streak milestones at 7, 100 and 365"). Night is the same for every colour.
 enum MilestoneColor {

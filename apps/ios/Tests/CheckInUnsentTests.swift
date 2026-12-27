@@ -100,6 +100,20 @@ import Testing
         #expect(heard == 1)
     }
 
+    // Break: "Your flame is going out" about Mom, from the board read while your answer about her was still going out.
+    @Test func theFlamesScreensWaitForAKeptAnswer() async {
+        let (store, server) = await answered([CheckInRow.mom], .failed)
+        #expect(!store.goesFirst)
+        server.answersCome = nil
+        server.holdNext = true
+        let reading = Task { await store.read() }
+        while server.held == nil { await Task.yield() }
+        #expect(store.goesFirst)
+        server.letGo()
+        await reading.value
+        #expect(!store.goesFirst)
+    }
+
     // Open since last night, so Today's page still says Dec 30. Break: "yesterday" meaning Tuesday, and what you did
     // counted for the wrong day. Staging's "Next day" runs ahead of the clock.
     @Test func aPageFromLastNightIsNotToday() throws {

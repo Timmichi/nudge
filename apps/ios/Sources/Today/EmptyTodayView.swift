@@ -9,12 +9,14 @@ struct EmptyTodayView: View {
     var streak = 0
     var stars = 0
     var week: (stars: Int, limit: Int)?
+    var flame: FlameState?
+    var daysLate = 0
     /// Read again at midnight ("Tonight") and at 3 AM (the next day) while the app stays open.
     @State private var now = Date()
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     /// The pill in the header: opens the streak and stars page, as on a full Today.
-    var onStreak: () -> Void = {}
+    var onStreak: (StreakStarsSide) -> Void = { _ in }
     var onAddFriend: () -> Void = {}
     /// The app's frame (absent in the preview).
     @Environment(ChromeState.self) private var chrome: ChromeState?
@@ -22,9 +24,12 @@ struct EmptyTodayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TodayHeader(streak: streak, stars: stars, week: week, onMenu: onMenu, onStreak: onStreak)
-                .padding(.top, 2)
-                .nudgeFadesUnderGlass()
+            TodayHeader(
+                streak: streak, stars: stars, week: week, onMenu: onMenu, onStreak: onStreak, flame: flame,
+                daysLate: daysLate
+            )
+            .padding(.top, 2)
+            .nudgeFadesUnderGlass()
             DayStrip(date: date, todayFaces: [], done: 0, total: 0, days: nextDays)
                 .nudgeFadesUnderGlass()
             Spacer()
