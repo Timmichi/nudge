@@ -41,6 +41,8 @@ import os
     }
 
     var hasLoaded: Bool { known != nil }
+    /// Read, or it couldn't be.
+    var isAnswered: Bool { hasLoaded || failure != nil }
     var problem: String? { failure ?? wontUse.problem }
 
     /// Facts, then patterns, without the ones taken off.

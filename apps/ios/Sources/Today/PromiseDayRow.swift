@@ -21,7 +21,7 @@ struct PromiseDayRow: View {
 
     var body: some View {
         SheetGroup(title) {
-            if let late = item.promiseIsLate(on: today) {
+            if let late = item.promiseIsLate(on: today, pastMidnight: NudgeDay.isPastMidnight(.now)) {
                 Text(late).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
             if calendarShown {
@@ -74,7 +74,9 @@ struct PromiseDaySheet: View {
             let friend = item.friends.first
             NudgeSheet {
                 FriendSheetTop(
-                    item.sheetTitle, detail: item.dueDetail(on: today.date), name: friend?.shortName ?? "",
+                    item.sheetTitle,
+                    detail: item.dueDetail(on: today.date, pastMidnight: NudgeDay.isPastMidnight(.now)),
+                    name: friend?.shortName ?? "",
                     photo: photos.photo(for: friend?.contactId))
                 PromiseDayRow(item: item, today: today.date, store: store, title: "Promise a day")
             } footer: {
