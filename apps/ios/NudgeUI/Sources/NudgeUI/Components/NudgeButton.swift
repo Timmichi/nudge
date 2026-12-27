@@ -89,7 +89,8 @@ public struct NudgeButton: View {
                     }
                     .multilineTextAlignment(kind == .choice ? .center : .leading)
                 } else {
-                    Text(title).font(font)
+                    // Clear of the button's edges when a long name wraps.
+                    Text(title).font(font).padding(.vertical, kind == .quiet ? 0 : NudgeSpace.xs)
                 }
             }
             .frame(maxWidth: kind == .quiet ? nil : .infinity)

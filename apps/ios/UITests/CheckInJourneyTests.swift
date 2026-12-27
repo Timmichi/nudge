@@ -157,7 +157,8 @@ final class CheckInJourneyTests: XCTestCase {
     /// tile opening nothing, or the page stuck on its spinner.
     @MainActor
     private func thePillOpensTheMonth(_ app: XCUIApplication) {
-        app.buttons["streak-pill"].firstMatch.tap()
+        // The flame's half: the star's opens the page on the stars.
+        app.buttons["streak-pill"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let any = app.descendants(matching: .any)
         let milestone = any.matching(NSPredicate(format: "label BEGINSWITH 'Next milestone, '")).firstMatch
         XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The pill should open the page")

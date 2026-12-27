@@ -206,7 +206,7 @@ struct TodayBoard: Equatable, Sendable {
                 },
                 rerollsPaused: body.rerollsPaused,
                 stars: body.stars.map { Stars(total: $0.total, week: $0.week, weekLimit: $0.weekLimit) },
-                streak: body.streak?.days ?? 0, flame: body.streak.flatMap(flame),
+                streak: body.streak?.days ?? 0, flame: body.streak.flatMap { flame($0, hasFriends: body.hasFriends) },
                 reminders: (body.reminders ?? []).map {
                     ReminderItem(
                         id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
@@ -216,7 +216,9 @@ struct TodayBoard: Equatable, Sendable {
                 }))
     }
 
-    private static func flame(_ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload) -> Flame? {
+    private static func flame(
+        _ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload, hasFriends: Bool
+    ) -> Flame? {
         let state: FlameState
         switch streak.flame {
         case .going: state = .going
@@ -224,9 +226,15 @@ struct TodayBoard: Equatable, Sendable {
         case .out: state = .out
         case .some(.none), nil: return nil
         }
+        // The server pauses it with nobody late on the day you saved it, when no friend has a rhythm, and with no friends.
+        let noRhythms =
+            state == .paused && (streak.late ?? []).isEmpty && streak.save?.savedToday != true && hasFriends
         return Flame(
             state: state, late: (streak.late ?? []).map { .init(friendId: $0.friendId, daysLate: $0.daysLate) },
-            wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) })
+            wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) },
+            outOn: streak.outOn, gotTo: streak.gotTo,
+            save: streak.save.map { .init(open: $0.open, savedToday: $0.savedToday, nextOn: $0.nextOn) },
+            noRhythms: noRhythms)
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload

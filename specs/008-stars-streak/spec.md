@@ -38,8 +38,8 @@ One word per friend, worked out from the rules above and never stored:
 | On a break | Taking a break |
 
 It replaces pips everywhere: the friend's page, Friends rows, the hold stage and the check-in. Friends sorts Far away
-first, then Drifting, then whoever is due soonest. On Today the bubble says "1 day late" instead. The avatar is happy
-when caught up or due, standing when drifting, sad when far away.
+first, then Drifting, then whoever is due soonest. On Today the bubble says "1 day late" instead. A linked
+friend's avatar hangs out whatever the tag says (Tim, 2026-12-27).
 
 ## The streak
 
@@ -231,11 +231,53 @@ Old fields stay until the TestFlight build that stops reading them is in use. Ev
 
 ## Screens
 
-Board "How Nudge works now" in `nudge-explore-social.pen` (2026-12-26), waiting for Tim's OK. What stays from before: one glass
-pill for the flame and the stars at the top of Today, one page with a tile for each, the flame's five colours (7, 30, 100,
-365), and the number rolling up. While paused the flame shrinks, pales and flickers, and is never grey (Tim,
-2026-12-26). The month shows a flame on each day it grew, a small
-pause mark on a paused day, and the date alone on a day it was out.
+Board "How Nudge works now" in `nudge-explore-social.pen` (2026-12-26), waiting for Tim's OK. What stays from before:
+one glass pill for the flame and the stars at the top of Today, one page with a tile for each, the flame's five colours
+(7, 30, 100, 365), and the number rolling up. While paused, the flame shrinks, loses a little colour and flickers, more
+on the second day, and its number fades a little. It never turns grey until it is out (Tim, 2026-12-26). On the page the
+flame breathes slowly and lets off small wisps; a paused one flickers low, and one that is out stands still. Only the
+tile you picked moves: tap the flame in the pill and the page opens on the flame; tap the star and it opens on the
+stars, where the big star tilts a little and glints. With Reduce Motion on nothing moves. The drawer shows the same
+flame as Today, grey over a 0 once it's out. The month shows a flame on each day it grew, a small pause mark on a paused
+day, and a ringed × on a day it was out.
+
+Once the flame is out (board `T7d4g`, Tim, 2026-12-26), its tile says "Out" over "since Tue, Dec 22", the month's marks
+at the top add the × ("out") when the month has one, and the card under the month says when it went out, how far it got,
+why, and who to catch up with: "It got to 22 days, then Leo was 3 days late. Catch up with Leo and a new one starts at
+1." Its button, "Catch up with Leo", opens what's waiting for Leo on Today. With two or more friends late the card names
+them and the button is "See who's late", which goes back to today's bubbles. Every missed promise still open to a late
+friend has to be kept too, and the card says so. What makes Leo late may have left Today, like a promise missed more than
+6 days ago: then the button opens Leo's page. If nobody is late (you let something go, or removed a late friend) there's
+no button: "A new one starts at 1 on the next day nobody is late." With no rhythms at all no day can start one, so it
+says "None of your friends has a rhythm. Set one and a new flame can start."
+
+The page's card says who is late and what keeps the flame. Paused with nobody late, it says why (Tim, 2026-12-26):
+- The day you saved it: "You saved your flame", "It grows again tomorrow if nobody is late."
+- No friend has a rhythm: "Your flame is paused", "None of your friends has a rhythm. Set one and your flame can grow
+  again."
+- With no friends at all it's paused too, and has no words of its own yet: the card shows the flame's rule.
+
+Three full screens for the flame (board `CFrlT`, Tim, 2026-12-26). The first and last have Catch up and Not now; a tap closes
+the middle one:
+- **Your flame is going out:** Nudge in homemade wings, trying. "Catch up with Leo today and it stays at 22. You can save
+  your flame once a month."
+- **You saved your flame:** the halo lights up. "Your next save is on Feb 1."
+- **Your flame went out:** a sad Nudge and a short film of the flame dying, then the words. "It got to 22 days. Catch up
+  with Leo and a new one starts at 1." With Reduce Motion on it's a still picture and the words are there at once.
+
+When they open:
+- **Going out** opens the first time Today shows on the third late day; **went out**, the first time it shows once the
+  flame is out, that day or later. **Saved** opens on Today right after the answer that saved it.
+- **Each shows once** on a phone, kept for each account: not again when Today is read again, when you come back to
+  Nudge, or after Undo and the same save. Undo doesn't bring back "going out" either.
+- **They name everyone the flame waits for**, and ask for a missed promise in the notifications' words
+  (`specs/012-reminders`, spec 9): "Do what you promised Mom today and it stays at 22."
+- **Went out needs someone late to name.** If the only missed promise was let go, nobody is late any more and the screen
+  stays closed; it has no words for that yet.
+- **The button** asks for the first of them and opens their bubble on Today, or their page when nothing of theirs is on
+  today. "Not now" closes the screen.
+- **One at a time.** The check-in goes first, since its answers can change the flame; then the flame's screen, from Today
+  read again. "You saved your flame" goes before All clear. The flame going up waits until the screen is closed.
 
 ## Questions for the founder
 
