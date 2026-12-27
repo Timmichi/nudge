@@ -32,7 +32,7 @@ import Testing
 
     private func today(
         _ flame: String, on day: String = "2027-01-02", late: [String] = ["leo"], promised: [String] = [],
-        outOn: String? = nil, gotTo: Int? = nil, save: String = "null"
+        outOn: String? = nil, gotTo: Int? = nil, save: String = "null", wentUp: String = "null"
     ) -> String {
         let bubbles = promised.enumerated().map { at, friend in
             #"{"id":"\#(friend)-\#(3 + at)","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
@@ -50,7 +50,7 @@ import Testing
             + #""streak":{"days":\#(flame == "out" ? 0 : 22),"flame":"\#(flame)","#
             + #""outOn":\#(outOn.map { "\"\($0)\"" } ?? "null"),"gotTo":\#(gotTo.map(String.init) ?? "null"),"#
             + #""save":\#(save),"late":[\#(lates.joined(separator: ","))],"state":"at_risk","monthRing":false,"#
-            + #""wentUp":null,"lost":null}}"#
+            + #""wentUp":\#(wentUp),"lost":null}}"#
     }
 
     private static let open = #"{"open":true,"savedToday":false,"nextOn":null}"#
@@ -154,14 +154,15 @@ import Testing
         #expect(!store.fresh)
     }
 
-    enum Busy: CaseIterable { case question, held }
+    enum Busy: CaseIterable { case question, held, wasThatIt }
 
     // Nothing of the flame's opens over what you're doing, and it's there once you're done (from /code-review). Break: a
-    // full screen over "Also promise ...?" or a bubble in your hand.
+    // full screen over "Also promise ...?", a bubble in your hand or "Was this that call?".
     @Test(arguments: Busy.allCases) func theFlameWaitsForWhatYouAreDoing(busy: Busy) async throws {
         let transport = StubTransport(json: today("paused", late: ["mom"], promised: ["mom"], save: Self.open))
         let (store, chrome, screens) = (TodayStore(api: api(transport)), ChromeState(), screens())
         await store.load()
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
         switch busy {
         case .question:
             let mom = FriendItem(
@@ -171,6 +172,7 @@ import Testing
                 id: "r1", friendId: "mom", what: "Call Mom", details: "", happensOn: nil, day: "2027-01-02", pings: [])
             store.question = PromiseQuestion(call, friend: mom)
         case .held: chrome.staged = true
+        case .wasThatIt: store.sheet = wasThatIt(promise)
         }
         let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, flameScreens: screens)
         try await VoiceOver.onScreen(screen.environment(chrome)) { _ in
@@ -178,13 +180,38 @@ import Testing
             #expect(screens.showing == nil)
             store.question = nil
             chrome.staged = false
+            store.sheet = nil
             for _ in 0..<50 where screens.showing == nil { try await Task.sleep(for: .milliseconds(100)) }
             #expect(screens.showing?.kind == .goingOut(days: 22))
+        }
+    }
+
+    // Break: the flame going up behind "Was this that call?", where you'd miss it.
+    @Test func theFlameGoesUpAfterWasThisThatCall() async throws {
+        let up = #"{"from":21,"to":22,"milestone":null}"#
+        let transport = StubTransport(json: today("going", late: [], promised: ["mom"], wentUp: up))
+        let store = TodayStore(api: api(transport))
+        await store.load()
+        store.sheet = wasThatIt(try #require(store.board?.days.first?.open.first?.promise))
+        // The server hears once it has gone up.
+        let wentUp = { transport.requests.contains { $0.method == .post } }
+        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, flameScreens: screens())
+        try await VoiceOver.onScreen(screen) { _ in
+            try await Task.sleep(for: .seconds(1))
+            #expect(!wentUp())
+            store.sheet = nil
+            for _ in 0..<50 where !wentUp() { try await Task.sleep(for: .milliseconds(100)) }
+            #expect(wentUp())
         }
     }
 
     private func api(_ transport: StubTransport) -> Client {
         APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport, accessToken: { realToken })
+    }
+
+    private func wasThatIt(_ promise: PromiseItem) -> TodaySheet {
+        .wasThatIt(
+            WasThatIt(promise: promise, friends: promise.openFriends, day: nil, today: "2027-01-02"), log: {})
     }
 }
