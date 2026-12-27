@@ -36,8 +36,8 @@ export async function changePromises(
   const time = sent.time === undefined ? before.time : sent.time;
   // Its switch follows the time unless you switched it or picked its pings: on with one, off without, as on a one-time
   // promise.
-  const untouched = before.remind.pings === null && before.remind.on === remindsByDefault(before);
-  const on = untouched ? remindsByDefault({ time }) : before.remind.on;
+  const untouched = before.remind.pings === null && before.remind.on === remindsByDefault({ ...before, partOfDay: null });
+  const on = untouched ? remindsByDefault({ time, partOfDay: null }) : before.remind.on;
   const remind: Remind = { on, pings: movedWithTime(before.remind, time), ...sent.remind, time };
   const remade = sent.repeat !== undefined && !isDeepStrictEqual(sent.repeat, before.repeat);
   const repeat = sent.repeat ?? before.repeat;
@@ -70,13 +70,13 @@ export async function changePromises(
         : { counts_as: countsAs, promised_counts_as: promisedKindAfter({ day, promisedCountsAs: bubble.promisedCountsAs ?? bubble.countsAs }, countsAs, today) }),
     });
     if (friendIds !== undefined) await setDateFriends(db, person.id, bubble, day, friendIds, today);
-    const promise = { id: bubble.id, day, time: sent.time === undefined ? bubble.time : time };
+    const promise = { id: bubble.id, day, time: sent.time === undefined ? bubble.time : time, partOfDay: null };
     if (sent.remind !== undefined && !isDeepStrictEqual(remind, before.remind)) {
       await remindAgain(db, person.id, now, promise, choiceOn(day, remind, person.timeZone, now));
     } else if (promise.time !== bubble.time && !(remind.pings !== null && (promise.time === null) !== (bubble.time === null))) {
       // Only its time changed: its pings move with it, and what you set on this date by itself stays. Pings you picked
       // stay when it gains or loses its time, as the rule's do (movedWithTime).
-      await movePromiseReminder(db, person.id, now, bubble.id, { day, time: bubble.time }, promise);
+      await movePromiseReminder(db, person.id, now, bubble.id, { day, time: bubble.time, partOfDay: null }, promise);
     }
   }
   await makeDates(db, person, today, now);

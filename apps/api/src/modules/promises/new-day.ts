@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { lockYours } from "./change.js";
+import type { Timing } from "../../rules/part-of-day.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { addRows, reread } from "./store.js";
@@ -26,7 +27,7 @@ export interface NewDayStore {
     today: string,
     now: Date,
     id: string,
-    made: { id: string; day: string; time: string | null },
+    made: { id: string; day: string } & Timing,
     friendIds: string[] | null,
     realNow: Date,
   ): Promise<MadeUp>;
@@ -59,14 +60,15 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         if (await isAnothersDay(db, userId, broken.id, made.day)) return { status: "bad_request" };
         const inserted = await db.query(
           `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as,
-                                moved_at, created_at, makes_up_for_bubble_id)
-           select $1, 'promise', text, details, counts_as, $2, $3, place, $2, counts_as, $4, $4, id from bubbles where id = $5
+                                moved_at, created_at, makes_up_for_bubble_id, part_of_day)
+           select $1, 'promise', text, details, counts_as, $2, $3, place, $2, counts_as, $4, $4, id, $6 from bubbles where id = $5
            on conflict (id) do nothing`,
-          [made.id, made.day, made.time, now, broken.id],
+          [made.id, made.day, made.time, now, broken.id, made.partOfDay],
         );
         if (inserted.rowCount === 0) return { status: "id_taken" };
         await addRows(db, userId, made.id, friendIds === null ? missedFriends : [...new Set(friendIds)], today);
-        // Its reminder at the default, as for every promise: on with a time, off without (specs/012-reminders, spec 7).
+        // Its reminder at the default, as for every promise: on with a time or a part of the day, off with neither
+        // (specs/012-reminders, spec 7).
         const reminder = await promiseReminderOf(db, userId, realNow, made, defaultChoice(made));
         if (reminder !== null) await savePromiseReminder(db, userId, realNow, { id: made.id, text: broken.text }, reminder);
         return { status: "new", bubble: await reread(db, userId, made.id) };

@@ -94,6 +94,23 @@ describe("the bubble tables", () => {
     ).rejects.toThrow(constraint);
   });
 
+  // specs/012-reminders, plan.md "Tables". Break: a part of the day saved beside a time, on a nudge, or a word the app
+  // doesn't know, which would leave the promise unreadable.
+  it.each([
+    ["a part of the day and a time", "'promise', '2026-12-08', 'evening', '19:00'"],
+    ["a nudge's part of the day", "'nudge', '2026-12-08', 'evening', null"],
+    ["an unknown part of the day", "'promise', '2026-12-08', 'night', null"],
+  ])("refuse %s", async (_case, values) => {
+    await expect(
+      pool.query(
+        `insert into bubbles (kind, day, part_of_day, time, nudge_type, text, counts_as, first_day, promised_counts_as)
+         select k, d::date, p, t::time, case when k = 'nudge' then 'birthday' end, 'Hi', 'text', case when k = 'promise' then d::date end,
+                case when k = 'promise' then 'text' end
+         from (values (${values})) v(k, d, p, t)`,
+      ),
+    ).rejects.toThrow(/bubbles_part_of_day/);
+  });
+
   it.each([
     ["done with no day", "'done', null"],
     ["a day done while still open", "'open', '2026-12-08'"],

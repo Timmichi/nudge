@@ -95,9 +95,9 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         const sent = request.body.reminder ?? {};
         const reminder =
           sent.on === undefined && sent.pings === undefined
-            ? defaultChoice({ time })
+            ? defaultChoice({ time, partOfDay: null })
             : { on: sent.on ?? true, pings: sent.pings ?? null };
-        const made = { id, text, details, countsAs, day, time, place, friendIds, reminder, fromReminderId: request.body.fromReminderId ?? null };
+        const made = { id, text, details, countsAs, day, time, partOfDay: null, place, friendIds, reminder, fromReminderId: request.body.fromReminderId ?? null };
         const result = await promises.make(request.userId, now.date, moment, made);
         if (result.made === "new" || result.made === "again") {
           return reply.code(result.made === "new" ? 201 : 200).send(present(result.bubble, now));

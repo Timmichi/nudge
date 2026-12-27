@@ -1,6 +1,7 @@
 // The words on a bubble (spec F3; F5 for the rhythm nudge's label and line; specs/004-today question D), made on the
 // server in your time zone, like the Friends list's status line. Pure: no database and no clock.
 import { isTonight } from "./day.js";
+import { partWord } from "./part-of-day.js";
 import { nextBirthday, type Birthday } from "./nudges.js";
 import { dayNumber, type BoardBubble } from "./today.js";
 
@@ -35,7 +36,7 @@ export function clockWord(time: string): string {
 }
 
 export interface Words {
-  // The small line on top: "Promise · 6 PM", "Rhythm · due Fri".
+  // The small line on top: "Promise · 6 PM", "Promise · Evening", "Rhythm · due Fri".
   label: string;
   // The line under the title, or null: "This, or any catch-up by Fri".
   line: string | null;
@@ -45,7 +46,8 @@ export interface Words {
 export function wordsOf(bubble: BoardBubble, now: Now): Words {
   if (bubble.kind === "caught_up") return { label: "We caught up", line: null };
   if (bubble.kind === "promise") {
-    return { label: bubble.time === null ? "Promise" : `Promise · ${clockWord(bubble.time)}`, line: null };
+    const when = bubble.time !== null ? clockWord(bubble.time) : bubble.partOfDay != null ? partWord(bubble.partOfDay) : null;
+    return { label: when === null ? "Promise" : `Promise · ${when}`, line: null };
   }
   if (bubble.nudgeType === "birthday") {
     return { label: bubble.day === null ? "Birthday" : `Birthday · ${dayWord(bubble.day, now.date)}`, line: null };

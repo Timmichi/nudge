@@ -273,7 +273,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null };
+        const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null, partOfDay: null };
         const friends = request.body.friendIds ?? null;
         const result = await bubbles.newDay(request.userId, now.date, clockFor(account, moment), request.params.id, made, friends, moment);
         if (result.status === "new" || result.status === "again") {
