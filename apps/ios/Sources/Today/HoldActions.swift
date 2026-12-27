@@ -4,7 +4,7 @@ import NudgeUI
 /// What a held bubble can be dropped on (spec F6): pills around the friend, one meaning to each spot, as in the motion
 /// prototype. High on the right is done, lower on the right a commitment, the left edge at head height sets it aside.
 enum HoldAction: Equatable, CaseIterable {
-    case didIt, showedUp, promise, showUpNow, skip, notToday, callOff
+    case didIt, showedUp, promise, showUpNow, skip, callOff
 
     /// Done, high on the right; a commitment (Promise on a nudge, Show up now on a promise), lower on the right; or set
     /// aside, on the left edge.
@@ -14,7 +14,7 @@ enum HoldAction: Equatable, CaseIterable {
         switch self {
         case .didIt, .showedUp: .done
         case .promise, .showUpNow: .commit
-        case .skip, .notToday, .callOff: .aside
+        case .skip, .callOff: .aside
         }
     }
 
@@ -29,7 +29,6 @@ enum HoldAction: Equatable, CaseIterable {
         case .promise: "Promise"
         case .showUpNow: "Show up now"
         case .skip: "Skip"
-        case .notToday: "Not today"
         case .callOff: "Call it off"
         }
     }
@@ -40,7 +39,6 @@ enum HoldAction: Equatable, CaseIterable {
         case .promise: "calendar.badge.plus"
         case .showUpNow: "paperplane"
         case .skip: "forward.end"
-        case .notToday: "moon.zzz"
         case .callOff: "xmark"
         }
     }
@@ -72,8 +70,8 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already
-    /// showed up, Show up now and Call it off. On a later day a promise has only Already showed up and Call it off
+    /// The pills for a bubble: a nudge Did it, Promise and Skip, but "Catch up with Leo" has no no (specs/008-stars-streak);
+    /// a promise Already showed up, Show up now and Call it off. On a later day a promise has only Already showed up and Call it off
     /// (Show up now is about today), and a nudge none: it's only to look at (Tim, 2026-12-15).
     static func actions(for bubble: Bubble, laterDay: Bool = false) -> [HoldAction] {
         guard laterDay else { return actions(for: bubble.kind) }
@@ -83,7 +81,7 @@ enum HoldAction: Equatable, CaseIterable {
     static func actions(for kind: Bubble.Kind) -> [HoldAction] {
         switch kind {
         case .promise: [.showedUp, .showUpNow, .callOff]
-        case .rhythm: [.didIt, .promise, .notToday]
+        case .rhythm: [.didIt, .promise]
         case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }
     }

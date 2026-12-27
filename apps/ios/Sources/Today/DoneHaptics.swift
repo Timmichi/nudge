@@ -57,7 +57,7 @@ struct HapticPattern: Equatable {
             tap(0, NudgeMotion.Hold.liftHaptic, 0.4), hum(0.01, 0.06, NudgeMotion.Hold.liftHaptic * 0.4, 0.15),
         ])
 
-    /// Set aside (Skip, Not today, Call it off), or a drop on Promise as the bubble goes home: one soft, low tap.
+    /// Set aside (Skip, Call it off), or a drop on Promise as the bubble goes home: one soft, low tap.
     static let setAside = HapticPattern(events: [tap(0, NudgeMotion.Hold.setAsideHaptic, 0.2)])
 
     /// Scrolling the strip of bubbles past an end: a soft, low knock.

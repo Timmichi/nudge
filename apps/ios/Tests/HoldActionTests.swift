@@ -13,7 +13,7 @@ struct HoldActionTests {
         // A commitment is magenta too, as in the motion prototype; so is Show up now (CLAUDE.md, colour).
         #expect(HoldAction.promise.letGoStyle == .maroon)
         #expect(HoldAction.showUpNow.letGoStyle == .maroon)
-        for action in [HoldAction.skip, .notToday, .callOff] { #expect(action.letGoStyle == .ink) }
+        for action in [HoldAction.skip, .callOff] { #expect(action.letGoStyle == .ink) }
     }
 
     /// Breaks if a drop on Show up now takes the bubble off Today: like Promise, it floats home and its sheet opens, and
