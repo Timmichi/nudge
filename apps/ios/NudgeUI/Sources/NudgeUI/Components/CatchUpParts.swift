@@ -60,7 +60,7 @@ public struct SheetGroup<Content: View>: View {
     }
 }
 
-/// Nudge's suggestion, with Another nudge beside it, or under it when there's no room. A tap on the words changes them.
+/// Nudge's suggestion, with Try another idea beside it, or under it when there's no room. A tap on the words changes them.
 public struct SuggestedWords<Words: View, Another: View>: View {
     let words: Words
     let another: Another
@@ -108,7 +108,7 @@ public struct SuggestedWords<Words: View, Another: View>: View {
     }
 }
 
-/// The dice and "Another nudge", on the nudge blue. It's the picture on the button; the screen gives it its menu.
+/// The dice and "Try another idea", on the nudge blue. It's the picture on the button; the screen gives it its menu.
 public struct AnotherIdeaLabel: View {
     let rolling: Bool
 
@@ -121,7 +121,7 @@ public struct AnotherIdeaLabel: View {
             } else {
                 Image(systemName: "dice").foregroundStyle(NudgeColor.blueText).accessibilityHidden(true)
             }
-            Text("Another nudge").foregroundStyle(NudgeColor.ink)
+            Text("Try another idea").foregroundStyle(NudgeColor.ink)
         }
         .font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
         // Two lines at the largest text on a narrow phone, where one runs off the row.

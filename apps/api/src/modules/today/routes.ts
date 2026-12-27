@@ -78,7 +78,7 @@ const Today = z.object({
   hasFriends: z.boolean(),
   // Today first, then the next 6 days.
   days: z.array(Day),
-  // You're at the daily limit of calls to Nudge's AI (specs/006-nudges 7b): the dice say "More rerolls at 3 AM".
+  // You're at the daily limit of calls to Nudge's AI (specs/006-nudges 7b): the dice say "More ideas at 3 AM".
   rerollsPaused: z.boolean(),
   // F7 (specs/008-stars-streak "The API"): the header's streak chip and stars chip, and the check-in's "to settle" pill.
   // Always sent, but optional here so the app's existing Today fixtures keep building until it reads them (F7 iOS).

@@ -9,7 +9,7 @@ struct PromiseDayRow: View {
     let today: String
     let store: TodayStore
     var title = "Or promise a day"
-    /// Off while the sheet rolls another nudge, so a promise never goes out with words about to change.
+    /// Off while the sheet rolls another idea, so a promise never goes out with words about to change.
     var disabled = false
     @State private var picked: String?
     @State private var calendarShown = false

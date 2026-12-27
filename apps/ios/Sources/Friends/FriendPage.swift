@@ -168,7 +168,7 @@ struct FriendPage: View {
             Text("Nudges about \(name)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 .accessibilityAddTraits(.isHeader)
             Text(
-                "Nudges are Nudge's ideas for keeping up with \(name), like \u{201C}Ask how the new job is going\u{201D}. "
+                "A nudge is an idea for keeping up with \(name), like \u{201C}Ask how the new job is going\u{201D}. "
                     + "Each one shows up on Today as a bubble."
             )
             .font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)

@@ -238,7 +238,7 @@ describe("POST /v1/bubbles/:id/reroll", () => {
   });
 
   // specs/008-stars-streak, "The bubbles": Nudge's idea for a friend who's due is the suggestion on "Catch up with Leo",
-  // "with Another idea (the reroll)". Break: the roll told of words you never saw, or the idea still there over the new ones.
+  // "with Try another idea (the reroll)". Break: the roll told of words you never saw, or the idea still there over the new ones.
   it("rolls the idea Today shows, and the new words take its place", async () => {
     const rhythm = await nudge("rhythm");
     await pool.query("update bubbles set due_on = '2026-12-10' where id = $1", [rhythm]);
