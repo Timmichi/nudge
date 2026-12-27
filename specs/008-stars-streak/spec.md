@@ -192,6 +192,12 @@ stars, where the big star tilts a little and glints. With Reduce Motion on nothi
 flame as Today, grey over a 0 once it's out. The month shows a flame on each day it grew, a small pause mark on a paused
 day, and the date alone on a day it was out.
 
+The page's card says who is late and what keeps the flame. Paused with nobody late, it says why (Tim, 2026-12-26):
+- The day you saved it: "You saved your flame", "It grows again tomorrow if nobody is late."
+- No friend has a rhythm: "Your flame is paused", "None of your friends has a rhythm. Set one and your flame can grow
+  again."
+- With no friends at all it's paused too, and has no words of its own yet: the card shows the flame's rule.
+
 Three full screens for the flame (board `CFrlT`, Tim, 2026-12-26). The first and last have Catch up and Not now; a tap closes
 the middle one:
 - **Your flame is going out:** Nudge in homemade wings, trying. "Catch up with Leo today and it stays at 22. You can save
