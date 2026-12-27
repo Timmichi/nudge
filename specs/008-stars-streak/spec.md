@@ -136,8 +136,8 @@ Wednesday and it reads 25 on Saturday, with no miss.
 ## Groups
 
 - One bubble, and popping it catches you up with everyone on it. Missed, everyone on it is late and the flame pauses once.
-- **Someone didn't come:** you kept your promise. Nothing changes for Sam: no miss, no stars, the same due day. If
-  that day has passed, Sam is due the day after the plan.
+- **Sam didn't come:** answer "Sam cancelled". It costs nothing, and Sam counts as caught up that day, with no stars,
+  once in a row. You kept your promise to the others. There's no separate "Sam didn't come".
 - Nobody came: they cancelled, and it costs nothing.
 
 ## Reminders and things that repeat
