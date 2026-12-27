@@ -88,9 +88,16 @@ async function writeDays(db: Db, userId: string, days: FlameDay[], from: string)
   );
 }
 
-export async function countStreak(db: Db, userId: string, today: string): Promise<Counted> {
+// Your friends with their missed days, read and not written: for a look that changes nothing, like the chat's.
+export async function countFriends(db: Db, userId: string, today: string): Promise<CountedFriend[]> {
   const history = await readHistory(db, userId);
-  const friends = history.map((friend) => ({ ...friend, ...lateDays(friend, today) }));
+  return history.map((friend) => ({ ...friend, ...lateDays(friend, today) }));
+}
+
+export const lastCountedOf = (friend: CountedFriend): string | null => [...friend.catchUps, ...friend.cancelledOn].sort().at(-1) ?? null;
+
+export async function countStreak(db: Db, userId: string, today: string): Promise<Counted> {
+  const friends = await countFriends(db, userId, today);
   const before = await lastFixedDay(db, userId, addDays(today, -ANSWER_DAYS));
   // Nothing fixed yet: from the start, the day the first friend was added.
   const firstDay = [today, ...friends.flatMap((f) => [f.addedOn, ...f.catchUps])].sort()[0] ?? today;

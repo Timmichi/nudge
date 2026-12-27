@@ -1936,9 +1936,9 @@ internal enum Operations {
             }
         }
     }
-    /// Your friends, in "Who needs you" order
+    /// Your friends: far away first, then drifting, then whoever is due soonest
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
+    /// needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -2237,7 +2237,7 @@ internal enum Operations {
     }
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -32677,6 +32677,72 @@ internal enum Operations {
                             internal var rhythmDueOn: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/nextRhythm`.
                             internal var nextRhythm: Swift.Int?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing`.
+                            internal struct standingPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/tag`.
+                                internal enum tagPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case caught_up = "caught_up"
+                                    case due = "due"
+                                    case drifting = "drifting"
+                                    case far_away = "far_away"
+                                    case on_break = "on_break"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/tag`.
+                                internal var tag: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload.tagPayload
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/daysLate`.
+                                internal var daysLate: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/dueOn`.
+                                internal var dueOn: Swift.String?
+                                /// Creates a new `standingPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - tag:
+                                ///   - daysLate:
+                                ///   - dueOn:
+                                internal init(
+                                    tag: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload.tagPayload,
+                                    daysLate: Swift.Int,
+                                    dueOn: Swift.String? = nil
+                                ) {
+                                    self.tag = tag
+                                    self.daysLate = daysLate
+                                    self.dueOn = dueOn
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case tag
+                                    case daysLate
+                                    case dueOn
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing`.
+                            internal var standing: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime`.
+                            internal struct onTimePayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime/good`.
+                                internal var good: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime/of`.
+                                internal var of: Swift.Int
+                                /// Creates a new `onTimePayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - good:
+                                ///   - of:
+                                internal init(
+                                    good: Swift.Int,
+                                    of: Swift.Int
+                                ) {
+                                    self.good = good
+                                    self.of = of
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case good
+                                    case of
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime`.
+                            internal var onTime: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onTimePayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/stars`.
+                            internal var stars: Swift.Int?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/wipedOn`.
@@ -32701,6 +32767,9 @@ internal enum Operations {
                             ///   - birthdayNudges:
                             ///   - rhythmDueOn:
                             ///   - nextRhythm:
+                            ///   - standing:
+                            ///   - onTime:
+                            ///   - stars:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -32721,6 +32790,9 @@ internal enum Operations {
                                 birthdayNudges: Swift.Bool,
                                 rhythmDueOn: Swift.String? = nil,
                                 nextRhythm: Swift.Int? = nil,
+                                standing: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload? = nil,
+                                onTime: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onTimePayload? = nil,
+                                stars: Swift.Int? = nil,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -32741,6 +32813,9 @@ internal enum Operations {
                                 self.birthdayNudges = birthdayNudges
                                 self.rhythmDueOn = rhythmDueOn
                                 self.nextRhythm = nextRhythm
+                                self.standing = standing
+                                self.onTime = onTime
+                                self.stars = stars
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -32762,6 +32837,9 @@ internal enum Operations {
                                 case birthdayNudges
                                 case rhythmDueOn
                                 case nextRhythm
+                                case standing
+                                case onTime
+                                case stars
                                 case deletedAt
                                 case wipedOn
                             }

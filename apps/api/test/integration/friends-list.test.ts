@@ -1,12 +1,12 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { makeDates } from "../../src/modules/regulars/dates.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
-// The Friends list, "Who needs you" (nudge-rebuild-spec F2): Needs you (rhythm overdue, longest first, then due
-// today), This week (due in the next 7 days, soonest first), Everyone else (longest since caught up first). Catch-ups
-// come with F4, so the tests set last_caught_up_on and created_at in the database directly.
+// The Friends list (specs/008-stars-streak "The tag": far away first, then drifting, then whoever is due soonest), in
+// the sections the app draws. The tests set last_caught_up_on and created_at in the database directly.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 
@@ -53,12 +53,22 @@ async function friendOf(
 const list = (authorization: string) =>
   accounts.app.inject({ method: "GET", url: "/v1/friends", headers: { authorization } });
 type Listed = {
-  groups: { group: string; friends: { firstName: string; lastName: string | null; shortName: string; status: string }[] }[];
+  groups: {
+    group: string;
+    friends: {
+      firstName: string;
+      lastName: string | null;
+      shortName: string;
+      status: string;
+      standing: object;
+      pips: number;
+    }[];
+  }[];
 };
 const names = (body: Listed) => body.groups.map(({ group, friends }) => [group, friends.map((f) => f.firstName)]);
 
 describe("the Friends list", () => {
-  it("groups and orders friends by who needs you", async () => {
+  it("puts far away first, then drifting, then whoever is due soonest", async () => {
     // Sunday 6 December 2026, 10 am in Paris.
     accounts.clock.now = new Date("2026-12-06T09:00:00Z");
     const a = await signedUp("Europe/Paris");
@@ -75,7 +85,7 @@ describe("the Friends list", () => {
     expect(names(body)).toEqual([
       ["needs_you", ["Ana", "Ben", "Cy"]],
       ["this_week", ["Dee"]],
-      ["everyone_else", ["Eve", "Fay"]],
+      ["everyone_else", ["Fay", "Eve"]],
       ["taking_a_break", []],
     ]);
     expect(body.groups[0]?.friends.map((f) => f.status)).toEqual([
@@ -83,6 +93,34 @@ describe("the Friends list", () => {
       "Rhythm 2 days overdue",
       "Rhythm due today",
     ]);
+    // Ana was due Nov 27, Ben Dec 4 and Cy is due today.
+    expect(body.groups[0]?.friends.map((f) => [f.standing, f.pips])).toEqual([
+      [{ tag: "far_away", daysLate: 9, dueOn: "2026-11-27" }, 1],
+      [{ tag: "drifting", daysLate: 2, dueOn: "2026-12-04" }, 2],
+      [{ tag: "due", daysLate: 0, dueOn: "2026-12-06" }, 5],
+    ]);
+  });
+
+  // "On time" and stars for a friend's page. Every 7 days: texted Dec 1 and 8, due Dec 15, texted a day late. Dec 8 was
+  // on time and Dec 15 wasn't; the texts are 10 stars each, and the 100 for a first friend is nobody's. Break: a late
+  // catch-up counted twice, or stars that aren't Leo's.
+  it("a friend's page has On time and the stars they brought", async () => {
+    accounts.clock.now = new Date("2026-12-01T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    await friendOf(a.authorization, "Leo", 7, null);
+    const headers = { authorization: a.authorization };
+    const leo = (await list(a.authorization)).json<{ groups: { friends: { id: string }[] }[] }>().groups[0]?.friends[0]?.id ?? "";
+    for (const day of ["2026-12-01", "2026-12-08", "2026-12-16"]) {
+      accounts.clock.now = new Date(`${day}T09:00:00Z`);
+      const payload = { id: randomUUID(), countsAs: "text" };
+      await accounts.app.inject({ method: "POST", url: `/v1/friends/${leo}/caught-up`, headers, payload });
+    }
+    const page = await accounts.app.inject({ method: "GET", url: `/v1/friends/${leo}`, headers });
+    expect(page.json()).toMatchObject({
+      standing: { tag: "caught_up", daysLate: 0, dueOn: "2026-12-23" },
+      onTime: { good: 1, of: 2 },
+      stars: 30,
+    });
   });
 
   // Break: ordering ties by first name alone or the order added. Same group and same day: by first name, then last name

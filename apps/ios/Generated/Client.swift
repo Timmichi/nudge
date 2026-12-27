@@ -668,9 +668,9 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Your friends, in "Who needs you" order
+    /// Your friends: far away first, then drifting, then whoever is due soonest
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
+    /// needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -776,7 +776,7 @@ internal struct Client: APIProtocol {
     }
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.

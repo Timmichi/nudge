@@ -6,9 +6,12 @@ import { outcomeOf } from "../../rules/promise-counts.js";
 import type { MemberState } from "../../rules/promises.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
+import { pipsOf } from "../../rules/tag.js";
 import { dayNumber } from "../../rules/today.js";
-import { readFriends } from "../friends/friends.js";
+import { readFriends, type StoredFriend } from "../friends/friends.js";
+import { standingNow } from "../friends/standing.js";
 import type { Db } from "../promises/read.js";
+import { countFriends, lastCountedOf } from "../streak/count.js";
 import type { Lookup, PronounFilter } from "./lookups.js";
 import type { LookupResult } from "./run-lookup.js";
 import { labelOf, type SentSoFar } from "./sent-so-far.js";
@@ -24,6 +27,12 @@ interface Row {
 }
 
 export async function friendNumbersLookup(db: Db, user: { id: string; timeZone: string }, today: string, lookup: Asked, sent: SentSoFar): Promise<LookupResult> {
+  const counted = new Map((await countFriends(db, user.id, today)).map((f) => [f.friendId, f]));
+  // The number Friends shows (modules/friends/routes.ts).
+  const pipsOn = (friend: StoredFriend) => {
+    const count = counted.get(friend.id);
+    return count === undefined ? friend.pips : pipsOf(standingNow(friend, { misses: count.misses, lastCounted: lastCountedOf(count) }, today).tag);
+  };
   const daysAgo = (day: string | null) => (day === null ? null : dayNumber(today) - dayNumber(day));
   const setTo = (pronouns: PronounFilter) => (friend: { pronouns: string | null }) => (friend.pronouns ?? "not_set") === pronouns;
   const friends = (await readFriends(db, user.id, user.timeZone)).filter(
@@ -70,7 +79,7 @@ export async function friendNumbersLookup(db: Db, user: { id: string; timeZone: 
         done: r.done,
         metUp: r.metUp,
         promises: r.promises,
-        pips: r.friend.pips,
+        pips: pipsOn(r.friend),
         onBreak: onBreakOn(r.friend, today),
       })),
       ...(lookup.countBy === "none" ? {} : { byPronouns: { she: count("she"), he: count("he"), they: count("they"), notSet: count("not_set") } }),
