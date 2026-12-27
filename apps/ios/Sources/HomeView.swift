@@ -540,8 +540,9 @@ struct HomeView: View {
         return outcome
     }
 
-    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; "still
-    /// open" opens Today; the check-in warning, the check-in. The link in iOS Settings opens Settings › Notifications.
+    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; who is
+    /// due and the flame's open Today; a check-in warning from before, the check-in. The link in iOS Settings opens
+    /// Settings › Notifications.
     private func open(_ opened: PushNotifications.Open) {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         let onSettings = settingsShown
