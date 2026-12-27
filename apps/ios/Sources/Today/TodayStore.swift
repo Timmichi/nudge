@@ -567,13 +567,14 @@ import SwiftUI
             turning[nudge.id] = (tap.fields, nil)
             redraw()
         }
+        let answered: () -> Void = { [weak self] in
+            self?.turning[nudge.id] = nil
+            self?.promising.remove(nudge.id)
+        }
+        let again: () async -> Void = { [weak self] in await self?.promise(nudge, tap, today: today) }
         await save(
             "Promise", hiding: atOnce && !staysOnToday ? nudge.id : nil, bubble: nudge.id,
-            answered: { [weak self] in
-                self?.turning[nudge.id] = nil
-                self?.promising.remove(nudge.id)
-            },
-            again: { [weak self] in await self?.promise(nudge, tap, today: today) }
+            answered: answered, again: again
         ) { [api] in
             await NudgeCalls.promise(api, id: nudge.id, actionId: tap.actionId, tap.send())
         } then: { [weak self] answer in
