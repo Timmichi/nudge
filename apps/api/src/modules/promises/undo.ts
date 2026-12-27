@@ -7,6 +7,7 @@ import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
 import { forgetStars, repayAfterUndo, weekParts } from "./star-events.js";
 import { isAnothersDay } from "../regulars/same-day.js";
+import { reopenIdeas } from "../nudges/ideas.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
 import { notDoneWithPromise, putPingsBack, type PingsBefore } from "../reminders/promise-reminder.js";
 
@@ -31,6 +32,8 @@ export interface Before extends Record<string, unknown> {
   friends?: string;
   // The "Catch up with Leo" that took the promised one's place (nudges/due-bubble.ts), or null.
   dueBubble?: string | null;
+  // Nudge's ideas for that friend, ended with it (nudges/ideas.ts).
+  ideas?: string[];
   // A move's reminder: its pings not sent yet and its row on or off, before Move it too (specs/012-reminders).
   reminder?: PingsBefore;
 }
@@ -76,6 +79,7 @@ async function unpromise(db: Db, userId: string, bubble: YourBubble, old: Before
     if (key === undefined) return false;
     await db.query("update bubble_members set nudge_key = $3 where bubble_id = $1 and user_id = $2", [bubble.id, userId, key]);
   }
+  await reopenIdeas(db, userId, old.ideas ?? []);
   const sets = PROMISED_COLUMNS.map((column) => `${column} = r.${column}`).join(", ");
   await db.query(`update bubbles b set ${sets} from jsonb_populate_record(null::bubbles, $2::jsonb) r where b.id = $1`, [
     bubble.id,
