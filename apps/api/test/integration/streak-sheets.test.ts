@@ -16,7 +16,7 @@ const promise = async (who: Signed, day: string, friendIds: string[]) =>
 const breakOn = async (who: Signed, day: string, friendIds: string[]) =>
   call(who, "POST", `/v1/bubbles/${await promise(who, day, friendIds)}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
 const todayOf = async (who: Signed) =>
-  (await call(who, "GET", "/v1/today")).json<{ streak: { days: number; wentUp: unknown; lost: unknown } }>().streak;
+  (await call(who, "GET", "/v1/today")).json<{ streak: { days: number; wentUp: unknown } }>().streak;
 
 let a: Signed;
 let sam: string;
@@ -30,6 +30,8 @@ beforeEach(async () => {
   a = await signedUp("Europe/Paris");
   sam = await friend(a, "Sam");
   await pool.query("update users set created_at = $2 where id = $1", [a.id, accounts.clock.now]);
+  // The database stamps the friend with its own clock, not the test's.
+  await pool.query("update friends set created_at = $2 where id = $1", [sam, accounts.clock.now]);
   await call(a, "POST", `/v1/bubbles/${await promise(a, "2026-12-10", [sam])}/done`, { actionId: randomUUID() });
 });
 
@@ -91,23 +93,13 @@ describe("GET /v1/streak", () => {
 });
 
 describe("POST /v1/streak/seen", () => {
-  // "wentUp and lost once each, then gone after seen" (tasks.md 7). Break: the moment shown again, or the lost sheet
-  // cleared by an acknowledgement for another day.
-  it("ends the went-up moment, and clears the loss only for its own day", async () => {
+  // Break: the moment shown again after the app has shown it, or never again.
+  it("ends the went-up moment until the number goes up again", async () => {
     expect((await todayOf(a)).wentUp).toEqual({ from: 0, to: 1, milestone: null });
     expect((await call(a, "POST", "/v1/streak/seen", { days: 1, lostOn: null })).statusCode).toBe(204);
     expect((await todayOf(a)).wentUp).toBeNull();
-    accounts.clock.now = at("2026-12-11T09:00:00Z");
-    await breakOn(a, "2026-12-11", [sam]);
     accounts.clock.now = at("2026-12-12T09:00:00Z");
-    await breakOn(a, "2026-12-12", [sam]);
-    accounts.clock.now = at("2026-12-13T09:00:00Z"); // Sunday: Saturday settles, the second miss in a row
-    const lost = { on: "2026-12-12", from: 1, best: 1 };
-    expect(await todayOf(a)).toMatchObject({ days: 0, lost });
-    await call(a, "POST", "/v1/streak/seen", { days: 0, lostOn: "2026-12-11" });
-    expect((await todayOf(a)).lost).toEqual(lost);
-    await call(a, "POST", "/v1/streak/seen", { days: 0, lostOn: "2026-12-12" });
-    expect((await todayOf(a)).lost).toBeNull();
+    expect((await todayOf(a)).wentUp).toEqual({ from: 1, to: 3, milestone: 3 });
   });
 
   // Break: B's acknowledgement changing A's, or B reading A's sheet.

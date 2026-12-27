@@ -41,7 +41,7 @@ const PromiseIt = z.object({
   actionId: z.uuid().optional(),
 });
 // The promise, as before, plus changeId for Undo: left out for a promise made before Undo could take it back. And
-// streak, when promising it for a later day cleared today.
+// streak: the flame, when nobody is late.
 const PromisedShape = BubbleShape.and(z.object({ changeId: z.string().optional(), ...ClearedStreak }));
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });

@@ -1,13 +1,13 @@
 // The streak and stars sheets, and what the app has shown (specs/008-stars-streak "The API": GET /stars, GET /streak,
-// POST /streak/seen). Each read settles what's due first, as Today does.
+// POST /streak/seen).
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
-import type { Db } from "../promises/read.js";
 import { countsAsKinds, starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
 import { nextMilestone, wentUp } from "../../rules/streak.js";
 import { starsOf, streakNow, type Summary } from "./summary.js";
-import { firstUnsettled, lock, type Person } from "./store.js";
+import { lock, type Person } from "./store.js";
+import { countStreak } from "../streak/count.js";
 
 export interface StarsSheet {
   total: number;
@@ -35,21 +35,9 @@ export interface StreakReads {
   // The app has shown `days`, and the lost sheet for the loss on `lostOn` if any: ends wentUp, and clears the loss
   // only when its day matches, so a late acknowledgement never clears a newer one.
   seen(person: Person, days: number, lostOn: string | null): Promise<void>;
-  // After an answer (spec "Before 3 AM"): the streak counting today when today counts after the answer, else null.
-  // Not only on the answer that cleared it: a resend (same actionId) must answer the same, and wentUp ends once the
-  // app has shown it (POST /streak/seen), so a later answer that day carries the number without the moment. Never
-  // settles: answering a bubble only answers it.
+  // After an answer: the flame when today counts, else null. A resend (same actionId) answers the same; wentUp ends once
+  // the app has shown the number (POST /streak/seen).
   cleared(person: Person, now: Date): Promise<{ days: number; wentUp: Summary["streak"]["wentUp"] } | null>;
-}
-
-// The streak with today, if today counts: null while an earlier day isn't settled (waiting, or nothing has settled it
-// since 3 AM), as the streak isn't known here; GET /today settles and has it. Null too once today itself has settled
-// (an answer at 2:59 AM read after 3 AM), so it's never counted twice.
-async function countingToday(db: Db, person: Person, now: Date) {
-  const today = todayFor(person, now).date;
-  if ((await firstUnsettled(db, person, today)) !== today) return null;
-  const { todayCounts, streak } = await streakNow(db, person, now, false);
-  return todayCounts ? streak : null;
 }
 
 export function streakReads(pool: pg.Pool): StreakReads {
@@ -57,7 +45,7 @@ export function streakReads(pool: pg.Pool): StreakReads {
     stars: (person, now) =>
       inTransaction(pool, async (db) => {
         await lock(db, person.id);
-        const { today } = await streakNow(db, person, now);
+        const today = todayFor(person, now).date;
         const { total, week } = await starsOf(db, person.id, today);
         const values = Object.fromEntries(countsAsKinds.map((k) => [k, starsFor(k)])) as Record<CountsAs, number>;
         return { total, week, weekLimit: WEEK_LIMIT, values, yourself: 10 };
@@ -85,12 +73,12 @@ export function streakReads(pool: pg.Pool): StreakReads {
     cleared: (person, now) =>
       inTransaction(pool, async (db) => {
         await lock(db, person.id);
-        const streak = await countingToday(db, person, now);
-        if (streak === null) return null;
+        const { today } = await countStreak(db, person.id, todayFor(person, now).date);
+        if (today?.change !== "grew") return null;
         const seen = await db.query<{ streak_seen: number }>("select streak_seen from users where id = $1", [person.id]);
         const row = seen.rows[0];
         if (row === undefined) throw new Error("the account answering has no row");
-        return { days: streak.days, wentUp: wentUp(row.streak_seen, streak.days) };
+        return { days: today.count, wentUp: wentUp(row.streak_seen, today.count) };
       }),
     async seen(person, days, lostOn) {
       await pool.query(

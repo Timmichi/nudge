@@ -105,7 +105,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     await tuesday("2026-12-15", "2026-12-22");
     await keepBoth("2026-12-15");
     tenAm("2026-12-16");
-    const kept = { stars: 150, streak: 1, state: "going", month: ["2026-12-15 showed_up"], pips: 5, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
+    const kept = { stars: 150, streak: 2, state: "going", month: ["2026-12-15 showed_up"], pips: 5, caughtUp: "2026-12-15", rhythmDue: "2026-12-29" };
     await expectBoth(kept);
 
     // Skipped on Monday, before its day: free.
@@ -116,7 +116,7 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     expect(off.statusCode).toBe(200);
     await tuesday("2026-12-22", "2026-12-29");
     tenAm("2026-12-23");
-    await expectBoth(kept);
+    await expectBoth({ ...kept, streak: 9 });
 
     // Left open, then No in Wednesday's check-in. June is Drifting, which older app builds read as 2 pips.
     await tuesday("2026-12-29", "2027-01-05");
@@ -126,9 +126,9 @@ describe("a repeating promise's dates score like promises made by hand", () => {
       const no = { actionId: randomUUID(), bubbleId, friendId: june, day: "2026-12-29", answer: "no" };
       expect((await call(who, "POST", "/v1/check-in/answers", no)).statusCode).toBe(200);
     }
-    // Later that day, the one to win the streak back.
+    // It let the promise go, so the flame is out.
     accounts.clock.now = new Date("2026-12-30T21:00:00Z");
-    await expectBoth({ ...kept, state: "at_risk", month: [...kept.month, "2026-12-29 missed"], pips: 2 });
+    await expectBoth({ ...kept, streak: 0, state: "none", month: [...kept.month, "2026-12-29 missed"], pips: 2 });
   });
 
   // The second and third are the job's. Break: one of those without Kept your word, as if promised on its own day, or June
@@ -140,6 +140,6 @@ describe("a repeating promise's dates score like promises made by hand", () => {
     }
     tenAm("2026-12-30");
     const month = ["2026-12-15 showed_up", "2026-12-22 showed_up", "2026-12-29 showed_up"];
-    await expectBoth({ stars: 250, streak: 3, state: "going", month, pips: 5, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
+    await expectBoth({ stars: 250, streak: 16, state: "going", month, pips: 5, caughtUp: "2026-12-29", rhythmDue: "2027-01-12" });
   });
 });

@@ -34,9 +34,8 @@ export const PaidStars = z.object({
   noneBecause: z.enum(["friend_today", "week_full"]).nullable().optional(),
   weekFull: z.boolean().optional(),
 });
-// Set when today is cleared after this answer (specs/008-stars-streak "Before 3 AM"): the streak counting today, and
-// wentUp for the full-screen moment; provisional until 3 AM, and an Undo that reopens something takes it back. Null
-// too while an earlier day hasn't settled (GET /v1/today settles, and has it). Always
+// The flame after this answer when nobody is late (specs/008-stars-streak "The streak"), and wentUp when it's a number
+// the app hasn't shown; null while it's paused or out (GET /v1/today says which). Always
 // sent, but optional here so the app's existing fixtures keep working until it reads it (F7 iOS).
 export const ClearedStreak = {
   streak: z

@@ -4,7 +4,7 @@
 import { daysLateFrom, lateFrom, lateFromAtStart, type LateDays, type PutOut } from "./late.js";
 import { addDays } from "./today.js";
 
-// Three strikes: 1 and 2 days late pause the flame, the third puts it out.
+// 1 and 2 days late pause the flame, the third puts it out.
 export const OUT_AFTER_DAYS = 3;
 
 export interface FlameFriend extends LateDays {

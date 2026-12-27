@@ -102,12 +102,14 @@ export function flameOf(days: number): Flame {
 }
 
 // The full-screen moment when the number went up since the app last showed it: from, to, and the milestone reached on
-// the way, if any (the biggest, when several days settled at once).
+// the way, if any (the biggest, when several days settled at once). A number well below the last one shown is a flame
+// that went out and started again, so it goes up from 0; one below is an Undo of the day.
 export function wentUp(seen: number, days: number): { from: number; to: number; milestone: number | null } | null {
-  if (days <= seen) return null;
+  const from = days < seen - 1 ? 0 : seen;
+  if (days <= from) return null;
   let milestone: number | null = null;
-  for (let d = seen + 1; d <= days; d += 1) if (isMilestone(d)) milestone = d;
-  return { from: seen, to: days, milestone };
+  for (let d = from + 1; d <= days; d += 1) if (isMilestone(d)) milestone = d;
+  return { from, to: days, milestone };
 }
 
 // The header chip: on hold while a day waits in the check-in (nothing is decided yet), at risk the day after a miss,

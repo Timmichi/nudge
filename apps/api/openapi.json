@@ -3932,6 +3932,39 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "flame": {
+                          "type": "string",
+                          "enum": [
+                            "going",
+                            "paused",
+                            "out",
+                            "none"
+                          ]
+                        },
+                        "outOn": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "late": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "friendId": {
+                                "type": "string"
+                              },
+                              "daysLate": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "friendId",
+                              "daysLate"
+                            ]
+                          }
+                        },
                         "state": {
                           "type": "string",
                           "enum": [

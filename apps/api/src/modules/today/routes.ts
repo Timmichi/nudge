@@ -75,15 +75,22 @@ const Today = z.object({
   // F7 (specs/008-stars-streak "The API"): the header's streak chip and stars chip, and the check-in's "to settle" pill.
   // Always sent, but optional here so the app's existing Today fixtures keep building until it reads them (F7 iOS).
   streak: z.object({
-    // Today counts once it's cleared (provisional until 3 AM: an Undo takes it back).
+    // Days in a row nobody was late, today counted as soon as nobody is.
     days: z.int(),
-    // on_hold while something waits in the check-in; at_risk the day after a miss; none at 0.
+    // paused while someone is 1 or 2 days late; out from the third day, or a let go, until nobody is; none before your
+    // first catch-up. Always sent (optional so the app's fixtures keep building), like outOn and late.
+    flame: z.enum(["going", "paused", "out", "none"]).optional(),
+    // The day it went out, while it's out.
+    outOn: z.string().nullable().optional(),
+    // Who is late, longest first.
+    late: z.array(z.object({ friendId: z.string(), daysLate: z.int() })).optional(),
+    // Going: flame in the TestFlight app's words. at_risk is paused, none is out; on_hold is no longer sent.
     state: z.enum(["going", "at_risk", "on_hold", "none"]),
-    // This month has settled days and no missed one: the white-gold ring.
+    // Going: always false.
     monthRing: z.boolean(),
-    // The number went up since the app last showed it (POST /v1/streak/seen): the full-screen moment.
+    // The number went up since the app last showed it (POST /v1/streak/seen).
     wentUp: z.object({ from: z.int(), to: z.int(), milestone: z.int().nullable() }).nullable(),
-    // A streak that ended and hasn't been shown yet: the lost sheet.
+    // Going: always null.
     lost: z.object({ on: z.string(), from: z.int(), best: z.int() }).nullable(),
   }).optional(),
   // All your stars, and this week's (Monday to Sunday) against weekLimit; the chip shows "370 / 400" within 50 of it.
