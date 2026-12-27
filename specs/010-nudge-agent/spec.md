@@ -830,7 +830,8 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
   From the chat or from a note you've left, it's on screen at once, whatever Today is showing. The flame's full screens
   and All clear close for it: a colour day counts as seen, and All clear as today's once it has started. A sheet over
-  Today, the check-in included, closes and comes back after. None of these opens over it.
+  Today, the check-in included, closes and comes back after. None of these opens over it. Only Close puts it away: a
+  tapped notification leaves it up.
 - **Asking who ideas are for:** "Who's it for?", with your friends (most due first) and Just me. After an idea is
   tapped: "Here's a plan. Which day works?" ("Here's a plan for you. Which day works?" for Just me). The app writes
   these, so no AI tag on them; the card under the second has its own.
