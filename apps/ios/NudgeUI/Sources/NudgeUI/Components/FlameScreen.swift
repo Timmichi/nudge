@@ -86,6 +86,8 @@ public struct FlameScreen: View {
                     NudgeButton(button, action: onCatchUp)
                     NudgeButton("Not now", kind: .quiet, action: onClose)
                 }
+                // A name can be 60 letters: two lines are what the button holds, and more would push the title onto the flame.
+                .lineLimit(2).multilineTextAlignment(.center)
                 .frame(maxWidth: 340 * k).layoutPriority(2)
             }
             .padding(.bottom, at(0, 38).y)

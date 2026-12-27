@@ -71,12 +71,21 @@ extension NudgeUISnapshotTests {
                 .frame(width: 402 * small, height: 874 * small), named: "flame-screen-\(name)", .light)
     }
 
-    /// Break: words over the buttons on a small phone.
-    @Test func flameScreenSmallPhone() async throws {
+    /// Break: words over the buttons on a small phone, or, with the longest name there can be, the title over the flame and
+    /// the button's words touching its edge.
+    @Test(arguments: ["small-phone", "small-phone-long-name"])
+    func flameScreenSmallPhone(_ name: String) async throws {
         let small = 0.4
+        let longest = "Maximiliana-Alexandrina Konstantinopolitana Featherstonehaug"
+        let screen =
+            name == "small-phone"
+            ? FlameScreen.longSample
+            : FlameScreen(
+                .goingOut(days: 1_204), line: "Catch up with \(longest) today and it stays at 1,204.",
+                button: "Catch up with \(longest)", arrived: true)
         try await assertSnapshot(
-            FlameScreen.longSample.frame(width: 375, height: 667).scaleEffect(small)
-                .frame(width: 375 * small, height: 667 * small), named: "flame-screen-small-phone", .light,
+            screen.frame(width: 375, height: 667).scaleEffect(small)
+                .frame(width: 375 * small, height: 667 * small), named: "flame-screen-\(name)", .light,
             typeSize: .accessibility2)
     }
 
