@@ -662,6 +662,8 @@ private struct BoardClip: Shape {
             var today = TodayView.sample
             // -long: names, titles and Nudge's words at their longest, to look at bubbles that don't fit together.
             if CommandLine.arguments.contains("-long") { today.bubbles = TodayView.longest }
+            // -due: six friends due, so six "Catch up" bubbles.
+            if CommandLine.arguments.contains("-due") { today.bubbles = TodayView.allDue }
             // -bubbles N: only the first N, to look at a cluster of four or fewer.
             if let at = CommandLine.arguments.firstIndex(of: "-bubbles"), at + 1 < CommandLine.arguments.count,
                 let count = Int(CommandLine.arguments[at + 1])
@@ -721,6 +723,25 @@ private struct BoardClip: Shape {
                     title: "Send the photos from the birthday dinner",
                     stars: 10, person: .init(name: "Bartholomew-Lee")),
             ]
+        }
+
+        static var allDue: [Bubble] {
+            [
+                ("Leo", "Ask how the first week at the new job went", "3 days late"),
+                ("Mom", "Ask how the garden is doing", "1 day late"),
+                ("Sam", "Ask how the half marathon training is going", "Due today"),
+                ("Priya", "Ask how the interview went", "Due today"),
+                ("Noah", "Ask if the new flat feels like home yet", "Due today"),
+                ("June", "Ask about the trip to Lisbon", "Due today"),
+            ].map { name, ask, due in
+                var bubble = Bubble(
+                    id: "due-\(name)", kind: .rhythm, eyebrow: "", title: "Catch up", subline: ask, stars: 40,
+                    person: .init(name: name))
+                bubble.label = due
+                bubble.starsUpTo = true
+                bubble.nudgeSays = true
+                return bubble
+            }
         }
 
         static var sample: TodayView {

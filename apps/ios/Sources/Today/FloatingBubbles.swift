@@ -809,6 +809,8 @@ private struct Holdable: ViewModifier {
     }
 
     func setRadius(_ radius: CGFloat, for id: String) {
+        // Drawn part way between two pixels as it floats, the same bubble measures a hair wider or narrower.
+        if let known = physics.radii[id], abs(known - radius) < 1 { return }
         physics.setRadius(radius, for: id)
         strip?.radii = physics.radii
         if let laidOut, theyFit(laidOut.ids, in: laidOut.room) != fits {
