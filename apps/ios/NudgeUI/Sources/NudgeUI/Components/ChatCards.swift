@@ -426,12 +426,12 @@ private struct ChatChanged: ViewModifier {
 /// Every state of the chat's cards, for previews, the gallery and the snapshot tests.
 public struct ChatCardsStates: View {
     /// A promise card; one with long words; the waiting card and the note card; the saved ones; or a promise that
-    /// repeats, open and then waiting and saved: the snapshot takes them apart to keep each picture under the repo's
-    /// 200 KB.
-    public enum Part: Sendable { case promises, long, notes, saved, repeats, repeatsAfter }
+    /// repeats, one repeat too long for its row, and then waiting and saved: the snapshot takes them apart to keep each
+    /// picture under the repo's 200 KB.
+    public enum Part: Sendable { case promises, long, notes, saved, repeats, repeatsLong, repeatsAfter }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.promises, .long, .notes, .saved, .repeats, .repeatsAfter]) {
+    public init(_ parts: Set<Part> = [.promises, .long, .notes, .saved, .repeats, .repeatsLong, .repeatsAfter]) {
         self.parts = parts
     }
 
@@ -512,6 +512,8 @@ public struct ChatCardsStates: View {
             }
             if parts.contains(.repeats) {
                 repeating("Every Tue")
+            }
+            if parts.contains(.repeatsLong) {
                 // Too long for its row, and being changed.
                 repeating("Every 2 weeks on Mon, Wed, Fri", editing: .repeats)
             }
