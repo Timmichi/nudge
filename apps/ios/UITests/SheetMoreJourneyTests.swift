@@ -19,7 +19,7 @@ final class SheetMoreJourneyTests: XCTestCase {
         sleep(2)
         let details = app.staticTexts["Bring the good ball. Court by the library."]
         XCTAssertFalse(details.exists, "The details should wait below the fold")
-        let shown = app.buttons["Already showed up"]
+        let shown = app.buttons["Did it"]
         let start = shown.frame
         let titleTop = title.frame.minY
         attachScreenshot(named: "opened")
@@ -31,7 +31,7 @@ final class SheetMoreJourneyTests: XCTestCase {
         sleep(1)
         attachScreenshot(named: "time-open")
         XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
-        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Already showed up should stay where it was")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Did it should stay where it was")
         XCTAssertLessThanOrEqual(wheel.frame.maxY, shown.frame.minY, "The wheel should show whole above the buttons")
         // Frame G: the wheel on the promise's 6 PM, and the card from its top row, clear of the grabber.
         let wheels = app.pickerWheels.allElementsBoundByIndex.compactMap { $0.value as? String }

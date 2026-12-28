@@ -5,7 +5,7 @@ import SwiftUI
 /// sheet for a nudge or a promise, its part by what the bubble counts as. On top the friend, "Show up now · Noah", what
 /// to do ("Call Noah") and its kind and stars; then what you wrote; then its buttons. Call starts the call to the
 /// friend's number from Contacts; Help and Meet up add Directions when a place is set; every other kind has one button
-/// that finishes it, the same done as Did it or Already showed up; Text and Call finish in welcome back once you're
+/// that finishes it, the same done as Did it; Text and Call finish in welcome back once you're
 /// back from Messages or the call (`WelcomeBackHost`). With several friends, Text and Call start with who. It
 /// reads the bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
 struct ShowUpSheet: View {

@@ -330,7 +330,7 @@ import Testing
         return store
     }
 
-    private static let renewed = TodayStore.Pill.Kind.renewed("Rhythm with Noah renewed · next due Dec 27")
+    private static let renewed = TodayStore.Pill.Kind.renewed("Caught up with Noah · next due Dec 27")
 
     /// Six seconds on, once the done pill's timer and the renewed line's are both waiting, and the line has had its go.
     private func undoWindowPasses(_ store: TodayStore, waiting: Int = 2) async {
@@ -339,7 +339,7 @@ import Testing
         await store.renewing?.value
     }
 
-    // Board "F5 done pills" (DECIDED 2026-12-12): after Did it, "Rhythm with Noah renewed · next due Dec 27" shows
+    // Board "F5 done pills" (DECIDED 2026-12-12): after Did it, "Caught up with Noah · next due Dec 27" shows
     // once the done pill's Undo is gone, never over it. Break: shown at once (covering Undo), or never.
     @Test func theRenewedRhythmShowsAfterTheDonePill() async throws {
         let store = try await keptNoah()
@@ -360,7 +360,7 @@ import Testing
             Issue.record("no Still want sheet")
             return
         }
-        #expect(asked.renewed == "Rhythm with Noah renewed · next due Dec 27")
+        #expect(asked.renewed == "Caught up with Noah · next due Dec 27")
         #expect(asked.text == "Ask about the wedding" && asked.friend.id == "noah")
         #expect(store.pill?.kind != Self.renewed)
     }

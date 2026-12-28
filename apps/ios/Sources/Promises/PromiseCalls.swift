@@ -24,7 +24,7 @@ enum PromiseCalls {
         var flame: Int? = nil
     }
 
-    /// "Rhythm with Noah renewed · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
+    /// "Caught up with Noah · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
     struct Renewed: Equatable, Sendable {
         let friendId: String
         let name: String

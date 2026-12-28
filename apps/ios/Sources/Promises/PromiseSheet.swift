@@ -220,7 +220,7 @@ struct PromiseSheet: View {
                 }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
         }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
-        return MoveWarning.of(onIt, picked: day, today: today)
+        return MoveWarning.of(onIt, picked: day, flame: store.sheetBoard?.flameToLose ?? 0)
     }
     private var changed: Bool { draft != original || newRepeat != nil }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -741,7 +741,7 @@ struct PromiseSheet: View {
             }
             stopRepeating(promise)
         } else if let promise = current {
-            NudgeButton("Already showed up", systemImage: "checkmark") {
+            NudgeButton("Did it", systemImage: "checkmark") {
                 closeToAnswer()
                 Task { await store.keep(promise) }
             }
@@ -1245,13 +1245,13 @@ struct PromiseSheet: View {
     }
 }
 
-/// "↻ Renews your rhythm with Sam" under a nudge's title: doing it would renew their rhythm (spec F5). A promise's sheet
-/// says nothing about it.
+/// "↻ Catches you up with Sam" under a nudge's title: doing it would start their next due day (spec F5). A promise's
+/// sheet says nothing about it.
 struct RenewsRhythmLine: View {
     let names: [String]
 
     var body: some View {
-        Label("Renews your rhythm with \(PromiseItem.joined(names))", systemImage: "arrow.triangle.2.circlepath")
+        Label("Catches you up with \(PromiseItem.joined(names))", systemImage: "arrow.triangle.2.circlepath")
             .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.blueText)
     }
 }
