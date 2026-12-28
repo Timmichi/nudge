@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The little alien, Nudge, standing beside words on a bubble. Drawn small: 22 pt tall, or 25 in the "from" line.
-private struct LittleNudge: View {
+/// The little alien, Nudge, standing beside words. Drawn small: 22 pt tall on a bubble, 25 in its "from" line, 32
+/// beside the suggestion on a due friend's sheet.
+struct LittleNudge: View {
     @ScaledMetric private var height: CGFloat
 
     init(height: CGFloat) { _height = ScaledMetric(wrappedValue: height, relativeTo: .caption2) }

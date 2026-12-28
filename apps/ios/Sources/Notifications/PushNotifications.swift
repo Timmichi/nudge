@@ -13,9 +13,9 @@ import os
         case tray
         /// The 8 PM evening review: Today on tomorrow.
         case tomorrow
-        /// "Still open" at 6 PM: Today.
+        /// Who is due today, and the flame's two: Today.
         case today
-        /// The check-in warning: the check-in.
+        /// The check-in warning, no longer sent: the check-in, for one still on your lock screen.
         case checkIn = "check_in"
         /// Not from a notification: the "Nudge Notification Settings" link in iOS Settings opens Settings ›
         /// Notifications (spec 10).

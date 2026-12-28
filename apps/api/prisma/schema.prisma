@@ -42,16 +42,18 @@ model User {
   agentPausedUntil DateTime?      @map("agent_paused_until") @db.Timestamptz(3)
   // The last time the app opened (PUT /v1/me): Nudge's own notifications go quiet after 72 hours without one (F11).
   openedAt         DateTime?      @map("opened_at") @db.Timestamptz(3)
-  // Settings › Notifications (F11): the evening review and the still-open one, each on or off at its time, and the
-  // check-in warning.
+  // Settings › Notifications (F11): the evening review (review_*) and Due today (still_open_*), each on or off at its
+  // time, and Last day for your flame (check_in_warning_on), the switch for the flame's two.
   reviewOn         Boolean        @default(true) @map("review_on")
   reviewAt         DateTime       @default(dbgenerated("'20:00:00'::time without time zone")) @map("review_at") @db.Time(0)
   stillOpenOn      Boolean        @default(true) @map("still_open_on")
   stillOpenAt      DateTime       @default(dbgenerated("'18:00:00'::time without time zone")) @map("still_open_at") @db.Time(0)
   checkInWarningOn Boolean        @default(true) @map("check_in_warning_on")
-  // The Nudge day each of the first two was last sent for, so each goes once a day.
+  // The Nudge day each was last sent for, so each goes once a day.
   reviewSentFor    DateTime?      @map("review_sent_for") @db.Date
   stillOpenSentFor DateTime?      @map("still_open_sent_for") @db.Date
+  lastDaySentFor   DateTime?      @map("last_day_sent_for") @db.Date
+  saveSentFor      DateTime?      @map("save_sent_for") @db.Date
   aiCalls          AiCall[]
   starEvents       StarEvent[]
   checkInDays      CheckInDay[]
@@ -486,6 +488,8 @@ model StreakDay {
   // For out: whose lateness put it out (emptied if they're wiped), and why: far_away, let_go, break or removed.
   friendId  String?  @map("friend_id") @db.Uuid
   why       String?
+  // The third day late, caught up on before it ended: the once-a-month save. Its change is paused.
+  saved     Boolean  @default(false)
   // A friend was wiped after this day, so it can't be counted again.
   fixed     Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -604,13 +608,15 @@ model NoteLineDate {
 }
 
 // A note's line tagged to one of your friends: you, auto (code or Nudge), unsure ("Who?" or "Sam?", one row per
-// likely friend) or removed (never comes back on that line).
+// likely friend) or removed (never comes back on that line). A "Who?" with no likely friend is one row with no friend:
+// unsure, or removed once you answer Not a friend. At most one of those a line: the partial unique index and the check
+// are in migration 0044 (Prisma can't say them).
 model NoteTag {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noteId    String   @map("note_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   lineId    String   @map("line_id") @db.Uuid
-  friendId  String   @map("friend_id") @db.Uuid
+  friendId  String?  @map("friend_id") @db.Uuid
   state     String
   // For unsure rows: the words ("she", "Sam"), and the reading call's key for one unclear person across the page.
   said      String?
@@ -620,7 +626,7 @@ model NoteTag {
   note      Note     @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
   line      NoteLine @relation(fields: [lineId, userId], references: [id, userId], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  friend    Friend   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  friend    Friend?  @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
   @@unique([noteId, lineId, friendId])
   @@unique([lineId, friendId])

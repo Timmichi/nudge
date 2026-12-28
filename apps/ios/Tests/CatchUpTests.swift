@@ -32,12 +32,14 @@ import Testing
         )
     }
 
-    private func store(_ transport: FakeServer, clock: ManualClock = ManualClock()) async -> TodayStore {
+    private func store(
+        _ transport: FakeServer, clock: ManualClock = ManualClock(), showUps: ShowUpMemory = ShowUpMemory()
+    ) async -> TodayStore {
         let store = TodayStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
                 accessToken: { realToken }),
-            clock: clock, retryPause: .zero)
+            clock: clock, retryPause: .zero, showUps: showUps)
         await store.load()
         return store
     }
@@ -74,6 +76,41 @@ import Testing
         clock.advance(by: NudgeMotion.undoWindow)
         await store.renewing?.value
         #expect(store.pill?.kind == .renewed("Your flame is at 23 · Leo is due Jan 13"))
+    }
+
+    // Spec 007, "Welcome back": back from Call Leo, done catches you up by a call, though the suggestion is a text.
+    // Break: the call forgotten on the way, so it saves a text (10 stars), or the suggestion done on its own route.
+    @Test func backFromCallingADueFriendSavesACall() async throws {
+        let transport = FakeServer([Self.today(open: true), Self.called, Self.today(open: false)])
+        let defaults = try #require(UserDefaults(suiteName: "CatchUpTests-\(UUID().uuidString)"))
+        let store = await store(transport, showUps: ShowUpMemory(defaults: defaults))
+        let now = Date.now
+        store.sheet = .showUp("due", as: .call)
+        store.leftForShowUp("due", as: .call, friendIds: ["leo"], now: now)
+        store.wentAway()
+        store.askWelcomeBack(now: now)
+        guard case .welcomeBack(let waiting)? = store.sheet else {
+            Issue.record("Nothing asked how the call went")
+            return
+        }
+        let showUp = try #require(store.board?.showUp(waiting.bubbleId, as: waiting.kind))
+        #expect(showUp.title == "Call Leo")
+        #expect(showUp.line == "Call · ★ 20")
+        await store.finish(showUp, friendIds: waiting.friendIds)
+        let sent = try #require(
+            zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/friends/leo/caught-up" }?.1)
+        let body = try #require(try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: String])
+        #expect(body["countsAs"] == "call")
+    }
+
+    // Spec 007, "The API": a catch-up ends the draft on "Catch up with Leo". Break: Undo bringing the bubble back with
+    // the message you already sent.
+    @Test func catchingUpEndsTheDraft() async throws {
+        let store = await store(FakeServer([Self.today(open: true), Self.called, Self.today(open: false)]))
+        store.drafts["due leo"] = TextDraftDesk(
+            api: store.api, bubble: "due", friend: "leo", clock: store.clock, retryPause: .zero)
+        await store.caughtUp(try #require(store.board?.days.first?.open.first), by: .call)
+        #expect(store.drafts.isEmpty)
     }
 
     // Undo takes back the catch-up it made, never the suggestion's bubble. Break: Undo sent for "due", which the server
