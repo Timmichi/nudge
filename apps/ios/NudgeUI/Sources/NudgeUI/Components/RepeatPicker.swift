@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// How often something comes back, field for field as the API's `RepeatInput` has it; its `startsOn` is the card's day.
-/// nil where one is asked for is Never.
-public struct RepeatPick: Equatable, Sendable {
-    public enum Every: String, Sendable { case day, week, month }
+/// nil where one is asked for is Never. The chat keeps it on the phone with its cards.
+public struct RepeatPick: Codable, Equatable, Sendable {
+    public enum Every: String, Codable, Sendable { case day, week, month }
 
     public var every: Every
     /// 2 for every 2 weeks.

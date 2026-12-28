@@ -78,6 +78,7 @@ enum ChatCalls {
             what: String(card.what.prefix(utf16: 200)),
             details: details.isEmpty ? nil : details, day: card.kind == .promise ? card.day : nil,
             time: card.kind == .promise ? card.time : nil, happensOn: card.kind == .reminder ? card.day : nil,
+            _repeat: card.day.flatMap { day in card.repeats?.pick.map { .init(value1: $0.sent(from: day)) } },
             countsAs: card.kind == .promise ? SentCard.countsAsPayload(rawValue: card.countsAs) : nil,
             friendIds: Array(card.friendIds.prefix(20)),
             unknownNames: card.unknownNames.isEmpty
@@ -158,10 +159,11 @@ enum ChatCalls {
         let kind = ProposedCard.Kind(rawValue: card.kind.rawValue) ?? .note
         return ProposedCard(
             kind: kind, what: (kind == .note ? card.line : card.what) ?? "", details: card.details ?? "",
-            day: kind == .reminder ? card.happensOn : card.day, time: card.time,
+            day: (kind == .reminder ? card.happensOn : card.day) ?? card._repeat?.value1.startsOn, time: card.time,
             countsAs: card.countsAs?.rawValue ?? "meet_up", friendIds: card.friendIds, unknownNames: card.unknownNames,
             pings: (card.pings ?? []).map { .init(day: $0.day, time: $0.time) }, needed: card.needed ?? [],
-            guessed: kind == .promise ? card.guessed.map { .init(day: $0.day, time: $0.time) } : nil, ref: card.ref)
+            guessed: kind == .promise ? card.guessed.map { .init(day: $0.day, time: $0.time) } : nil,
+            repeats: card._repeat.map { .init(pick: RepeatPick($0.value1)) }, ref: card.ref)
     }
 
     /// POST /v1/agent/consent: Allow (true) or Not now (false), with the version of the words the sheet showed.

@@ -685,6 +685,7 @@ struct ChatSheet: View {
                     whoNeeded: card.needsFriend, day: words.day,
                     time: card.partOfDay.map { .part($0) } ?? card.time.map { .time(PromiseItem.clock($0)) },
                     passed: card.day.map { TimeOfDay.passed(on: $0, today: store.today(), now: .now) } ?? [],
+                    repeats: card.repeatsRow, repeatsNeeded: card.needsRepeat,
                     countsAs: card.kindOfPromise, reminder: reminderLine(card), changed: store.lit[id] ?? [],
                     editing: open,
                     guessed: card.guessedParts, pickPart: { store.pick(part: $0, on: id) },
@@ -701,6 +702,12 @@ struct ChatSheet: View {
                         FieldRow(
                             systemImage: "calendar", value: words.reminderDay ?? "No day yet",
                             empty: words.reminderDay == nil)
+                        if let row = card.repeatsRow {
+                            ChatRepeatsRow(
+                                row, needed: card.needsRepeat, changed: store.lit[id]?.contains(.repeats) == true,
+                                editing: open == .repeats, saved: saved != nil
+                            ) { startEdit(id, .repeats) }
+                        }
                         if let question = words.pingQuestion {
                             // Remind me waits for this, so the row says so; you answer in the box.
                             Button {
