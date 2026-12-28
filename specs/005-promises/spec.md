@@ -20,14 +20,14 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    Fri." (`specs/008-stars-streak`, "A second promise of the same kind"); the two never show together.
 2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
    the promise, it isn't copied; a rhythm nudge picks its day on its own sheet.
-3. **Move or edit it** before its day, freely. A move that ends the Kept your word bonus or moves it to today (which
-   locks it) says so first and waits for "Move to Sat" (2026-12-16,
+3. **Move or edit it** before its day, freely. A move past its first day (which ends the Kept your word bonus) or to
+   today (which locks it) says so first and waits for "Move to Sat" (2026-12-16,
    `specs/013-edit-in-place`, "Moving the day"). On its day the day is locked; everything else can change (the "Counts as · Meet up · Change" row; another kind than you promised loses Kept your word, Tim 2026-12-26), and you can add a person but not
    swap one. Who's on it is the row of faces under the title (2026-12-21, `nudge-rebuild-spec.md` F4 "Everyone on a promise"):
    tap a face on the swiped-up card for "Remove". ＋ Add shows your closest four who aren't on it, then "+37 More" for
    the whole list with search (2026-12-23).
-4. **Keep it**, on its day or early: stars once, counted on the day you did it. The bonus only on its day: before it,
-   the sheet says "Doing it today ends the Kept your word bonus (+40 ★)." while it's on offer (Tim, 2026-12-16).
+4. **Keep it**, on its day or early: stars once, counted on the day you did it. Early keeps the bonus
+   (Tim, 2026-12-27), whether you mark it from its later day or move it to today first; only the day you made it doesn't.
 5. **Call it off** before its day (no cost), or **"I can't make it"** on its day (counts as broken; Keep the promise,
    then "Sam cancelled" with Sam's face and "No penalty", then Call it off with "Counts as broken": bordered options
    with a second line, 2026-12-14). Both are quiet buttons, like Skip: setting a promise aside is never maroon (2026-12-13). Then "Still want to…?": Pick a new day, Remind me, Skip. After "Sam cancelled":
@@ -132,13 +132,13 @@ reads hide a deleted friend's rows. **`users.stars_from_wiped`** (integer, 0): s
 Undo puts a row back as it was. Done and call-off change all your open rows, or only `friendIds` when sent.
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
-  `first_day`, `moved_at` is empty, `counts_as` is still `promised_counts_as` and `done_on` is `first_day` (Tim, 2026-12-16: done early earns no bonus). `moved_at` is empty while the promise
-  is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is 10 whatever the kind (F7, 2026-12-26), on top of
+  `first_day`, `day` isn't after `first_day`, it isn't a make-up, `counts_as` is still `promised_counts_as`, and `done_on` is
+  after `promised_on` and no later than `first_day`, or than the earlier day it's on now (Tim, 2026-12-27: done early keeps the bonus, but not on the day you made it). The bonus is 10 whatever the kind (F7, 2026-12-26), on top of
   the stars for what you did. Promised Meet up and changed it to a Text on its day or later: 10, no bonus; changed back to Meet
   up, 40 + 10 (Tim, 2026-12-26). A person added on its day earns no bonus for their part.
 - **Stars** are per friend: each of your rows earns its kind's stars (Text and think of them 10, call and play 20, give, help and meet up 40; F7). They show on the bubble, in the done pill and
   beside each kind while you pick one (counts as, "We caught up"; Tim, 2026-12-26), in the Day page's bonus line
-  (2026-12-16, OK'd by Tim) and in the sheet's line before its day. "I went
+  (2026-12-16, OK'd by Tim). "I went
   anyway" earns as if for Sam, bonus included. Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
@@ -204,8 +204,8 @@ as it is, so an app from before Time of day never wipes one.
   `friend`, the first friend still on it, so the app builds unchanged (each merge's Nudge Staging build reads the new
   fields; a build that includes the change opening the server's answers (2026-12-13) skips fields it doesn't know; an earlier
   build can't read them).
-- **Moving** sets `moved_at` the first time; moving back to `first_day` empties it, so the bonus is back (Tim,
-  2026-12-16), except on a make-up, which always counts as moved.
+- **Moving** sets `moved_at` the first time; moving back to `first_day` empties it, except on a make-up. The bonus
+  goes only while the promise is on a day after `first_day` (Tim, 2026-12-16 and 2026-12-27).
   `POST /bubbles/:id/promise` sets `first_day`, `promised_counts_as` and each row's `promised_on`.
 - **`countsAsBroken`** guards midnight: a free call-off sent at 11:59 PM that arrives at 12:00 would break the
   promise, so the server asks first.
@@ -221,7 +221,7 @@ as it is, so an app from before Time of day never wipes one.
 ## Acceptance criteria
 
 - Two accounts: B can't read, change, keep, undo, delete, restore or name A's promises or friends (404, per route).
-- The rules, each a test written from this spec: the bonus (made ahead, moved, moved back, kept early (none), made on the
+- The rules, each a test written from this spec: the bonus (made ahead, moved later, moved back, moved earlier, kept early, kept the day it was made (none), made on its
   day, a friend added on the day, Pick a new day, counts as changed on its day (none) and changed back), what is locked on its day, call-off
   before and on its day, "I went anyway", Undo within and after 10 s, deleting and restoring, in time zones ahead of
   and behind UTC.

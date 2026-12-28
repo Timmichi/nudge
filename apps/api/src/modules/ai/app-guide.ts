@@ -22,10 +22,10 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - In short: you pick how often to catch up with each friend, and Nudge nudges you on the day it's due. Promises and
     reminders hold your plans. The pages are Today, Coming up, Friends and Notes.
   - Promise: something you'll do with a friend or for one, on a day. Only you see your promises: you can't share one from
-    Nudge, so tell the friend yourself. Before its day you can change it, move it or call it off for free, but one you
-    move earns no extra stars. On its day it can't move, and one made another kind then (a call to a text) earns no extra
-    stars unless changed back. "I can't make it" lets it go, which puts the flame out, and a friend cancelling costs
-    nothing. Its time of day pings you: the morning at 9 AM, the afternoon at 1 PM, the evening at 5 PM, a set time an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before too), unless you turn that off.
+    Nudge, so tell the friend yourself. Before its day you can change it, move it or call it off for free, but one
+    moved past the day you first picked earns no extra stars. On its day it can't move, and one made another kind then
+    (a call to a text) earns no extra stars unless changed back. "I can't make it" lets it go, which puts the flame out,
+    and a friend cancelling costs nothing. Its time of day pings you: the morning at 9 AM, the afternoon at 1 PM, the evening at 5 PM, a set time an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before too), unless you turn that off.
   - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. To make
     one repeat, tap it and set Repeats: this chat can't. It earns no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
@@ -40,7 +40,7 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - You pick at most ${countTo(MAX_NUDGES_A_DAY)} nudges a day for each friend. A catch-up that's due and the birthday itself always come.
   - A break from a friend: no nudges about them and nothing due until it ends. Your promises with them stay.
   - Stars are for what you do for friends: Text or Think of them ${stars("text")}, Call or Play ${stars("call")}, Give, Help or Meet up ${stars("meet_up")}.
-    A promise made ahead and kept on the day you first picked adds ${n(BONUS_STARS)}, once a day for each friend: ${kept("text")}, ${kept("call")} or ${kept("meet_up")}
+    A promise made ahead and kept by the day you first picked, not the day you made it, adds ${n(BONUS_STARS)}, once a day for each friend: ${kept("text")}, ${kept("call")} or ${kept("meet_up")}
     in all. Only the biggest thing for each friend each day counts, up to ${n(WEEK_LIMIT)} stars a week. Your first friend
     gives you ${n(FIRST_FRIEND_STARS)} once, outside that limit. They don't buy anything yet.
   - Streak, the flame: it grows by 1 every day nobody is late, even on idle days. Late starts the day after a missed due
