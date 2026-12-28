@@ -69,6 +69,17 @@ describe("a repeat on a card", () => {
     expect(gym({ day, dayAsDate: "2031-07-23" }, { yours: ["gym with June every Tuesday"] })).toMatchObject({ day: "2031-07-22", needed: [] });
   });
 
+  // Said Wed, Dec 30, 2026. Spec 010, the same section: the year that is ending. Break: "How often should it repeat?"
+  // asked of someone who typed it.
+  it("fills the repeat when the model wrote its first date with the old year", () => {
+    const newYear = { today: "2026-12-30", now: "2026-12-30T20:00:00Z", yours: ["gym with June every Tuesday"] };
+    expect(gym({ dayAsDate: "2026-01-05" }, newYear)).toMatchObject({
+      day: "2027-01-05",
+      repeat: { every: "week", interval: 1, weekdays: [2], startsOn: "2027-01-05", endsOn: null },
+      needed: [],
+    });
+  });
+
   // Tasks.md, S7b: "For 2 weeks" counts from the first date made. Break: 13 days, as today's was never made.
   it.each(["every day for 2 weeks", "every day starting today for 2 weeks"])("counts two weeks from the first one: %s", (happensOn) => {
     expect(vitamins({ happensOn, pings: at9 })).toMatchObject({ repeat: { startsOn: "2031-07-17", endsOn: "2031-07-30" } });
