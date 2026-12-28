@@ -197,16 +197,13 @@ struct TodayScreen: View {
             } else {
                 Task { await store.keep(item) }
             }
-        // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
-        // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
+        // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day.
         case .promise:
             let day = bubble.nudge?.day ?? today.date
             let promise: @MainActor () async -> Void = { [store] in
                 await store.promise(bubble, on: day, today: today.date)
             }
-            if bubble.kind == .rhythm {
-                openAfterDrop(id, .promiseDay(id))
-            } else if let asked = store.alreadyPromised(bubble, on: day) {
+            if let asked = store.alreadyPromised(bubble, on: day) {
                 openAfterDrop(id, .alreadyPromised(asked, make: promise))
             } else {
                 Task { await promise() }
@@ -404,12 +401,7 @@ struct TodayPill: View {
             return only(Toast(title, detail: detail, ownWords: !sentence, undo: undo))
         case .renewed(let words):
             return only(Toast(words, systemImage: "arrow.triangle.2.circlepath"))
-        case .promised(let day, let id, let renewsRhythm):
-            if renewsRhythm {
-                return only(
-                    Toast(
-                        "Promised for \(day) · renews rhythm", systemImage: "arrow.triangle.2.circlepath", undo: undo))
-            }
+        case .promised(let day, let id):
             return only(
                 Toast(
                     "Promised for \(day)", systemImage: "calendar.badge.checkmark",

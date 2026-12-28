@@ -56,6 +56,7 @@ describe("the guide to Nudge", () => {
     expect(defaultReminderPings(la, now, { happensOn: "2026-12-27" })).toEqual([]);
     // specs/008-stars-streak, "Due days and being late".
     expect(guide).toContain("on the day it's due, unless that friend has something else on Today");
+    expect(guide).toContain("That catch-up nudge can't be promised.");
     expect(guide).toContain("A promise on or before the due day covers it, so no nudge comes; one after that doesn't move the due day");
     expect(["2026-12-26", "2026-12-27", "2026-12-28"].map((day) => standsIn("2026-12-27", day, "2026-12-24"))).toEqual([true, true, false]);
     // Moved, it loses that (specs/005-promises, "Kept your word").
