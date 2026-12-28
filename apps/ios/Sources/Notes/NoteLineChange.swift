@@ -56,6 +56,8 @@ extension NotePage.Line {
         case send(NoteLineChange)
         /// The friend tray: a friend or Me, in place of the tag (a tag id) or added.
         case pickWho(replacing: String?)
+        /// The friend tray for a "Who?" with no friend to guess, by its words.
+        case pickAnswer(said: String)
         /// The day tray, for the date at this place (1 or 2).
         case pickDay(place: Int)
     }
@@ -70,6 +72,11 @@ extension NotePage.Line {
         case .remove(let tag): return .send(removing(tag))
         case .change(let tag): return .pickWho(replacing: tag)
         case .add: return .pickWho(replacing: nil)
+        case .answer(let tag):
+            // Gone when a save just changed the line's words: Nudge asks again once it has read them.
+            return unsure.first { Self.unsureTag($0.said) == tag && $0.friendIds.isEmpty }.map {
+                .pickAnswer(said: $0.said)
+            }
         case .pick(let tag, let index):
             guard let said = said(tag), let choices = offered[said], choices.indices.contains(index) else { return nil }
             return .send(NoteLineChange(who: .init(said: said, answer: choices[index])))
@@ -92,7 +99,8 @@ extension NotePage.Line {
     func picked(_ who: String, replacing: String?) -> NoteLineChange? {
         guard who != replacing else { return nil }
         if let said = replacing.flatMap(said) {
-            // Someone else… on a "Who?": that friend answers it; Me answers Not a friend and tags the line Me.
+            // Someone else… on a "Who?", or one with no guess: that friend or Not a friend answers it. Me answers Not a
+            // friend and tags the line Me.
             guard who == "me" else { return NoteLineChange(who: .init(said: said, answer: who)) }
             return NoteLineChange(who: .init(said: said, answer: "not_a_friend"), me: "you")
         }

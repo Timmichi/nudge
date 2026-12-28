@@ -1,5 +1,6 @@
 import Foundation
 import NudgeUI
+import SwiftUI
 import Testing
 
 @testable import Nudge
@@ -58,7 +59,7 @@ import Testing
         #expect(body["time"] == nil)
         #expect(body["countsAs"] as? String == "help")
         #expect(store.sheet == nil)
-        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
         #expect(store.board?.days.first?.open.first?.promise?.text == "Bring Noah some soup")
     }
 
@@ -86,30 +87,8 @@ import Testing
         #expect(store.inPlace["n1"] == nil)
     }
 
-    // Agreed 2026-12-26: "Promised for today · in time for Noah". Break: the friend's name missing from the pill.
-    @Test func aCatchUpPromisedSaysWhoItsInTimeFor() async throws {
-        let promised = Self.soup(kind: "promise", type: nil)
-        let (store, _) = await store(Self.soup(type: "rhythm"), then: [.json(.ok, promised), Self.today(promised)])
-        await store.promise(
-            try #require(store.board?.days.first?.open.first), on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", addTimeTo: nil, inTimeFor: "Noah"))
-    }
-
-    // A catch-up shows from its due day on, so a later day is already late, and so is a friend the bubble calls late.
-    // Break: "Promised for Thu 17 · in time for Noah", which isn't true.
-    @Test(arguments: [("2026-12-17", "null", "Thu 17"), ("2026-12-15", "1", "today")])
-    func aCatchUpPromisedLateOnlySaysTheDay(day: String, daysLate: String, says: String) async throws {
-        let promised = Self.soup(kind: "promise", type: nil).replacing(
-            #""day":"2026-12-15""#, with: #""day":"\#(day)""#)
-        let due = Self.soup(type: "rhythm").replacing(
-            #""state":"open","label""#, with: #""state":"open","daysLate":\#(daysLate),"label""#)
-        let (store, _) = await store(due, then: [.json(.ok, promised), Self.today(promised)])
-        await store.promise(try #require(store.board?.days.first?.open.first), on: day, today: "2026-12-15")
-        #expect(store.pill?.kind == .promised(says, addTimeTo: nil, inTimeFor: nil))
-    }
-
-    // Spec: only a rhythm nudge's pill says "in time for Noah"; any other nudge's offers Add a time, even one that also
-    // renews a rhythm (here Noah is due, so keeping it would). Seen in the simulator, 2026-12-15: the birthday's pill lost Add a time.
+    // Every promised pill offers Add a time, also for a nudge that renews a rhythm (here Noah is due, so keeping it
+    // would). Seen in the simulator, 2026-12-15: the birthday's pill lost Add a time.
     @Test func aNudgeThatAlsoRenewsARhythmStillOffersAddATime() async throws {
         let promised = Self.soup(kind: "promise", type: nil, renews: true)
         let (store, _) = await store(
@@ -117,7 +96,7 @@ import Testing
         let soup = try #require(store.board?.days.first?.open.first)
         #expect(soup.renewsRhythm)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
     }
 
     // Spec "Undo" (specs/011, I3): the pill's Undo takes back the promise by its change, and Today shows the same
@@ -148,7 +127,7 @@ import Testing
         let (store, _) = await store(then: [.json(.ok, promised), Self.today(promised)])
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
         #expect(store.pill?.undo == nil)
     }
 
@@ -172,7 +151,7 @@ import Testing
         #expect(store.pill?.undo?.changeId == "change-1")
     }
 
-    // Spec: Add a time opens the promise's sheet with the time wheel, and the pill goes, Undo with it. Break: the pill
+    // Spec: Add a time opens the promise's card, with its Time of day question, and the pill goes, Undo with it. Break: the pill
     // staying with an Undo the server would refuse once a time is saved.
     @Test func addTimeOpensThePromiseAndTakesThePillAway() async throws {
         let promised = Self.soup(kind: "promise", type: nil)
@@ -191,7 +170,7 @@ import Testing
         let (store, _) = await store(then: [.json(.ok, thursday), Self.today(thursday)])
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("Thu 17", addTimeTo: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("Thu 17", bubbleId: "n1"))
     }
 
     // Add a time before Today has read the promise again (here that read fails): it opens the promise just saved.
@@ -229,7 +208,7 @@ import Testing
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
         store.addTime("n1")
-        guard case .addTime(let promise) = store.sheet else {
+        guard case .card(.edit(let promise)) = store.sheet else {
             Issue.record("Add a time should open the promise")
             return
         }
@@ -264,28 +243,235 @@ import Testing
         held.release()
         await first.value
         #expect(transport.requests.filter { $0.path == "/v1/bubbles/n1/promise" }.count == 1)
-        #expect(store.pill?.kind == .promised("today", addTimeTo: "n1", inTimeFor: nil))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
     }
 
-    // A rhythm nudge's day sheet (a drop on Promise) closes once Today, read again, no longer has the nudge (answered
-    // on another phone), as its details sheet does. Break: an empty sheet left over Today (from CodeRabbit).
-    @Test func theDaySheetClosesWhenItsNudgeIsGone() async throws {
+    /// Everything on `store` while the promise's answer is still on its way.
+    private func whileSaving(_ day: String, _ answer: FakeServer.Answer, reads: FakeServer.Answer) async throws -> (
+        store: TodayStore, during: TodayBoard.Item?, clearing: Bool
+    ) {
+        let held = FakeServer.Held(answer)
+        let (store, _) = await store(then: [.held(held), reads])
+        let soup = try #require(store.board?.item("n1"))
+        let promising = Task { await store.promise(soup, on: day, today: "2026-12-15") }
+        await held.sent()
+        let during = store.board?.item("n1")
+        let clearing = store.clearing
+        held.release()
+        await promising.value
+        return (store, during, clearing)
+    }
+
+    // Spec "Promise is one tap": promised for today, the bubble turns maroon where it sits, at the tap. Break: the
+    // nudge unchanged for the 2 or 3 seconds the answer takes.
+    @Test func aNudgePromisedForTodayTurnsAtTheTap() async throws {
         let promised = Self.soup(kind: "promise", type: nil)
-        let (store, _) = await store(then: [Self.today(promised)])
-        store.sheet = .promiseDay("n1")
-        await store.load()
-        #expect(store.sheet == nil)
+        let (store, during, _) = try await whileSaving("2026-12-15", .json(.ok, promised), reads: Self.today(promised))
+        #expect(during?.kind == .promise)
+        #expect(during?.label == "Promise")
+        #expect(during?.title == "Bring Noah some soup")
+        #expect(store.board?.item("n1")?.promise != nil)
     }
 
-    // A drop on Promise opens the day row once the bubble floats home; if Today, read again meanwhile, has made it a
-    // promise, nothing opens (CodeRabbit on #382). Break: an empty day sheet over Today.
-    @Test func theDayRowOpensOnlyForANudgeStillOnToday() async throws {
-        let (store, _) = await store(then: [Self.today(Self.soup(kind: "promise", type: nil))])
-        store.openAfterDrop(.promiseDay("n1"), for: "n1")
-        #expect(store.sheet?.id == "promise-day-n1")
+    // Spec: for a later day the nudge leaves Today at the tap, and the all clear waits for the answer. Break: the
+    // nudge staying until Today is read again, or the all clear playing over a save that may still fail.
+    @Test func aNudgePromisedForALaterDayLeavesAtTheTap() async throws {
+        let thursday = Self.soup(kind: "promise", type: nil).replacingOccurrences(of: "2026-12-15", with: "2026-12-17")
+        let (store, during, clearing) = try await whileSaving(
+            "2026-12-17", .json(.ok, thursday), reads: FakeServer.Answer.offline)
+        #expect(during == nil)
+        #expect(clearing)
+        #expect(!store.clearing)
+        #expect(store.board?.item("n1") == nil)
+    }
+
+    // Spec: if the save fails, the nudge is back as it was, and Try again changes Today at once again. Break: a promise
+    // on Today that the server never made, or the nudge gone.
+    @Test(arguments: ["2026-12-15", "2026-12-17"])
+    func aPromiseThatCouldntBeSavedPutsTheNudgeBack(_ day: String) async throws {
+        let clock = ManualClock()
+        let held = FakeServer.Held(.json(.ok, "{}"))
+        let (store, _) = await store(clock: clock, then: [.offline, .offline, .offline, .held(held), Self.today("")])
+        let before = try #require(store.board?.item("n1"))
+        let promising = Task { await store.promise(before, on: day, today: "2026-12-15") }
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            #expect(store.board?.item("n1") != before)
+            clock.advance(by: .seconds(1))
+        }
+        await promising.value
+        #expect(store.board?.item("n1") == before)
+        #expect(store.pill?.kind == .couldntSave)
+        let again = Task { await store.tryAgain() }
+        await held.sent()
+        #expect(store.board?.item("n1") != before)
+        held.release()
+        await again.value
+    }
+
+    // While it saves there's no card to answer, so the bubble doesn't lift. Break (from /code-review): Call it off and
+    // Show up now offered, and nothing happening when it's dropped on them.
+    @Test func aPromiseStillBeingSavedOffersNothingToDropItOn() async throws {
+        let held = FakeServer.Held(.json(.ok, Self.soup(kind: "promise", type: nil)))
+        let (store, _) = await store(then: [.held(held), .offline])
+        let soup = try #require(store.board?.item("n1"))
+        let promising = Task { await store.promise(soup, on: "2026-12-15", today: "2026-12-15") }
+        await held.sent()
+        #expect(try await Self.actions(on: store) == [])
+        held.release()
+        await promising.value
+        #expect(try await Self.actions(on: store).contains("Call it off"))
+    }
+
+    /// What VoiceOver offers on the soup's bubble: the pills it can be dropped on.
+    private static func actions(on store: TodayStore) async throws -> [String] {
+        let board = try #require(store.board)
+        let screen = TodayView(
+            board: board, photos: ContactPhotos(), stars: 0, onMenu: {}, onDrop: { _, _ in }, pill: nil)
+        var names: [String] = []
+        try await VoiceOver.onScreen(screen) { view in
+            let label = { VoiceOver.read(in: view).first { $0.contains("Bring Noah some soup") } }
+            #expect(await eventually { label() != nil })
+            let bubble = try await VoiceOver.find(try #require(label()), in: view)
+            names = bubble.accessibilityCustomActions?.map(\.name) ?? []
+        }
+        return names
+    }
+
+    /// Changes the soup's words on its sheet, closes it and promises it for today.
+    private func changeThenPromise(_ store: TodayStore) async throws {
+        let soup = try #require(store.board?.item("n1"))
+        let edits = store.editing(
+            "n1", promise: false,
+            from: .init(
+                text: "Bring Noah some soup", details: "Chicken broth", countsAs: .help, day: "2026-12-15", time: nil,
+                place: "", friendIds: ["noah"]))
+        var mine = edits.shown
+        mine.text = "Bring Noah soup and bread"
+        edits.change(mine)
+        edits.close()
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+    }
+
+    // Words the server refused go back on the sheet, so the promise has the words it keeps. Break (from /code-review):
+    // the refused words sent again, in the promise.
+    @Test func wordsTheServerRefusedArentPromised() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, transport) = await store(then: [
+            .json(.badRequest, #"{"error":"bad_request"}"#), Self.today(Self.soup()), .json(.ok, promised),
+            Self.today(promised),
+        ])
+        try await changeThenPromise(store)
+        let sent = try #require(
+            zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/bubbles/n1/promise" }?.1)
+        #expect(sent.contains("Bring Noah some soup"))
+        #expect(!sent.contains("bread"))
+    }
+
+    // A change that was saved, with an answer the phone couldn't read, is looked up on Today as the server has it.
+    // Break (from /code-review): "Couldn't save your change", as the bubble already shows as a promise.
+    @Test func aSavedChangeIsFoundWhileItsNudgeIsPromised() async throws {
+        let held = FakeServer.Held(.json(.ok, Self.soup(kind: "promise", type: nil)))
+        let changed = Self.soup().replacingOccurrences(of: "some soup", with: "soup and bread")
+        let (store, _) = await store(then: [.json(.ok, "{}"), Self.today(changed), .held(held), .offline])
+        let promising = Task { try await changeThenPromise(store) }
+        await held.sent()
+        #expect(store.pill == nil)
+        held.release()
+        try await promising.value
+    }
+
+    // The server holds an earlier try's promise for another day than the one tapped, and Today can't be read again:
+    // Today shows what the server has. Break (from /code-review): a bubble left with no card, or a promise for today
+    // left out.
+    @Test(arguments: [("2026-12-15", "2026-12-17"), ("2026-12-17", "2026-12-15")])
+    func todayShowsTheDayTheServerHolds(_ tapped: String, _ held: String) async throws {
+        let promised = Self.soup(kind: "promise", type: nil).replacingOccurrences(of: "2026-12-15", with: held)
+        let (store, _) = await store(then: [.json(.ok, promised), .offline])
+        await store.promise(try #require(store.board?.item("n1")), on: tapped, today: "2026-12-15")
+        #expect((store.board?.item("n1")?.promise != nil) == (held == "2026-12-15"))
+        #expect((store.board?.item("n1") == nil) == (held == "2026-12-17"))
+    }
+
+    // Undo gives back the same nudge, even when Today can't be read again. Break (from /code-review): the promise
+    // staying on Today, or the nudge gone from it.
+    @Test(arguments: ["2026-12-15", "2026-12-17"])
+    func undoShowsTheNudgeWhenTodayCantBeRead(_ day: String) async throws {
+        let promised = Self.soup(kind: "promise", type: nil).replacingOccurrences(of: "2026-12-15", with: day)
+        let (store, _) = await store(then: [
+            .json(.ok, Self.withChange(promised)), .offline, .json(.ok, Self.soup()), .offline,
+        ])
+        let before = try #require(store.board?.item("n1"))
+        await store.promise(before, on: day, today: "2026-12-15")
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.board?.item("n1") == before)
+    }
+
+    // Undone while Today is still being read, the nudge can be promised again. Break (from /code-review): the second tap
+    // doing nothing.
+    @Test func aNudgeUndoneAtOnceCanBePromisedAgain() async throws {
+        let promised = FakeServer.Answer.json(.ok, Self.withChange(Self.soup(kind: "promise", type: nil)))
+        let reading = FakeServer.Held(.offline)
+        let (store, transport) = await store(then: [
+            promised, .held(reading), .json(.ok, Self.soup()), .offline, promised, .offline,
+        ])
+        let soup = try #require(store.board?.item("n1"))
+        let first = Task { await store.promise(soup, on: "2026-12-15", today: "2026-12-15") }
+        await reading.sent()
+        await store.undo(try #require(store.pill?.undo))
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        #expect(transport.requests.filter { $0.path == "/v1/bubbles/n1/promise" }.count == 2)
+        reading.release()
+        await first.value
+    }
+
+    // Try again while a newer tap is still being saved sends nothing more. Break (from /code-review): its answer turning
+    // the bubble back into a nudge under the tap still out.
+    @Test func tryAgainLeavesATapStillBeingSaved() async throws {
+        let clock = ManualClock()
+        let held = FakeServer.Held(.json(.ok, Self.soup(kind: "promise", type: nil)))
+        let (store, _) = await store(
+            clock: clock,
+            then: [
+                .offline, .offline, .offline, .held(held), .json(.badRequest, #"{"error":"bad_request"}"#), .offline,
+            ])
+        let soup = try #require(store.board?.item("n1"))
+        let tap = { Task { await store.promise(soup, on: "2026-12-15", today: "2026-12-15") } }
+        let failing = tap()
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        await failing.value
+        let second = tap()
+        await held.sent()
+        await store.tryAgain()
+        #expect(store.board?.item("n1")?.kind == .promise)
+        held.release()
+        await second.value
+    }
+
+    // Undo's time runs from when the promise first goes, and stays there on a resend. Break (from /code-review): time
+    // spent saving the sheet's change counted, so Undo missing.
+    @Test func undosTimeStartsWhenThePromiseGoes() async throws {
+        let (store, _) = await store(then: [])
+        let tap = PromiseTap(try #require(store.board?.item("n1")), day: "2026-12-15", edits: nil)
+        let goes = ContinuousClock.now
+        _ = tap.send()
+        let sentAt = tap.sentAt
+        _ = tap.send()
+        #expect(sentAt >= goes && tap.sentAt == sentAt)
+    }
+
+    // A sheet a drop opens waits for the bubble to float home; if Today, read again meanwhile, no longer has it, nothing
+    // opens. Break: an empty sheet over Today.
+    @Test func aDropOpensNothingForABubbleThatsGone() async throws {
+        let (store, _) = await store(then: [Self.today("")])
+        store.openAfterDrop(.nudge("n1"), for: "n1")
+        #expect(store.sheet?.id == "nudge-n1")
         store.sheet = nil
         await store.load()
-        store.openAfterDrop(.promiseDay("n1"), for: "n1")
+        store.openAfterDrop(.nudge("n1"), for: "n1")
         #expect(store.sheet == nil)
     }
 

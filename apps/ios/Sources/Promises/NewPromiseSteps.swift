@@ -13,6 +13,8 @@ struct NewPromiseWho: View {
     let photos: ContactPhotos
     /// False on a chat card's who tray, which has no title to type a name in.
     var canType = true
+    /// Said under the line: who the day picked leaves late.
+    var warning: MoveWarning?
     let onTap: (String) -> Void
 
     var body: some View {
@@ -26,7 +28,10 @@ struct NewPromiseWho: View {
             // and when the pick is made.
             ZStack(alignment: .topLeading) {
                 ForEach(Array(typingLines), id: \.self) { Text($0).hidden() }
-                Text(line(ringed: ringed)).foregroundStyle(NudgeColor.inkSoft)
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    Text(line(ringed: ringed)).foregroundStyle(NudgeColor.inkSoft)
+                    if let warning { MoveWarningLine(warning: warning).transition(NudgeMotion.makingRoom) }
+                }
             }
             .font(NudgeFont.rowStatus)
         }

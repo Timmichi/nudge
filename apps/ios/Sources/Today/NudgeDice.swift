@@ -1,7 +1,7 @@
 import NudgeUI
 import SwiftUI
 
-/// "Another idea" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
+/// "Try another idea" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
 /// six ways to roll. At the day's limit or with none left it doesn't open; it says why instead.
 struct NudgeDice: View {
     /// The friend's name, for the menu's words.
@@ -42,7 +42,7 @@ struct NudgeDice: View {
                     way("A challenge", "A bit outside the usual", "flag", .challenge)
                     Menu {
                         ForEach(CountsAs.allCases, id: \.self) { kind in
-                            Button(kind.title, systemImage: kind.systemImage) { roll(.makeIt(kind)) }
+                            Button(kind.choice, systemImage: kind.systemImage) { roll(.makeIt(kind)) }
                         }
                     } label: {
                         Text("Make it a…")
@@ -66,7 +66,7 @@ struct NudgeDice: View {
         .disabled(rolling)
         .alert("Tell Nudge what you want", isPresented: $telling) {
             TextField("A walk this weekend", text: $told)
-            Button("Another nudge") { roll(.tell(told)) }
+            Button("Try another idea") { roll(.tell(told)) }
                 .disabled(told.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -85,10 +85,10 @@ struct NudgeDice: View {
         }
     }
 
-    /// "Another idea" with the dice: tap to roll. VoiceOver also says how many are left.
+    /// "Try another idea" with the dice: tap to roll. VoiceOver also says how many are left.
     private var chip: some View {
         AnotherIdeaLabel(rolling: rolling)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(paused ? "Another idea, more at 3 AM" : "Another idea, \(left) left")
+            .accessibilityLabel(paused ? "Try another idea, more at 3 AM" : "Try another idea, \(left) left")
     }
 }

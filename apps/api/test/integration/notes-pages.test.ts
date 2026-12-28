@@ -106,6 +106,29 @@ describe("GET /v1/notes/:day", () => {
     expect((await call(a, "GET", "/v1/notes?before=2026-12-22")).json()).toMatchObject({ days: [{ faces: [priya] }] });
   });
 
+  // Tim, 2026-12-26: a "Who?" with no likely friend goes out with no friends to pick from, and one answered Not a friend
+  // doesn't go out. A guess in Recently deleted isn't a "Who?" without one. Break: the "Who?" left out, answered with a
+  // null friend, still sent once answered, or the deleted friend's shown empty.
+  it("answers a Who? with no likely friend, until it's answered", async () => {
+    const [job, tent] = await rememberAll(a, [
+      { friendIds: [priya], text: "Priya got the job. He then went to the store" },
+      { friendIds: [], text: "She's bringing the tent" },
+    ]);
+    const who = (line: string | undefined, said: string, friendId: string | null) =>
+      pool.query(
+        `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person)
+         select note_id, user_id, id, $2, 'unsure', $3, 'p1' from note_lines where id = $1`,
+        [line, friendId, said],
+      );
+    await who(job, "He", null);
+    await who(tent, "She", noah);
+    await pool.query("update friends set deleted_at = now() where id = $1", [noah]);
+    const lines = async () => (await page(a, "2026-12-21")).lines;
+    expect(await lines()).toMatchObject([{ tags: [{ friendId: priya, state: "you" }], unsure: [{ said: "He", friendIds: [] }] }, { unsure: [] }]);
+    await pool.query("update note_tags set state = 'removed', said = null, person = null where line_id = $1 and friend_id is null", [job]);
+    expect(await lines()).toMatchObject([{ tags: [{ friendId: priya, state: "you" }], unsure: [] }, { unsure: [] }]);
+  });
+
   // Two accounts never see each other's notes. Break: B reading A's lines for the same day.
   it("never shows another account's lines", async () => {
     await remember(a, [priya], "Priya got the Figma job");

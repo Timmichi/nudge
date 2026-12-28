@@ -38,8 +38,10 @@ enum NudgeCalls {
             return .refused("bad_request")
         }
         let body = Body(
-            day: fields.day, time: fields.time, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
-            details: details, countsAs: kind, place: fields.sentPlace, actionId: actionId)
+            day: fields.day, time: fields.time,
+            partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
+            text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines), details: details, countsAs: kind,
+            place: fields.sentPlace, actionId: actionId)
         do {
             switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):
@@ -55,5 +57,40 @@ enum NudgeCalls {
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
         } catch { return Saving.thrown(error) }
+    }
+}
+
+/// One tap on Promise: what it sends, the same on every try.
+@MainActor final class PromiseTap {
+    let actionId = UUID().uuidString
+    /// The words as the nudge's sheet shows them; what's sent, once it goes.
+    private(set) var fields: PromiseCalls.Fields
+    /// When it first went, for Undo's window: not the tap, as a change from the sheet goes before it.
+    private(set) var sentAt = ContinuousClock.now
+    private let edits: InPlaceEdits?
+    private var sent = false
+
+    init(_ nudge: TodayBoard.Item, day: String, edits: InPlaceEdits?) {
+        self.edits = edits
+        fields = PromiseCalls.Fields(
+            text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs, day: day,
+            time: nil, place: "", friendIds: nudge.friends.map(\.id))
+        takeWords()
+    }
+
+    /// Called once the sheet's change has settled: words the server refused are gone from the sheet, and aren't sent;
+    /// one that couldn't be saved isn't lost.
+    func send() -> PromiseCalls.Fields {
+        if !sent {
+            sent = true
+            sentAt = .now
+            takeWords()
+        }
+        return fields
+    }
+
+    private func takeWords() {
+        guard let words = edits?.shown else { return }
+        (fields.text, fields.details, fields.countsAs) = (words.text, words.details, words.countsAs)
     }
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partsOfDay } from "../../rules/part-of-day.js";
 import { bonusOnOffer, BONUS_STARS, keptYourWord, memberStates, type PromiseFacts } from "../../rules/promises.js";
 import { sentenceOf, type Sentences } from "../../rules/sentences.js";
 import { award, countsAsKinds, earlierFor, starsFor, type Stars } from "../../rules/stars.js";
@@ -41,9 +42,12 @@ export const BubbleShape = z
     stars: z.int(),
     day: z.string().nullable(),
     time: z.string().nullable(),
+    // A promise's part of the day, when it has one instead of a time (never both). Always sent, but optional here so the
+    // app's existing fixtures keep decoding.
+    partOfDay: z.enum(partsOfDay).nullable().optional(),
     // Open while anyone's answer on it is open, then done, missed, cancelled, friend_cancelled (rules bubbleState).
     state: z.enum(memberStates),
-    // The words on the bubble, made here in your time zone: "Promise · 6 PM", "Rhythm · due Fri".
+    // The words on the bubble, made here in your time zone: "Promise · 6 PM", "Promise · Evening", "Rhythm · due Fri".
     label: z.string(),
     line: z.string().nullable(),
     // Help and Meet up only.
@@ -51,7 +55,8 @@ export const BubbleShape = z
     // A promise's day as first set; null for a nudge.
     firstDay: z.string().nullable(),
     // Keeping it on its day would still earn the Kept your word bonus, of bonusStars per friend (on Today, what it would
-    // still add, as stars); 0 on a nudge. Done early it earns none; once it's done, the done answer says what it earned.
+    // still add, as stars); 0 on a nudge. Done early it earns it too, but not on the day it was made; once it's done, the
+    // done answer says what it earned.
     keptYourWord: z.boolean(),
     bonusStars: z.int(),
     // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.
@@ -95,7 +100,7 @@ export function bubbleSentences(bubble: YourBubble): Sentences {
 // A bubble as every route answers it. With `today` (Today's own answer: the ledger's rows for today), its stars are
 // what it would still add now.
 export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleAnswer {
-  const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId, reminder } = bubble;
+  const { id, kind, nudgeType, text, details, countsAs, day, time, partOfDay, state, place, firstDay, makesUpForBubbleId, reminder } = bubble;
   const facts = factsOf(bubble);
   const live = today === undefined ? null : liveStars(bubble, facts, now.date, today);
   return {
@@ -109,11 +114,12 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
     stars: live?.kind ?? starsFor(countsAs),
     day,
     time,
+    partOfDay,
     state,
     ...wordsOf(bubble, now),
     place,
     firstDay,
-    keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, now.date)),
+    keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, day, now.date)),
     bonusStars: live?.keptYourWord ?? (firstDay === null ? 0 : BONUS_STARS),
     makesUpForBubbleId,
     friends: bubble.rows.flatMap(({ friend, state: answer, doneOn }) => {

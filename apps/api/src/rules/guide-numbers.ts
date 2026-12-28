@@ -3,7 +3,7 @@
 // Nudge itself"). A right answer that is dropped shows the can't-help line, so a rule may be told in any words.
 import { numbersIn, withoutOthers, type FromGuide } from "./found-numbers.js";
 
-const ABOUT_NUDGE = /\b(?:nudges?|stars?|pips?|streaks?|flames?|check-ins?|rhythms?|delet\w+|promises?|reminders?|pings?|worth|(?:small|[0-9]) bars|bars under|bring \w+ back)\b/i;
+const ABOUT_NUDGE = /\b(?:nudges?|stars?|pips?|streaks?|flames?|check-ins?|rhythms?|delet\w+|promises?|reminders?|pings?|drifting|far away|on time (?:counts|means?)|did it earlier|worth|(?:small|[0-9]) bars|bars under|bring \w+ back)\b/i;
 // "How many stars do I have?", "How many pips does Noah have?", "What's my streak?": asked for a count, "20." is a made-up
 // one, and only a sentence that tells the rule stands ("A call is 20"). "How does my streak work?" asks for the rule.
 const ASKS_A_COUNT =
@@ -28,6 +28,11 @@ const RULES = [
   // Never the "because you have 120 stars" that says what is so.
   new RegExp("\\b(?:because|since(?= you (?:moved|kept|picked|made)\\b)) (?:you|he|she|they|it|Friend)(?!(?:'\\w+)?" + UP_TO + ")(?:'\\w+)?(?: \\w+)?", "gi"),
   /\b(?:they(?:'re| are)|it(?:'s| is)) kept for\b/gi,
+  // "Drifting means they're 1 or 2 days late", with a name too: told of anyone, it counts nobody's days.
+  /\bdrifting means (?:he|she|they|Friend)(?:'s|'re| is| are)(?= 1 or 2 days late\b)/gi,
+  // "On time counts the promises of the last 90 days", or "means": those 90 only, as 30 is a number of the guide's too.
+  /\bon time (?:counts|means)\b.*?\bthe last(?= 90 days\b)/gi,
+  /\byou did it earlier(?=,? up to \d+ days back\b)/gi,
   /\b(?:means|what|anything|something|everything|things?|ones?|promises?|reminders?|notes?|times|days?|rhythm|friends?)(?: that)? you(?:'ve| have)?(?! (?:earned|got|had)\b) \w+/gi,
   /\byou(?:'ve)? (?:kept|made) (?:it|that|your promise)\b(?! \d)/gi,
   /\byou(?:'ve got| have)(?: up to| about)? \d+ days (?=to\b|before\b|until\b)/gi,
@@ -46,6 +51,8 @@ const COUNTS = [
   // Noah has 3 pips. / Noah's pips are at 3. / He's down to 2 pips. ("Friend" is a name taken out.)
   new RegExp("\\bFriend(?:'s(?: (?!is\\b|worth\\b)\\w+){0,3}?)?" + WORTH + UP_TO),
   new RegExp("\\b(?:he|she|they)(?:'s|'re|'ve)?" + WORTH + UP_TO, "i"),
+  // Noah is Drifting, 2 days late; "Noah is Drifting when he's 1 or 2 days late" is the rule.
+  /\b(?:Friend|he|she|they)(?:'s|'re| is| are) (?:drifting|far away)\b(?!.*\b1 or 2 days\b).*\d/i,
   // Promises with Noah: 5. / Your streak: 7 days.
   /\b(?:(?:your|his|her|their|this)(?: [\w-]+){1,3}|Friend(?:'s(?: \w+){1,2})?|(?:promises|reminders|notes|nudges|times|days)(?: \w+){0,2}): \d+(?: \w+)?(?=[.!;]|$|,? (?:and|so)\b)/i,
   // That's a 7 day streak. / a flame of 5 / 7 days straight; "Miss 2 days in a row and it starts over" is the rule.

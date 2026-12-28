@@ -2,6 +2,7 @@
 // in, plain values out, no database and no clock. Days are local dates (YYYY-MM-DD) in your time zone; times are clock
 // times (HH:MM).
 import { dayOrderTime } from "./day.js";
+import { sortTime, type PartOfDay } from "./part-of-day.js";
 
 // caught_up: "We caught up", made already done (F4), so it's only ever on a board as done.
 export type Kind = "nudge" | "promise" | "caught_up";
@@ -16,6 +17,8 @@ export interface BoardBubble {
   // A rhythm nudge's due day (F5); its words and rank read it. Absent where no rhythm nudge is read: then its day.
   dueOn?: string | null;
   time: string | null;
+  // A promise's part of the day, when it has one instead of a time.
+  partOfDay?: PartOfDay | null;
   // When it arrived: the one waiting longest goes first.
   createdAt: Date;
 }
@@ -23,8 +26,8 @@ export interface BoardBubble {
 // Whether an open bubble is on the board for `date`. Today: promises and nudges for today (specs/006-nudges: the job
 // makes a day's nudges before it starts). A later day: its promises. What you didn't get to stays on Today
 // (staysOnToday). "Catch up with Leo" shows less often than this: modules/nudges/due-bubble.ts openToday. A
-// just-in-time nudge with no day (only staging's samples make one) stays on Today until answered. A hidden nudge (a
-// break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made stay
+// just-in-time nudge with no day (a staging sample made before samples had one) stays on Today until answered. A
+// hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made stay
 // (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {
   if (date === today && staysOnToday(bubble, today)) return bubble.kind === "promise" || !nudgeHidden;
@@ -55,16 +58,17 @@ export function rankOf(bubble: BoardBubble, date: string): number {
 }
 
 // Within a rank: a bubble with a time before one without (specs/004-today, question C), the earliest time in the
-// day's order (12:30 AM comes after 11 PM: the day ends at 3 AM), then the one waiting longest, then the id, so the
-// same bubbles always come out in the same order.
+// day's order (12:30 AM comes after 11 PM: the day ends at 3 AM; a part of the day counts as its reminder's time), then
+// the one waiting longest, then the id, so the same bubbles always come out in the same order.
 export function boardOrder<T extends BoardBubble>(bubbles: T[], date: string): T[] {
   return [...bubbles].sort((a, b) => {
     const rank = rankOf(a, date) - rankOf(b, date);
     if (rank !== 0) return rank;
-    if (a.time !== b.time) {
-      if (a.time === null) return 1;
-      if (b.time === null) return -1;
-      return dayOrderTime(a.time) < dayOrderTime(b.time) ? -1 : 1;
+    const [timeA, timeB] = [sortTime(a), sortTime(b)];
+    if (timeA !== timeB) {
+      if (timeA === null) return 1;
+      if (timeB === null) return -1;
+      return dayOrderTime(timeA) < dayOrderTime(timeB) ? -1 : 1;
     }
     const waited = a.createdAt.getTime() - b.createdAt.getTime();
     if (waited !== 0) return waited;
@@ -77,3 +81,6 @@ export const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z
 // The local date `days` after `date`.
 export const addDays = (date: string, days: number): string =>
   new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+
+// The 1st of the month after `date`'s.
+export const nextMonth = (date: string): string => `${addDays(`${date.slice(0, 7)}-01`, 31).slice(0, 7)}-01`;

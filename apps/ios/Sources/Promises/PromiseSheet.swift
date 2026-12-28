@@ -40,6 +40,8 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
+    /// "You already promised to call Mom on Fri.", over the card until it's answered or Back.
+    @State private var already: AlreadyPromised?
     /// I did it earlier's own sheet, in this one's place.
     @State private var pickingEarlier = false
     /// "Who else?" shows over the day, time and counts as, from ＋ Add.
@@ -52,19 +54,19 @@ struct PromiseSheet: View {
     @State private var newRepeat: RepeatEdit?
     /// The card was short when the friend list or the repeats tray opened, and goes back to short.
     @State private var wasShort = false
-    /// The most height the bonus line has had.
-    @State private var bonusHeight: CGFloat = 0
     /// The face whose Remove menu shows.
     @State private var menuFace: String?
     /// The part below the fold shows: swiped up, on a screen too short to fold it away, or with VoiceOver.
     @State private var detailsShown = false
-    /// The Remind me row's ping page, over the card.
-    @State private var pickingPing: PromiseRemindMe.Pick?
+    /// A page of the Time of day row, over the card.
+    @State private var timePage: TimeOfDayPage?
+    /// Its reminder page was opened here: "Change" stays, so a reminder just turned off can go on again.
+    @State private var changedReminder = false
     /// The reminder as this card last saved it: a promise past Today's 7 days has no fresher copy to read back.
     /// Its reminder's pings still to come before a move this card made, and the day and time moved from: "Reminder
     /// moved to Sat 6 PM · Keep the old time" (spec 7) until the card closes.
-    @State private var movedFrom: (pings: [ReminderItem.Ping], when: String)?
-    /// A new promise's Remind me row: its switch once touched (nil: NewReminder.startsOn); its pings once picked by
+    @State private var movedFrom: (pings: [ReminderItem.Ping], when: When)?
+    /// A new promise's reminder: its switch once touched (nil: NewReminder.startsOn); its pings once picked by
     /// hand (nil: the server's default, read into `defaultPings` for the day and time on the card).
     @State private var newRemindOn: Bool?
     @State private var newPings: [ReminderItem.Ping]?
@@ -73,11 +75,10 @@ struct PromiseSheet: View {
     @State private var defaultPings: [ReminderItem.Ping]?
     @Environment(\.nudgeSheetExpanded) private var expanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// "Notifications are off · Turn on" under Remind me (decision 7).
+    /// "Notifications are off · Turn on" on the reminder's page (decision 7).
     @Environment(PushNotifications.self) private var push: PushNotifications?
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
     @State private var comingUp: [String: [PromiseItem]] = [:]
-    @State private var timeShown = false
     /// A kind was picked by hand (or from "Sounds like…"): the guess under the card stops.
     @State private var kindChosen = false
     /// Promise it is out.
@@ -105,13 +106,10 @@ struct PromiseSheet: View {
 
     private enum TypedStep { case day, time }
 
-    /// - Parameter timeShown: opens with the time wheel showing (Add a time, on the promised pill).
     init(
-        _ mode: Mode, timeShown: Bool = false, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
-        close: @escaping () -> Void
+        _ mode: Mode, store: TodayStore, photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
     ) {
         self.mode = mode
-        _timeShown = State(initialValue: timeShown)
         self.store = store
         self.photos = photos
         self.friendList = friends
@@ -152,7 +150,7 @@ struct PromiseSheet: View {
     }
 
     /// A promise's changes, saved in place; nil until the first one.
-    private var edits: InPlaceEdits? { promise.flatMap { store.inPlace[$0.id] } }
+    private var edits: InPlaceEdits? { promise.flatMap { store.sheetEdits($0.id) } }
 
     /// What the card shows: a new promise's fields, or a promise's as changed in place, which every change saves.
     private var draft: PromiseCalls.Fields {
@@ -162,6 +160,8 @@ struct PromiseSheet: View {
                 newDraft = newValue
                 return
             }
+            // A time of day can still be tapped as the sheet slides away.
+            guard store.sheet != nil else { return }
             let edits = store.editing(
                 promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
             edits.typing = typing
@@ -196,7 +196,7 @@ struct PromiseSheet: View {
     private var onToday: PromiseItem? { bubble?.promise }
     private var bubble: TodayBoard.Item? {
         guard let promise else { return nil }
-        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
+        return store.sheetBoard?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
     }
 
     /// The days I did it earlier offers: up to 6 back, never before the promise was made. None when it isn't late.
@@ -205,10 +205,22 @@ struct PromiseSheet: View {
         return EarlierDay.before(today).filter { $0 >= from }
     }
 
-    /// The move warning for `day`, about the friends still on it.
-    private func moveWarning(for day: String) -> MoveWarning? {
+    /// What `day` means for the friends still on it: a new promise's for someone due now, unless they have a promise
+    /// sooner; else the move warning.
+    private func dayWarning(for day: String) -> MoveWarning? {
+        if promise == nil {
+            guard day > today else { return nil }
+            // Coming up's list too: it's read before the card opens, and has a repeat's dates not made yet.
+            let sooner =
+                allPlans.values.joined().filter { $0.day >= today && $0.day < day }.flatMap(\.openFriends).map(\.id)
+                + store.promisedAhead().filter { $0.day >= today && $0.day < day }.flatMap(\.friendIds)
+            return MoveWarning.new(
+                with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
+                    friendList.all.first { $0.id == id }
+                }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
+        }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
-        return MoveWarning.of(onIt, picked: day, flame: store.board?.flameToLose ?? 0)
+        return MoveWarning.of(onIt, picked: day, flame: store.sheetBoard?.flameToLose ?? 0)
     }
     private var changed: Bool { draft != original || newRepeat != nil }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -217,6 +229,17 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if let already {
+                AlreadyPromisedSheet(
+                    asked: already, photos: photos, friends: friendList,
+                    back: SheetBack(draft.text) { ask(nil) }
+                ) {
+                    store.sheet = .card(.edit(already.promise))
+                } another: {
+                    ask(nil)
+                    Task { await make() }
+                }
+                .transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingEarlier, let promise = onToday, let late = bubble?.daysLate, !earlierDays.isEmpty {
                 EarlierPromiseSheet(
                     promise: promise, late: late, days: earlierDays, today: today, store: store, photos: photos,
@@ -225,8 +248,25 @@ struct PromiseSheet: View {
                     closeToAnswer()
                     Task { await store.keep(promise, on: day) }
                 }
-            } else if let pick = pickingPing, promise == nil || reminder != nil {
-                pingPage(pick).transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if timePage == .time {
+                PromiseTimePage(time: draft.time, back: backWords) { time in
+                    openTimePage(nil)
+                    draft.time = time
+                } close: {
+                    openTimePage(nil)
+                }
+                .keepsSheetHeight()
+                .transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if let timePage, promise == nil || reminder != nil {
+                ZStack {
+                    if case .ping(let pick) = timePage {
+                        pingPage(pick).transition(.sheetPage(reduceMotion: reduceMotion))
+                    } else {
+                        reminderPage.transition(.sheetPageUnder(reduceMotion: reduceMotion))
+                    }
+                }
+                .keepsSheetHeight()
+                .transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingFriends {
                 FriendPicker(
                     friends: friendList, photos: photos, chosen: friends,
@@ -278,12 +318,13 @@ struct PromiseSheet: View {
             if !read.days.isEmpty || comingUp.isEmpty { comingUp = read.days }
             if !read.repeats.isEmpty { store.repeats = read.repeats }
         }
-        // A new promise's Remind me default follows its day and time; times picked by hand stay, as code never changes
+        // A new promise's default reminder follows its day and time of day; times picked by hand stay, as code never changes
         // them (Tim, 2026-12-21). On the sheet, not the card, so a page over the card doesn't cancel the read; a read
         // cancelled or failed keeps the last one.
-        .task(id: promise == nil ? "\(draft.day) \(draft.time ?? "")" : nil) {
+        .task(id: promise == nil ? when : nil) {
             guard promise == nil else { return }
-            let read = await ReminderCalls.promiseDefaults(store.api, day: draft.day, time: draft.time)
+            let read = await ReminderCalls.promiseDefaults(
+                store.api, day: draft.day, time: draft.time, partOfDay: draft.partOfDay)
             if !Task.isCancelled, let read { defaultPings = read }
         }
         // So does its repeat ("Every Tue" on a card moved to Wednesday), and the row's words with it.
@@ -291,10 +332,10 @@ struct PromiseSheet: View {
         .task(id: newRepeat?.asked?.sent(from: draft.day)) {
             if let read = await newRepeat?.read(store.api), !Task.isCancelled { newRepeat?.answered(read) }
         }
-        // Adding a time turns a new promise's Remind me on, removing it turns it off, unless a time was picked by hand.
-        // Once sent, the row stays as it was sent.
-        .onChange(of: draft.time == nil) { if promise == nil, sent == nil, newPings == nil { newRemindOn = nil } }
-        .onChange(of: "\(draft.day) \(draft.time ?? "")") { before, now in
+        // Picking a time of day turns a new promise's reminder on, clearing it turns it off, unless a ping was picked by
+        // hand. Once sent, it stays as it was sent.
+        .onChange(of: draft.remindsByDefault) { if promise == nil, sent == nil, newPings == nil { newRemindOn = nil } }
+        .onChange(of: when) { before, now in
             guard promise != nil else {
                 // Times picked by hand stay; a default one among them gives way to the new default.
                 if sent == nil, !newDefaultsJoin, let picked = newPings {
@@ -302,12 +343,16 @@ struct PromiseSheet: View {
                     newPings = kept.picked
                     newDefaultsJoin = kept.picked != nil && kept.joinsDefaults
                 }
+                if sent == nil { defaultPings = TimeOfDay.expected(draft, today: today, now: .now) }
                 return
             }
             // A made promise's move: what its reminder had before, for "Keep the old time"; moved back, nothing to say.
-            // Not on a repeating date: nothing has moved until its card closes.
-            if movedFrom == nil, current?.repeats == nil, let reminder, reminder.on {
-                movedFrom = (PromiseRemindMe.toCome(reminder), before)
+            // Not on a repeating date: nothing has moved until its card closes. Nor for another part of the day, whose
+            // reminder is what was picked.
+            if draft.partOfDay != before.partOfDay {
+                movedFrom = nil
+            } else if movedFrom == nil, current?.repeats == nil, let savedReminder, savedReminder.on {
+                movedFrom = (PromiseRemindMe.toCome(savedReminder), before)
             } else if movedFrom?.when == now {
                 movedFrom = nil
             }
@@ -356,7 +401,7 @@ struct PromiseSheet: View {
             if promise == nil {
                 NewPromiseWho(
                     who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
-                    onTap: tapFace)
+                    warning: dayWarning(for: draft.day), onTap: tapFace)
             }
             if promise != nil { faceRow }
             FieldGroup {
@@ -368,21 +413,8 @@ struct PromiseSheet: View {
                 } else {
                     dayRow
                 }
-                if step == .time {
-                    TypedFieldRow(
-                        systemImage: "clock", text: $timeTyped, prompt: "Type a time", label: "Time",
-                        answer: litTime.map(NewPromisePicks.words), typing: $timeTyping, returnLabel: .done
-                    ) {
-                        // Words that aren't a time keep the row open, as Day does; when every time they can mean
-                        // has passed today, nothing is lit and the time is left empty (spec 014, point 5).
-                        guard !timePicks.isEmpty else { return }
-                        setTime(litTime)
-                        go(nil)
-                    }
-                } else {
-                    time
-                }
-                // Stays as sent, like Remind me.
+                timeOfDay
+                // Stays as sent, like the reminder.
                 repeatsRow.disabled(sent != nil)
                 if !friends.isEmpty { countsAs }
             }
@@ -397,34 +429,7 @@ struct PromiseSheet: View {
                 whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(true, isEnabled: !adding)
             }
             .animation(NudgeMotion.settle, value: adding)
-            if promise == nil {
-                FieldGroup {
-                    RemindMeRow(
-                        isOn: Binding {
-                            newShownOn
-                        } set: { on in
-                            // Every default time has passed: a time is picked first, as on a made promise. A repeat's
-                            // later dates have theirs.
-                            if on, newToCome.isEmpty, newRepeat == nil { return openPingPage(.init(turnsOn: true)) }
-                            newRemindOn = on
-                        },
-                        pings: newToCome.map { ReminderWords.onPromise($0, day: draft.day, today: today) },
-                        notificationsOff: push?.allowed == false,
-                        changePing: { index in
-                            if newToCome.indices.contains(index) { openPingPage(.init(ping: newToCome[index])) }
-                        },
-                        addPing: { openPingPage(.init()) }, turnOn: { push?.openSettings() })
-                }
-                // After a Promise it with no answer, a resend can't change what the first try made: it stays as sent.
-                .disabled(sent != nil)
-            } else if let promise = current, let reminder {
-                FieldGroup {
-                    PromiseRemindMe(
-                        reminder: reminder, promise: promise, store: store, pick: openPingPage,
-                        day: promise.repeats == nil ? promise.day : draft.day,
-                        hold: promise.repeats == nil
-                            ? nil : { holdRemindMe(on: $0, toCome: PromiseRemindMe.toCome(reminder)) })
-                }
+            if let promise = current, let reminder {
                 if let from = movedFrom,
                     let moved = PromiseRemindMe.moved(from: from.pings, to: reminder, today: today, now: .now)
                 {
@@ -500,9 +505,10 @@ struct PromiseSheet: View {
             WalkedByReturn(
                 on: promise == nil, typing: $titleTyping, findsNames: whoPick.choosing, action: titleReturn)
         )
-        // A new promise's title is typed as it opens: room for two lines, so the faces and the card under it never
-        // move as the words wrap (40 characters is two lines).
-        .sheetTitleLines(promise == nil ? 2 : 1)
+        // A new promise's title is typed as it opens: the faces and the card slide down as its words wrap.
+        .slidesUnderSheetTitle(promise == nil)
+        // The rows slide down as the line about who would be late comes under the faces, and back up as it goes.
+        .animation(reduceMotion ? nil : NudgeMotion.settle, value: promise == nil ? dayWarning(for: draft.day) : nil)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
         .faceMenu(open: $menuFace, label: { id in "Remove \(name(of: id))" }) { id in
@@ -663,34 +669,33 @@ struct PromiseSheet: View {
         known.first { $0.id == id }.map { plainName($0.shortName) } ?? ""
     }
 
-    /// An optional time: tap to set it on a wheel, open under its row; Done closes it, "Remove the time" takes it off.
-    /// Each turn of the wheel is a change; the last one is saved once the wheel stops.
-    @ViewBuilder private var time: some View {
-        // What the wheel shows is the time: opened with none, it sets the one it shows at once, and Remove the time is
-        // how to have none (Tim, 2026-12-16: "If it's set at 6 pm, it's actually not set at 6 pm").
-        Button {
-            timeShown.toggle()
-        } label: {
-            FieldRow(
-                systemImage: "clock", value: draft.time.map(PromiseItem.clock) ?? "Add a time",
-                trailing: timeShown ? .done : .link(draft.time == nil ? "Optional" : "Change"))
-        }
-        .buttonStyle(.plain)
-        if timeShown {
-            // The sheet keeps its height and scrolls the wheel into view (frame G).
-            VStack(spacing: 0) {
-                DatePicker("Time", selection: timeBinding, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
-                NudgeButton("Remove the time", kind: .quiet) {
-                    draft.time = nil
-                    timeShown = false
+    /// Time of day, under the day. While Return walks the rows, the time is typed over its first line, which keeps its
+    /// place, so nothing under it moves.
+    private var timeOfDay: some View {
+        let reminds = promise == nil ? newReminds : reminder.map(Self.reminds) ?? []
+        return PromiseTimeOfDay(
+            fields: fields, today: today, reminds: reminds,
+            canChange: (promise == nil || reminder != nil)
+                && (!reminds.isEmpty || draft.remindsByDefault || changedReminder),
+            typing: step == .time, open: openTimePage
+        )
+        .overlay(alignment: .top) {
+            if step == .time {
+                TypedFieldRow(
+                    systemImage: "clock", text: $timeTyped, prompt: "Type a time", label: "Time",
+                    answer: typedAnswer, typing: $timeTyping, returnLabel: .done
+                ) {
+                    // Words that aren't a time keep the row open, as Day does; when every time they can mean has
+                    // passed today, nothing is lit and the time is left empty (spec 014, point 5).
+                    guard !timePicks.isEmpty else { return }
+                    setTime(litTime)
+                    // "no" typed takes the part of the day off too; nothing typed keeps it.
+                    if litTime == .noTime, !timeTyped.trimmingCharacters(in: .whitespaces).isEmpty {
+                        draft.partOfDay = nil
+                    }
+                    go(nil)
                 }
             }
-            .shownWholeInSheet()
-            .onAppear { if draft.time == nil { draft.time = Self.wheelStart } }
-            // Undo took the time away: the wheel goes with it, so it never shows a time the promise hasn't got
-            // (/code-review on #530).
-            .onChange(of: draft.time) { _, now in if now == nil { timeShown = false } }
         }
     }
 
@@ -705,11 +710,11 @@ struct PromiseSheet: View {
         return kind
     }
 
-    /// Counts as, changed right on the card (board g, option 3): the seven kinds, words only, no stars (F7).
+    /// Counts as, changed right on the card (board g, option 3): the seven kinds, each with its stars (F7).
     private var countsAs: some View {
         Menu {
             ForEach(CountsAs.allCases, id: \.self) { kind in
-                Button(kind.title, systemImage: kind.systemImage) {
+                Button(kind.choice, systemImage: kind.systemImage) {
                     draft.countsAs = kind
                     kindChosen = true
                 }
@@ -722,7 +727,7 @@ struct PromiseSheet: View {
 
     @ViewBuilder private var footer: some View {
         if promise == nil {
-            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
+            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving, action: promiseIt)
                 // Nobody picked is the Who step again: it waits for a friend, even with words kept for What.
                 .disabled(!hasWords || whoPick.choosing || repeatEdit != nil)
                 // A hardware keyboard: Command-Return (spec 014, point 6).
@@ -736,11 +741,6 @@ struct PromiseSheet: View {
             }
             stopRepeating(promise)
         } else if let promise = current {
-            // Before its day, while the bonus is on offer: keeping it now ends it, said first, never asked (Tim,
-            // 2026-12-16).
-            if let line = saved.flatMap({ MoveCost.earlyKeep($0, today: today) }) {
-                EarlyKeepLine(line: line, tallest: $bonusHeight)
-            }
             NudgeButton("Did it", systemImage: "checkmark") {
                 closeToAnswer()
                 Task { await store.keep(promise) }
@@ -871,6 +871,12 @@ struct PromiseSheet: View {
         return TimeWords.lit(timePicks, day: draft.day, today: today, now: NewPromisePicks.now())
     }
 
+    /// What Return takes, beside the field: the part of the day already picked stays while nothing is typed.
+    private var typedAnswer: String? {
+        if timeTyped.trimmingCharacters(in: .whitespaces).isEmpty, let part = draft.partOfDay { return part.title }
+        return litTime.map(NewPromisePicks.words)
+    }
+
     /// No time, or a time; nothing lit (every time it can mean has passed today) is no time.
     private func setTime(_ pick: TimeWords.Pick?) {
         if case .at(let time) = pick { draft.time = time } else { draft.time = nil }
@@ -879,9 +885,12 @@ struct PromiseSheet: View {
     private func pickTime(_ id: String) {
         go(nil)
         if id == NewPromisePicks.pickATime {
-            timeShown = true
+            openTimePage(.time)
         } else {
-            setTime(timePicks.first { NewPromisePicks.id($0) == id })
+            let pick = timePicks.first { NewPromisePicks.id($0) == id }
+            setTime(pick)
+            // "No time" was tapped: the part of the day goes too.
+            if pick == .noTime { draft.partOfDay = nil }
         }
     }
 
@@ -904,24 +913,43 @@ struct PromiseSheet: View {
     /// The Day page (specs/013-edit-in-place, "Moving the day", 2026-12-16), slid in over the card.
     private var dayPage: some View {
         DayPage(
-            day: fields.day, today: today, plans: plans, back: hasWords ? draft.text : "New promise",
-            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: moveWarning(for:)
+            day: fields.day, today: today, plans: plans, back: backWords,
+            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: dayWarning(for:)
         ) {
             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingDay = false }
         }
     }
 
-    /// Its Remind me row's reminder: Today's copy while it's on Today (read again after every save, so never older);
+    /// What Back says on a page over the card.
+    private var backWords: String { hasWords ? draft.text : "New promise" }
+
+    /// Its day and time of day: a new promise's default reminder follows them.
+    private struct When: Hashable {
+        let day: String
+        let time: String?
+        let partOfDay: DayPart?
+    }
+    private var when: When { .init(day: draft.day, time: draft.time, partOfDay: draft.partOfDay) }
+
+    /// Its reminder: Today's copy while it's on Today (read again after every save, so never older);
     /// past Today's 7 days, the last save's answer, else the card's own copy.
     private var savedReminder: ReminderItem? {
         PromiseRemindMe.shown(
             onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] },
             opened: edits?.repeating ?? promise)
     }
-    /// That reminder as the row shows it: on a repeating date, as it'll be with what the card holds until it closes.
+    /// That reminder as the card shows it: as it'll be once what the card holds is saved.
     private var reminder: ReminderItem? {
-        guard current?.repeats != nil else { return savedReminder }
-        return savedReminder.map { draft.remind.shown(on: $0, from: edits?.saved ?? original, to: draft) }
+        let saved = edits?.saved ?? original
+        return savedReminder.map {
+            current?.repeats == nil
+                ? TimeOfDay.expected($0, from: saved, to: draft, now: .now)
+                : draft.remind.shown(on: $0, from: saved, to: draft)
+        }
+    }
+    /// The pings the line under Time of day says.
+    private static func reminds(_ reminder: ReminderItem) -> [ReminderItem.Ping] {
+        reminder.on ? PromiseRemindMe.toCome(reminder) : []
     }
 
     /// A date not made yet with a time its repeat can't hold: said while the card is open, as it can't be saved.
@@ -930,42 +958,94 @@ struct PromiseSheet: View {
             ? InPlaceEdits.why("pings_out_of_reach") : nil
     }
 
-    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]) {
+    /// Its switch, with `toCome` once a ping was changed, added or taken off.
+    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]? = nil) {
         guard let savedReminder else { return }
-        draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: edits?.saved ?? original, to: draft)
+        let before = edits?.saved ?? original
+        if let toCome {
+            draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: before, to: draft)
+        } else {
+            draft.remind.turn(on: on, savedReminder, from: before, to: draft)
+        }
     }
 
-    /// What a new promise's Remind me row sends, and its switch as shown.
+    /// What a new promise sends for its reminder, and its switch as shown.
     private var newReminder: NewReminder {
-        .from(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+        .from(on: newOn, picked: newPicked)
     }
     private var newShownOn: Bool {
         NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
     }
-    private var newOn: Bool { newRemindOn ?? NewReminder.startsOn(time: draft.time, picked: newPings) }
+    private var newOn: Bool { newRemindOn ?? (draft.remindsByDefault || newPings != nil) }
 
-    /// A new promise's pings as its row shows them: picked by hand (with the default ones when they join), or the
+    /// The pings a new promise's line says. Of one that repeats, with today's gone by, the ones its later dates have.
+    private var newReminds: [ReminderItem.Ping] {
+        guard newShownOn else { return [] }
+        return newToCome.isEmpty ? TimeOfDay.usual(draft) : newToCome
+    }
+
+    /// A new promise's pings as its reminder's page shows them: picked by hand (with the default ones when they join), or the
     /// server's default.
     private var newToCome: [ReminderItem.Ping] { newPicked ?? defaultPings ?? [] }
     private var newPicked: [ReminderItem.Ping]? {
         newPings.map { newDefaultsJoin ? NewReminder.joined($0, defaults: defaultPings) : $0 }
     }
 
-    private func openPingPage(_ pick: PromiseRemindMe.Pick) {
-        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = pick }
+    /// Slides a page of the Time of day row in over the card, or back out with nil. The sheet keeps its height.
+    private func openTimePage(_ page: TimeOfDayPage?) {
+        SheetKeyboard.putAway()
+        if page == .reminder { changedReminder = true }
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { timePage = page }
+    }
+    private func openPingPage(_ pick: PromiseRemindMe.Pick) { openTimePage(.ping(pick)) }
+
+    /// "Change" on the line under Time of day: the reminder's switch and its times.
+    private var reminderPage: some View {
+        NudgeSheet(title: "Reminder", back: SheetBack(backWords) { openTimePage(nil) }) {
+            FieldGroup {
+                if promise == nil {
+                    RemindMeRow(
+                        isOn: Binding {
+                            newShownOn
+                        } set: { on in
+                            // Every default time has passed: a time is picked first, as on a made promise. A repeat's
+                            // later dates have theirs.
+                            if on, newToCome.isEmpty, newRepeat == nil { return openPingPage(.init(turnsOn: true)) }
+                            newRemindOn = on
+                        },
+                        pings: newToCome.map { ReminderWords.onPromise($0, day: draft.day, today: today) },
+                        notificationsOff: push?.allowed == false,
+                        changePing: { index in
+                            if newToCome.indices.contains(index) { openPingPage(.init(ping: newToCome[index])) }
+                        },
+                        addPing: { openPingPage(.init()) }, turnOn: { push?.openSettings() }
+                    )
+                    // After a Promise it with no answer, a resend can't change what the first try made: it stays as sent.
+                    .disabled(sent != nil)
+                } else if let promise = current, let reminder {
+                    PromiseRemindMe(
+                        reminder: reminder, promise: promise, store: store, pick: openPingPage,
+                        day: promise.repeats == nil ? promise.day : draft.day,
+                        hold: promise.repeats == nil
+                            ? nil : { holdRemindMe(on: $0) })
+                }
+            }
+        } footer: {
+            NudgeButton("Done") { openTimePage(nil) }
+        }
     }
 
-    /// A Remind me ping, changed, added or taken off (one of two or more). On a new promise it's kept for Promise it;
+    /// A ping of its reminder, changed, added or taken off (one of two or more). On a new promise it's kept for Promise it;
     /// on a made one Done saves the pings at once, and switched on with none still to come, the time picked comes
     /// first, then the switch.
     @ViewBuilder private func pingPage(_ pick: PromiseRemindMe.Pick) -> some View {
         let made = promise == nil ? nil : current
         let toCome = made == nil ? newToCome : reminder.map(PromiseRemindMe.toCome) ?? []
-        let shut = { withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = nil } }
+        let shut = { openTimePage(.reminder) }
         ReminderPingPage(
             start: pick.ping ?? .init(day: draft.day, time: "09:00"), today: today, plans: plans,
             days: notMade ? { [day = draft.day] in RemindChange.days(for: day, at: $0) } : nil,
-            back: hasWords ? draft.text : "New promise", off: pick.ping != nil && toCome.count > 1 ? .remove : nil,
+            back: "Reminder", off: pick.ping != nil && toCome.count > 1 ? .remove : nil,
             done: { picked in
                 shut()
                 let pings = PromiseRemindMe.pings(toCome, replacing: pick.ping, with: picked)
@@ -1001,7 +1081,7 @@ struct PromiseSheet: View {
         saved.flatMap { MoveCost.of($0, picked: picked, today: today) }
     }
 
-    /// This promise as the server has it, for what a move or an early keep costs; nil for a new promise.
+    /// This promise as the server has it, for what a move costs; nil for a new promise.
     private var saved: MoveCost.Promise? {
         guard let promise else { return nil }
         // The day the server has: a move still in edit in place's half second hasn't cost anything yet, so picking the
@@ -1009,6 +1089,7 @@ struct PromiseSheet: View {
         let day = edits?.saved.day ?? draft.day
         return MoveCost.Promise(
             day: day,
+            firstDay: promise.firstDay ?? day,
             // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
             bonusOnOffer: MoveCost.bonusOnOffer(
                 saved: day, readings: [onComingUp, current, promise].compactMap { $0 }),
@@ -1033,7 +1114,7 @@ struct PromiseSheet: View {
     /// Coming up; this promise left out.
     private var allPlans: [String: [PromiseItem]] {
         var plans = comingUp
-        for day in store.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
+        for day in store.sheetBoard?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
         return plans.mapValues { $0.filter { $0.id != promise?.id } }
     }
 
@@ -1065,6 +1146,23 @@ struct PromiseSheet: View {
         friends.map {
             Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
         }
+    }
+
+    /// Promise it: a kind you already promised them asks first (specs/008-stars-streak). Not under "You already have
+    /// 'Go for a run' on Tue", which says it, nor on a resend, which may find the promise the first try made.
+    private func promiseIt() {
+        if match == nil, sent == nil,
+            let asked = store.alreadyPromised(
+                draft.countsAs, with: draft.friendIds, on: draft.day, repeats: newRepeat?.pick?.sent(from: draft.day))
+        {
+            ask(asked)
+        } else {
+            Task { await make() }
+        }
+    }
+
+    private func ask(_ asked: AlreadyPromised?) {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { already = asked }
     }
 
     /// Makes the new promise. Once made the card closes and Today reads again. If it can't be made the card stays as
@@ -1144,20 +1242,6 @@ struct PromiseSheet: View {
     /// "Sam K." is typed as "Sam".
     private static func firstName(_ shortName: String) -> String {
         shortName.split(separator: " ").first.map(String.init) ?? shortName
-    }
-
-    /// The time the wheel opens on when there's none yet: 6 PM.
-    private static let wheelStart = "18:00"
-
-    private var timeBinding: Binding<Date> {
-        Binding {
-            var parts = (draft.time ?? Self.wheelStart).split(separator: ":").compactMap { Int($0) }
-            if parts.count != 2 { parts = [18, 0] }
-            return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: .now) ?? .now
-        } set: { date in
-            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-            draft.time = String(format: "%02d:%02d", parts.hour ?? 18, parts.minute ?? 0)
-        }
     }
 }
 

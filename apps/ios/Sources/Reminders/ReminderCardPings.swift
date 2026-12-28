@@ -7,8 +7,7 @@ enum ReminderCardPings {
     /// How many days `ping` comes before `day`: 0 that day, 1 the day before; negative after it (one made before the
     /// card had its own day).
     static func daysBefore(_ ping: ReminderItem.Ping, day: String) -> Int {
-        guard let from = LocalDay.utcDate(ping.day), let to = LocalDay.utcDate(day) else { return 0 }
-        return Int((to.timeIntervalSince(from) / 86_400).rounded())
+        LocalDay.days(from: ping.day, to: day)
     }
 
     /// A ping on the card: "Pings you that day at 9 AM" ("today" when the day is today), or "Pings you the day before"

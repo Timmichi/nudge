@@ -5,8 +5,8 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // PATCH /v1/bubbles/:id and POST /v1/bubbles/:id/promise (specs/005-promises, "Editing", "The API"). Expected answers
-// come from the spec: before its day anything changes; on its day not the day and nobody taken off; a move ends the
-// bonus until it's moved back to its first day (Tim, 2026-12-16); the promised kind follows changes only before its day.
+// come from the spec: before its day anything changes; on its day not the day and nobody taken off; a move past
+// its first day ends the bonus until it's moved back to that day or before it (Tim, 2026-12-16 and 2026-12-27); the promised kind follows changes only before its day.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -56,6 +56,25 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect(resent.json()).toMatchObject({ bubble: { day: "2026-12-12" }, changeId: moved.json<{ changeId: string }>().changeId });
     // An edit that sends the same day isn't a move: no Undo offered for it.
     expect((await patch(a, basketball, { day: "2026-12-12", text: "Hoops" })).json()).not.toHaveProperty("changeId");
+  });
+
+  // Tim, 2026-12-27: moved to today, then done, earlier keeps the bonus. Break: any move ending it, so doing it straight
+  // from its later day pays 10 more than moving it to today first.
+  it("keeps the bonus when it's moved to an earlier day and kept there", async () => {
+    accounts.clock.now = new Date("2026-12-11T09:00:00Z");
+    const moved = await patch(a, basketball, { day: "2026-12-11", actionId: randomUUID() });
+    expect(moved.json()).toMatchObject({ bubble: { day: "2026-12-11", firstDay: "2026-12-12", keptYourWord: true } });
+    const kept = await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
+    expect(kept.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 } });
+  });
+
+  // Break: a promise moved to Friday, missed, and done on Saturday, its first day, still paying the bonus.
+  it("ends the bonus when it's moved to an earlier day and missed there", async () => {
+    accounts.clock.now = new Date("2026-12-10T15:00:00Z");
+    await patch(a, basketball, { day: "2026-12-11", actionId: randomUUID() });
+    accounts.clock.now = saturday;
+    const late = await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
+    expect(late.json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 } });
   });
 
   // Tim, 2026-12-16: "if the original day wasn't changed, even if you move it back, it should still count as keeping
@@ -132,14 +151,21 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { friendIds: [sam], text: "Basketball at noon" })).statusCode).toBe(200);
   });
 
-  // "Kept your word is always 10." Promised a Text, made it Meet up, before its day or on it. Break: the bonus
-  // following the kind.
-  it("keeps Kept your word at 10 when the kind changes", async () => {
+  // "Kept your word is always 10", and only for the kind you promised (Tim, 2026-12-26). Break: the bonus following the
+  // kind, or the card or Today still offering it once the kind changed on its day.
+  it("keeps Kept your word at 10 before its day, and drops it for another kind on its day until it's changed back", async () => {
     const text = (await make(a, { countsAs: "text", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
     expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, bonusStars: 10 } });
     await patch(a, text, { countsAs: "text" });
     accounts.clock.now = saturday;
-    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, bonusStars: 10 } });
+    const onToday = async () =>
+      (await call(a, "GET", "/v1/today"))
+        .json<{ days: { bubbles: { id: string; stars: number; keptYourWord: boolean }[] }[] }>()
+        .days[0]?.bubbles.find((b) => b.id === text);
+    expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { stars: 40, keptYourWord: false } });
+    expect(await onToday()).toMatchObject({ stars: 40, keptYourWord: false });
+    expect((await patch(a, text, { countsAs: "text" })).json()).toMatchObject({ bubble: { stars: 10, bonusStars: 10, keptYourWord: true } });
+    expect(await onToday()).toMatchObject({ stars: 10, keptYourWord: true, bonusStars: 10 });
   });
 
   // Break: a place left on a kind that can't have one, or remove not clearing.
