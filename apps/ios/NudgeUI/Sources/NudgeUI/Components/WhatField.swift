@@ -165,7 +165,7 @@ struct WhatFieldStates: View {
             WhatField(text: $named, names: ["Sam", "Priya"])
             // With something on its right, as a rhythm nudge's dice; the long title stops short of it.
             WhatField(text: $full) {
-                Chip(systemImage: "dice", text: "3", label: "3 rerolls left")
+                Chip(systemImage: "dice", text: "3", label: "Try another idea, 3 left")
             }
         }
     }

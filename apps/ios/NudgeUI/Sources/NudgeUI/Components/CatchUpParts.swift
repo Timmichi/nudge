@@ -40,7 +40,7 @@ public struct FriendSheetTop: View {
     }
 }
 
-/// The quiet line over a group in a sheet: "What did you do?", "Or promise a day".
+/// The quiet line over a group in a sheet: "What did you do?".
 public struct SheetGroup<Content: View>: View {
     let title: String
     let content: Content
@@ -346,9 +346,6 @@ public struct CatchUpStates: View {
                     TextOrCall(name: "Leo", text: {}, call: {})
                 }
                 SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars) { _ in } }
-                SheetGroup("Or promise a day") {
-                    DayGrid(["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"], across: 4) { _ in }
-                }
             case .earlier:
                 FriendSheetTop(
                     "When did you catch up?", detail: "It counts on the day it happened.", name: "Leo",

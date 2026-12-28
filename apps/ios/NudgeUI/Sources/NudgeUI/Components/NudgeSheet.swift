@@ -959,7 +959,7 @@ private struct SheetHeight<Sheet: View>: View {
         .nudgeSheet(isPresented: $shown) {
             NudgeSheet(
                 eyebrow: "Rhythm nudge · Noah", eyebrowEnd: "· due Fri", editableTitle: $words,
-                titleButtons: AnyView(Chip(systemImage: "dice", text: "3", label: "3 rerolls left")),
+                titleButtons: AnyView(Chip(systemImage: "dice", text: "3", label: "Try another idea, 3 left")),
                 saveLine: .failed(tryAgain: {})
             ) {
                 NudgeField("Details") { Text("Optional") }

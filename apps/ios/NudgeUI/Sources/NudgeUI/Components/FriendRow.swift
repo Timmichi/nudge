@@ -201,12 +201,12 @@ public struct ListHeader: View {
 #Preview("Friend rows") {
     VStack(spacing: 0) {
         ListHeader("Needs you", count: 2, dot: true)
-        FriendRow(name: "Noah", status: "9 days late", urgent: true, pips: 2)
+        FriendRow(name: "Noah", status: "Catch up, 9 days late", urgent: true, pips: 2)
         FriendRow(
             name: "Priya", fullName: "Priya Shah", photo: Image("sample-face", bundle: .module),
-            status: "Due today", urgent: true, pips: 3)
+            status: "Catch up today", urgent: true, pips: 3)
         ListHeader("This week", count: 1)
-        FriendRow(name: "Leo", status: "Due Fri, Nov 27", pips: 4)
+        FriendRow(name: "Leo", status: "Catch up by Nov 27", pips: 4)
         ListHeader("Everyone else")
         FriendRow(name: "Ben Kim", status: "No due day", pips: 5)
     }
