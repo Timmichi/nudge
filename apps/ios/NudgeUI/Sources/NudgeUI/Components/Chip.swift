@@ -12,7 +12,7 @@ public struct Chip: View {
 
     /// - Parameters:
     ///   - text: the number next to the icon; `nil` makes a round icon button.
-    ///   - label: what VoiceOver says, like "41 day streak" or "Settings".
+    ///   - label: what VoiceOver says, like "41 day flame" or "Settings".
     ///   - action: what a tap does; `nil` for a chip that only shows something.
     public init(
         systemImage: String, tint: Color = NudgeColor.ink, text: String? = nil, label: String,
