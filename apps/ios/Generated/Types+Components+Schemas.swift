@@ -82,6 +82,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ReminderInput/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand`.
+            internal var byHand: Components.Schemas.ReminderInput.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/ReminderInput/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ReminderInput/repeat`.
@@ -120,6 +145,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -135,6 +161,7 @@ extension Components {
                 pings: Components.Schemas.ReminderInput.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.ReminderInput.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.ReminderInput._repeatPayload? = nil,
                 next: Swift.String? = nil
@@ -150,6 +177,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -166,6 +194,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -751,6 +780,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand`.
+            internal var byHand: Components.Schemas.TrayReminderInput.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/repeat`.
@@ -791,6 +845,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -807,6 +862,7 @@ extension Components {
                 pings: Components.Schemas.TrayReminderInput.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.TrayReminderInput.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.TrayReminderInput._repeatPayload? = nil,
                 next: Swift.String? = nil,
@@ -823,6 +879,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -840,6 +897,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -1704,6 +1762,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Reminder/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Reminder/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Reminder/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/Reminder/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Reminder/byHand`.
+            internal var byHand: Components.Schemas.Reminder.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/Reminder/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/Reminder/repeat`.
@@ -1742,6 +1825,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -1757,6 +1841,7 @@ extension Components {
                 pings: Components.Schemas.Reminder.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.Reminder.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.Reminder._repeatPayload? = nil,
                 next: Swift.String? = nil
@@ -1772,6 +1857,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -1788,6 +1874,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -2373,6 +2460,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand`.
+            internal var byHand: Components.Schemas.TrayReminder.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/TrayReminder/repeat`.
@@ -2413,6 +2525,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -2429,6 +2542,7 @@ extension Components {
                 pings: Components.Schemas.TrayReminder.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.TrayReminder.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.TrayReminder._repeatPayload? = nil,
                 next: Swift.String? = nil,
@@ -2445,6 +2559,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -2462,6 +2577,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
