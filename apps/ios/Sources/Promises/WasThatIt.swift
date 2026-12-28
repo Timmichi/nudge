@@ -110,7 +110,8 @@ struct WasThatItSheet: View {
     var body: some View {
         NudgeSheet {
             PromisedTop(
-                asked.title, promise: asked.promise, friend: asked.friends.first, photos: photos, friends: friends)
+                title: asked.title, promise: asked.promise, friend: asked.friends.first, photos: photos,
+                friends: friends)
         } footer: {
             NudgeButton("Yes, that was it", action: yes)
             NudgeButton("No, keep my promise", kind: .choice, action: no)

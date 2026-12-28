@@ -253,7 +253,8 @@ export async function wipeFriend(db: pg.ClientBase, userId: string, id: string):
   // The flame's days while they were here stay as counted (streak/count.ts): without them those can't be counted again.
   await db.query(
     `update streak_days s set fixed = true from friends f
-     where s.user_id = $1 and f.id = $2 and (s.day < f.deleted_on or (s.day = f.deleted_on and s.change = 'out'))`,
+     where s.user_id = $1 and f.id = $2
+       and (s.day < f.deleted_on or (s.day = f.deleted_on and (s.change = 'out' or (s.change = 'paused' and s.saved))))`,
     [userId, id],
   );
   await db.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
