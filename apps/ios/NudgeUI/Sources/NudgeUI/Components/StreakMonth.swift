@@ -13,7 +13,7 @@ public struct StreakDay: Identifiable, Sendable {
         case grew
         /// Someone was 1 or 2 days late: a pause mark.
         case paused
-        /// Someone was 3 days late or more: the date alone.
+        /// Someone was 3 days late or more: a ringed ×.
         case out
         /// Not settled: today, a day still waiting in the check-in, a day still to come, or before you joined.
         case notSettled
@@ -72,7 +72,7 @@ public struct StreakMonth: View {
     /// - Parameters:
     ///   - name: "November".
     ///   - missed: "1 missed day"; nil for none.
-    ///   - legend: what the flame and the pause mark mean, beside the month's name.
+    ///   - legend: what the flame and the pause mark mean, and the × in a month that has one, beside the month's name.
     ///   - weekdays: the seven column heads, in the phone's order ("S", "M", …).
     ///   - leading: empty places before the 1st, so it sits under its weekday.
     ///   - days: every day of the month, in order.
@@ -135,6 +135,7 @@ public struct StreakMonth: View {
                     HStack(spacing: NudgeSpace.m) {
                         key("flame", NudgeColor.coral, "grew")
                         key("pause", NudgeColor.inkSoft, "paused")
+                        if days.contains(where: { $0.result == .out }) { key("xmark", NudgeColor.inkSoft, "out") }
                     }
                     // Each day says its own.
                     .accessibilityHidden(true)
@@ -196,10 +197,8 @@ public struct StreakMonth: View {
         case .paused:
             mark(day, "pause", NudgeColor.inkSoft, on: NudgeColor.field, spoken: "flame paused")
         case .out:
-            Text("\(day.number)").font(NudgeFont.caption).foregroundStyle(NudgeColor.quiet)
-                .frame(width: 26, height: 26)
-                .overlay { if day.isToday { Circle().strokeBorder(NudgeColor.quiet, lineWidth: 1.5) } }
-                .accessibilityElement().accessibilityLabel(Self.said(day, "flame out"))
+            mark(day, "xmark", NudgeColor.inkSoft, on: .clear, spoken: "flame out")
+                .overlay { if !day.isToday { Circle().strokeBorder(NudgeColor.quiet.opacity(0.5)).padding(2) } }
         case .quiet:
             Circle().fill(NudgeColor.quiet).frame(width: 6, height: 6)
                 .frame(width: 26, height: 26)

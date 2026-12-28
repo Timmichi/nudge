@@ -51,7 +51,8 @@ async function tagAsYours(db: Db, userId: string, noteId: string, lineId: string
 // Answers the "Who?" (or "Sam?") on `lineId` and every other line of the page about the same person: the friend picked
 // is tagged as yours, except on another line where you removed them by hand (from /code-review). The choices not
 // picked are dropped, not removed, so a later edit naming one of them still tags it. Not a friend drops them all and
-// keeps the lines' other tags.
+// keeps the lines' other tags. An answered "Who?" with no guess stays as removed, so those lines never ask one again
+// (Tim, 2026-12-26).
 async function answerWho(db: Db, userId: string, noteId: string, lineId: string, persons: string[], answer: string): Promise<void> {
   if (answer !== NOT_A_FRIEND) {
     await db.query(
@@ -63,6 +64,11 @@ async function answerWho(db: Db, userId: string, noteId: string, lineId: string,
     );
     await tagAsYours(db, userId, noteId, lineId, [answer]);
   }
+  await db.query(
+    `update note_tags set state = 'removed', said = null, person = null
+     where note_id = $1 and user_id = $2 and state = 'unsure' and friend_id is null and person = any($3::text[])`,
+    [noteId, userId, persons],
+  );
   await db.query("delete from note_tags where note_id = $1 and user_id = $2 and state = 'unsure' and person = any($3::text[])", [
     noteId,
     userId,

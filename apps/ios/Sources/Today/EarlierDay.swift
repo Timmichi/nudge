@@ -51,8 +51,8 @@ struct EarlierDaySheet: View {
             }
             if let late = item.daysLate {
                 let note = EarlierDay.note(
-                    day, today: today, late: late, rhythmDays: friend?.rhythmDays, flame: store.board?.flame,
-                    flameDays: store.board?.streak ?? 0)
+                    day, today: today, late: late, rhythmDays: friend?.rhythmDays, flame: store.sheetBoard?.flame,
+                    flameDays: store.sheetBoard?.streak ?? 0)
                 FlameNote(note.words, days: note.days)
             }
         } footer: {
@@ -87,8 +87,8 @@ struct EarlierPromiseSheet: View {
         let first = promise.openFriends.first
         // No rhythm given: only the server knows where a kept promise puts the flame.
         let note = EarlierDay.note(
-            day, today: today, late: late, rhythmDays: nil, flame: store.board?.flame,
-            flameDays: store.board?.streak ?? 0)
+            day, today: today, late: late, rhythmDays: nil, flame: store.sheetBoard?.flame,
+            flameDays: store.sheetBoard?.streak ?? 0)
         NudgeSheet {
             FriendSheetTop(
                 CaughtUpPicks.title, detail: CaughtUpPicks.detail,
