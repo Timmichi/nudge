@@ -153,8 +153,9 @@ import Testing
     }
 
     // The same before the card's own read answers, or when it fails, as here: Coming up's list was read before the card
-    // opened. Break (from /code-review): the late line shown until the read lands, or for good without one.
-    @Test(arguments: [("2027-01-08", false), ("2027-01-15", true), ("2027-01-20", true)])
+    // opened. Break (from /code-review): the late line shown until the read lands, or for good without one; or silence
+    // because that list is from yesterday and still has yesterday's missed promise.
+    @Test(arguments: [("2027-01-08", false), ("2027-01-15", true), ("2027-01-20", true), ("2026-12-29", true)])
     func comingUpsListIsEnough(_ promisedFor: String, says: Bool) async throws {
         try await card(["mom"], day: "2027-01-15", ahead: [(promisedFor, ["mom"])]) { view in
             #expect(VoiceOver.read(in: view).contains("Mom stays late until then.") == says)

@@ -213,7 +213,7 @@ struct PromiseSheet: View {
             // Coming up's list too: it's read before the card opens, and has a repeat's dates not made yet.
             let sooner =
                 allPlans.values.joined().filter { $0.day >= today && $0.day < day }.flatMap(\.openFriends).map(\.id)
-                + store.promisedAhead().filter { $0.day < day }.flatMap(\.friendIds)
+                + store.promisedAhead().filter { $0.day >= today && $0.day < day }.flatMap(\.friendIds)
             return MoveWarning.new(
                 with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
                     friendList.all.first { $0.id == id }
