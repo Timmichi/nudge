@@ -54,8 +54,6 @@ struct PromiseSheet: View {
     @State private var newRepeat: RepeatEdit?
     /// The card was short when the friend list or the repeats tray opened, and goes back to short.
     @State private var wasShort = false
-    /// The most height the bonus line has had.
-    @State private var bonusHeight: CGFloat = 0
     /// The face whose Remove menu shows.
     @State private var menuFace: String?
     /// The part below the fold shows: swiped up, on a screen too short to fold it away, or with VoiceOver.
@@ -730,11 +728,6 @@ struct PromiseSheet: View {
             }
             stopRepeating(promise)
         } else if let promise = current {
-            // Before its day, while the bonus is on offer: keeping it now ends it, said first, never asked (Tim,
-            // 2026-12-16).
-            if let line = saved.flatMap({ MoveCost.earlyKeep($0, today: today) }) {
-                EarlyKeepLine(line: line, tallest: $bonusHeight)
-            }
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 closeToAnswer()
                 Task { await store.keep(promise) }
@@ -1075,7 +1068,7 @@ struct PromiseSheet: View {
         saved.flatMap { MoveCost.of($0, picked: picked, today: today) }
     }
 
-    /// This promise as the server has it, for what a move or an early keep costs; nil for a new promise.
+    /// This promise as the server has it, for what a move costs; nil for a new promise.
     private var saved: MoveCost.Promise? {
         guard let promise else { return nil }
         // The day the server has: a move still in edit in place's half second hasn't cost anything yet, so picking the
@@ -1083,6 +1076,7 @@ struct PromiseSheet: View {
         let day = edits?.saved.day ?? draft.day
         return MoveCost.Promise(
             day: day,
+            firstDay: promise.firstDay ?? day,
             // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
             bonusOnOffer: MoveCost.bonusOnOffer(
                 saved: day, readings: [onComingUp, current, promise].compactMap { $0 }),
