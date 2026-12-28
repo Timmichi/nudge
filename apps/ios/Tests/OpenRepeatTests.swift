@@ -63,7 +63,7 @@ import Testing
     }
 
     // A date already made opens its own card, with that date's words and answers. Break: the repeat's card for a promise
-    // on Today, so "Already showed up" is gone and a change goes to every date without asking.
+    // on Today, so "Did it" is gone and a change goes to every date without asking.
     @Test func aDateAlreadyMadeOpensItsOwnCard() async throws {
         let (store, _) = await StopRepeatingTests.store(
             StopRepeatingTests.today([], later: [StopRepeatingTests.gym("p2", "2027-01-05")]), then: [])
@@ -95,7 +95,7 @@ import Testing
     }
 
     // Up to 7 days ahead every date is made (rule 5), so one that isn't here was answered or isn't read yet: its row
-    // waits. Break: today's Gym opened as the repeat, with Skip this one and no "Already showed up".
+    // waits. Break: today's Gym opened as the repeat, with Skip this one and no "Did it".
     @Test(arguments: [("2026-12-28", true), ("2026-12-29", false), ("2027-01-05", false)])
     func aDateWithin7DaysIsNeverTheRepeats(today: String, opens: Bool) async throws {
         #expect((try await repeating().card(made: [], friends: [Self.priya], today: today) != nil) == opens)
@@ -111,6 +111,22 @@ import Testing
         let gym = Self.gym.replacingOccurrences(of: #""time":"18:00""#, with: #""time":\#(time)"#)
             .replacingOccurrences(of: #""pings":[{"daysBefore":1,"time":"09:00"}]"#, with: #""pings":null"#)
         #expect(try await repeating(gym).reminder?.pings == [.init(day: day, time: at)])
+    }
+
+    // A date is made up to 7 days before its day, so it only ever has its usual ping. Break: Evening picked for Jan 5
+    // saying it also reminds you on Dec 29.
+    @Test func aNewTimeOfDayRemindsYouOnTheDayAlone() async throws {
+        let gym = Self.gym.replacingOccurrences(of: #""time":"18:00""#, with: #""time":null"#)
+            .replacingOccurrences(of: #""pings":[{"daysBefore":1,"time":"09:00"}]"#, with: #""pings":null"#)
+        let promise = try #require(
+            try await repeating(gym).card(made: [], friends: [Self.priya], today: "2026-12-22"))
+        let before = PromiseCalls.Fields(promise)
+        var evening = before
+        evening.partOfDay = .evening
+        let now = try #require(ReminderWords.moment(.init(day: "2026-12-22", time: "10:00")))
+        let shown = RemindChange().shown(on: try #require(promise.reminder), from: before, to: evening, now: now)
+        #expect(shown.on)
+        #expect(shown.pings == [.init(day: "2027-01-05", time: "17:00")])
     }
 
     // A change there means every date, so it goes to the repeat and asks nothing. Break: "Just Tue Jan 5" for a date

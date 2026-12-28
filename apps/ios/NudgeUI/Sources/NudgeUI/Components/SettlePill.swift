@@ -31,6 +31,7 @@ public struct SettlePill: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .toastAnchor()
         .frame(maxWidth: Toast.maxWidth)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words)

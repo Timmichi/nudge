@@ -51,6 +51,33 @@ struct SheetFitTests {
         #expect(abs(closed - start) < 2, "The sheet should shrink back to where it opened, not stay at \(closed)")
     }
 
+    // Break: "Did you text Leo?" at full height and mostly empty after a look at Messages, whose keyboard iOS also tells
+    // Nudge about.
+    @Test func aKeyboardInAnotherAppLeavesTheSheetAsTallAsItWas() async throws {
+        let host = UIHostingController(
+            rootView: Color.clear.nudgeSheet(isPresented: .constant(true)) { Sample(opened: Opened()) })
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+        }
+
+        let start = try await sheetTop(host)
+        let screen = window.bounds
+        NotificationCenter.default.post(
+            name: UIResponder.keyboardWillShowNotification, object: nil,
+            userInfo: [
+                UIResponder.keyboardIsLocalUserInfoKey: false,
+                UIResponder.keyboardFrameEndUserInfoKey: CGRect(
+                    x: 0, y: screen.height - 300, width: screen.width, height: 300),
+            ])
+        let after = try await sheetTop(host)
+        #expect(abs(after - start) < 2, "The sheet should stay where it was, not move to \(after)")
+    }
+
     // Break: a sheet with more on it than the screen has room for offers its own height and full height, which end up in
     // the same place. A swipe down moved it from one to the other, so it sprang back and never closed. And one that
     // offers full height alone: iOS draws it edge to edge, where every sheet opens floating.

@@ -62,7 +62,7 @@ afterAll(async () => {
 describe("answering a question", () => {
   // Break: a Yes counted today, so Leo stays a day late and Wednesday's flame is lost.
   it("a Yes counts on the day itself, so nothing was late", async () => {
-    await answer(a, dinner, mia, { answer: "cancelled" });
+    await answer(a, dinner, mia, { answer: "yes" });
     expect(await flame()).toBe("paused 8");
     const res = await answer(a, dueLeo, leo, { answer: "yes", countsAs: "call" });
     expect(res.json()).toMatchObject({ row: { answer: "yes", doneOn: null }, stars: { kind: 20, keptYourWord: 0 }, dayAnswered: true });
