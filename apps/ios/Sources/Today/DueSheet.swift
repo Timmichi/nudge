@@ -18,7 +18,7 @@ struct DueSheet: View {
     @State private var pickingADay = false
     /// The suggestion has the keyboard.
     @State private var typing = false
-    /// Why a roll didn't go through ("More nudges at 3 AM"): kept outside, as the consent question takes this place.
+    /// Why a roll didn't go through ("More ideas at 3 AM"): kept outside, as the consent question takes this place.
     @Binding var problem: String?
     @FocusState private var focused: Bool
 
@@ -96,7 +96,7 @@ struct DueSheet: View {
         } another: {
             if let left = nudge.rerollsLeft {
                 NudgeDice(
-                    name: item.friends.first.map { plainName($0.shortName) } ?? "them", left: left,
+                    name: item.friendName, left: left,
                     paused: store.board?.rerollsPaused == true, rolling: rolling,
                     resend: store.pendingRoll.flatMap { lost in lost.id == item.id ? { roll(lost.how) } : nil }
                 ) {

@@ -123,7 +123,7 @@ struct TodayBoard: Equatable, Sendable {
     var asksForAFriend: Bool { !hasFriends }
     /// Today first, then the next 6 days.
     var days: [Day]
-    /// You're at today's limit of calls to Nudge's AI: the dice say "More nudges at 3 AM" before you tap.
+    /// You're at today's limit of calls to Nudge's AI: the dice say "More ideas at 3 AM" before you tap.
     var rerollsPaused = false
     /// All your stars, and this week's (Monday 3 AM to Monday 3 AM), for the stars chip; nil from a server that doesn't
     /// send them yet.

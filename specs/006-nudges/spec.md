@@ -218,8 +218,9 @@ Priya's birthday Sat Dec 19):
   list.
 - **When a call fails** (6b): the Anthropic SDK's own quick retries (2, within seconds) for an outage, overload or
   timeout; at night, one more try about a minute later, then the hand-written list. A refusal or a bad answer isn't
-  retried. A **reroll** (6c) waits at most 15 seconds; if it fails, "Couldn't reroll · Try again" and the roll isn't
-  used; at the daily limit the dice say "More rerolls at 3 AM" and the menu doesn't open.
+  retried. A **reroll** (6c) waits at most 15 seconds; if it fails, "Couldn't get another idea · Try again" and
+  the roll isn't used; at the daily limit the dice say "More ideas at 3 AM" and the menu doesn't open. With no rolls
+  left they say "No more ideas for Noah this time".
 - **When AI can't help** (cap reached, Anthropic down, a refusal, a bad answer): an idea from a short list written by
   hand (`src/rules/fallbacks.ts`, 3 to 5 per kind, for you to read in the PR), so a rhythm nudge always comes.
 - **Caps** (section 5): 40 calls per account a Nudge day, all back at 3 AM (nightly and rerolls together, all
@@ -248,7 +249,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. 409 `shares_bubbles` like Next day, so it never deletes your part of someone else's bubble. |
 
 **Today** (F3's answer) gains `rerollsPaused`, true while you're at the daily limit (7b), so the dice say "More
-rerolls at 3 AM" before you tap.
+ideas at 3 AM" before you tap.
 
 **A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
 nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its day), `notToday` (`allowed`,

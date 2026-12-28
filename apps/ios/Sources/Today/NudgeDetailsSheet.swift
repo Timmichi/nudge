@@ -14,7 +14,7 @@ struct NudgeDetailsSheet: View {
     let friends: FriendsStore
     /// A text field has the keyboard: the words wait for it to go before they're saved.
     @State private var typing = false
-    /// Why a roll didn't go through ("More nudges at 3 AM").
+    /// Why a roll didn't go through ("More ideas at 3 AM").
     @State private var problem: String?
 
     var body: some View {
@@ -76,7 +76,7 @@ struct NudgeDetailsSheet: View {
                 TextField("Details", text: field(\.details), prompt: Text("Optional"), axis: .vertical)
             }
             .disabled(rolling)
-            if let why = words.why { WhyNudge(title: why.title, text: why.text) }
+            if let why = words.why { WhyNudge(text: why) }
             FieldRow(
                 systemImage: "calendar", value: words.day(today: today),
                 trailing: words.fixed ? .link("Fixed") : .none)
@@ -214,33 +214,29 @@ struct NudgeWords {
     }
 
     /// Why it's here ("Noah's birthday is Dec 19. Noah turns 30."). nil for a nudge with nothing to say yet.
-    var why: (title: String, text: String)? {
+    var why: String? {
         guard let name else { return nil }
         switch item.kind {
         case .birthday, .birthdayToday:
             var text = when == "today" ? "It's \(name)'s birthday today." : "\(name)'s birthday is \(when ?? "soon")."
             if let line = item.line { text += " \(name) \(line.prefix(1).lowercased())\(line.dropFirst())." }
-            return ("Why this nudge", text)
+            return text
         default:
             return nil
         }
     }
 }
 
-/// Why a nudge is here, under its fields: a small title over a sentence, on the quiet field grey.
+/// Why a nudge is here, under its fields: a calendar and a sentence, on the quiet field grey.
 private struct WhyNudge: View {
-    let title: String
     let text: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-            HStack(spacing: NudgeSpace.xs) {
-                Image(systemName: "calendar.badge.clock").font(NudgeFont.caption).accessibilityHidden(true)
-                Text(title).eyebrow(.page)
-            }
-            .foregroundStyle(NudgeColor.inkSoft)
-            Text(text).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+            Image(systemName: "calendar.badge.clock").accessibilityHidden(true)
+            Text(text)
         }
+        .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(NudgeSpace.m)
         .background(NudgeColor.field, in: RoundedRectangle(cornerRadius: NudgeRadius.field))

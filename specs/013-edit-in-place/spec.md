@@ -9,7 +9,7 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 1. **No Save, Cancel or Done** on a promise's sheet or a nudge's sheet. The sheet's own buttons (Already showed up, Did
    it, Show up now, Promise, Skip…) stay the whole time.
 2. **The words are a big title with a round glass pencil** after the last word. Tap either to change them in place. On
-   a rhythm nudge the dice ("New idea · 3") sit after the pencil; while the words are typed, the pencil and the dice
+   a rhythm nudge the dice ("Try another idea · 3") sit after the pencil; while the words are typed, the pencil and the dice
    wait. The nudge sheet's WHAT box goes, so both sheets match.
 3. **Changes save by themselves, in the background.** Words when the keyboard goes; a choice (day, time, Counts as,
    place, who) half a second after the last pick; anything left when the sheet closes. Nothing greys out or waits.

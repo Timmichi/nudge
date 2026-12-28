@@ -113,7 +113,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   the changes for this text. Tap it to change the words yourself." The draft stays editable by hand throughout.
   Closing Show up now and opening it again, even after closing the app, finds the saved draft (2026-12-15, read
   back with `GET /v1/bubbles/:id/draft`): no new first draft, so none is used up. Hand edits stay while the app runs;
-  only Nudge's words are saved. A nudge's draft goes when the suggestion it was written for changes ("Another nudge",
+  only Nudge's words are saved. A nudge's draft goes when the suggestion it was written for changes ("Try another idea",
   or your own words), and when a catch-up answers "Catch up with Leo": Undo brings the bubble back without it.
 
 ## Changes to `nudge-rebuild-spec.md`
