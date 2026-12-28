@@ -186,7 +186,8 @@ struct HomeView: View {
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
                         of: crisisShown || chatShown || settingsShown || addFriendShown || checkIn.shown
-                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
+                        initial: true
                     ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -339,20 +340,20 @@ struct HomeView: View {
                         },
                         startTyping: chatTyping,
                         onPromise: {
-                            chatShown = false
+                            leaveChat()
                             today.newPromise(onToday: chrome.tab == .today)
                         },
                         onReminder: {
-                            chatShown = false
+                            leaveChat()
                             today.newReminder(onToday: chrome.tab == .today)
                         },
                         onNote: {
-                            chatShown = false
+                            leaveChat()
                             chrome.trayOpen = false
                             newNote()
                         },
                         openFriend: { id in
-                            chatShown = false
+                            leaveChat()
                             today.friendPage = id
                         },
                         close: { chatShown = false })
@@ -581,6 +582,7 @@ struct HomeView: View {
         notificationsWaitForSettings = false
         // Except the crisis screen, which shows over the chat: only its Close puts it away.
         chatShown = chat.crisisShown
+        chatShownForCrisis = chat.crisisShown
         addFriendShown = false
         flameScreens.close()
         today.sheet = nil
@@ -631,6 +633,13 @@ struct HomeView: View {
             today.outdated()
             refresh += 1
         }
+    }
+
+    /// From the chat to something else you tapped. A sheet that waited behind it would come up over that.
+    private func leaveChat() {
+        chatShown = false
+        today.sheet = nil
+        addFriendShown = false
     }
 
     private func addFriend(_ name: String) {

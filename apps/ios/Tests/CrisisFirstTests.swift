@@ -68,6 +68,16 @@ import Testing
         }
     }
 
+    // Break: one of the flame's still open from before, back over it when Today is built again ("Try again").
+    @Test func oneFromBeforeStaysClosed() async throws {
+        try await onToday(.goingOut, crisis: true, leftOpen: true) { _, open in
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(!open())
+            }
+        }
+    }
+
     // Break: a tapped notification closing the chat, and the crisis screen over it.
     @Test func aTappedNotificationLeavesItUp() async throws {
         let push = PushNotifications()
@@ -92,6 +102,41 @@ import Testing
             try await Task.sleep(for: .seconds(2))
             #expect(!Self.open(in: window), "Not over the chat")
             #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
+            #expect(await soon { Self.open(in: window) })
+        }
+    }
+
+    // Break: Add a friend, which waited behind the chat, over the promise you asked for there.
+    @Test func whatYouOpenFromTheChatComesInstead() async throws {
+        let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        try await atHome(answer: .held(answer)) { window, _ in
+            #expect(try await VoiceOver.find("Add a friend", in: window).accessibilityActivate())
+            #expect(await soon { Self.open(in: window) })
+            answer.release()
+            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
+            #expect(await soon { !Self.open(in: window) })
+            #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
+            _ = try await VoiceOver.find("Promise it", in: window)
+            #expect(try await VoiceOver.find("Cancel", in: window).accessibilityActivate())
+            #expect(await soon { !Self.open(in: window) })
+            try await Task.sleep(for: .seconds(2))
+            #expect(!Self.open(in: window))
+        }
+    }
+
+    // Break: no sheet opening any more, once a notification closed the chat while Today was away.
+    @Test func sheetsOpenAgainAfterTryAgain() async throws {
+        let push = PushNotifications()
+        try await atHome(push: push, answer: .json(.ok, #"{"outcome":"crisis"}"#)) { window, server in
+            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
+            #expect(await soon { !Self.open(in: window) })
+            server.then(.json(.unauthorized, #"{"error":"unauthorized"}"#), for: "/v1/me")
+            NotificationCenter.default.post(name: .NSSystemTimeZoneDidChange, object: nil)
+            _ = try await VoiceOver.find("Try again", in: window)
+            push.opened = .today
+            #expect(await soon { push.opened == nil })
+            #expect(try await VoiceOver.find("Try again", in: window).accessibilityActivate())
+            #expect(try await VoiceOver.find("Add a friend", in: window).accessibilityActivate())
             #expect(await soon { Self.open(in: window) })
         }
     }
@@ -156,7 +201,8 @@ import Testing
 
     /// Today with `screen` due, and whether a full screen is open over it.
     private func onToday(
-        _ screen: FullScreen, crisis: Bool, _ check: (Home, @MainActor () -> Bool) async throws -> Void
+        _ screen: FullScreen, crisis: Bool, leftOpen: Bool = false,
+        _ check: (Home, @MainActor () -> Bool) async throws -> Void
     ) async throws {
         let up = screen == .colourDay ? #"{"from":29,"to":30,"milestone":30}"# : "null"
         let late = screen == .goingOut ? #"{"friendId":"leo","daysLate":3,"reason":"due_day"}"# : ""
@@ -175,9 +221,9 @@ import Testing
         home.crisis = crisis
         UserDefaults.standard.removeObject(forKey: "allClearPlayedOn")
         defer { UserDefaults.standard.removeObject(forKey: "allClearPlayedOn") }
-        let today = Today(
-            home: home, store: store, flameScreens: FlameScreens(account: "ana", defaults: defaults),
-            allClear: screen == .allClear)
+        let flameScreens = FlameScreens(account: "ana", defaults: defaults)
+        if leftOpen { flameScreens.show(try #require(flameScreens.due(store.board) { _ in "Leo" })) }
+        let today = Today(home: home, store: store, flameScreens: flameScreens, allClear: screen == .allClear)
         try await VoiceOver.onScreen(today) { view in
             try await Task.sleep(for: .milliseconds(100))
             home.clears += 1
