@@ -17,10 +17,11 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
 import { anthropicFrom, type Ai } from "../src/modules/ai/nudges.js";
+import type { TellTrace } from "../src/modules/ai/tell.js";
 import { keepAnswers, type SavedCase } from "./answers.js";
 import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
-import { signUp, turnsAfter, type Draft, type Reply } from "./client.js";
+import { signUp, turnsAfter, type Account, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, evalKey, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, keyProblem, type Verdict } from "./judge.js";
@@ -50,7 +51,13 @@ interface Run {
   problems: string[];
   // Each chat message's time in ms, the first message of a follow-up included (evals/speed.ts); none for a draft.
   chatMs: number[];
+  // A failed chat run's messages, in order, as the model answered them; empty for the rest.
+  wrote: Wrote[];
 }
+
+// What the model itself wrote for one message, before the server's checks: its look-ups and its answer. The reply alone
+// can't show whether the model or a check went wrong. null when the API kept no steps (a crisis).
+type Wrote = { looks: { name: string; input: unknown }[]; answer: string | null } | { error: string } | null;
 
 interface Result {
   id: string;
@@ -79,13 +86,25 @@ const TONE_BAR = 0.9;
 
 type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool; cardRefs: boolean; ai: Ai | null };
 
+async function wroteFor(account: Account, reply: Reply): Promise<Wrote> {
+  try {
+    const { status, json } = await account.call("GET", `/v1/debug/agent-trace/${reply.actionId}`);
+    if (status !== 200) return null;
+    const { rounds, answer } = json as unknown as TellTrace;
+    return { looks: rounds.flatMap((round) => round.looks.map(({ name, input }) => ({ name, input }))), answer: answer.text };
+  } catch (error) {
+    // Kept beside the reply and why it failed, which a throw here would lose.
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 // One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit). Each chat message's time goes in
 // `chatMs` as it's sent, so it's kept even when the run throws.
 async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[]): Promise<Omit<Run, "chatMs"> & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
   if (isReadCase(c)) {
     const reader = await signUp(setup.api, setup.signIn, setup.pool, READ_FRIENDS.map((firstName) => ({ firstName })));
     const got = await runRead(c, reader, setup.pool, setup.ai);
-    return { said: c.line, got, problems: readProblems(c, got).filter((p) => p !== null), verdict: null, saved: null };
+    return { said: c.line, got, problems: readProblems(c, got).filter((p) => p !== null), wrote: [], verdict: null, saved: null };
   }
   const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends, chatMs, c.timeZone);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
@@ -97,7 +116,7 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
     const got = await account.draft(friend, what, details, change);
     const problems = c.check(got);
     const verdict = got.text === null ? null : await judge([...account.names.values()], said, got.text, c.tone);
-    return { said, got, problems: problems.filter((p) => p !== null), verdict, saved: null };
+    return { said, got, problems: problems.filter((p) => p !== null), wrote: [], verdict, saved: null };
   }
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
   let turns: ReturnType<typeof turnsAfter> = [];
@@ -113,8 +132,11 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
   const got = await account.tell(say, turns, open, c.picks);
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line, c.savesBefore === true), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
+  const failed = problems.filter((p) => p !== null);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
   const verdict = got.line === null ? null : await judge([...account.names.values()], say, words, c.tone);
+  const wrote: Wrote[] = [];
+  if (failed.length > 0 || verdict?.pass === false) for (const reply of [context.before, got]) if (reply !== null) wrote.push(await wroteFor(account, reply));
   const sent = open.filter((card) => card.kind !== "note").slice(-10);
   const saved: SavedCase = {
     id: c.id,
@@ -126,7 +148,7 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
       { text: say, answer: got.raw, refs: sent.map((card) => card.ref ?? "") },
     ],
   };
-  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved };
+  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: failed, wrote, verdict, saved };
 }
 
 async function runCase(c: AnyCase, setup: Setup, judge: Judge, reps: number): Promise<Result> {
@@ -137,11 +159,11 @@ async function runCase(c: AnyCase, setup: Setup, judge: Judge, reps: number): Pr
     try {
       const run = await runOnce(c, setup, rep === 0 ? judge : () => Promise.resolve(null), chatMs);
       first ??= run;
-      runs.push({ got: run.got, problems: run.problems, chatMs });
+      runs.push({ got: run.got, problems: run.problems, chatMs, wrote: run.wrote });
     } catch (error) {
       // The times so far stay in the speed check: a slow reply can be what made the case throw.
       const problem = `the case couldn't run: ${error instanceof Error ? error.message : String(error)}`;
-      runs.push({ got: null, problems: [problem], chatMs });
+      runs.push({ got: null, problems: [problem], chatMs, wrote: [] });
     }
   }
   const said = first?.said ?? (isReadCase(c) ? c.line : "say" in c ? c.say : c.draft.what);
