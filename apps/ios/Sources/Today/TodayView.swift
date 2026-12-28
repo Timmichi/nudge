@@ -20,6 +20,8 @@ struct TodayView: View {
     var nextDays: [(date: String, bubbles: [Bubble])] = []
     /// Promises still being saved, by id: there's no card yet, so they don't lift or open.
     var stillPromising: Set<String> = []
+    /// The promises whose calling off on their day puts out the flame.
+    var flameAtStake: Set<String> = []
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
@@ -81,6 +83,8 @@ struct TodayView: View {
     @State private var holding = false
     /// The live action the held bubble is over: its words show at the top of the screen.
     @State private var holdOver: HoldAction?
+    /// The bubble that's over it.
+    @State private var heldOver: String?
     /// The app's frame (absent in the sample): told when a bubble is held, so its row steps aside.
     @Environment(ChromeState.self) private var chrome: ChromeState?
     @Environment(\.crisisShown) private var crisisShown
@@ -184,7 +188,10 @@ struct TodayView: View {
                     // 2026-12-15).
                     onDrop: onDrop, laterDay: other != nil, stillPromising: stillPromising, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
-                    onOver: { holdOver = $0 },
+                    onOver: {
+                        holdOver = $0
+                        heldOver = $1
+                    },
                     onHolding: { held in
                         withAnimation(NudgeMotion.Hold.stageFade) {
                             holding = held
@@ -291,13 +298,16 @@ struct TodayView: View {
                     // (Tim, 2026-12-13), where the pill above sits otherwise.
                     .overlay(alignment: .top) {
                         if holding {
-                            LetGoBanner(over: holdOver, laterDay: other != nil)
-                                .padding(.top, NudgeSpace.s)
-                                .animation(
-                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
-                                    value: holdOver
-                                )
-                                .allowsHitTesting(false)
+                            LetGoBanner(
+                                over: holdOver, laterDay: other != nil,
+                                flameAtStake: heldOver.map(flameAtStake.contains) ?? false
+                            )
+                            .padding(.top, NudgeSpace.s)
+                            .animation(
+                                reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
+                                value: holdOver
+                            )
+                            .allowsHitTesting(false)
                         }
                     }
             }
@@ -652,6 +662,8 @@ private struct BoardClip: Shape {
             var today = TodayView.sample
             // -long: names, titles and Nudge's words at their longest, to look at bubbles that don't fit together.
             if CommandLine.arguments.contains("-long") { today.bubbles = TodayView.longest }
+            // -due: six friends due, so six "Catch up" bubbles.
+            if CommandLine.arguments.contains("-due") { today.bubbles = TodayView.allDue }
             // -bubbles N: only the first N, to look at a cluster of four or fewer.
             if let at = CommandLine.arguments.firstIndex(of: "-bubbles"), at + 1 < CommandLine.arguments.count,
                 let count = Int(CommandLine.arguments[at + 1])
@@ -711,6 +723,25 @@ private struct BoardClip: Shape {
                     title: "Send the photos from the birthday dinner",
                     stars: 10, person: .init(name: "Bartholomew-Lee")),
             ]
+        }
+
+        static var allDue: [Bubble] {
+            [
+                ("Leo", "Ask how the first week at the new job went", "3 days late"),
+                ("Mom", "Ask how the garden is doing", "1 day late"),
+                ("Sam", "Ask how the half marathon training is going", "Due today"),
+                ("Priya", "Ask how the interview went", "Due today"),
+                ("Noah", "Ask if the new flat feels like home yet", "Due today"),
+                ("June", "Ask about the trip to Lisbon", "Due today"),
+            ].map { name, ask, due in
+                var bubble = Bubble(
+                    id: "due-\(name)", kind: .rhythm, eyebrow: "", title: "Catch up", subline: ask, stars: 40,
+                    person: .init(name: name))
+                bubble.label = due
+                bubble.starsUpTo = true
+                bubble.nudgeSays = true
+                return bubble
+            }
         }
 
         static var sample: TodayView {

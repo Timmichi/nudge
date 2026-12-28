@@ -95,7 +95,7 @@ import Testing
         let words = NudgeWords(item: item, nudge: try #require(item.nudge), friend: noah)
         #expect(words.eyebrow == "Birthday nudge · Noah")
         #expect(words.eyebrowEnd == "· Dec 19")
-        #expect(words.why?.text == "Noah's birthday is Dec 19. Noah turns 30.")
+        #expect(words.why == "Noah's birthday is Dec 19. Noah turns 30.")
     }
 
     // spec "The API": promising a nudge is POST /bubbles/:id/promise with the card's words and day. Break: sent to the

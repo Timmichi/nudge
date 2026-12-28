@@ -142,7 +142,7 @@ struct EarlierDayTests {
         let server = FakeServer([])
         server.today = .json(.ok, Self.today(promisedFor: "2026-12-30", late: nil))
         try await onItsCard(server) { view, _ in
-            _ = try await VoiceOver.find("Already showed up", in: view)
+            _ = try await VoiceOver.find("Did it", in: view)
             #expect(!VoiceOver.read(in: view).contains("I did it earlier"))
         }
     }

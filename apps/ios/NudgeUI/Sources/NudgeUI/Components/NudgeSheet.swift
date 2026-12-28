@@ -925,7 +925,7 @@ private struct SheetHeight<Sheet: View>: View {
                 NudgeField("What") { Text("Help Noah move") }
                 NudgeField("Details") { Text("Saturday morning. Bring the car and the big boxes.") }
             } footer: {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSheetSpace.buttonGap) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
                     NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
@@ -947,7 +947,7 @@ private struct SheetHeight<Sheet: View>: View {
             ) {
                 NudgeField("Details") { Text("Bring the ball") }
             } footer: {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
             }
         }
 }
@@ -959,7 +959,7 @@ private struct SheetHeight<Sheet: View>: View {
         .nudgeSheet(isPresented: $shown) {
             NudgeSheet(
                 eyebrow: "Rhythm nudge · Noah", eyebrowEnd: "· due Fri", editableTitle: $words,
-                titleButtons: AnyView(Chip(systemImage: "dice", text: "3", label: "3 rerolls left")),
+                titleButtons: AnyView(Chip(systemImage: "dice", text: "3", label: "Try another idea, 3 left")),
                 saveLine: .failed(tryAgain: {})
             ) {
                 NudgeField("Details") { Text("Optional") }
@@ -994,7 +994,7 @@ private struct SheetHeight<Sheet: View>: View {
                             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { onPage = true }
                         }
                     } footer: {
-                        NudgeButton("Already showed up", systemImage: "checkmark") {}
+                        NudgeButton("Did it", systemImage: "checkmark") {}
                     }
                     .transition(.sheetPageUnder(reduceMotion: reduceMotion))
                 }
@@ -1009,11 +1009,11 @@ private struct SheetHeight<Sheet: View>: View {
             NudgeSheet(
                 eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
                 title: "Call off this promise?",
-                message: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
+                message: "It's today, so calling it off puts out your flame. If Jeun cancelled, it doesn't."
             ) {
                 NudgeButton("Keep the promise") {}
-                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
-                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
             }
         }
 }

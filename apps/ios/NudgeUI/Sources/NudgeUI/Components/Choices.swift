@@ -238,7 +238,7 @@ public struct SearchField: View {
         }
         ResultLine("Next due Sat Dec 19")
         ResultLine("Monthly after your next catch-up", detail: "Still due Mon Dec 21")
-        ResultLine("No rhythm nudges for Noah", systemImage: "calendar.badge.minus")
+        ResultLine("No due days for Noah", systemImage: "calendar.badge.minus")
         ResultLine("Due Mon Dec 21 · no change")
     }
     .padding()

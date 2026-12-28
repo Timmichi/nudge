@@ -1,7 +1,7 @@
 import NudgeUI
 import SwiftUI
 
-/// "Due day and pings" (spec 012, "The due day tray"). A ping, or the month from More…, opens over it at the same
+/// "Day and pings" (spec 012, "The due day tray"). A ping, or the month from More…, opens over it at the same
 /// place; its × and ✓ come back here, and only ✓ here saves.
 struct DueTray: View {
     @Binding var due: DuePicking
@@ -43,7 +43,7 @@ struct DueTray: View {
     private var days: some View {
         let back = { due.month = false }
         return PickerTray(
-            title: due.month ? "Changing the due day" : "Due day and pings",
+            title: due.month ? "Changing the day" : "Day and pings",
             detail: due.month ? due.plan.day.map(ReminderWords.happens) ?? "No day yet" : due.detail ?? what,
             systemImage: "calendar", height: Self.height, cancel: due.month ? back : cancel,
             keep: due.month ? back : keep
