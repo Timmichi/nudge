@@ -488,7 +488,7 @@ import Testing
     @Test func aSecondPromiseOfAKindAsksBeforeTheCardIsSaved() async throws {
         let (store, server) = store([Self.dinner(on: "2099-12-18")])
         let lunch = PromiseItem(
-            id: "p1", text: "Lunch with Noah", details: "", countsAs: .meetUp, day: "2099-12-20", time: nil, place: nil,
+            id: "p1", text: "Lunch with Noah", details: "", countsAs: .meetUp, day: "2099-12-18", time: nil, place: nil,
             keptYourWord: true, state: "open",
             friends: [.init(id: "n1", shortName: "Noah", contactId: nil, state: "open")])
         let asked = try #require(

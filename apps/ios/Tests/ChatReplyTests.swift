@@ -72,11 +72,13 @@ import Testing
     /// Stop while Nudge works: the answer is dropped when it comes, your message stays and isn't sent back, and the
     /// box is free. Break: the answer showing after Stop, or your message lost.
     @Test func stopDropsTheAnswer() async throws {
-        let (store, server) = store([Self.talk("Sounds fun."), Self.talk("Here's a plan.")])
+        let held = FakeServer.Held(Self.talk("Sounds fun."))
+        let (store, server) = store([.held(held), Self.talk("Here's a plan.")])
         let asking = Task { await store.send("Dinner with Priya") }
-        while !store.cooking { await Task.yield() }
+        await held.sent()
         store.stop()
         #expect(!store.busy)
+        held.release()
         await asking.value
         #expect(!store.items.contains { $0.isReply })
         #expect(store.items.contains { $0.body == .you(text: "Dinner with Priya", answered: false, change: nil) })
@@ -114,20 +116,22 @@ import Testing
     /// No new answer, no loss: the daily limit, no signal and Stop each leave the old reply and its card (from
     /// /code-review). Break: any of them taking the card, or your message, out of the chat.
     @Test(arguments: ["limit", "offline", "stop"]) func retryWithNoAnswerKeepsTheOldOne(_ how: String) async throws {
+        let held = FakeServer.Held(Self.talk("How about Friday?"))
         let none: FakeServer.Answer =
             switch how {
             case "limit": .json(.ok, #"{"outcome":"daily_limit"}"#)
             case "offline": .offline
-            default: Self.talk("How about Friday?")
+            default: .held(held)
             }
         let (store, _) = store([Self.talk("Sounds fun.", cards: Self.dinner), none])
         await store.send("Dinner with Priya")
         let before = store.items
         let asking = Task { await store.retry() }
         if how == "stop" {
-            while !store.cooking { await Task.yield() }
+            await held.sent()
             #expect(store.retrying == before.last?.actionId, "Out of sight while Nudge answers")
             store.stop()
+            held.release()
         }
         await asking.value
         #expect(Array(store.items.prefix(before.count)) == before)
@@ -203,10 +207,12 @@ import Testing
     /// Stop never hides help: a crisis answer that comes after it still shows the screen, and the words go (from
     /// /code-review). Break: nothing shown, or the words kept.
     @Test func helpShowsEvenAfterStop() async {
-        let (store, _) = store([.json(.ok, #"{"outcome":"crisis"}"#)])
+        let held = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        let (store, _) = store([.held(held)])
         let asking = Task { await store.send("I don't want to be here anymore") }
-        while !store.cooking { await Task.yield() }
+        await held.sent()
         store.stop()
+        held.release()
         await asking.value
         #expect(store.crisisShown)
         #expect(store.items.isEmpty)
