@@ -949,12 +949,26 @@ struct NudgeUISnapshotTests {
     }
 
     /// The share of pixels that differ by more than a hair (edge smoothing), or nil when the sizes differ.
+    /// Rows and pixels with the same bytes are skipped: tests are built without optimisation, and working out the
+    /// difference for every pixel took most of these tests' time.
     private static func difference(_ one: Data, _ other: Data) -> Double? {
         guard let a = pixels(one), let b = pixels(other), a.width == b.width, a.height == b.height else { return nil }
+        let row = a.width * 4
         var differing = 0
-        for start in stride(from: 0, to: a.bytes.count, by: 4)
-        where (0..<4).contains(where: { abs(Int(a.bytes[start + $0]) - Int(b.bytes[start + $0])) > 8 }) {
-            differing += 1
+        a.bytes.withUnsafeBytes { one in
+            b.bytes.withUnsafeBytes { other in
+                func same(_ start: Int, _ count: Int) -> Bool {
+                    memcmp(one.baseAddress! + start, other.baseAddress! + start, count) == 0
+                }
+                for start in stride(from: 0, to: one.count, by: row) where !same(start, row) {
+                    for pixel in stride(from: start, to: start + row, by: 4)
+                    where !same(pixel, 4)
+                        && (0..<4).contains(where: { abs(Int(one[pixel + $0]) - Int(other[pixel + $0])) > 8 })
+                    {
+                        differing += 1
+                    }
+                }
+            }
         }
         return Double(differing) / Double(a.width * a.height)
     }
