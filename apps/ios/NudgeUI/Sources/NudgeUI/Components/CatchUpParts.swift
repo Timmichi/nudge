@@ -140,6 +140,7 @@ public struct WhatYouDid: View {
     let picked: CountsAs?
     let pick: (CountsAs) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
 
     /// - Parameter stars: what each would add; one that would add none shows no star.
     public init(stars: [CountsAs: Int], picked: CountsAs? = nil, pick: @escaping (CountsAs) -> Void) {
@@ -171,7 +172,7 @@ public struct WhatYouDid: View {
         let shape = RoundedRectangle(cornerRadius: NudgeRadius.field)
         let worth = stars[kind] ?? 0
         return Button {
-            pick(kind)
+            if sheetIsOpen() { pick(kind) }
         } label: {
             (wide ? AnyLayout(HStackLayout(spacing: NudgeSpace.s)) : AnyLayout(VStackLayout(spacing: 6))) {
                 HStack(spacing: 6) {

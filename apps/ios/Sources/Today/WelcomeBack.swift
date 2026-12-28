@@ -97,7 +97,7 @@ struct WelcomeBackHost: View {
     let friends: FriendsStore
 
     var body: some View {
-        if let found = store.board?.showUp(waiting.bubbleId) {
+        if let found = store.sheetBoard?.showUp(waiting.bubbleId) {
             let showUp = ShowUp(item: found.item, answering: found.answering)
             let words = WelcomeBackWords(
                 showUp: showUp, today: store.board?.days.first?.date, friendIds: waiting.friendIds)

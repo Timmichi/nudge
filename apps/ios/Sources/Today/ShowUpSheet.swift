@@ -32,7 +32,7 @@ struct ShowUpSheet: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if store.board?.showUp(id) != nil, let desk = waitingOnConsent {
+        if store.sheetBoard?.showUp(id) != nil, let desk = waitingOnConsent {
             // Before Allow, a Text draft asks first with the chat's consent sheet (spec 010, decision 8), in this
             // sheet's place: a sheet over this one would open tall and hide it. Show up comes back after.
             AgentConsentSheet(
@@ -40,7 +40,7 @@ struct ShowUpSheet: View {
                 notNow: { Task { await desk.notNow() } }
             )
             .onAppear { consentAsked = true }
-        } else if let found = store.board?.showUp(id) {
+        } else if let found = store.sheetBoard?.showUp(id) {
             sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
                 // Back from Settings or Contacts, where access or a number may have changed: read them again.
                 .onChange(of: scenePhase) { _, phase in

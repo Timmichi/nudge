@@ -46,8 +46,6 @@ struct HomeView: View {
     @State private var chatTyping = false
     /// Talking to Nudge (spec 010, "Speaking"): one microphone, for the chat's box and Today's.
     @State private var speaking: Speaking
-    /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
-    @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// Nudge went to the background since it was last at the front; true at launch, so the first time counts.
@@ -281,18 +279,7 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
-                .nudgeSheet(
-                    isPresented: Binding {
-                        today.sheet != nil && flameScreens.showing == nil
-                    } set: {
-                        if !$0 { today.sheet = nil }
-                    },
-                    height: today.sheet?.height ?? sheetHeight, id: today.sheet?.id
-                ) {
-                    if let sheet = today.sheet {
-                        TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)
-                    }
-                }
+                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil)
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
@@ -308,7 +295,6 @@ struct HomeView: View {
                         await friends.load()
                     }
                 }
-                .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }
                 // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
                     isPresented: Binding {

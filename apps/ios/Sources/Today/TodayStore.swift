@@ -121,6 +121,12 @@ import SwiftUI
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
     var sheet: TodaySheet? {
         didSet {
+            if sheet != nil {
+                closing = nil
+                if oldValue == nil { opening += 1 }
+            } else if let oldValue {
+                closing = Closing(sheet: oldValue, board: board, edits: oldValue.editing.flatMap { inPlace[$0] })
+            }
             // A sheet's changes in place go as it closes, or as another sheet takes its place.
             if let id = oldValue?.editing, id != sheet?.editing { closeCard(id) }
             // "Move Gym to 7 PM?" closed with no answer: the changes go.
@@ -132,6 +138,25 @@ import SwiftUI
             default: endQuestion()
             }
         }
+    }
+    /// The sheet that closed last, with the board and the changes it showed. It keeps them while it slides away, as an
+    /// answer takes its bubble off Today at once.
+    private var closing: Closing?
+    private struct Closing {
+        let sheet: TodaySheet
+        let board: TodayBoard?
+        let edits: InPlaceEdits?
+    }
+    /// What the sheet on screen shows: the open one, or the one sliding away.
+    var sheetShown: TodaySheet? { sheet ?? closing?.sheet }
+    /// Which opening of it this is: opened again while it still slides away, a sheet starts afresh.
+    private var opening = 0
+    var sheetShownId: String? { sheetShown.map { "\($0.id)-\(opening)" } }
+    /// The board that sheet reads.
+    var sheetBoard: TodayBoard? { closing == nil ? board : closing?.board }
+    /// The changes it shows for a bubble.
+    func sheetEdits(_ id: String) -> InPlaceEdits? {
+        if let closing, closing.sheet.editing == id { closing.edits } else { inPlace[id] }
     }
     /// The question a new reminder just raised, with its faint bubble (`PromiseQuestion.swift`).
     var question: PromiseQuestion?
@@ -342,9 +367,7 @@ import SwiftUI
             weekStars = stars.week
         }
         if let limit = board.stars?.weekLimit { weekLimit = limit }
-        serverBoard = board
         fresh = true
-        redraw()
         // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
         // would be empty, so it closes.
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
@@ -364,6 +387,9 @@ import SwiftUI
         }
         // And a question about a promise that has been answered or moved.
         if let promise = sheet?.askedAbout, !stillOpen(promise, on: board) { sheet = nil }
+        // After those, so a sheet that closes keeps the board that still has its bubble.
+        serverBoard = board
+        redraw()
         askWelcomeBack()
     }
 

@@ -282,13 +282,14 @@ private struct OpensReadyToType: ViewModifier {
     let typing: Binding<Bool>
     let stillWanted: () -> Bool
     @Environment(\.nudgeSheetExpanded) private var expanded
+    @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
 
     func body(content: Content) -> some View {
         content.task {
             guard on else { return }
             expanded?.wrappedValue = true
             try? await Task.sleep(for: .milliseconds(450))
-            if stillWanted() { typing.wrappedValue = true }
+            if sheetIsOpen(), stillWanted() { typing.wrappedValue = true }
         }
     }
 }

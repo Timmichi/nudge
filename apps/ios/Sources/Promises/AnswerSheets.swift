@@ -1,7 +1,28 @@
 import NudgeUI
 import SwiftUI
 
-/// The sheet Today's store asks for (`TodaySheet`), drawn by HomeView over either tab.
+extension View {
+    /// Today's one presentation for all its sheets, over either tab.
+    func todaySheet(_ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: Bool) -> some View {
+        nudgeSheet(
+            isPresented: Binding {
+                store.sheet != nil && !waits
+            } set: {
+                if !$0 { store.sheet = nil }
+            },
+            height: store.sheetShown?.height ?? .fit, id: store.sheetShownId
+        ) {
+            if let sheet = store.sheetShown, let id = store.sheetShownId {
+                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(id)
+                    // Answered: nothing on it does more as it slides away.
+                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(id) { store.sheet != nil && store.sheetShownId == id })
+                    .allowsHitTesting(store.sheet != nil)
+            }
+        }
+    }
+}
+
+/// The sheet Today's store asks for (`TodaySheet`), drawn over either tab.
 struct TodaySheetView: View {
     let sheet: TodaySheet
     let store: TodayStore
@@ -95,7 +116,7 @@ struct CantMakeItSheet: View {
     let photos: ContactPhotos
 
     var body: some View {
-        let flame = store.board?.flameToLose ?? 0
+        let flame = store.sheetBoard?.flameToLose ?? 0
         let today = store.board?.days.first?.date
         // The server takes "Mom cancelled" for 6 days after it.
         let canCancel = LocalDay.adding(6, to: promise.day) >= today ?? promise.day
