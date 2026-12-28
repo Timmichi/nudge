@@ -83,6 +83,8 @@ struct TodayView: View {
     @State private var holding = false
     /// The live action the held bubble is over: its words show at the top of the screen.
     @State private var holdOver: HoldAction?
+    /// The bubble that's over it.
+    @State private var heldOver: String?
     /// The app's frame (absent in the sample): told when a bubble is held, so its row steps aside.
     @Environment(ChromeState.self) private var chrome: ChromeState?
     @Environment(\.crisisShown) private var crisisShown
@@ -186,7 +188,10 @@ struct TodayView: View {
                     // 2026-12-15).
                     onDrop: onDrop, laterDay: other != nil, stillPromising: stillPromising, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
-                    onOver: { holdOver = $0 },
+                    onOver: {
+                        holdOver = $0
+                        heldOver = $1
+                    },
                     onHolding: { held in
                         withAnimation(NudgeMotion.Hold.stageFade) {
                             holding = held
