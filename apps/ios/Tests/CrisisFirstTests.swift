@@ -37,6 +37,8 @@ import Testing
             .environment(\.crisisShown, home.crisis)
             // The test's own window has no scene to say the app is open.
             .environment(\.scenePhase, .active)
+            // All clear's still picture: its film is skipped when it takes a second to load, as it did on CI.
+            .environment(\._accessibilityReduceMotion, allClear)
             .onChange(of: home.crisis, initial: true) { store.covered = home.crisis }
         }
     }
@@ -45,7 +47,7 @@ import Testing
     @Test(arguments: FullScreen.allCases) func itClosesForTheCrisisScreen(screen: FullScreen) async throws {
         try await onToday(screen, crisis: false) { home, open in
             #expect(await soon { open() })
-            // The film has started, so it's today's.
+            // It has started, so it's today's.
             if screen == .allClear { #expect(await soon { AllClearMemory().played(on: Self.day) }) }
             home.crisis = true
             // At once: All clear ends by itself seconds later.
