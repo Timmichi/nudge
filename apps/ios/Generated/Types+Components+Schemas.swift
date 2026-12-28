@@ -927,6 +927,14 @@ extension Components {
             internal var place: Swift.String?
             /// - Remark: Generated from `#/components/schemas/RegularInput/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/RegularInput/partOfDay`.
+            internal var partOfDay: Components.Schemas.RegularInput.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/RegularInput/repeat`.
             internal var _repeat: Components.Schemas.RepeatInput
             /// - Remark: Generated from `#/components/schemas/RegularInput/words`.
@@ -1021,6 +1029,7 @@ extension Components {
             ///   - countsAs:
             ///   - place:
             ///   - time:
+            ///   - partOfDay:
             ///   - _repeat:
             ///   - words:
             ///   - next:
@@ -1036,6 +1045,7 @@ extension Components {
                 countsAs: Components.Schemas.RegularInput.countsAsPayload? = nil,
                 place: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.RegularInput.partOfDayPayload? = nil,
                 _repeat: Components.Schemas.RepeatInput,
                 words: Swift.String,
                 next: Swift.String? = nil,
@@ -1051,6 +1061,7 @@ extension Components {
                 self.countsAs = countsAs
                 self.place = place
                 self.time = time
+                self.partOfDay = partOfDay
                 self._repeat = _repeat
                 self.words = words
                 self.next = next
@@ -1067,6 +1078,7 @@ extension Components {
                 case countsAs
                 case place
                 case time
+                case partOfDay
                 case _repeat = "repeat"
                 case words
                 case next
@@ -2507,6 +2519,14 @@ extension Components {
             internal var place: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Regular/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Regular/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/Regular/partOfDay`.
+            internal var partOfDay: Components.Schemas.Regular.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/Regular/repeat`.
             internal var _repeat: Components.Schemas.Repeat
             /// - Remark: Generated from `#/components/schemas/Regular/words`.
@@ -2601,6 +2621,7 @@ extension Components {
             ///   - countsAs:
             ///   - place:
             ///   - time:
+            ///   - partOfDay:
             ///   - _repeat:
             ///   - words:
             ///   - next:
@@ -2616,6 +2637,7 @@ extension Components {
                 countsAs: Components.Schemas.Regular.countsAsPayload? = nil,
                 place: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.Regular.partOfDayPayload? = nil,
                 _repeat: Components.Schemas.Repeat,
                 words: Swift.String,
                 next: Swift.String? = nil,
@@ -2631,6 +2653,7 @@ extension Components {
                 self.countsAs = countsAs
                 self.place = place
                 self.time = time
+                self.partOfDay = partOfDay
                 self._repeat = _repeat
                 self.words = words
                 self.next = next
@@ -2647,6 +2670,7 @@ extension Components {
                 case countsAs
                 case place
                 case time
+                case partOfDay
                 case _repeat = "repeat"
                 case words
                 case next

@@ -30360,7 +30360,7 @@ internal enum Operations {
     }
     /// Make a repeating promise or reminder
     ///
-    /// Makes one promise or reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs or place. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Each date of a promise has its own reminder: remind.pings left out is a one-time promise's default (an hour before, or 9 AM), and remind left out is on with a time and off without. A reminder saved after today's last ping starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. fromBubbleId is the same for a saved promise: today's stays on today with everyone on it, and moving to the first date costs its Kept your word. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder or promise is done, over or already repeats; 404 when a friend, the reminder or the promise isn't yours, or it's deleted, or the reminder is a promise's.
+    /// Makes one promise or reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs, place or partOfDay. A promise has time or partOfDay, never both. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Each date of a promise has its own reminder: remind.pings left out is a one-time promise's default (an hour before, its part's own time, or 9 AM), and remind left out is on with a time or a part of the day and off with neither. A reminder saved after today's last ping starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. fromBubbleId is the same for a saved promise: today's stays on today with everyone on it, and moving to the first date costs its Kept your word. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder or promise is done, over or already repeats; 404 when a friend, the reminder or the promise isn't yours, or it's deleted, or the reminder is a promise's.
     ///
     /// - Remark: HTTP `POST /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
@@ -30414,6 +30414,14 @@ internal enum Operations {
                     internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/partOfDay`.
+                    internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case morning = "morning"
+                        case afternoon = "afternoon"
+                        case evening = "evening"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/partOfDay`.
+                    internal var partOfDay: Operations.makeRegular.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/repeat`.
                     internal var _repeat: Components.Schemas.RepeatInput
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind`.
@@ -30481,6 +30489,7 @@ internal enum Operations {
                     ///   - countsAs:
                     ///   - place:
                     ///   - time:
+                    ///   - partOfDay:
                     ///   - _repeat:
                     ///   - remind:
                     ///   - fromReminderId:
@@ -30494,6 +30503,7 @@ internal enum Operations {
                         countsAs: Operations.makeRegular.Input.Body.jsonPayload.countsAsPayload? = nil,
                         place: Swift.String? = nil,
                         time: Swift.String? = nil,
+                        partOfDay: Operations.makeRegular.Input.Body.jsonPayload.partOfDayPayload? = nil,
                         _repeat: Components.Schemas.RepeatInput,
                         remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload? = nil,
                         fromReminderId: Swift.String? = nil,
@@ -30507,6 +30517,7 @@ internal enum Operations {
                         self.countsAs = countsAs
                         self.place = place
                         self.time = time
+                        self.partOfDay = partOfDay
                         self._repeat = _repeat
                         self.remind = remind
                         self.fromReminderId = fromReminderId
@@ -30521,6 +30532,7 @@ internal enum Operations {
                         case countsAs
                         case place
                         case time
+                        case partOfDay
                         case _repeat = "repeat"
                         case remind
                         case fromReminderId
@@ -30937,7 +30949,7 @@ internal enum Operations {
     }
     /// Change a repeating promise or reminder from now on
     ///
-    /// Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties the time or a promise's place, and sending one and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.
+    /// Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties the time, or a promise's partOfDay or place, and sending one and removing it at once is 400. A time and a part of the day replace each other: sending one clears the other, on every open date too, and both is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time or part of the day (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.
     ///
     /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
@@ -30995,6 +31007,14 @@ internal enum Operations {
                     internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/partOfDay`.
+                    internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case morning = "morning"
+                        case afternoon = "afternoon"
+                        case evening = "evening"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/partOfDay`.
+                    internal var partOfDay: Operations.changeRegular.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/repeat`.
                     internal struct _repeatPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/repeat/value1`.
@@ -31068,6 +31088,7 @@ internal enum Operations {
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/removePayload`.
                     internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case time = "time"
+                        case partOfDay = "partOfDay"
                         case place = "place"
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remove`.
@@ -31083,6 +31104,7 @@ internal enum Operations {
                     ///   - countsAs:
                     ///   - place:
                     ///   - time:
+                    ///   - partOfDay:
                     ///   - _repeat:
                     ///   - remind:
                     ///   - remove:
@@ -31093,6 +31115,7 @@ internal enum Operations {
                         countsAs: Operations.changeRegular.Input.Body.jsonPayload.countsAsPayload? = nil,
                         place: Swift.String? = nil,
                         time: Swift.String? = nil,
+                        partOfDay: Operations.changeRegular.Input.Body.jsonPayload.partOfDayPayload? = nil,
                         _repeat: Operations.changeRegular.Input.Body.jsonPayload._repeatPayload? = nil,
                         remind: Operations.changeRegular.Input.Body.jsonPayload.remindPayload? = nil,
                         remove: Operations.changeRegular.Input.Body.jsonPayload.removePayload? = nil
@@ -31103,6 +31126,7 @@ internal enum Operations {
                         self.countsAs = countsAs
                         self.place = place
                         self.time = time
+                        self.partOfDay = partOfDay
                         self._repeat = _repeat
                         self.remind = remind
                         self.remove = remove
@@ -31114,6 +31138,7 @@ internal enum Operations {
                         case countsAs
                         case place
                         case time
+                        case partOfDay
                         case _repeat = "repeat"
                         case remind
                         case remove

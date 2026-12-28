@@ -1,6 +1,7 @@
 // Changing a repeating promise from now on (specs/016-repeats, 7 and 11: "Every Tuesday from now"): the rule changes, and
 // with it every date of it still open from today on. Answered ones stay as they are.
 import { isDeepStrictEqual } from "node:util";
+import { sameTiming, timingAfter } from "../../rules/part-of-day.js";
 import { promisedKindAfter } from "../../rules/promises.js";
 import { remindsByDefault } from "../../rules/reminders.js";
 import { movedWithTime, nextDate, type Remind } from "../../rules/repeats.js";
@@ -33,12 +34,12 @@ export async function changePromises(
   const live = await yourFriends(db, person.id, [...before.friendIds, ...(friendIds ?? [])]);
   const isLive = (id: string) => live.includes(id);
   if (!before.friendIds.some(isLive) || friendIds?.every(isLive) === false) return "not_found";
-  const time = sent.time === undefined ? before.time : sent.time;
-  // Its switch follows the time unless you switched it or picked its pings: on with one, off without, as on a one-time
-  // promise.
-  const untouched = before.remind.pings === null && before.remind.on === remindsByDefault({ ...before, partOfDay: null });
-  const on = untouched ? remindsByDefault({ time, partOfDay: null }) : before.remind.on;
-  const remind: Remind = { on, pings: movedWithTime(before.remind, time), ...sent.remind, time };
+  const timing = timingAfter(before, sent);
+  // Its switch follows the time of day unless you switched it or picked its pings: on with one, off without, as on a
+  // one-time promise.
+  const untouched = before.remind.pings === null && before.remind.on === remindsByDefault(before);
+  const on = untouched ? remindsByDefault(timing) : before.remind.on;
+  const remind: Remind = { on, pings: movedWithTime(before.remind, timing.time), ...sent.remind, time: timing.time };
   const remade = sent.repeat !== undefined && !isDeepStrictEqual(sent.repeat, before.repeat);
   const repeat = sent.repeat ?? before.repeat;
   let madeThrough = before.madeThrough;
@@ -53,30 +54,33 @@ export async function changePromises(
   await writeRule(
     db,
     person.id,
-    { ...before, text, details: details ?? before.details, countsAs, ...place, repeat, remind, madeThrough },
+    { ...before, text, details: details ?? before.details, countsAs, ...place, partOfDay: timing.partOfDay, repeat, remind, madeThrough },
     // One in Recently deleted stays on it, so restoring them brings their part back.
     friendIds === undefined ? null : [...friendIds, ...before.friendIds.filter((id) => !isLive(id))],
   );
   const open = await openDates(db, person.id, before.id, today);
   for (const { bubble, day } of remade ? await keepNamed(db, "bubbles", before.id, open, repeat) : open) {
+    // The time or part sent reaches every date, one with its own included.
+    const onDate = timingAfter(bubble, sent);
     await writeBubble(db, bubble.id, {
       // Nothing when the kind you gave this one by itself has no place.
       ...placeAfter(bubble, sent),
       ...(title.data === undefined ? {} : { text }),
       ...(details === undefined ? {} : { details }),
-      ...(sent.time === undefined ? {} : { time }),
+      time: onDate.time,
+      part_of_day: onDate.partOfDay,
       ...(sent.countsAs === undefined
         ? {}
         : { counts_as: countsAs, promised_counts_as: promisedKindAfter({ day, promisedCountsAs: bubble.promisedCountsAs ?? bubble.countsAs }, countsAs, today) }),
     });
     if (friendIds !== undefined) await setDateFriends(db, person.id, bubble, day, friendIds, today);
-    const promise = { id: bubble.id, day, time: sent.time === undefined ? bubble.time : time, partOfDay: null };
+    const promise = { id: bubble.id, day, ...onDate };
     if (sent.remind !== undefined && !isDeepStrictEqual(remind, before.remind)) {
       await remindAgain(db, person.id, now, promise, choiceOn(day, remind, person.timeZone, now));
-    } else if (promise.time !== bubble.time && !(remind.pings !== null && (promise.time === null) !== (bubble.time === null))) {
-      // Only its time changed: its pings move with it, and what you set on this date by itself stays. Pings you picked
-      // stay when it gains or loses its time, as the rule's do (movedWithTime).
-      await movePromiseReminder(db, person.id, now, bubble.id, { day, time: bubble.time, partOfDay: null }, promise);
+    } else if (!sameTiming(onDate, bubble) && (remind.pings === null || (onDate.time !== null && bubble.time !== null))) {
+      // Only its time of day changed: its pings move with it, and what you set on this date by itself stays. Pings you
+      // picked move only from one time to another, as the rule's do (movedWithTime).
+      await movePromiseReminder(db, person.id, now, bubble.id, { day, time: bubble.time, partOfDay: bubble.partOfDay }, promise);
     }
   }
   await makeDates(db, person, today, now);
