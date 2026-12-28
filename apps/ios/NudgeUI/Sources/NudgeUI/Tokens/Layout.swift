@@ -139,11 +139,16 @@ public enum NudgeMotion {
         /// second: a soft spring that overshoots a little (damping ratio about 0.7).
         public static let stiffness: CGFloat = 40
         public static let damping: CGFloat = 9
-        /// The gentle bob up and down: how far, in points, and how fast, in radians a second. Each bubble's bob is
-        /// offset by its spot's x (radians a point), so they don't move in step.
-        public static let floatHeight: CGFloat = 4
-        public static let floatSpeed: Double = 0.7
-        public static let floatOffset: Double = 0.05
+        /// The gentle float, in points up and down and sideways. Each bubble has its own time in this range, in seconds,
+        /// to go up and down once, and takes `floatSway` times as long to go sideways, so no two move in step.
+        public static let floatHeight: CGFloat = 8
+        public static let floatWidth: CGFloat = 4
+        public static let floatTime = 5.0...7.0
+        public static let floatSway = 1.3
+        /// How close the float lets two come, as a share of their radii: a little short of where they push (`pushTo`).
+        /// And how many times over the bubbles make room for each other, enough for four in a full cluster.
+        public static let floatApart: CGFloat = 0.955
+        public static let floatPasses = 12
         /// Overlapping bubbles push apart until their centres are this share of their radii apart (a slight overlap
         /// is allowed, so they nestle), in this many passes a frame.
         public static let pushTo: CGFloat = 0.94
@@ -154,8 +159,8 @@ public enum NudgeMotion {
         public static let growFrom: CGFloat = 0.2
         public static let growRate: Double = 8
         /// Faster than this, in points a second, the board runs at full frame rate; slower, at 30 fps to save
-        /// battery. With Reduce Motion on, nothing floats.
-        public static let busySpeed: CGFloat = 6
+        /// battery. Above the float's own fastest, about 11. With Reduce Motion on, nothing floats.
+        public static let busySpeed: CGFloat = 12
         /// The movement is worked out in steps this long, in seconds, however often the screen draws.
         public static let stepTime: Double = 1.0 / 120
         /// How long another day's bubbles are run, unseen, to come to rest before they slide in.
