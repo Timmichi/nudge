@@ -92,6 +92,8 @@ import Observation
     var today: () -> String = { ChatDay.of(.now) }
     /// After a card is saved, so Today, Coming up and Friends read again.
     var afterSave: () async -> Void = {}
+    /// After a saved card that leads to a notification: HomeView asks iOS's question (specs/012-reminders, decision 7).
+    var askToNotify: () -> Void = {}
     /// The last message that got no answer, for Try again.
     private(set) var unanswered: Waiting?
 
@@ -866,6 +868,8 @@ import Observation
             }
             keep()
             await afterSave()
+            let pings = card.kind == .reminder && card.pings.contains { Self.isAhead($0, of: now()) }
+            if card.kind == .promise || pings { askToNotify() }
         case .refused("crisis"): crisisShown = true
         case .refused("in_recently_deleted"): problems[id] = ChatWords.todaysPageDeleted
         case .refused, .failed: problems[id] = ChatWords.couldntSave

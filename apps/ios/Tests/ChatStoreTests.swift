@@ -21,7 +21,7 @@ import Testing
         return (store, server)
     }
 
-    private static func dinner(
+    nonisolated private static func dinner(
         on day: String, time: String = "19:00", line: String = "Here's a plan for Noah.", pings: String? = nil
     ) -> FakeServer.Answer {
         .json(
@@ -573,6 +573,49 @@ import Testing
         #expect(cards(store).map(\.1) == ["Saved", "Saved"])
     }
 
+    /// iOS asks to allow notifications after a saved card that leads to one (specs/012-reminders, decision 7; Tim,
+    /// 2026-12-28). Break: a promise saved in chat that never asks, or a note or a refused save that does.
+    @Test(arguments: [
+        (dinner(on: "2099-12-18"), FakeServer.Answer.json(.created, bubble), true),
+        (dinner(on: "2099-12-18"), .json(.conflict, #"{"error":"unknown_friend"}"#), false),
+        (note, .json(.created, #"{"lines":[]}"#), false),
+        (dentist(pings: #"[{"day":"2099-12-17","time":"09:00"}]"#), .json(.created, dentistSaved), true),
+        (dentist(pings: "[]"), .json(.created, dentistSaved), false),
+    ])
+    func aSavedCardThatLeadsToANotificationAsks(card: FakeServer.Answer, saved: FakeServer.Answer, asks: Bool)
+        async throws
+    {
+        let (store, _) = store([card, saved, .json(.noContent, "{}")])
+        var asked = false
+        store.askToNotify = { asked = true }
+        await store.send("Something to keep")
+        let shown = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        #expect(!asked)
+        await store.save(shown.id, savedWords: "Saved")
+        #expect(asked == asks)
+    }
+
+    nonisolated private static let note = FakeServer.Answer.json(
+        .ok,
+        """
+        {"outcome":"answered","line":"Here you go.","answer":{"kind":"cards","cards":[{"kind":"note",
+        "line":"His 10K is on Dec 6","friendIds":["s1"],"unknownNames":[]}]}}
+        """)
+
+    nonisolated private static func dentist(pings: String) -> FakeServer.Answer {
+        .json(
+            .ok,
+            """
+            {"outcome":"answered","line":"Here's a reminder.","answer":{"kind":"cards","cards":[{"kind":"reminder",
+            "what":"Call the dentist","happensOn":"2099-12-17","friendIds":[],"unknownNames":[],"pings":\(pings),
+            "needed":[]}]}}
+            """)
+    }
+
+    nonisolated private static let dentistSaved =
+        #"{"id":"r1","friendId":null,"what":"Call the dentist","details":"","happensOn":"2099-12-17","#
+        + #""day":"2099-12-17","pings":[],"promiseId":null,"on":true,"done":false}"#
+
     /// "Remind me at 6" on a chat's promise card is saved as its Remind me (Tim, 2026-12-21: a promise with no time
     /// otherwise starts off, so it would never ping). Break: the card's pings dropped on Promise it.
     @Test func promiseItSendsTheCardsPings() async throws {
@@ -714,7 +757,7 @@ import Testing
         #expect(saved["edited"] as? [String] == [])
     }
 
-    private static let bubble =
+    nonisolated private static let bubble =
         #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner with Noah","details":"","countsAs":"meet_up","#
         + #""stars":80,"day":"2026-12-18","time":"19:00","state":"open","label":"Promise","line":null,"place":null,"#
         + #""firstDay":"2026-12-18","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#

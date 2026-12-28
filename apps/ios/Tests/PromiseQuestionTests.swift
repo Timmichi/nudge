@@ -63,12 +63,16 @@ import Testing
         #expect(give.item(today: "2026-12-22").stars == 50)
     }
 
-    // Break: "also" deleting the reminder, a promise for the wrong day or friend, or the pill naming another day.
+    // Break: "also" deleting the reminder, a promise for the wrong day or friend, the pill naming another day, or iOS
+    // never asking to allow the promise's notifications (specs/012-reminders, decision 7).
     @Test func alsoMakesThePromiseAndKeepsTheReminder() async throws {
         let (store, transport) = await asked("Pick up Sam's jersey", then: [Self.made, Self.today])
+        var asksForNotifications = false
+        store.askToNotify = { asksForNotifications = true }
         let id = try #require(store.question?.id)
         Task { await store.promiseAsked(on: "2026-12-23") }
         #expect(await eventually { store.pill != nil })
+        #expect(await eventually { asksForNotifications })
         let body = try sent(transport)
         #expect(body["id"] as? String == id)
         #expect(body["text"] as? String == "Give Sam the jersey")
@@ -106,15 +110,19 @@ import Testing
         #expect(none.pings(after: .now) == nil)
     }
 
-    // Break: the reminder gone, or the faint bubble or its card left behind, when the promise can't be saved; or Try
-    // again making a second promise under a new id.
+    // Break: the reminder gone, or the faint bubble or its card left behind, when the promise can't be saved; Try again
+    // making a second promise under a new id; or iOS asking to allow notifications before it's saved, or not once it is.
     @Test func notSavedLeavesTheReminderAndTryAgainSendsTheSamePromise() async throws {
         let (store, transport) = await asked(
             "Call Sam", then: [.offline, .offline, .offline, Self.made, Self.today])
+        var asksForNotifications = false
+        store.askToNotify = { asksForNotifications = true }
         Task { await store.promiseAsked(on: "2026-12-22") }
         #expect(await eventually { store.pill?.kind == .couldntSave && store.question == nil })
         #expect(store.board?.reminders.map(\.id) == ["r1"])
+        #expect(!asksForNotifications)
         await store.tryAgain()
+        #expect(asksForNotifications)
         let posts = zip(transport.requests, transport.bodies).filter { $0.0.method == .post }.map(\.1)
         let ids = try posts.map {
             try #require(try JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: AnyHashable])["id"]

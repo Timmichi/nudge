@@ -33,6 +33,79 @@ final class NotificationsJourneyTests: XCTestCase {
         sleep(1)
     }
 
+    /// specs/012-reminders, decision 7 (Tim, 2026-12-28): iOS asks to allow notifications right after your first friend
+    /// with a rhythm is added. Needs a phone that was never asked: uninstall Nudge Staging from the simulator first.
+    /// Break: the question at launch or never, or on top of the add-friend sheet.
+    @MainActor
+    func testIOSAsksAfterTheFirstFriendWithARhythm() throws {
+        let app = XCUIApplication()
+        addJeun(app)
+        XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before the friend is saved")
+        app.buttons["Add Jeun"].tap()
+
+        XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask after the save (uninstall first)")
+        XCTAssertFalse(app.buttons["Add Jeun"].exists, "The add-friend sheet should be closed under the question")
+        attachScreenshot(app, named: "ask-after-friend")
+        dontAllow.tap()
+    }
+
+    /// The same after your first promise, here with a friend who has no rhythm, so adding them asks nothing. Needs a
+    /// phone that was never asked, like the one above. Break: a friend with no rhythm asking, a promise made on its
+    /// sheet never asking, or the question on top of that sheet.
+    @MainActor
+    func testIOSAsksAfterTheFirstPromise() throws {
+        let app = XCUIApplication()
+        addJeun(app)
+        app.buttons["Change"].tap()
+        app.buttons["No rhythm"].tap()
+        app.buttons["Add Jeun"].tap()
+        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
+        XCTAssertFalse(dontAllow.waitForExistence(timeout: 3), "A friend with no rhythm shouldn't ask")
+
+        // The tab bar's Today: the lowest button with that name.
+        app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }?.tap()
+        let plus = app.buttons["New promise"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "＋ Promise should be on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up")
+        app.typeText("jeu\n")
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
+        app.typeText("Dinner\n")
+        XCTAssertTrue(app.textFields["Day"].waitForExistence(timeout: 3), "Return should go from What to Day")
+        app.typeText("tom\n")
+        XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3), "Return should go from Day to Time")
+        app.typeText("7p\n")
+        XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before the promise is made")
+        app.buttons["Promise it"].tap()
+
+        XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask once the promise is made")
+        XCTAssertFalse(app.buttons["Promise it"].exists, "The promise's sheet should be closed under the question")
+        attachScreenshot(app, named: "ask-after-promise")
+        dontAllow.tap()
+    }
+
+    /// iOS's question is iOS's own, not the app's.
+    @MainActor private var dontAllow: XCUIElement {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
+    }
+
+    /// Signs in as someone new and fills in a close friend, Jeun, up to Add Jeun.
+    @MainActor private func addJeun(_ app: XCUIApplication) {
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        // The empty Today's Add a friend: the one on screen (another can sit off it, behind the frame).
+        let addFriend = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        while !addFriend.allElementsBoundByIndex.contains(where: { $0.isHittable }) && Date.now < deadline { sleep(1) }
+        addFriend.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        app.textFields["First name"].typeText("Jeun\n")
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+    }
+
     @MainActor private func openNotifications(_ app: XCUIApplication) {
         let menu = app.buttons.matching(NSPredicate(format: "label == 'Menu'"))
         let deadline = Date.now.addingTimeInterval(20)

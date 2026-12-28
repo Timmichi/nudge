@@ -493,16 +493,21 @@ import Testing
     }
 
     // Spec "The API": "Sam cancelled" names Sam; Pick a new day sends the app's id for the new promise and the day.
-    // Break: the wrong friend's part answered, or a new promise sent without the app's id (a retry would make two).
+    // Break: the wrong friend's part answered, a new promise sent without the app's id (a retry would make two), or iOS
+    // asking to allow notifications for the cancelled one, or not for the new one (specs/012-reminders, decision 7).
     @Test func samCancelledThenANewDay() async throws {
         let (store, transport) = await store(then: [
             .json(.ok, Self.bubbleJSON), Self.today([]), .json(.created, Self.bubbleJSON), Self.today([]),
         ])
         let promise = try basketball(store)
         let sam = try #require(promise.friends.first)
+        var asksForNotifications = false
+        store.askToNotify = { asksForNotifications = true }
         #expect(await store.friendCancelled(promise, friend: sam))
         #expect(store.sheet?.id == "new-day-p1")
+        #expect(!asksForNotifications)
         await store.newDay(promise, day: "2026-12-11")
+        #expect(asksForNotifications)
         #expect(sent(transport, to: "/v1/bubbles/p1/friend-cancelled").first?["friendId"] as? String == "sam")
         let newDay = try #require(sent(transport, to: "/v1/bubbles/p1/new-day").first)
         #expect(newDay["day"] as? String == "2026-12-11")

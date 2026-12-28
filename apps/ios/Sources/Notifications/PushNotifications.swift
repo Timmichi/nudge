@@ -4,8 +4,9 @@ import UserNotifications
 import os
 
 /// Notifications on this phone (specs/012-reminders, decision 7 and "Smaller rules"; plan.md "Notifications"): iOS's
-/// question right after the first save that will ping, this phone's address for pings, and what a tapped notification
-/// opens. One for the app, made by `AppDelegate` before launch ends, so a tap that launched Nudge isn't missed.
+/// question right after the first save that leads to a notification, this phone's address for pings, and what a tapped
+/// notification opens. One for the app, made by `AppDelegate` before launch ends, so a tap that launched Nudge isn't
+/// missed.
 @MainActor @Observable final class PushNotifications: NSObject {
     /// Where a tapped notification takes you: its `open`.
     enum Open: String, Equatable {
@@ -69,16 +70,22 @@ import os
     /// Settings (spec 10).
     private static let asked: UNAuthorizationOptions = [.alert, .sound, .badge, .providesAppNotificationSettings]
 
+    /// A UI test's own answer (`--notifications-on`, `--notifications-off`), whatever iOS was told: iOS isn't asked.
+    /// nil in any other run.
+    private static var testAnswer: Bool? {
+        #if DEBUG
+            if CommandLine.arguments.contains("--notifications-on") { return true }
+            if CommandLine.arguments.contains("--notifications-off") { return false }
+        #endif
+        return nil
+    }
+
     /// Reads whether iOS allows notifications, and asks iOS for this phone's address when it does. Each open.
     func refresh() async {
-        #if DEBUG
-            // A UI test's own answer, whatever an earlier one told iOS.
-            let arguments = CommandLine.arguments
-            if arguments.contains("--notifications-on") || arguments.contains("--notifications-off") {
-                allowed = arguments.contains("--notifications-on")
-                return
-            }
-        #endif
+        if let answer = Self.testAnswer {
+            allowed = answer
+            return
+        }
         let settings = await center.notificationSettings()
         allowed = Self.allows(settings.authorizationStatus)
         guard allowed == true else { return }
@@ -87,9 +94,11 @@ import os
         if !settings.providesAppNotificationSettings { await request() }
     }
 
-    /// Right after a save that will ping: iOS asks once; after that this only reads the answer.
+    /// Right after a save that leads to a notification: iOS asks once; after that this only reads the answer.
     func askAfterSave() async {
-        if await center.notificationSettings().authorizationStatus == .notDetermined { await request() }
+        if Self.testAnswer == nil, await center.notificationSettings().authorizationStatus == .notDetermined {
+            await request()
+        }
         await refresh()
     }
 

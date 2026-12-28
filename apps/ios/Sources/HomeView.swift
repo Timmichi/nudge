@@ -307,6 +307,10 @@ struct HomeView: View {
                         async let friendsRead: Void = friends.load()
                         _ = await (checkInRead, comingUpRead, friendsRead)
                     }
+                    let askToNotify: () -> Void = { [push] in Task { await push.askAfterSave() } }
+                    today.askToNotify = askToNotify
+                    friends.askToNotify = askToNotify
+                    chat.askToNotify = askToNotify
                 }
                 // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
