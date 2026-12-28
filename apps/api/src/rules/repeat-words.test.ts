@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { daysNamed, repeatFor, repeatSaid, saysRepeat } from "./repeat-words.js";
+import { repeatFor, repeatSaid, saysRepeat } from "./repeat-words.js";
 import { nextDate, repeatWords, type Repeat } from "./repeats.js";
 
 // specs/016-repeats, "Tell Nudge", and plan.md's list of words. Dec 24 2026 is a Thursday. Expected dates are read off
@@ -104,21 +104,15 @@ describe("the repeat some words mean", () => {
     expect(saysRepeat(said)).toBe(true);
   });
   // Break: words for more than one day a week count as one day, and the card never asks "Repeats?".
-  it.each(["twice a week", "two times a week", "3 times a month", "3x a week", "twice per week", "Tuesday and Thursday", "mon wed fri", "Mon, Wed and Fri nights"])("hears that %s repeats too", (said) => {
+  it.each(["twice a week", "two times a week", "3 times a month", "3x a week", "twice per week", "Mon, Wed and Fri nights"])("hears that %s repeats too", (said) => {
     expect(saysRepeat(said)).toBe(true);
+  });
+  // Break: "help June move Saturday and Sunday" repeats for good, or asks "Repeats?" and loses Sunday.
+  it.each(["Saturday and Sunday", "mon wed fri", "Tuesday and Thursday night"])("hears those days once in %s", (said) => {
+    expect(saysRepeat(said)).toBe(false);
   });
   it.each(["Tuesday", "Tuesday night", "Tuesday or Thursday", "Tuesday Tuesday", "twice", "next Friday", "tonight", "the 22nd", "the last day of the month", "2026-12-24"])("hears one day in %s", (said) => {
     expect(saysRepeat(said)).toBe(false);
-  });
-
-  // Break: "move Saturday and Sunday" is taken for every weekend, or "Tuesdays and Thursdays" for two days once.
-  it("tells days named alone from days that repeat", () => {
-    expect(daysNamed("Saturday and Sunday")).toEqual(["saturday", "sunday"]);
-    expect(daysNamed("Tuesday/Thursday")).toEqual(["tuesday", "thursday"]);
-    expect(daysNamed("Mon, Wed and Fri morning")).toEqual(["mon morning", "wed morning", "fri morning"]);
-    for (const said of ["Tuesdays and Thursdays", "every Tuesday and Thursday", "Tuesday and Thursday nights", "Mon to Fri", "Tuesday", "Tuesday Tuesday", "Tuesday or Thursday", ""]) {
-      expect(daysNamed(said)).toBeNull();
-    }
   });
 
   // Said at 3 PM: today's 9 AM has gone by. Break: "for 2 weeks" ends a day early, counted from today.
