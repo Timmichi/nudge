@@ -218,12 +218,15 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         .interactiveDismissDisabled(staysOpen || keyboardTop.isFinite || draggingKeyboardAway)
         // Fired as the keyboard comes, goes or changes size; gone, its frame is below the screen.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) {
-            guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            guard $0.isOurKeyboard,
+                let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            else { return }
             keyboardTop = frame.minY
         }
         // Once typed in, the sheet keeps the height it has while typing (iOS opens it to full height for the keyboard),
         // so what was typed stays in view when the keyboard goes (Tim, 2026-12-16).
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) {
+            guard $0.isOurKeyboard else { return }
             fit?.wrappedValue.held = true
             expanded?.wrappedValue = true
         }
@@ -805,18 +808,20 @@ private struct SheetBackground: ViewModifier {
     let cloudy: Bool
     @Environment(\.colorScheme) private var scheme
 
+    /// The choice sits behind the sheet, never around it: around it, each change between light and dark made a new sheet
+    /// and lost what you'd typed. iOS makes that change every time you leave the app, for its app switcher pictures.
     func body(content: Content) -> some View {
-        if scheme == .dark {
-            content.presentationBackground {
-                let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
-                shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
+        content.background {
+            if scheme == .dark {
+                Color.clear.presentationBackground {
+                    let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
+                    shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
+                }
+            } else if cloudy {
+                Color.clear.presentationBackground {
+                    Rectangle().fill(.regularMaterial).overlay(NudgeColor.background.opacity(0.75))
+                }
             }
-        } else if cloudy {
-            content.presentationBackground {
-                Rectangle().fill(.regularMaterial).overlay(NudgeColor.background.opacity(0.75))
-            }
-        } else {
-            content
         }
     }
 }
@@ -1006,6 +1011,12 @@ private struct SheetHeight<Sheet: View>: View {
     }
     .padding()
     .background(NudgeColor.background)
+}
+
+extension Notification {
+    /// iOS also tells Nudge about a keyboard in the app that's opening over it (Messages, from Text): no field here is
+    /// being typed in, so a sheet keeps its height.
+    fileprivate var isOurKeyboard: Bool { userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true }
 }
 
 extension EnvironmentValues {
