@@ -6,7 +6,7 @@ public enum StreakStarsSide: Sendable {
 }
 
 /// The streak and stars page (specs/008-stars-streak, item 6; Tim, 2026-12-23: "the stars are not obvious at all"): two
-/// equal tiles, the flame with "41 day streak" and the star with "12.4k stars", and under them what's behind the picked
+/// equal tiles, the flame with "41 day flame" and the star with "12.4k stars", and under them what's behind the picked
 /// one. Only the picked one's art moves. Both sides are always laid out, one of them unseen, so the page is as tall as the taller one and a tap on a
 /// tile moves nothing. The screen gives the numbers and the two sides.
 public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
@@ -22,7 +22,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
 
     /// - Parameters:
     ///   - flame: how the flame is doing (spec 008): "22 day flame", or lower and paler over "22 days, paused". Nil is
-    ///     the streak before those rules ("41 day streak").
+    ///     no flame yet, before your first catch-up: "0 day flame", grey.
     ///   - daysLate: how many days it has been paused, 1 or 2. Read only while `flame` is paused.
     ///   - outSince: the day a flame that's out went out ("Tue, Dec 22"): the tile says "Out" over "since Tue, Dec 22".
     ///   - opensOn: the tile that's picked when the page opens.
@@ -46,7 +46,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
             HStack(spacing: 10) {
                 CountTile(
                     outSince == nil ? "\(streak)" : "Out", words,
-                    spoken: flame?.spoken(days: streak, outSince: outSince) ?? "\(streak) day streak",
+                    spoken: (flame ?? .going).spoken(days: streak, outSince: outSince),
                     picked: side == .streak, captionShrinks: outSince != nil
                 ) {
                     side = .streak
@@ -77,11 +77,10 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     /// The words under the flame's number.
     private var words: String {
         switch flame {
-        case nil: "day streak"
         case .paused: streak == 1 ? "day, paused" : "days, paused"
         // The day stays in one piece, never "since Tue," over "Dec 22".
         case .out: outSince.map { "since \($0.replacing(" ", with: "\u{00A0}"))" } ?? "day flame"
-        case .going: "day flame"
+        case nil, .going: "day flame"
         }
     }
 
@@ -106,7 +105,7 @@ private struct CountTile<Art: View>: View {
     let art: Art
 
     /// - Parameters:
-    ///   - spoken: what VoiceOver says ("41 day streak").
+    ///   - spoken: what VoiceOver says ("41 day flame").
     ///   - captionShrinks: for a date under the number, which shrinks on a narrow phone at large text and never splits
     ///     mid-word.
     init(
@@ -144,7 +143,7 @@ private struct CountTile<Art: View>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(picked ? .isSelected : [])
-        // Past this size "day streak" no longer fits half the phone.
+        // Past this size "day flame" no longer fits half the phone.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

@@ -82,7 +82,8 @@ included (`specs/003-friends/spec.md`, "Friend history").
 - **The biggest thing per friend per day earns.** Text Leo, then see Leo: 40 in all. Both show in Leo's history.
 - **At most 400 a week,** Monday 3 AM to Monday 3 AM. Past it everything still counts for the due day and the streak.
   Within 50 of it the stars chip shows "370 / 400".
-- **100 to start,** once, when you add your first friend. It counts toward no week and no friend.
+- **100 to start,** once, when you add your first friend. It counts toward no week and no friend. Until
+  you earn anything else, the stars page says so under "This week": "100 stars to start", "For adding your first friend."
 - **Being late never takes stars.** Finishing a day's reminders earns none, and nor does a long streak.
 - **A bubble with several friends** pays each friend's page in full, and your own total once: the most any one of them
   earned.

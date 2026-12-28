@@ -43,13 +43,13 @@ import UIKit
     @Test func aTapOnATileSwapsWhatsUnderThem() async throws {
         try await VoiceOver.onScreen(page(streakSide: 100, starsSide: 100)) { view in
             let stars = try await VoiceOver.find("12400 stars", in: view)
-            let streak = try await VoiceOver.find("41 day streak", in: view)
+            let streak = try await VoiceOver.find("41 day flame", in: view)
             #expect(streak.accessibilityTraits.isSuperset(of: [.button, .selected]))
             #expect(stars.accessibilityTraits.contains(.button) && !stars.accessibilityTraits.contains(.selected))
-            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Streak side"])
+            #expect(VoiceOver.read(in: view) == ["41 day flame", "12400 stars", "Streak side"])
             #expect(stars.accessibilityActivate())
             _ = try await VoiceOver.find("Stars side", in: view)
-            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Stars side"])
+            #expect(VoiceOver.read(in: view) == ["41 day flame", "12400 stars", "Stars side"])
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
         }
     }
@@ -108,7 +108,7 @@ import UIKit
     // Break: the page opening on the stars, or a side with the other's numbers.
     @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
         try await VoiceOver.onScreen(sheet(Self.streakAndStars)) { view in
-            #expect(try await VoiceOver.find("41 day streak", in: view).accessibilityTraits.contains(.selected))
+            #expect(try await VoiceOver.find("41 day flame", in: view).accessibilityTraits.contains(.selected))
             #expect(VoiceOver.read(in: view).contains("Best flame, 41 days"))
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityActivate())
             _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
@@ -123,6 +123,47 @@ import UIKit
             _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
             #expect(!VoiceOver.read(in: view).contains("Best flame, 41 days"))
+        }
+    }
+
+    // Spec 008, "Stars": the 100 to start count toward no week, and the page explains them until you earn anything else.
+    // Break: the card staying once you've earned something (this week, or in one that's over), or showing before there's
+    // a friend.
+    @Test(arguments: [(100, 0, true), (110, 0, false), (110, 10, false), (100, 10, false), (0, 0, false)])
+    func theStartIsExplainedUntilYouEarnMore(total: Int, week: Int, explained: Bool) {
+        #expect(StarsRead.onlyTheStart(total: total, week: week) == explained)
+    }
+
+    // Break: the rule right and the page not asking it, or passing it the wrong numbers.
+    @Test(arguments: [(100, 0, true), (110, 0, false)])
+    func thePageSaysWhatTheFirst100AreFor(total: Int, week: Int, explained: Bool) async throws {
+        let json = Self.streakAndStars.replacing(
+            #""total":12400,"week":320"#, with: #""total":\#(total),"week":\#(week)"#)
+        try await VoiceOver.onScreen(sheet(json, opensOn: .stars)) { view in
+            _ = try await VoiceOver.find("This week, \(week) of 400 stars", in: view)
+            let card = "100 stars to start, For adding your first friend."
+            #expect(VoiceOver.read(in: view).contains(card) == explained)
+        }
+    }
+
+    // Tim, 2026-12-26: "day flame", never "day streak". A new account's flame is "none" until the first catch-up,
+    // which Today passes to the page as no flame.
+    // Break: the tile saying "day streak" to someone with no flame yet.
+    @Test func withNoFlameYetItsStillADayFlame() async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: true, streak: 0, flame: "none")))
+        await store.load()
+        let board = try #require(store.board)
+        #expect(board.streak == 0 && board.flame == nil)
+        let json = Self.streakAndStars.replacing(#""days":41"#, with: #""days":0"#)
+        try await VoiceOver.onScreen(sheet(json)) { view in
+            _ = try await VoiceOver.find("0 day flame", in: view)
+        }
+    }
+
+    // Break: the menu's flame still a "day streak" when Today comes without a flame.
+    @Test func theMenusFlameIsADayFlameToo() async throws {
+        try await VoiceOver.onScreen(FlameChip(streak: 41)) { view in
+            #expect(VoiceOver.read(in: view) == ["41 day flame"])
         }
     }
 

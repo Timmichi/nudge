@@ -68,6 +68,10 @@ struct StarsRead: Sendable {
     /// Each kind and its stars, in the main spec's order (text 10 first, meet up 40 last).
     let values: [(kind: CountsAs, stars: Int)]
 
+    /// All you have is the 100 for your first friend (spec 008, "Stars"), so the page says what it's for. They count
+    /// toward no week, so any star you earn changes one of the two numbers.
+    static func onlyTheStart(total: Int, week: Int) -> Bool { total == 100 && week == 0 }
+
     /// nil when the read failed.
     static func load(from api: Client) async -> StarsRead? {
         guard let output = try? await api.getStars(), case .ok(let ok) = output, case .json(let body) = ok.body
@@ -84,8 +88,8 @@ struct StarsRead: Sendable {
 
 /// The flame and stars page (board "After you tap the flame" and "After you tap the stars"; tap the pill at the top of
 /// Today): the two tiles, and under them the picked one's side. The flame's is this month's days, who is late over the
-/// rule, the best and the next milestone. The stars' is this week against its limit, what each kind is worth and the
-/// promise bonus.
+/// rule, the best and the next milestone. The stars' is this week against its limit, where your first 100 came from
+/// while they're all you have, what each kind is worth and the promise bonus.
 struct StreakAndStarsSheet: View {
     let api: Client
     /// Today's date from the server ("2026-12-15"): the month shown, and the day ringed.
@@ -128,6 +132,11 @@ struct StreakAndStarsSheet: View {
                     StatTiles(read.streak.tiles.map { .init($0.label, $0.value) })
                 } starsSide: {
                     StarsWeek(week: read.stars.week, limit: read.stars.weekLimit)
+                    if StarsRead.onlyTheStart(total: read.stars.total, week: read.stars.week) {
+                        RuleCard(
+                            "100 stars to start", words: "For adding your first friend.",
+                            systemImage: "person.badge.plus")
+                    }
                     StarValues(
                         "Stars for each",
                         rows: read.stars.values.map {
