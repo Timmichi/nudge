@@ -32,12 +32,22 @@ interface Said {
   timed: PingForm[];
 }
 
+const onItsDays = (repeat: Repeat, day: string): boolean => nextDate({ ...repeat, startsOn: day }, day) === day;
+const countedOff = (repeat: Repeat, modelDay: string, yours: string[], from: string): boolean =>
+  repeat.every === "week" && repeat.weekdays.some((day) => miscounted(modelDay, WEEKDAY[day] ?? "", yours, from));
+
+// Whether the model miscounted the day a card's words say (rules/day-words.ts, miscounted), also one of a repeat's:
+// "friday", "every other Friday".
+export function dayMiscounted(modelDay: string, words: string, yours: string[], from: string): boolean {
+  const repeat = saysRepeat(words) ? repeatFor(words, from, from) : null;
+  return repeat === null ? miscounted(modelDay, words, yours, from) : countedOff(repeat, modelDay, yours, from) && !onItsDays(repeat, modelDay);
+}
+
 // Whether the model's date is one of the repeat's. A start you said ("starting Monday") has to match too; with none,
 // only the day of the week or month does, as the model may count from another day than the open card's.
 function agrees(repeat: Repeat, start: string, modelDay: string, from: string, yours: string[]): boolean {
   if (repeat.startsOn !== start) return modelDay === repeat.startsOn || nextDate(repeat, modelDay) === modelDay;
-  if (nextDate({ ...repeat, startsOn: modelDay }, modelDay) === modelDay) return true;
-  return repeat.every === "week" && repeat.weekdays.some((day) => miscounted(modelDay, WEEKDAY[day] ?? "", yours, from));
+  return onItsDays(repeat, modelDay) || countedOff(repeat, modelDay, yours, from);
 }
 
 // The days a repeat falls on, whenever it starts and ends.
