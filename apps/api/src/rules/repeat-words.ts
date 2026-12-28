@@ -79,25 +79,12 @@ const plain = (said: string): string =>
 const REPEATS = /\b(?:every|everyday|each|daily|nightly|weekly|biweekly|fortnightly|monthly|yearly|annually|weekdays|weekends)\b|\b(?:once|twice|times|\d+x) (?:an?|per) (?:day|week|month|year)\b/;
 
 // Whether the words say something repeats at all, also when repeatFor can't read which days ("every weekend", "twice a
-// week"). One day with a part of it ("Tuesday night") doesn't; "tuesdays", "tuesday nights" and "tuesday and thursday" do.
+// week"). Days by name alone ("Tuesday night", "tuesday and thursday") don't; "tuesdays" and "tuesday nights" do.
 export function saysRepeat(said: string): boolean {
   const all = plain(said);
   if (REPEATS.test(all)) return true;
   const words = spoken(all);
-  const listed = weekdaysIn(words.replace(PART, ""));
-  return WEEKDAY_S.test(words) || (listed !== null && (listed.days.length > 1 || PART.exec(words)?.[1] === "s"));
-}
-
-// Two or more days said by name alone, each with its part of the day ("tuesday and thursday morning"): every week, or
-// those two once. Null for one day, and for words that say they repeat ("tuesdays", "every tuesday and thursday").
-export function daysNamed(said: string): string[] | null {
-  const all = plain(said);
-  const words = spoken(all);
-  const part = PART.exec(words);
-  const names = words.slice(0, part?.index).split(" ").filter((word) => word !== "and");
-  const days = new Set(names.map((name) => WEEKDAYS.get(name)));
-  if (REPEATS.test(all) || part?.[1] === "s" || days.size < 2 || days.has(undefined)) return null;
-  return names.map((name) => `${name}${part?.[0] ?? ""}`);
+  return WEEKDAY_S.test(words) || (PART.exec(words)?.[1] === "s" && weekdaysIn(words.replace(PART, "")) !== null);
 }
 
 // A repeat in words repeatFor reads back as the same one, for the model to copy: "every tue from 2026-12-29 until
