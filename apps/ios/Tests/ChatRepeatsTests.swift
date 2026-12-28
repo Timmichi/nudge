@@ -197,10 +197,21 @@ import Testing
         let passed = #"{"pings":[{"day":"2020-01-01","time":"18:00"}]}"#
         let (weekly, _) = await Self.chat(Self.gym(), then: [.json(.ok, passed)])
         await weekly.readUsualPings(try Self.card(weekly).card)
-        #expect(weekly.remindMe(try Self.card(weekly).card) == nil)
+        #expect(weekly.remindMe(try Self.card(weekly).card) == [.init(day: "2036-12-23", time: "17:00")])
         let (once, _) = await Self.chat(Self.gym(""), then: [.json(.ok, passed)])
         await once.readUsualPings(try Self.card(once).card)
         #expect(once.remindMe(try Self.card(once).card) == [])
+    }
+
+    /// Break: a repeat that starts more than a week ahead says it also pings a week before, which only a promise made
+    /// that early gets: each date of a repeat is made within the week.
+    @Test func aRepeatFarAheadPingsAsEveryDateDoes() async throws {
+        let far = Self.gym(#","repeat":{"every":"week","weekdays":[2],"startsOn":"2037-01-06"}"#)
+            .replacingOccurrences(of: #""day":"2036-12-23""#, with: #""day":"2037-01-06""#)
+        let early = #"{"pings":[{"day":"2036-12-30","time":"09:00"},{"day":"2037-01-06","time":"17:00"}]}"#
+        let (store, _) = await Self.chat(far, then: [.json(.ok, early)])
+        await store.readUsualPings(try Self.card(store).card)
+        #expect(store.remindMe(try Self.card(store).card) == [.init(day: "2037-01-06", time: "17:00")])
     }
 
     private func changes(_ store: ChatStore) -> [String] {
