@@ -952,7 +952,7 @@ struct PromiseSheet: View {
 
     /// What a new promise's Remind me row sends, and its switch as shown.
     private var newReminder: NewReminder {
-        .from(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+        .from(on: newOn, picked: newPicked)
     }
     private var newShownOn: Bool {
         NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)

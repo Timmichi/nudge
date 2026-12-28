@@ -113,7 +113,11 @@ extension TodayStore {
                     what: reminder.what, details: reminder.details, friendId: reminder.friendId,
                     happensOn: reminder.happensOn, pings: pings)
                 let answer = await ReminderCalls.change(api, reminder, to: fields)
-                guard case .saved = answer, change.on != nil else { return answer }
+                // A new time may have switched it, so what's saved says whether yours is still to go. With every ping
+                // gone by, there's none to switch on.
+                guard case .saved(let saved) = answer, let on = change.on, on != saved.on,
+                    !on || !PromiseRemindMe.toCome(saved).isEmpty
+                else { return answer }
             }
             return await ReminderCalls.switchOn(api, id: reminder.id, on: change.on ?? reminder.on)
         }

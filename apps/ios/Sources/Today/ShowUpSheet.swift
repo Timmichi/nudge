@@ -366,7 +366,7 @@ struct ShowUp {
     /// add, no number at all, never "★ 0" (Tim, 2026-12-15).
     var line: String {
         var parts = [stars > 0 ? "\(kind.title) · ★ \(stars)" : kind.title]
-        if let time = item.promise?.time { parts.append(PromiseItem.clock(time)) }
+        if let when = item.promise?.when { parts.append(when) }
         if let place = item.promise?.place, !place.isEmpty { parts.append(place) }
         return parts.joined(separator: " · ")
     }

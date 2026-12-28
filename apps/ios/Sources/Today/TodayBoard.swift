@@ -244,6 +244,7 @@ struct TodayBoard: Equatable, Sendable {
         promise.reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
         promise.sentence = bubble.sentence
         promise.repeats = bubble._repeat.map { PromiseItem.Repeats($0.value1) }
+        promise.partOfDay = bubble.partOfDay.flatMap { DayPart(rawValue: $0.rawValue) }
         return promise
     }
 

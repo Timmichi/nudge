@@ -38,8 +38,10 @@ enum NudgeCalls {
             return .refused("bad_request")
         }
         let body = Body(
-            day: fields.day, time: fields.time, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
-            details: details, countsAs: kind, place: fields.sentPlace, actionId: actionId)
+            day: fields.day, time: fields.time,
+            partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
+            text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines), details: details, countsAs: kind,
+            place: fields.sentPlace, actionId: actionId)
         do {
             switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):
