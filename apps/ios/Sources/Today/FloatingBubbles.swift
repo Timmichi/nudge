@@ -24,6 +24,8 @@ struct FloatingBubbles: View {
     /// A later day's board: a promise there has only Already showed up and Call it off, and a nudge nothing to drop on,
     /// so it doesn't lift (`HoldAction.actions(for:laterDay:)`).
     var laterDay = false
+    /// Promises still being saved (`TodayView.stillPromising`).
+    var stillPromising: Set<String> = []
     /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
     /// word the board's middle.
     var moment: TodayStore.Moment?
@@ -328,7 +330,7 @@ struct FloatingBubbles: View {
                 onEnd: { letGo(bubble.id, dropping: true) },
                 onCancel: { letGo(bubble.id, dropping: false) }),
             actions: actions(for: bubble),
-            opens: onOpen != nil && !bubble.asking,
+            opens: onOpen != nil && isMade(bubble),
             open: { open(bubble) },
             openNow: { onOpen?(bubble.id) },
             drop: {
@@ -337,9 +339,12 @@ struct FloatingBubbles: View {
             })
     }
 
+    /// Not a promise Nudge is still asking about, nor one still being saved.
+    private func isMade(_ bubble: Bubble) -> Bool { !bubble.asking && !stillPromising.contains(bubble.id) }
+
     /// What a bubble can be dropped on here: nothing when there's nothing to do, or it isn't a promise yet.
     private func actions(for bubble: Bubble) -> [HoldAction] {
-        onDrop == nil || bubble.asking ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
+        onDrop == nil || !isMade(bubble) ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
     }
 
     private func open(_ bubble: Bubble) {
