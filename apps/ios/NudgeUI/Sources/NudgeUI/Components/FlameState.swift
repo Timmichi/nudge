@@ -107,7 +107,7 @@ public struct FlameStates: View {
                 }
             }
             FlameOutCard("It went out on Tue, Dec 22", words: words, button: button) {}
-            StatTiles([.init("Best flame", best), .init("Next milestone", "3 days")])
+            StatTiles([.init("Longest flame", best), .init("Next milestone", "3 days")])
         } starsSide: {
             EmptyView()
         }
@@ -128,7 +128,7 @@ public struct FlameStates: View {
         StreakStarsPage(streak: streak, stars: 370, flame: flame, daysLate: daysLate) {
             december(today: today, result)
             RuleCard(late, words: words, systemImage: "flame", tint: NudgeColor.maroon)
-            StatTiles([.init("Best flame", "41 days"), .init("Next milestone", "30 days")])
+            StatTiles([.init("Longest flame", "41 days"), .init("Next milestone", "30 days")])
         } starsSide: {
             EmptyView()
         }
