@@ -131,8 +131,8 @@ struct NudgeDetailsSheet: View {
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             NudgeButton("Did it", systemImage: "checkmark") {
                 guard let answering else { return }
-                store.sheet = nil
-                Task { await store.keep(answering) }
+                // The kind as the sheet shows it, saved or not.
+                store.logOrAsk(item, as: edits?.shown.countsAs ?? answering.countsAs) { await store.keep(answering) }
             }
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {
                 store.sheet = .showUp(item.id)

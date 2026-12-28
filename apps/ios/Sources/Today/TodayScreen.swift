@@ -178,7 +178,15 @@ struct TodayScreen: View {
         switch action {
         // "Catch up with Leo" asks what you did, on its sheet.
         case .didIt where bubble.kind == .rhythm: openAfterDrop(id, .nudge(id))
-        case .didIt, .showedUp: Task { await store.keep(item) }
+        // A kind you promised them asks first; a promise's own done never does.
+        case .didIt, .showedUp:
+            if bubble.promise == nil,
+                let asked = store.wasThatIt(item.countsAs, with: item.friends.map(\.id), ticked: bubble)
+            {
+                openAfterDrop(id, .wasThatIt(asked) { await store.keep(item) })
+            } else {
+                Task { await store.keep(item) }
+            }
         // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
         // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
         case .promise:

@@ -10,6 +10,8 @@ struct WasThatIt {
     /// The day it happened when that's an earlier one; nil is today.
     let day: String?
     let today: String
+    /// The nudge you ticked off, which Yes answers too. nil for "Catch up with Mom": keeping the promise answers that.
+    let nudgeId: String?
 
     /// Every part still open is one you logged, so the whole promise is kept.
     var friendIds: [String]? {
@@ -49,7 +51,9 @@ enum PromisedDay {
 extension TodayStore {
     /// The question about what you did with `friendIds`; nil when none of them has an open promise of that kind due
     /// today or late that can be kept on `day`. Of several, the one longest late.
-    func wasThatIt(_ kind: CountsAs, with friendIds: [String], on day: String? = nil) -> WasThatIt? {
+    func wasThatIt(
+        _ kind: CountsAs, with friendIds: [String], on day: String? = nil, ticked nudge: TodayBoard.Item? = nil
+    ) -> WasThatIt? {
         guard let today = board?.days.first else { return nil }
         let day = day == today.date ? nil : day
         let fits = today.open.compactMap { item -> PromiseItem? in
@@ -63,16 +67,16 @@ extension TodayStore {
         guard let promise = fits.min(by: { $0.day < $1.day }) else { return nil }
         return WasThatIt(
             promise: promise, friends: promise.openFriends.filter { friendIds.contains($0.id) }, day: day,
-            today: today.date)
+            today: today.date, nudgeId: nudge?.kind == .rhythm ? nil : nudge?.id)
     }
 
     /// Something you did, from a sheet: the question takes the sheet's place, or it closes (or asks `next`) and what
     /// you did is saved with `log`. `next` waits for either answer.
     func logOrAsk(
-        _ kind: CountsAs, with friendIds: [String], on day: String? = nil, then next: RememberAsk? = nil,
-        log: @escaping @MainActor () async -> Void
+        _ kind: CountsAs, with friendIds: [String], on day: String? = nil, ticked nudge: TodayBoard.Item? = nil,
+        then next: RememberAsk? = nil, log: @escaping @MainActor () async -> Void
     ) {
-        if let asked = wasThatIt(kind, with: friendIds, on: day) {
+        if let asked = wasThatIt(kind, with: friendIds, on: day, ticked: nudge) {
             sheet = .wasThatIt(asked, then: next, log: log)
             return
         }
@@ -86,12 +90,12 @@ extension TodayStore {
         then next: RememberAsk? = nil, log: @escaping @MainActor () async -> Void
     ) {
         let ids = item.promise == nil ? friendIds ?? item.friends.map(\.id) : []
-        logOrAsk(kind, with: ids, on: day, then: next, log: log)
+        logOrAsk(kind, with: ids, on: day, ticked: item, then: next, log: log)
     }
 
     /// Yes, that was it: the promise is kept the normal way, and what you logged isn't saved as well.
     func thatWasIt(_ asked: WasThatIt) async {
-        await keep(asked.promise, friendIds: asked.friendIds, on: asked.day)
+        await keep(asked.promise, friendIds: asked.friendIds, on: asked.day, ticked: asked.nudgeId)
     }
 }
 

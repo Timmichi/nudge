@@ -36,7 +36,7 @@ import SwiftUI
         let id: String
         let kind: Kind
         /// What Undo takes back; nil when there's nothing to undo.
-        let undo: Undo?
+        fileprivate(set) var undo: Undo?
         /// The tab it shows on, the one it was raised on: Today's under its strip, another's over that tab (Tim,
         /// 2026-12-16: a done pill shouldn't follow you to Coming up and Friends).
         let tab: TabBar.Tab
@@ -55,6 +55,13 @@ import SwiftUI
         var reminder: ReminderUndo?
         /// The repeat Stop repeating ended, which Undo starts again.
         var regularId: String?
+        /// The nudge a kept promise answered too ("Yes, that was it"), which comes back with it.
+        var nudge: Nudge?
+
+        struct Nudge: Equatable {
+            let id: String
+            let changeId: String
+        }
     }
 
     /// `promised`: a promise made from its question, whose Undo also brings back the reminder it replaced.
@@ -144,6 +151,9 @@ import SwiftUI
     private var retries: [(bubble: String?, words: String?, send: () async -> Void)] = []
     /// Those Try again is sending, still to go out.
     private var resending: [(bubble: String?, words: String?, send: () async -> Void)] = []
+    /// The Skips of nudges a kept promise answered that are still out, by the promise's change: each gives back the
+    /// Skip's change, or nil when it didn't save.
+    private var skipping: [String: Task<Undo.Nudge?, Never>] = [:]
     /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
     var inPlace: [String: InPlaceEdits] = [:]
     /// What Coming up last said of each repeat, for its question's words.
@@ -446,8 +456,10 @@ import SwiftUI
 
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id. Its pings stop with
     /// it on the server, with nothing asked (Tim, 2026-12-22). `day` is an earlier one, on a late promise ("I did it
-    /// earlier"); nil is today.
-    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, on day: String? = nil) async {
+    /// earlier"); nil is today. `ticked` is the nudge you ticked off when it was this promise: it goes too.
+    func keep(
+        _ promise: PromiseItem, friendIds: [String]? = nil, on day: String? = nil, ticked nudgeId: String? = nil
+    ) async {
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
             plainName($0.shortName)
@@ -464,6 +476,25 @@ import SwiftUI
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds, day: day)
         } then: { [weak self] kept in
             self?.finish(done, kept, undoing: promise.id)
+            if let nudgeId { self?.answerToo(nudgeId, with: kept.changeId) }
+        }
+    }
+
+    /// The nudge a kept promise answered leaves Today at no cost, and the promise's Undo brings it back. The server may
+    /// have ended it with the promise, so a refusal says nothing.
+    private func answerToo(_ nudgeId: String, with changeId: String) {
+        let actionId = UUID().uuidString
+        skipping[changeId] = Task {
+            var answered: Undo.Nudge?
+            await save(
+                "Skip", hiding: nudgeId, wanted: { false },
+                { [api] in await NudgeCalls.skip(api, id: nudgeId, actionId: actionId) },
+                then: { [self] skipped in
+                    answered = .init(id: nudgeId, changeId: skipped)
+                    if pill?.undo?.changeId == changeId { pill?.undo?.nudge = answered }
+                })
+            skipping[changeId] = nil
+            return answered
         }
     }
 
@@ -705,6 +736,9 @@ import SwiftUI
     /// In line with what else is sent for a reminder.
     private func sendUndo(_ change: Undo) async {
         guard change.reminder != nil else {
+            var change = change
+            // Undo tapped before the nudge's Skip was answered: it takes that back too, so wait to hear its change.
+            if change.nudge == nil, let skip = skipping[change.changeId] { change.nudge = await skip.value }
             _ = await send(change, in: nil)
             return
         }
@@ -739,7 +773,7 @@ import SwiftUI
                     if let regularId = change.regularId {
                         await RegularCalls.undoEnd(api, id: regularId).map { _ in nil }
                     } else {
-                        await PromiseCalls.undo(api, id: id, changeId: change.changeId).map { _ in nil }
+                        await PromiseCalls.undo(api, id: id, change).map { _ in nil }
                     }
                 }
             },
