@@ -71,7 +71,8 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The pills for a bubble: a nudge Did it, Promise and Skip, but "Catch up with Leo" has no no (specs/008-stars-streak);
+    /// The pills for a bubble: a nudge Did it, Promise and Skip, but "Catch up with Leo" only Did it, as what's due today
+    /// can't be put off (specs/008-stars-streak, "Bubbles and what leaving one does");
     /// a promise Already showed up, Show up now and Call it off. On a later day a promise has only Already showed up and Call it off
     /// (Show up now is about today), and a nudge none: it's only to look at (Tim, 2026-12-15).
     static func actions(for bubble: Bubble, laterDay: Bool = false) -> [HoldAction] {
@@ -82,7 +83,7 @@ enum HoldAction: Equatable, CaseIterable {
     static func actions(for kind: Bubble.Kind) -> [HoldAction] {
         switch kind {
         case .promise: [.showedUp, .showUpNow, .callOff]
-        case .rhythm: [.didIt, .promise]
+        case .rhythm: [.didIt]
         case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }
     }

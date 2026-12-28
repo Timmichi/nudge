@@ -72,6 +72,16 @@ import Testing
         #expect(evening.when == "Evening")
         #expect(PromiseCalls.Fields(evening).partOfDay == .evening)
         #expect(try read(StopRepeatingTests.gym("p1", "2036-12-12")).when == "6 PM")
+        // So may its reminder's `byHand`.
+        func reminder(_ byHand: String) throws -> ReminderItem? {
+            try read(
+                #"{"reminder":{"id":"rem1","friendId":null,"what":"Gym","details":"","happensOn":null,"day":null,"#
+                    + #""pings":[],"promiseId":"p1","on":true,"done":false\#(byHand)},"# + plain.dropFirst()
+            ).reminder
+        }
+        #expect(try #require(try reminder("")).byHand == nil)
+        #expect(
+            try reminder(#","byHand":{"times":false,"switch":true}"#)?.byHand == .init(times: false, switched: true))
     }
 
     /// A repeating date's reminder as its card shows it once its time of day goes from `before` to `after`. The date

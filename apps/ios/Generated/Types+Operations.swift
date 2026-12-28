@@ -33527,6 +33527,31 @@ internal enum Operations {
                             internal var promiseId: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/on`.
                             internal var on: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/byHand`.
+                            internal struct byHandPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/byHand/times`.
+                                internal var times: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/byHand/switch`.
+                                internal var _switch: Swift.Bool
+                                /// Creates a new `byHandPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - times:
+                                ///   - _switch:
+                                internal init(
+                                    times: Swift.Bool,
+                                    _switch: Swift.Bool
+                                ) {
+                                    self.times = times
+                                    self._switch = _switch
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case times
+                                    case _switch = "switch"
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/byHand`.
+                            internal var byHand: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload.byHandPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/done`.
                             internal var done: Swift.Bool
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/repeat`.
@@ -33569,6 +33594,7 @@ internal enum Operations {
                             ///   - pings:
                             ///   - promiseId:
                             ///   - on:
+                            ///   - byHand:
                             ///   - done:
                             ///   - _repeat:
                             ///   - next:
@@ -33586,6 +33612,7 @@ internal enum Operations {
                                 pings: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload.pingsPayload,
                                 promiseId: Swift.String? = nil,
                                 on: Swift.Bool,
+                                byHand: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload.byHandPayload? = nil,
                                 done: Swift.Bool,
                                 _repeat: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload._repeatPayload? = nil,
                                 next: Swift.String? = nil,
@@ -33603,6 +33630,7 @@ internal enum Operations {
                                 self.pings = pings
                                 self.promiseId = promiseId
                                 self.on = on
+                                self.byHand = byHand
                                 self.done = done
                                 self._repeat = _repeat
                                 self.next = next
@@ -33621,6 +33649,7 @@ internal enum Operations {
                                 case pings
                                 case promiseId
                                 case on
+                                case byHand
                                 case done
                                 case _repeat = "repeat"
                                 case next

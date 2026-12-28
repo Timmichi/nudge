@@ -416,10 +416,10 @@ struct BubblePhysicsTests {
     }
 
     /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6),
-    /// a promise's no is Call it off, a nudge's is Skip, and "Catch up with Leo" has no way to set it aside (specs/
-    /// 008-stars-streak: no Skip and no Not today).
+    /// a promise's no is Call it off, a nudge's is Skip, and "Catch up with Leo" has Did it alone (specs/
+    /// 008-stars-streak: no Promise, no Skip and no Not today).
     @Test func eachKindGetsItsOwnActions() {
-        #expect(HoldAction.actions(for: .rhythm) == [.didIt, .promise])
+        #expect(HoldAction.actions(for: .rhythm) == [.didIt])
         #expect(HoldAction.actions(for: .justInTime) == [.didIt, .promise, .skip])
         #expect(HoldAction.actions(for: .promise) == [.showedUp, .showUpNow, .callOff])
     }
