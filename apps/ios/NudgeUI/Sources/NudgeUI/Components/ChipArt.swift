@@ -234,7 +234,7 @@ private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double
 
 #Preview("The chips at the largest text size") {
     HStack(spacing: NudgeSpace.s) {
-        Chip(text: "41", label: "41 day streak") { StreakFlame(days: 41) }
+        Chip(text: "41", label: "41 day flame") { StreakFlame(days: 41) }
         Chip(text: "45", label: "45 stars") { GlowingStar() }
     }
     .padding()

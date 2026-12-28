@@ -102,7 +102,8 @@ public struct Toast: View {
     /// What VoiceOver says: everything the pill shows, in order ("Met up with Sam, 30 stars").
     var spoken: String {
         [
-            title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, streak.map { "\($0) day streak" }, detail,
+            title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, streak.map { FlameState.going.spoken(days: $0) },
+            detail,
         ].compactMap(\.self).joined(
             separator: ", ")
     }

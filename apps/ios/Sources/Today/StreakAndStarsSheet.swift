@@ -33,7 +33,7 @@ struct StreakRead: Sendable {
 
     /// The tiles under the rule, label and value: the longest the flame has been, and the next day it changes colour.
     var tiles: [(label: String, value: String)] {
-        [("Best flame", Self.days(best)), ("Next milestone", Self.days(nextMilestone))]
+        [("Longest flame", Self.days(best)), ("Next milestone", Self.days(nextMilestone))]
     }
 
     /// The month `today` is in, a cell per day, with the gap before the 1st for a week starting on `firstWeekday`

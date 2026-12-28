@@ -428,7 +428,7 @@ public struct StreakSheetStates: View {
     }
 
     private var tiles: some View {
-        StatTiles([.init("Best streak", "41 days"), .init("In all", "212 days"), .init("Next milestone", "50 days")])
+        StatTiles([.init("Longest flame", "41 days"), .init("In all", "212 days"), .init("Next milestone", "50 days")])
     }
 }
 
