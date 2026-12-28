@@ -61,8 +61,8 @@ promises, the same rules and code, built once); this file holds only the current
     9 AM; "gym with June every Tuesday" fills the promise card with June, Every Tue and its first Tuesday. The AI
     copies your repeat words and gives its reading; code reads the words into a repeat and works out every date, as
     for days (`docs/decisions/2026-12-20-days-and-times-from-code.md`). When the two disagree or code can't read the
-    words, the Repeats row asks ("Repeats?") instead of picking. It asks about days named alone too: "Tuesday and
-    Thursday" can be every week, or those two once. Nothing saves until you tap the card's button.
+    words, the Repeats row asks ("Repeats?") instead of picking. Days named with no "every" ("help June move Saturday
+    and Sunday") are those days, once: a promise for each. Nothing saves until you tap the card's button.
 11. **Get pinged.** A repeating reminder pings at its times on each of its dates. Each promise date gets its own
     reminder as it's made, from the rule's time of day, reminder switch and times (Q33 i): switching it off stops the pings of
     every date from now, made ones included; on again brings them back. The evening review lists tomorrow's dates
