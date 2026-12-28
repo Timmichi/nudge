@@ -81,7 +81,8 @@ enum RegularCalls {
         let body = New(
             actionId: actionId, makes: .promise, friendIds: fields.friendIds, text: fields.text,
             details: fields.details.isEmpty ? nil : fields.details, countsAs: kind, place: fields.sentPlace,
-            time: fields.time, _repeat: repeats, remind: remind, fromBubbleId: fromBubbleId)
+            time: fields.time, partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
+            _repeat: repeats, remind: remind, fromBubbleId: fromBubbleId)
         return await send(api, body)
     }
 
@@ -145,7 +146,14 @@ enum RegularCalls {
             body.countsAs = kind
         }
         if after.time != before.time {
-            if let time = after.time { body.time = time } else { remove.append(.time) }
+            if let time = after.time { body.time = time } else if after.partOfDay == nil { remove.append(.time) }
+        }
+        if after.partOfDay != before.partOfDay {
+            if let part = after.partOfDay {
+                body.partOfDay = .init(rawValue: part.rawValue)
+            } else if after.time == nil {
+                remove.append(.partOfDay)
+            }
         }
         if after.sentPlace != before.sentPlace {
             if let place = after.sentPlace { body.place = place } else { remove.append(.place) }

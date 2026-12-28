@@ -44,7 +44,7 @@ final class TodayDaysJourneyTests: XCTestCase {
     }
 
     /// Tim, 2026-12-15: a promise on a later day can be held and dropped on Already showed up, and done early it joins
-    /// today's count as done (spec F4, F6): the sample's "1 of 7" becomes "2 of 8". Break: another day's bubbles only
+    /// today's count as done (spec F4, F6): the sample's "1 of 5" becomes "2 of 6". Break: another day's bubbles only
     /// for looking again (no drop off today), or Already showed up missing from a later day's promise.
     @MainActor
     func testAPromiseOnALaterDayCanBeDoneEarly() {
@@ -54,7 +54,7 @@ final class TodayDaysJourneyTests: XCTestCase {
         let count = { (words: String) in
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today, \(words) done")).firstMatch
         }
-        XCTAssertTrue(count("1 of 7").waitForExistence(timeout: 10))
+        XCTAssertTrue(count("1 of 5").waitForExistence(timeout: 10))
         pick("Wed", in: app)
         let jersey = any(app, containing: "Give Sam his jersey back")
         XCTAssertTrue(jersey.waitForExistence(timeout: 3))
@@ -64,7 +64,7 @@ final class TodayDaysJourneyTests: XCTestCase {
         jersey.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
             forDuration: 0.6, thenDragTo: app.coordinate(withNormalizedOffset: Self.alreadyShowedUp),
             withVelocity: .slow, thenHoldForDuration: 1)
-        XCTAssertTrue(count("2 of 8").waitForExistence(timeout: 3), "Done early should join today's count")
+        XCTAssertTrue(count("2 of 6").waitForExistence(timeout: 3), "Done early should join today's count")
         XCTAssertFalse(jersey.exists, "The promise should leave Wed's board")
         // Still on Wed: the board doesn't jump back to today. The title shows "Nov 25"; VoiceOver adds the weekday.
         XCTAssertTrue(app.staticTexts["Wednesday, November 25"].exists)
@@ -95,7 +95,7 @@ final class TodayDaysJourneyTests: XCTestCase {
     /// The header's name, pill and menu, and the strip's five days, top to bottom and left to right.
     @MainActor
     private func topFrames(_ app: XCUIApplication, day: String) -> [CGRect] {
-        let header = [app.staticTexts[day], any(app, "41 day streak, 45 stars"), any(app, "Menu")]
+        let header = [app.staticTexts[day], any(app, "41 day flame, 45 stars"), any(app, "Menu")]
         let strip = ["Today", "Wed", "Thu", "Fri", "Sat"].map {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\($0), ")).firstMatch
         }
@@ -108,8 +108,9 @@ final class TodayDaysJourneyTests: XCTestCase {
         }
     }
 
-    /// Fri's "Call Leo", however the bubble groups its words for VoiceOver.
+    /// Friday's promise to Noah, however the bubble groups its words for VoiceOver.
     private func fridaysBubble(in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Call Leo")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Help Noah move his couch"))
+            .firstMatch
     }
 }

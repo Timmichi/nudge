@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  byDefault,
   daysLate,
   defaultPromisePings,
   defaultReminderPings,
@@ -12,6 +13,7 @@ import {
   reminderDay,
   shiftPings,
 } from "./reminders.js";
+import type { PartOfDay } from "./part-of-day.js";
 import { dayAt } from "./day.js";
 import { addDays } from "./today.js";
 
@@ -51,7 +53,7 @@ describe("a promise's default pings", () => {
     // Acceptance: "a promise on Monday at 12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM".
     ["Monday 12:30 AM pings Monday 11:30 PM", "2026-12-21", "00:30", [{ day: "2026-12-21", time: "23:30" }]],
   ] as const)("%s", (_case, day, time, pings) => {
-    expect(defaultPromisePings(NY, MON_10AM, { day, time })).toEqual(pings);
+    expect(defaultPromisePings(NY, MON_10AM, { day, time, partOfDay: null })).toEqual(pings);
   });
 
   // "Smaller rules": "with no time, an hour from now; with a time, at the promise's time; if that has passed too, the
@@ -61,7 +63,7 @@ describe("a promise's default pings", () => {
     ["today at 10:30 AM: at its time", "10:30", [{ day: "2026-12-14", time: "10:30" }]],
     ["today at 9:30 AM: passed, so none (off)", "09:30", []],
   ] as const)("%s", (_case, time, pings) => {
-    expect(defaultPromisePings(NY, MON_10AM, { day: "2026-12-14", time })).toEqual(pings);
+    expect(defaultPromisePings(NY, MON_10AM, { day: "2026-12-14", time, partOfDay: null })).toEqual(pings);
   });
 
   // Acceptance: daylight-saving nights. Sun Mar 8 2026, New York skips 2 AM to 3 AM: a promise at 3:30 AM, an hour
@@ -69,7 +71,7 @@ describe("a promise's default pings", () => {
   // happens.
   it("is an hour before in real time on a daylight-saving night", () => {
     const sunday = new Date("2026-03-02T15:00:00Z");
-    expect(defaultPromisePings(NY, sunday, { day: "2026-03-08", time: "03:30" })).toEqual([{ day: "2026-03-08", time: "01:30" }]);
+    expect(defaultPromisePings(NY, sunday, { day: "2026-03-08", time: "03:30", partOfDay: null })).toEqual([{ day: "2026-03-08", time: "01:30" }]);
   });
 
   // The tasks: in UTC−10 and UTC+14 (and around the clock). An hour before is an hour before wherever you are. Break:
@@ -91,12 +93,82 @@ describe("a promise's default pings", () => {
           // Between midnight and 3 AM, tomorrow's earliest promises are less than an hour away: then the default has
           // passed, and the test above covers it.
           fc.pre(promise - 60 * 60_000 > now.getTime());
-          const [ping, ...more] = defaultPromisePings(zone, now, { day, time });
+          const [ping, ...more] = defaultPromisePings(zone, now, { day, time, partOfDay: null });
           if (ping === undefined) return false;
           return more.length === 0 && momentOf(zone, ping).getTime() === promise - 60 * 60_000;
         },
       ),
     );
+  });
+});
+
+// Spec 7 (Tim, 2026-12-26): "Morning reminds you at 9 AM, Afternoon at 1 PM, Evening at 5 PM", and "Smaller rules".
+describe("a promise's default pings in a part of the day", () => {
+  const pingsFor = (now: Date, day: string, partOfDay: PartOfDay, zone = NY) => defaultPromisePings(zone, now, { day, time: null, partOfDay });
+
+  // Break: a part reminding at another's time, or "more than 7 days" missing its reminder a week before.
+  it.each([
+    ["Friday morning", "2026-12-18", "morning", [{ day: "2026-12-18", time: "09:00" }]],
+    ["Friday afternoon", "2026-12-18", "afternoon", [{ day: "2026-12-18", time: "13:00" }]],
+    ["Friday evening", "2026-12-18", "evening", [{ day: "2026-12-18", time: "17:00" }]],
+    ["7 days ahead: that day only", "2026-12-21", "evening", [{ day: "2026-12-21", time: "17:00" }]],
+    [
+      "8 days ahead: a week before too",
+      "2026-12-22",
+      "evening",
+      [
+        { day: "2026-12-15", time: "09:00" },
+        { day: "2026-12-22", time: "17:00" },
+      ],
+    ],
+  ] as const)("%s", (_case, day, part, pings) => {
+    expect(pingsFor(MON_10AM, day, part)).toEqual(pings);
+  });
+
+  // "If its reminder time has gone by but the part hasn't passed, it's an hour from now." Morning passes at noon, Afternoon
+  // at 5 PM, Evening at the day's end, 3 AM. Break: a ping in the past, one for a part that's over, or one that comes after
+  // the promise's day has ended.
+  it.each([
+    ["Evening at 4:59 PM: 5 PM", "2026-12-14", "16:59", "evening", { day: "2026-12-14", time: "17:00" }],
+    ["Evening at 8 PM: 9 PM", "2026-12-14", "20:00", "evening", { day: "2026-12-14", time: "21:00" }],
+    ["Evening at 11:30 PM: 12:30 AM, still that day", "2026-12-14", "23:30", "evening", { day: "2026-12-15", time: "00:30" }],
+    ["Evening at 1:30 AM: 2:30 AM", "2026-12-15", "01:30", "evening", { day: "2026-12-15", time: "02:30" }],
+    ["Evening at 2:15 AM: 3:15 AM is the next day, so none", "2026-12-15", "02:15", "evening", null],
+    ["Morning at 10 AM: 11 AM", "2026-12-14", "10:00", "morning", { day: "2026-12-14", time: "11:00" }],
+    ["Morning at noon: passed", "2026-12-14", "12:00", "morning", null],
+    ["Afternoon at 2 PM: 3 PM", "2026-12-14", "14:00", "afternoon", { day: "2026-12-14", time: "15:00" }],
+    ["Afternoon at 5 PM: passed", "2026-12-14", "17:00", "afternoon", null],
+  ] as const)("today, %s", (_case, day, time, part, ping) => {
+    expect(pingsFor(at(NY, day, time), "2026-12-14", part)).toEqual(ping === null ? [] : [ping]);
+  });
+
+  // The same moment, 15:00 UTC on Mon Dec 14, is 5 AM in Honolulu and already Tuesday 5 AM in Kiritimati. Break: the
+  // server's clock or UTC deciding whether a part has passed.
+  it("reads the part on your own clock", () => {
+    expect(pingsFor(MON_10AM, "2026-12-14", "morning", "Pacific/Honolulu")).toEqual([{ day: "2026-12-14", time: "09:00" }]);
+    expect(pingsFor(MON_10AM, "2026-12-15", "morning", "Pacific/Kiritimati")).toEqual([{ day: "2026-12-15", time: "09:00" }]);
+    expect(pingsFor(MON_10AM, "2026-12-14", "evening", "Pacific/Kiritimati")).toEqual([]);
+  });
+
+  // The nights the clocks change in New York: Sun Mar 8 2026 skips 2 AM to 3 AM, Sun Nov 1 repeats 1 AM to 2 AM. Both
+  // nights belong to the Saturday. Break: a ping at 2:30 AM on the night that has none, or "an hour from now" an hour out.
+  it("holds on the nights the clocks change", () => {
+    expect(pingsFor(at(NY, "2026-03-07", "10:00"), "2026-03-07", "evening")).toEqual([{ day: "2026-03-07", time: "17:00" }]);
+    // 12:30 AM: an hour later is 1:30 AM, still Saturday's.
+    expect(pingsFor(at(NY, "2026-03-08", "00:30"), "2026-03-07", "evening")).toEqual([{ day: "2026-03-08", time: "01:30" }]);
+    // 1:30 AM: an hour later the clock says 3:30 AM, which is Sunday's.
+    expect(pingsFor(at(NY, "2026-03-08", "01:30"), "2026-03-07", "evening")).toEqual([]);
+    expect(pingsFor(at(NY, "2026-10-31", "23:30"), "2026-10-31", "evening")).toEqual([{ day: "2026-11-01", time: "00:30" }]);
+    expect(pingsFor(at(NY, "2026-10-31", "12:00"), "2026-11-01", "evening")).toEqual([{ day: "2026-11-01", time: "17:00" }]);
+  });
+
+  // "A reminder you changed by hand is never changed by code." Break: Evening's own 5 PM read as picked by hand, so it's
+  // stuck when the part changes, or 6 PM read as the default, so your pick is lost.
+  it("tells its own reminder from one you picked", () => {
+    const evening = { day: "2026-12-18", time: null, partOfDay: "evening" } as const;
+    expect(byDefault(NY, MON_10AM, evening, [{ day: "2026-12-18", time: "17:00" }])).toBe(true);
+    expect(byDefault(NY, MON_10AM, evening, [{ day: "2026-12-18", time: "18:00" }])).toBe(false);
+    expect(byDefault(NY, MON_10AM, evening, [{ day: "2026-12-18", time: "09:00" }])).toBe(false);
   });
 });
 

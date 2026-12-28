@@ -18,7 +18,7 @@ struct BubblePhysics {
         var velocity: CGVector = .zero
         var scale: CGFloat
         var opacity: Double
-        /// On a strip of five or more: how big it should be (a share of its own size) and how visible.
+        /// On a strip: how big it should be (a share of its own size) and how visible.
         var size: CGFloat = 1
         var fade: Double = 1
         /// How near the front it's drawn: the lower of two is in front, so its badge, at its top right, isn't washed out
@@ -36,8 +36,8 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
-    /// The board's width for a cluster of four or fewer, in the board's points: no bubble's edge goes past either side,
-    /// where the screen would cut it off (Tim, 2026-12-14). Unbounded on a strip of five or more, whose next bubble peeks
+    /// The board's width for a cluster, in the board's points: no bubble's edge goes past either side,
+    /// where the screen would cut it off (Tim, 2026-12-14). Unbounded on a strip, whose next bubble peeks
     /// in off the right edge on purpose.
     private(set) var width: CGFloat = .infinity
     /// Each cluster bubble's place in the arrangement, before the whole cluster is moved to the middle (`gather`).
@@ -62,11 +62,11 @@ struct BubblePhysics {
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged, and one
     /// that leaves and comes straight back (its save failed) isn't measured again.
-    private var radii: [String: CGFloat] = [:]
+    private(set) var radii: [String: CGFloat] = [:]
     /// The bubble being held, if any: it stays where the finger has it, and pushes the others without being pushed.
     private(set) var held: String?
-    /// The bubble just let go, until it's nearly home: drawn over the ones it passes, so its words never show through
-    /// theirs.
+    /// The bubble just let go, until it's nearly home and past the others' words: drawn over the ones it passes, which
+    /// stay faint until then (`isFaint`).
     private(set) var landing: String?
     /// The held bubble's radius in the board's points when it's drawn at one size whatever its words
     /// (`NudgeMotion.Hold.heldSize`), so it pushes the others off as far as it's drawn; its own radius when nil.
@@ -87,9 +87,9 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead. With `inPlace`
+    /// With `inOrder` (a strip), each bubble takes the spot at its own place instead. With `inPlace`
     /// (another day sliding in) new bubbles appear already in place instead of growing in, once `settle` has every one
-    /// where it rests. A cluster of four or fewer (a `floor` and a `width`) settles in the middle of them (`gather`).
+    /// where it rests. A cluster (a `floor` and a `width`) settles in the middle of them (`gather`).
     mutating func arrange(
         _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, width: CGFloat = .infinity,
         inOrder: Bool = false, inPlace: Bool = false
@@ -141,6 +141,8 @@ struct BubblePhysics {
                     opacity: still ? 1 : 0)
             body.spot = spots[slot]
             body.radius = radii[id] ?? 0
+            // About to show for the first time as the cluster turns out not to fit: it starts on the strip.
+            if inOrder, body.opacity < 0.05, body.fade == 1, id != held { body.position = spots[slot] }
             if !inOrder {
                 body.size = 1
                 body.fade = 1
@@ -233,7 +235,7 @@ struct BubblePhysics {
         springOntoBoard()
     }
 
-    /// Four or fewer, with room to gather in.
+    /// A cluster, with room to gather in.
     private var gathers: Bool { width.isFinite && floor.isFinite }
 
     /// Rests the cluster in the middle of its room (Tim, 2026-12-23: "it should always gravitate towards the middle"):
@@ -263,6 +265,24 @@ struct BubblePhysics {
                 pushing = -1
             }
             bodies[i].spot = spot
+        }
+    }
+
+    /// Whether `ids` rest side by side as a cluster, or some end up pressed over each other because there's no room; nil
+    /// until every one is measured.
+    func fits(_ ids: [String], on spots: [CGPoint], floor: CGFloat, width: CGFloat) -> Bool? {
+        guard ids.allSatisfy({ radii[$0] ?? 0 > 0 }) else { return nil }
+        var trial = BubblePhysics()
+        trial.still = true
+        trial.radii = radii
+        // Each one's spot is then where it rests (`gather`).
+        trial.arrange(ids, on: spots, entry: .zero, floor: floor, width: width)
+        let bodies = trial.bodies
+        return bodies.indices.allSatisfy { i in
+            bodies[(i + 1)...].allSatisfy { other in
+                hypot(bodies[i].spot.x - other.spot.x, bodies[i].spot.y - other.spot.y)
+                    >= (bodies[i].radius + other.radius) * F.fitsAt
+            }
         }
     }
 
@@ -332,12 +352,7 @@ struct BubblePhysics {
                 b.position = heldPoint ?? b.position
                 b.velocity = .zero
             } else {
-                // Raised if its bubble is too big to rest there and bob without reaching the floor; moved in off a side.
-                // Let go with nothing answered, it goes back to where it was before the lift.
-                let spot =
-                    staged
-                    ? rest(b, rise: rise, reach: b.radius + F.floatHeight)
-                    : home(b) ?? rest(b, rise: rise, reach: b.radius + F.floatHeight)
+                let spot = staged ? rest(b, rise: rise, reach: b.radius + F.floatHeight) : headed(b)
                 let bob = bob(b)
                 b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
                 b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
@@ -347,6 +362,17 @@ struct BubblePhysics {
             b.scale += ((b.id == held ? 1 : size * b.size) - b.scale) * ease
             b.opacity += (b.fade - b.opacity) * Double(ease)
             bodies[i] = b
+        }
+        if let id = landing {
+            // Before the homes go, below: without them, one its neighbours keep off its spot counts as on its way.
+            let onItsWay =
+                body(id).map { b in
+                    let end = headed(b)
+                    return hypot(b.position.x - end.x, b.position.y - end.y) > b.radius / 2
+                } ?? false
+            // Once they all push at full strength again, that keeps their words apart.
+            let apart = homes.isEmpty && pushing == 1
+            if apart || !onItsWay && !bodies.contains(where: { isFaint($0.id) }) { landing = nil }
         }
         if !staged, !homes.isEmpty {
             homingLeft -= dt
@@ -360,10 +386,6 @@ struct BubblePhysics {
             }
             if allHome || homingLeft <= 0 { homes = [:] }
         }
-        let onItsWay = landing.flatMap { body($0) }.map { b in
-            home(b).map { hypot(b.position.x - $0.x, b.position.y - $0.y) > b.radius / 2 } ?? false
-        }
-        if onItsWay != true { landing = nil }
         // Picked up while they glide, they push from then on, but still gently at first.
         if staged { pushing = max(0, pushing) }
         pushing = staged || homes.isEmpty ? min(1, pushing + dt / H.pushBack) : 0
@@ -484,6 +506,12 @@ struct BubblePhysics {
         }
     }
 
+    /// Where a bubble is headed with none held: back where it was before the lift, or to its spot if that's new. Raised
+    /// if it's too big to rest there and bob without reaching the floor; moved in off a side.
+    private func headed(_ b: Body) -> CGPoint {
+        home(b) ?? rest(b, rise: 1, reach: b.radius + F.floatHeight)
+    }
+
     /// Where a bubble going home after a hold is headed: where it was, kept on the board as it is now (the floor, the
     /// sides and its size can change on the way), like `rest`.
     private func home(_ b: Body) -> CGPoint? {
@@ -497,6 +525,27 @@ struct BubblePhysics {
     /// Its gentle bob up and down now, each a little out of step with the others.
     private func bob(_ b: Body) -> CGFloat {
         CGFloat(sin(clock * F.floatSpeed + Double(b.spot.x) * F.floatOffset)) * F.floatHeight
+    }
+
+    /// Whether a bubble is drawn faint: while another is held, and once that one is let go, while it has still to glide
+    /// over this one's words. Bubbles are clear glass, so both bubbles' words would be read at once.
+    func isFaint(_ id: String) -> Bool {
+        if let held { return id != held }
+        guard let landing, id != landing, let other = body(id), let mover = body(landing) else { return false }
+        return passes(mover, over: other)
+    }
+
+    /// Whether `mover`'s way home, from where it is now, crosses another's words: where they are, or will be at home.
+    private func passes(_ mover: Body, over other: Body) -> Bool {
+        let end = headed(mover)
+        let start = mover.position
+        let way = CGVector(dx: end.x - start.x, dy: end.y - start.y)
+        let words = mover.radius + other.radius - 2 * BubbleView.margin
+        return [other.position, headed(other)].contains { point in
+            let along = (point.x - start.x) * way.dx + (point.y - start.y) * way.dy
+            let share = min(max(along / max(way.dx * way.dx + way.dy * way.dy, 1), 0), 1)
+            return hypot(point.x - start.x - way.dx * share, point.y - start.y - way.dy * share) < words
+        }
     }
 
     /// How far a bubble pushes the others: its radius at its size now, the held one lifted (and smaller over an

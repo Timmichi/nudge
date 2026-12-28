@@ -9,7 +9,7 @@ import { withIdea } from "./ideas.js";
 
 const openWith = (bubble: YourBubble) => bubble.rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend] : []));
 
-const isDueBubble = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "rhythm";
+export const isDueBubble = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "rhythm";
 // Nudge's own idea, still a nudge: promised, the bubble keeps its nudgeType but is a promise.
 export const isIdea = (b: YourBubble): boolean => b.kind === "nudge" && b.nudgeType === "just_in_time";
 

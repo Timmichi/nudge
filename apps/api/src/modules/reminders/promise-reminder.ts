@@ -3,6 +3,7 @@
 // ("Did it another day") is kept the moment it's made, so it has nothing to remind; each date of a repeating promise gets
 // one from its repeat's Remind me (specs/016-repeats, 11). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
 // own: the promise names who it's with.
+import type { Timing } from "../../rules/part-of-day.js";
 import {
   allToCome,
   byDefault,
@@ -21,8 +22,9 @@ export interface ReminderChoice {
   pings: Ping[] | null;
 }
 
-// The row as it starts with nothing said: on at the default pings with a time, off with none (Tim, 2026-12-21).
-export const defaultChoice = (promise: { time: string | null }): ReminderChoice => ({
+// The row as it starts with nothing said: on at the default pings with a time or a part of the day, off with neither (Tim,
+// 2026-12-21).
+export const defaultChoice = (promise: Timing): ReminderChoice => ({
   on: remindsByDefault(promise),
   pings: null,
 });
@@ -45,19 +47,19 @@ export function whatOf(title: string): string {
 export interface PromiseReminder {
   pings: Ping[];
   on: boolean;
-  // Switched away from how the row starts for the promise's time (on with one, off without): the user's own choice,
-  // which a change of time never overwrites (Tim, 2026-12-21).
+  // Switched away from how the row starts for the promise's time or part of the day (on with one, off with neither): the
+  // user's own choice, which a change of either never overwrites (Tim, 2026-12-21).
   byHand: boolean;
 }
 
-// The promise's pings: the ones sent, or the default for its day and time. With the row on, a sent ping not still to
+// The promise's pings: the ones sent, or the default for its day and timing. With the row on, a sent ping not still to
 // come is refused (null); switched off, such a ping is left out, since it can never come (from the Claude review on
 // #583). The row starts off with no ping to come (the default has passed, spec "Smaller rules").
 export async function promiseReminderOf(
   db: Db,
   userId: string,
   now: Date,
-  promise: { day: string; time: string | null },
+  promise: { day: string } & Timing,
   choice: ReminderChoice,
 ): Promise<PromiseReminder | null> {
   const timeZone = await timeZoneOf(db, userId);
@@ -134,30 +136,39 @@ async function replacePings(db: Db, userId: string, now: Date, reminder: { id: s
 }
 
 // "Move your reminder too?" Move it too (spec acceptance): every ping not sent yet shifted by as much as the promise
-// moved (rules/reminders.ts shiftPings). A promise that gains or loses its time gets the default pings for its new
-// moment instead, there being no "as much" between a day and a time, and its row turns on with a time and off without
-// (Tim, 2026-12-21), unless it was switched by hand; a row with a ping picked by hand is left as it is. A ping then in the past is dropped. Answers
+// moved (rules/reminders.ts shiftPings). One that changes between a time, a part of the day and neither, or to another part,
+// gets the default pings for its new moment instead, there being no "as much" between them, and its row turns on with a
+// time or a part and off with neither (Tim, 2026-12-21), unless it was switched by hand; a row with a ping picked by hand
+// is left as it is. One that keeps its part and moves to another day gets that day's default too, while nobody picked its
+// pings: 5 PM again, where "an hour from now" would have been carried along. A ping then in the past is dropped. Answers
 // what it replaced, for Undo; null when there was nothing to move.
 export async function movePromiseReminder(
   db: Db,
   userId: string,
   now: Date,
   promiseId: string,
-  from: { day: string; time: string | null },
-  to: { day: string; time: string | null },
+  from: { day: string } & Timing,
+  to: { day: string } & Timing,
 ): Promise<PingsBefore | null> {
   const reminder = await toPing(db, userId, promiseId);
-  const before = reminder === null ? [] : notSent(reminder.pings);
-  if (reminder === null || before.length === 0) return null;
-  const gainsOrLosesTime = (from.time === null) !== (to.time === null);
-  if (!gainsOrLosesTime) {
+  if (reminder === null) return null;
+  const before = notSent(reminder.pings);
+  const hasPart = from.partOfDay !== null || to.partOfDay !== null;
+  if (before.length === 0 && !hasPart) return null;
+  const timeZone = await timeZoneOf(db, userId);
+  // With none left to come (Morning's came at 9 AM, and now it's Evening), the ones sent tell whether you picked them.
+  const isDefault = byDefault(timeZone, reminder.madeAt, from, before.length === 0 ? reminder.pings : before);
+  const staysAlike = (from.time === null) === (to.time === null) && from.partOfDay === to.partOfDay;
+  if (staysAlike && !(hasPart && isDefault)) {
+    if (before.length === 0) return null;
     await replacePings(db, userId, now, reminder, shiftPings(before, from, to), reminder.on);
     return { pings: before, on: reminder.on };
   }
-  const timeZone = await timeZoneOf(db, userId);
-  if (!byDefault(timeZone, reminder.madeAt, from, before)) return null;
+  if (!isDefault) return null;
   const on = reminder.byHand ? reminder.on : remindsByDefault(to);
   await replacePings(db, userId, now, reminder, defaultPromisePings(timeZone, now, to), on);
+  // Its defaults were worked out now, so the next change can tell they're not yours ("an hour from now": byDefault).
+  await db.query("update reminders set created_at = $2 where id = $1", [reminder.id, now]);
   return { pings: before, on: reminder.on };
 }
 
@@ -168,7 +179,7 @@ export async function remindAgain(
   db: Db,
   userId: string,
   now: Date,
-  promise: { id: string; day: string; time: string | null },
+  promise: { id: string; day: string } & Timing,
   { on, pings }: ReminderChoice,
 ): Promise<void> {
   const reminder = await toPing(db, userId, promise.id);
@@ -183,8 +194,8 @@ export async function remindAgain(
 // null when a ping is still to come or none is kept, one was picked by hand, or the default for now is none.
 export async function defaultsToSwitchOn(db: Db, userId: string, timeZone: string, now: Date, promiseId: string): Promise<Ping[] | null> {
   const reminder = await toPing(db, userId, promiseId);
-  const found = await db.query<{ day: string; time: string | null }>(
-    "select day::text, to_char(time, 'HH24:MI') as time from bubbles where id = $1",
+  const found = await db.query<{ day: string } & Timing>(
+    `select day::text, to_char(time, 'HH24:MI') as time, part_of_day as "partOfDay" from bubbles where id = $1`,
     [promiseId],
   );
   const promise = found.rows[0];

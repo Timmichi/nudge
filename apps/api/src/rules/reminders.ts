@@ -6,6 +6,7 @@
 // A ping is a calendar date and a clock time in the owner's current time zone (reminder_pings), never the Nudge day:
 // a promise at 12:30 AM on its Monday is Tuesday 12:30 AM on the calendar, so its hour-before ping is Monday 11:30 PM.
 import { DAY_ENDS_AT, dayAt, dayOrderTime } from "./day.js";
+import { partEnds, partTime, type Timing } from "./part-of-day.js";
 import { addDays, dayNumber } from "./today.js";
 
 export interface Ping {
@@ -98,9 +99,18 @@ export function defaultReminderPings(
 // A promise's default Remind me (spec, "A promise with a time reminds you", and "Smaller rules"): an hour before its time, or
 // 9 AM on its day with no time. More than 7 days ahead: 7 days before at 9 AM and that morning (9 AM, or an hour before
 // its time if that is earlier). Once the default has passed: with no time, an hour from now; with a time, at its time;
-// past that too, none (the row starts off). `day` is the promise's Nudge day.
-export function defaultPromisePings(timeZone: string, now: Date, promise: { day: string; time: string | null }): Ping[] {
+// past that too, none (the row starts off). A part of the day reminds at its own time instead (9 AM, 1 PM, 5 PM). `day` is
+// the promise's Nudge day.
+export function defaultPromisePings(timeZone: string, now: Date, promise: { day: string } & Timing): Ping[] {
   const today = dayAt(timeZone, now).date;
+  if (promise.partOfDay !== null) {
+    const ping = { day: promise.day, time: partTime(promise.partOfDay) };
+    if (dayNumber(promise.day) - dayNumber(today) > WEEK) return [{ day: addDays(promise.day, -WEEK), time: MORNING }, ping];
+    if (isAfter(timeZone, ping, now)) return [ping];
+    // Gone by: an hour from now while that part lasts, but never once the promise's day is over.
+    const later = anHourFromNow(timeZone, now);
+    return isAfter(timeZone, partEnds(promise.day, promise.partOfDay), now) && pingNudgeDay(later) === promise.day ? [later] : [];
+  }
   const at = promise.time === null ? null : promiseMoment(promise.day, promise.time);
   const morning: Ping = { day: promise.day, time: MORNING };
   if (dayNumber(promise.day) - dayNumber(today) > WEEK) {
@@ -114,17 +124,18 @@ export function defaultPromisePings(timeZone: string, now: Date, promise: { day:
   return isAfter(timeZone, at, now) ? [at] : [];
 }
 
-// Whether a promise's Remind me starts on (Tim, 2026-12-21): with a time, yes; with none it starts off, keeping its
-// default pings for when it's switched on.
-export const remindsByDefault = (promise: { time: string | null }): boolean => promise.time !== null;
+// Whether a promise's reminder starts on (Tim, 2026-12-21): with a time or a part of the day, yes; with neither it starts
+// off, keeping its default pings for when it's switched on.
+export const remindsByDefault = (promise: Timing): boolean => promise.time !== null || promise.partOfDay !== null;
 
 // Whether every ping is one the default made for a promise's day and time when its reminder was made at `madeAt`, or
-// would make for it at any moment (an hour before its time or the time; 9 AM on its day with no time). Any other was
-// picked by hand: code leaves those as they are (Tim, 2026-12-21).
-export function byDefault(timeZone: string, madeAt: Date, promise: { day: string; time: string | null }, pings: Ping[]): boolean {
+// would make for it at any moment (an hour before its time or the time; its part's own time; 9 AM on its day with
+// neither). Any other was picked by hand: code leaves those as they are (Tim, 2026-12-21).
+export function byDefault(timeZone: string, madeAt: Date, promise: { day: string } & Timing, pings: Ping[]): boolean {
   const at = promise.time === null ? null : promiseMoment(promise.day, promise.time);
   const made = defaultPromisePings(timeZone, madeAt, promise);
-  made.push(...(at === null ? [{ day: promise.day, time: MORNING }] : [hourBefore(timeZone, at), at]));
+  const onItsDay = { day: promise.day, time: promise.partOfDay === null ? MORNING : partTime(promise.partOfDay) };
+  made.push(...(at === null ? [onItsDay] : [hourBefore(timeZone, at), at]));
   return pings.every((ping) => made.some((d) => d.day === ping.day && d.time === ping.time));
 }
 
