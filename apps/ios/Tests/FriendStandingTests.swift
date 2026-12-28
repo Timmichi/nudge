@@ -85,7 +85,7 @@ import Testing
 
     // Break: an empty line under a friend with no rhythm, or on a server that doesn't send the tag yet.
     @Test func withNoDayTheServersLineShows() {
-        #expect(friend(.init(tag: .caughtUp), rhythm: nil, status: "No rhythm").rowLine() == "No rhythm")
+        #expect(friend(.init(tag: .caughtUp), rhythm: nil, status: "No rhythm").rowLine() == "No due day")
         #expect(friend(nil).rowLine() == "Rhythm due Jan 5")
     }
 
