@@ -64,8 +64,23 @@ import Testing
         ("Visit Sam", "Visit Sam", .meetUp), ("Meet up with Sam for lunch", "Meet up with Sam for lunch", .meetUp),
         ("Call back Sam", "Call back Sam", .call), ("Visit Sam's on Friday", "Visit Sam's on Friday", .meetUp),
         ("Call to wish Sam luck", "Call to wish Sam luck", .call),
+        // The other kinds (Tim, 2026-12-26: "all seven"), as nudge-rebuild-spec.md means them: a card changes hands,
+        // prayer never reaches them, photos are something you send.
+        ("Send Sam the photos", "Send Sam the photos", .text), ("Check in on Sam", "Check in on Sam", .text),
+        ("Reply to Sam", "Reply to Sam", .text), ("Pray for Sam", "Pray for Sam", .thinkOfThem),
+        ("Think of Sam", "Think of Sam", .thinkOfThem), ("Play chess with Sam", "Play chess with Sam", .play),
+        ("Give Sam the keys", "Give Sam the keys", .give), ("Bring the book to Sam", "Bring the book to Sam", .give),
+        ("Send Sam a card", "Send Sam a card", .give), ("Pay Sam back", "Pay Sam back", .give),
+        ("Help Sam move", "Help Sam move", .help), ("Give Sam a ride", "Give Sam a ride", .help),
+        ("Give Sam a call", "Give Sam a call", .call), ("Have lunch with Sam", "Lunch with Sam", .meetUp),
+        // What comes after the thing isn't the thing, and "the ring" is a ring.
+        ("Give Sam the keys before I call mom", "Give Sam the keys before I call mom", .give),
+        ("Give Sam the book this time", "Give Sam the book this time", .give),
+        ("Give Sam the ring", "Give Sam the ring", .give), ("Give Sam a ring", "Give Sam a ring", .call),
+        ("Pay Sam a visit", "Pay Sam a visit", .meetUp), ("Pay Sam", "Pay Sam", .give),
+        ("Get coffee with Sam", "Coffee with Sam", .meetUp), ("Hang out with Sam", "Hang out with Sam", .meetUp),
     ])
-    func seeingOrCallingThemAsksToPromiseInstead(_ what: String, _ promise: String, _ countsAs: CountsAs) {
+    func doingItWithThemAsksToPromiseInstead(_ what: String, _ promise: String, _ countsAs: CountsAs) {
         let ask = ask(what, details: "About the trip")
         #expect(ask?.kind == .instead)
         #expect(ask?.text == promise)
@@ -75,11 +90,16 @@ import Testing
 
     // Break: a question after every reminder.
     @Test(arguments: [
-        "Sam's birthday", "Water the plants", "Send Sam the photos", "Don't call Sam", "Calling Sam", "Remember Sam",
+        "Sam's birthday", "Water the plants", "Don't call Sam", "Calling Sam", "Remember Sam",
         "Call Sam's mom", "Call mom before Sam lands", "Call the plumber while Sam is at work", "Text mom, then Sam",
         "Call the plumber about Sam", "Call off lunch with Sam", "Callback",
         "Call mom/Sam", "Call the plumber Sam likes", "Pick a gift for Sam", "🏀", "",
         "Call the bank with Sam", "Call to book Sam a haircut",
+        "Give Sam", "Give Sam space", "Bring Sam home", "Bring Sam to the airport", "Give mom the keys", "Lunch",
+        "Lunch before Sam lands", "Help mom with Sam", "Think about Sam's gift", "Think about what Sam said",
+        "Check Sam's flight", "Send flowers to Sam's mom", "See if Sam is free", "Play Sam's song", "Walk Sam's dog",
+        "Pay the bill Sam sent", "Write a speech about Sam",
+        "Pay attention to Sam",
     ])
     func anythingElseAsksNothing(_ what: String) {
         #expect(ask(what) == nil)

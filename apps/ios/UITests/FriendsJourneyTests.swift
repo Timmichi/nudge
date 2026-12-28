@@ -16,6 +16,9 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
             "Signing in should land on the empty Today")
+        let emptyToday = app.staticTexts[
+            "Add a friend and Nudge tells you when it's time to catch up. Your first friend gives you 100 stars."]
+        XCTAssertTrue(emptyToday.exists, "The empty Today should say what adding a friend does")
 
         // The empty Today's button opens Friends with the add sheet.
         addAFriendOnToday(app)
@@ -39,12 +42,14 @@ final class FriendsJourneyTests: XCTestCase {
         // the first name only (specs/003-friends, "Names and contact photo").
         let row = app.buttons["Noah"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The new friend should be in the list")
-        XCTAssertTrue((row.value as? String)?.hasPrefix("Rhythm due") == true, "The row should show their rhythm")
+        let value = row.value as? String
+        XCTAssertTrue(
+            value?.hasPrefix("Catch up by ") == true && value?.hasSuffix(", Caught up") == true,
+            "The row should say when to catch up by, and their tag")
 
         // Today stays loaded under Friends (spec 009) and reads again after the change: no longer the empty Today.
         // Break: Today kept as it was when you left it, still asking for a first friend.
         tab(app, "Today")
-        let emptyToday = app.staticTexts["Add a friend and Nudge will put a few things to do for them here each day."]
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: emptyToday)
         wait(for: [gone], timeout: 10)
         tab(app, "Friends")
@@ -114,8 +119,9 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Who do you want to keep up with?"].exists, "No friends left: the empty list")
     }
 
-    // spec 006 "Screens" 2: tapping a friend opens their page; "Nudges a day" saves at once and is still there when the
-    // page opens again. Break: the row tap not opening the page, or the choice not reaching the server.
+    // specs/003-friends, "A friend's page": tapping a friend opens their page, Rhythm opens the rhythm sheet, and "Nudges
+    // a day" there is still what you saved when the page opens again. Break: the row tap not opening the page, Save off
+    // when only this changed, or the choice not reaching the server.
     @MainActor
     func testNudgesADayOnTheFriendsPage() {
         let app = XCUIApplication()
@@ -130,14 +136,21 @@ final class FriendsJourneyTests: XCTestCase {
         let ana = app.buttons["Ana"]
         XCTAssertTrue(ana.waitForExistence(timeout: 10), "Ana should be in the list")
         ana.tap()
-        let two = app.buttons["2"]
-        XCTAssertTrue(two.waitForExistence(timeout: 5), "Tapping a friend should open their page")
-        two.tap()
+        let rhythm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rhythm'")).firstMatch
+        XCTAssertTrue(rhythm.waitForExistence(timeout: 5), "Tapping a friend should open their page")
         attachScreenshot(named: "8-friend-page")
+        rhythm.tap()
+        let two = app.buttons["2"]
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "Rhythm should open its sheet")
+        two.tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(two.waitForNonExistence(timeout: 10), "Save should close the sheet")
         app.buttons["Friends"].firstMatch.tap()
         XCTAssertTrue(ana.waitForExistence(timeout: 5), "Back should go to the list")
         ana.tap()
-        XCTAssertTrue(two.waitForExistence(timeout: 5), "The page should open again")
+        XCTAssertTrue(rhythm.waitForExistence(timeout: 5), "The page should open again")
+        rhythm.tap()
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "Rhythm should open its sheet again")
         let chosen = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: two)
         XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
     }
@@ -151,6 +164,38 @@ final class FriendsJourneyTests: XCTestCase {
     // The same with a name that wraps the sheets' titles.
     @MainActor
     func testPronounsWithALongName() { pronounsJourney(first: "Alexandria-Rose", last: "Montgomery-Whitfield") }
+
+    // Spec 003, "A friend's page": Caught up logs what you did.
+    // Break: Save on that sheet taking two taps, or doing nothing.
+    @MainActor
+    func testCaughtUpSavesInOneTap() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addAFriendOnToday(app)
+        app.textFields["First name"].typeText("Noah\n")
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+        app.buttons["Add Noah"].tap()
+        let row = app.buttons["Noah"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Noah should be in the list")
+        row.tap()
+        let caughtUp = app.buttons["Caught up with them"].firstMatch
+        XCTAssertTrue(caughtUp.waitForExistence(timeout: 5), "Tapping a friend should open their page")
+        caughtUp.tap()
+        let called = app.buttons["Called, 20"].firstMatch
+        XCTAssertTrue(called.waitForExistence(timeout: 5), "Caught up should ask what you did")
+        called.tap()
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "Picking what you did should offer Save")
+        // A finger's tap at its middle: the test tool's own tap misses a button that just changed its words.
+        save.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 6), "One tap on Save should close the sheet")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "It should say so, with Undo")
+        attachScreenshot(named: "caught-up-saved")
+    }
 
     @MainActor
     private func pronounsJourney(first: String, last: String) {
@@ -174,8 +219,11 @@ final class FriendsJourneyTests: XCTestCase {
         let row = app.buttons[first]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "\(first) should be in the list")
         row.tap()
+        let more = app.buttons["More about \(first)"]
         let edit = app.buttons["Edit \(first)"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 5), "Tapping a friend should open their page")
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "Tapping a friend should open their page")
+        more.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "The page's menu should have Edit")
         edit.tap()
         let he = app.buttons["He/him"]
         XCTAssertTrue(he.waitForExistence(timeout: 5), "Edit should have the Pronouns row")
@@ -187,6 +235,8 @@ final class FriendsJourneyTests: XCTestCase {
         app.buttons["Save"].tap()
 
         XCTAssertTrue(he.waitForNonExistence(timeout: 10), "Save should close the sheet")
+        more.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "The page's menu should have Edit")
         edit.tap()
         XCTAssertTrue(he.waitForExistence(timeout: 5), "Edit should open again")
         for choice in ["She/her", "He/him", "They/them"] {
@@ -255,7 +305,7 @@ final class FriendsJourneyTests: XCTestCase {
         let jeun = app.buttons["Jeun"]
         XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Jeun should be in the list")
         jeun.tap()
-        let page = app.buttons["Edit Jeun"]
+        let page = app.buttons["More about Jeun"]
         XCTAssertTrue(page.waitForExistence(timeout: 5), "Tapping a friend should open their page")
         swipeFromTheLeftEdge(app)
         XCTAssertTrue(page.waitForNonExistence(timeout: 5), "The swipe should leave the friend's page")

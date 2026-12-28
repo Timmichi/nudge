@@ -19,7 +19,8 @@ struct ChatCardTextSizeTests {
     ) -> some View {
         ChatCard(eyebrow: eyebrow) {
             ChatPromiseFields(
-                what: what, details: "", who: who, day: "Fri", time: nil, countsAs: .call, reminder: nil, saved: saved
+                what: what, details: "", who: who, day: "Fri", time: nil, countsAs: .call,
+                reminder: ReminderLine("No reminder", isOn: false, canChange: false), saved: saved
             ) { _ in }
         } footer: {
         }

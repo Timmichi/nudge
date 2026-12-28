@@ -439,8 +439,11 @@ struct ReminderSheet: View {
             // Held before the card closes: a closed sheet's environment may read nil.
             let push = push
             close()
-            if fields.fromBubbleId == nil, fields.repeats == nil {
-                store.askToPromise(reminder, friend: friends.all.first { $0.id == reminder.friendId })
+            let friend = friends.all.first { $0.id == reminder.friendId }
+            if let repeats = fields.repeats {
+                store.sheet = RepeatAsk(reminder, repeats: repeats, friend: friend).map { .askedEvery($0) }
+            } else if fields.fromBubbleId == nil {
+                store.askToPromise(reminder, friend: friend)
             }
             await store.reminderSaved(reminder)
             if !reminder.pings.isEmpty { await push?.askAfterSave() }

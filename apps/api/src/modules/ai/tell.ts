@@ -9,7 +9,7 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
-import { dayFor, miscounted, saysHowLong } from "../../rules/day-words.js";
+import { dayFor, inComingYear, miscounted, saysHowLong } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
@@ -1157,7 +1157,8 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
 function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
   return cards.some((card) => {
     if (card.kind === "note") return false;
-    const [day, asDate] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
+    const [day, written] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
+    const asDate = inComingYear(written, day, ask.today);
     if (!miscounted(asDate, day.replace(/^every /i, ""), yourMessages(ask), ask.today)) return false;
     const names = [onDay(asDate, { weekday: "long" }), onDay(asDate, { weekday: "short" }), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
     return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);

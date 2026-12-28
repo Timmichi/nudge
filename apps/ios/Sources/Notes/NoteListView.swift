@@ -68,7 +68,6 @@ struct NoteListView: View {
                 await store.load()
             }
         }
-        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
     }
 
     private var found: some View {

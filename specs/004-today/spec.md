@@ -7,12 +7,14 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
 ## What you can do when F3 is done
 
 1. Open Nudge → Today shows today's bubbles from the server, most important biggest and first, the rest by what it
-   costs to leave them. Five or more, or fewer that don't fit, scroll sideways, with the next one peeking in.
+   costs to leave them. More than fit (five or more, or fewer with long words) scroll sideways, with the next one
+   peeking in.
 2. The day strip shows today's card (its friends' photo circles and "done / total"; it never changes colour, even after 6 pm, Q23 c) and
    the next 6 days with who's on them (photo circles: their contact photo, or initials). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
 3. Tapping today's card opens "Today's people": each friend, their bubbles, open ones first.
-4. When the last bubble that counts is done, the all-clear moment plays once. A just-in-time nudge still open floats on, and
-   doing it later doesn't play the moment again. With nothing left on the board, the quiet all-clear stays until 3 AM.
+4. When the last bubble that counts today is done, the all-clear moment fills the screen, once a day at most. A
+   just-in-time nudge still open floats on, and doing it later doesn't play the moment again. With nothing left on the
+   board, the quiet all-clear stays until 3 AM.
    A new bubble for today ends it (main spec, Today): the board shows the new bubble, it counts in today's card and
    Today's people like any other, and the moment doesn't play again that day.
 
@@ -73,7 +75,11 @@ optimisation if it ever grows too big.
 
 It answers `{ hasFriends, days: [Day ×7] }`, today first:
 
-- `hasFriends` tells "add your first friend" (`UpNext/empty`) from a quiet day with friends.
+- `hasFriends` tells "add your first friend" (`UpNext/empty`) from a quiet day with friends. The first says "Add a friend
+  and Nudge tells you when it's time to catch up. Your first friend gives you 100 stars." The second sentence shows only
+  at 0 stars: anyone who has had the 100 (`specs/008-stars-streak`, "100 to start") has at least that many.
+  When these words and "Add a friend" don't fit above the bottom bar, they scroll, and the scroll bar flashes as Today
+  opens. At the accessibility text sizes the day strip scrolls with them. The header never moves.
 - A day is `{ date, name ("Wed"), bubbles, friends: [{ id, name, contactId?, count }], done, total }`. `bubbles` is that day's
   open bubbles **in order** (rules below), then, on today only, what you did today (by `done_on`), for "done / total"
   and Today's people. The app places the open ones as given and never sorts. `friends`, `done` and `total` are the
@@ -85,7 +91,9 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
   (decision D). What Today's bubbles say is in "The words on a bubble" below.
 - The header's pill always shows the stars, and the streak beside them once there's one (decision F). It opens the streak
   and stars page either way (`specs/008-stars-streak`, item 7).
-- The words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so the app also reloads Today at 6 pm.
+- Nudge's day ends at 3 AM, so Today loads again at 3 AM, with an empty Today moving its date on then too. From midnight
+  to 3 AM today's card says "Tonight" where its date was, and a friend due that day says "Due tonight" on the bubble and
+  its sheet (agreed 2026-12-26). Before midnight it's "Due today". A promise's words stay as they are.
 
 ## The words on a bubble (approved by the founder, 2026-12-26)
 
@@ -128,13 +136,14 @@ its own NudgeUI pull request.
   from the moment it exists (spec F5). A promise for a later day is only in the strip.
 - A later day: the promises for that day. (F6 adds a rhythm nudge sent there with Not today.)
 - A friend you're taking a break from has no nudges on the board; promises you made with them stay (F2).
-- Until settling exists (F7), nothing moves at midnight: a promise from an earlier day is on no board, and an open
+- Until settling exists (F7), nothing moves when the day ends (3 AM): a promise from an earlier day is on no board, and an open
   nudge stays on Today. F7 moves past days into the check-in.
 
 **The order** (Q22 d, a rule module with a 20-fixture test; the same data always gives the same order):
-1. Your promises for the day shown (on a later day, the only rank). 2. Birthdays (and, in v1.1, what a person sent you). 3. Rhythm nudges due today or
+1. Your promises for the day shown (on a later day, the only rank). 2. Birthdays (and, with friend links, what a person sent you). 3. Rhythm nudges due today or
 overdue. 4. Nudge's other nudges, rhythm nudges not yet due included. 5. Anything that costs nothing to leave (none in
-v1). Within a rank: a time before no time (decision C), earliest time first, then longest waiting (`created_at`), then
+v1). Within a rank: a time before no time (decision C), earliest time first (a part of the day counts as its reminder's
+time: 9 AM, 1 PM or 5 PM), then longest waiting (`created_at`), then
 the id.
 
 Someone else's bubble never appears; the two-account test checks B's board never holds A's bubbles.
@@ -161,6 +170,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
 - Your iPhone: Today matches `UpNext/default` and `UpNext/many` with staging samples (screenshots).
 
 ## Later
+- The tab names in the bottom bar are cut at the largest text sizes ("Com…").
 - The header chips (F7), hold and drop (F6), the check-in and settling (F7), Today's people's actions (F6).
 - **Today never goes backwards** (F1, decision 2): after flying west across midnight Today shows the earlier date's
   board again. In F3 nothing about a day is ever finished (no check-in, no settling), so that only shows the same

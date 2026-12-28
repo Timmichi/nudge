@@ -140,15 +140,18 @@ describe("a talk answer", () => {
   it("drops words that name the day the model miscounted", async () => {
     const user = await newUser();
     const now = new Date("2026-12-30T20:00:00Z");
-    const say = (words: string) => {
+    const say = (words: string, dayAsDate = "2027-01-02") => {
       const asked = { ...ask("maybe dinner with Priya friday?"), today: "2026-12-30", date: "2026-12-30", clock: now };
-      return tell(talking(words, [{ ...dinner, day: "friday", dayAsDate: "2027-01-02" }]).ai, pool, user, asked, randomUUID(), now);
+      return tell(talking(words, [{ ...dinner, day: "friday", dayAsDate }]).ai, pool, user, asked, randomUUID(), now);
     };
     const card = { day: "2027-01-01", needed: [] };
     const fine = "Sounds fun. Make it a promise for Friday?";
     expect(await say(fine)).toMatchObject({ line: fine, answer: { kind: "talk", cards: [card] } });
     for (const words of ["Make it a promise for Jan 2?", "Make it a promise for January 2nd?", "Sounds fun. Make it a promise for Saturday?"]) {
-      expect(await say(words)).toMatchObject({ line: "Here's a plan for Priya.", answer: { kind: "cards", cards: [card] } });
+      // The same slip with the year that is ending.
+      for (const dayAsDate of ["2027-01-02", "2026-01-02"]) {
+        expect(await say(words, dayAsDate)).toMatchObject({ line: "Here's a plan for Priya.", answer: { kind: "cards", cards: [card] } });
+      }
     }
   });
 

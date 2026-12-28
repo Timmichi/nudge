@@ -114,8 +114,8 @@ export function comingUpRoutes(
           ...oneOfEachRepeat(open, (promise) => promise.regular?.id, ({ moved }) => moved)
             .filter((b) => b.moved || isMade(b.regular?.id))
             .map((b) => ({ ...b, item: { type: "promise", promise: present(b, now) } })),
-          ...notMade.flatMap(({ day, regular: { id, countsAs, time }, item }) =>
-            countsAs === null ? [] : [{ id, kind: "promise" as const, nudgeType: null, day, time, createdAt: LAST, item }],
+          ...notMade.flatMap(({ day, regular: { id, countsAs, time, partOfDay }, item }) =>
+            countsAs === null ? [] : [{ id, kind: "promise" as const, nudgeType: null, day, time, partOfDay, createdAt: LAST, item }],
           ),
         ];
         // The reminders, by next ping.

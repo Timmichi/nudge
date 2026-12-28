@@ -19,16 +19,19 @@ extension TodayStore {
                 words: .init(
                     text: bubble.text, details: bubble.details,
                     countsAs: CountsAs(rawValue: bubble.countsAs.rawValue) ?? after.countsAs, stars: bubble.stars,
-                    yours: bubble.text != before.text || board?.item(id)?.nudge?.yours == true))
+                    yours: bubble.text != before.text || serverBoard?.item(id)?.nudge?.yours == true))
         }
         await load()
-        switch answer {
-        case .saved: return .saved(changeId: nil)
-        // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
-        case .refused(Saving.unreadable): return shows(id, before, after) ? .saved(changeId: nil) : .failed
-        case .refused(let reason): return .refused(reason)
-        case .failed: return .failed
-        }
+        let outcome: InPlaceEdits.Outcome =
+            switch answer {
+            case .saved: .saved(changeId: nil)
+            // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
+            case .refused(Saving.unreadable): shows(id, before, after) ? .saved(changeId: nil) : .failed
+            case .refused(let reason): .refused(reason)
+            case .failed: .failed
+            }
+        if case .saved = outcome, (before.text, before.details) != (after.text, after.details) { dropDrafts(of: id) }
+        return outcome
     }
 
     /// Saves a change to a promise from its sheet in place; Today and Coming up read again once it's saved.
@@ -107,11 +110,11 @@ extension TodayStore {
         return edits
     }
 
-    /// Whether Today shows the nudge with what the save changed (trimmed, as sent); the rest may have changed
-    /// elsewhere.
+    /// Whether Today, as the server sent it, has the nudge with what the save changed (trimmed, as sent); the rest may
+    /// have changed elsewhere. Promised meanwhile, it may already show as a promise here, or be gone.
     private func shows(_ id: String, _ before: PromiseCalls.Fields, _ after: PromiseCalls.Fields) -> Bool {
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard let item = board?.item(id) else { return false }
+        guard let item = serverBoard?.item(id) else { return false }
         return (trim(after.text) == trim(before.text) || item.title == trim(after.text))
             && (trim(after.details) == trim(before.details) || item.nudge?.details == trim(after.details))
             && (after.countsAs == before.countsAs || item.countsAs == after.countsAs)
@@ -134,20 +137,40 @@ extension TodayBoard {
 
     /// This board with one nudge's words changed.
     func with(_ id: String, _ words: Words) -> TodayBoard {
+        changing(id) { item, nudge in
+            var changed = item
+            changed.title = words.text
+            changed.countsAs = words.countsAs
+            if let stars = words.stars { changed.stars = stars }
+            changed.nudge = Nudge(
+                details: words.details, day: nudge.day, yours: words.yours,
+                rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft)
+            // The server's own line has the old words in it.
+            changed.shortSentence = nil
+            return changed
+        }
+    }
+
+    /// This board with one nudge as the promise it becomes, where it sits: `made` once the server has made it. Until
+    /// then it has no card, so there's nothing to open or answer.
+    func promising(_ id: String, _ sent: PromiseCalls.Fields, made: PromiseItem?) -> TodayBoard {
+        changing(id) { item, _ in
+            Item(
+                id: id, kind: .promise, label: "Promise", title: made?.text ?? sent.text, line: nil, stars: item.stars,
+                countsAs: made?.countsAs ?? sent.countsAs, friends: item.friends, promise: made,
+                renewsRhythmFor: item.renewsRhythmFor)
+        }
+    }
+
+    /// This board with `id` changed, while it's still a nudge.
+    private func changing(_ id: String, _ change: (Item, Nudge) -> Item) -> TodayBoard {
         var board = self
         board.days = days.map { day in
             Day(
                 date: day.date, name: day.name,
                 open: day.open.map { item in
                     guard item.id == id, let nudge = item.nudge else { return item }
-                    return Item(
-                        id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
-                        stars: words.stars ?? item.stars, countsAs: words.countsAs, friends: item.friends,
-                        promise: item.promise,
-                        nudge: Nudge(
-                            details: words.details, day: nudge.day, yours: words.yours,
-                            rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
-                        renewsRhythmFor: item.renewsRhythmFor)
+                    return change(item, nudge)
                 }, faces: day.faces, done: day.done, total: day.total)
         }
         return board
@@ -161,8 +184,12 @@ extension TodayStore {
     ///
     /// When the rhythm nudge that floated off had your own words, the line is the top of a sheet instead, asking once
     /// "Still want to do this?" (the final Sheet/rhythm-kept · still want to?); with another sheet open, just the line.
-    func showRenewed(_ renewed: [PromiseCalls.Renewed], stillWant: PromiseCalls.StillWant? = nil) {
-        guard onToday, let words = Self.renewedWords(renewed) else { return }
+    ///
+    /// An earlier day that moved the flame says that instead (`flame`): what it goes to is what you logged it for.
+    func showRenewed(
+        _ renewed: [PromiseCalls.Renewed], stillWant: PromiseCalls.StillWant? = nil, flame: Int? = nil
+    ) {
+        guard onToday, let words = Self.renewedWords(renewed, flame: flame) else { return }
         let undone = undos
         let shown = pillsShown
         renewing = Task {
@@ -189,7 +216,16 @@ extension TodayStore {
     }
 
     /// "Rhythm with Noah renewed · next due Dec 16"; for two or more, "Rhythms with Noah & Sam renewed".
-    nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed]) -> String? {
+    /// After an earlier day that moved the flame, "Your flame is at 23 · Leo is due Jan 13".
+    nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed], flame: Int? = nil) -> String? {
+        if let flame {
+            let due = renewed.first.flatMap { friend in
+                friend.nextDueOn.map {
+                    " · \(plainName(friend.name)) is due \(LocalDay.words($0, .dateTime.month(.abbreviated).day()))"
+                }
+            }
+            return "Your flame is at \(flame)\(due ?? "")"
+        }
         guard let first = renewed.first else { return nil }
         if renewed.count > 1 {
             return "Rhythms with \(PromiseItem.joined(renewed.map { plainName($0.name) })) renewed"

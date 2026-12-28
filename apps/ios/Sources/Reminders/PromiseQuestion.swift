@@ -11,8 +11,9 @@ struct PromiseQuestion: Equatable {
     let reminder: ReminderItem
     let friend: FriendItem
     let ask: PromiseAsk
-    /// Answered with a day: the card has gone and the bubble fills in while the promise saves.
-    var promised = false
+    /// The day you answered with: the card has gone and the bubble fills in while the promise saves.
+    var day: String?
+    var promised: Bool { day != nil }
 
     init?(_ reminder: ReminderItem, friend: FriendItem?, id: String = UUID().uuidString.lowercased()) {
         guard let friend, let ask = PromiseAsk(about: reminder, friend: friend) else { return nil }
@@ -22,10 +23,11 @@ struct PromiseQuestion: Equatable {
         self.ask = ask
     }
 
-    /// The promise as Today will show it, so filling in changes nothing else. The stars are what the server gives its
-    /// kind (`STARS` in the API's promises).
-    var item: TodayBoard.Item {
-        let stars = [CountsAs.text: 10, .call: 40, .give: 40, .meetUp: 80][ask.countsAs] ?? 0
+    /// The promise as Today will show it. The stars are what the server will send: its kind, and 10 more for a promise
+    /// made for a later day than today (specs/008-stars-streak, "Kept your word").
+    func item(today: String) -> TodayBoard.Item {
+        let promisedFor = day ?? (ask.kind == .instead ? reminder.day : nil) ?? today
+        let stars = ask.countsAs.stars + (promisedFor > today ? 10 : 0)
         return TodayBoard.Item(
             id: id, kind: .promise, label: "Promise", title: ask.text, line: nil, stars: stars, countsAs: ask.countsAs,
             friends: [.init(id: friend.id, shortName: friend.name, contactId: friend.contactId)], promise: nil)
@@ -57,11 +59,18 @@ extension TodayStore {
         if question?.promised == false { question = nil }
     }
 
+    /// Your answer. Already promised them that kind, it asks about that first; closed, this question is still there.
+    func promiseAskedOrAsk(_ question: PromiseQuestion, on day: String) {
+        promiseOrAsk(alreadyPromised(question.ask.countsAs, with: [question.friend.id], on: day)) { [weak self] in
+            await self?.promiseAsked(on: day)
+        }
+    }
+
     /// Today, Tomorrow, a picked day, or Promise it: the bubble fills in at once. Instead of the reminder, one call
     /// makes the promise and deletes the reminder, so a dropped connection never leaves both or neither.
     func promiseAsked(on day: String) async {
         guard var asked = question, !asked.promised else { return }
-        asked.promised = true
+        asked.day = day
         question = asked
         let instead = asked.ask.kind == .instead
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
@@ -113,9 +122,7 @@ struct PromiseQuestionCard: View {
         }
     }
 
-    private func promise(on day: String) {
-        Task { await store.promiseAsked(on: day) }
-    }
+    private func promise(on day: String) { store.promiseAskedOrAsk(question, on: day) }
 }
 
 /// Pick a day, on "Also promise to give it to Sam?": closed without one, the question is still there.
@@ -132,8 +139,7 @@ struct AskedDaySheet: View {
         } footer: {
             NudgeButton(DayChoice.promiseIt(day)) {
                 guard let day else { return }
-                store.sheet = nil
-                Task { await store.promiseAsked(on: day) }
+                store.promiseAskedOrAsk(question, on: day)
             }
             .disabled(day == nil)
             NudgeButton("Cancel", kind: .quiet) { store.sheet = nil }

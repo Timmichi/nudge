@@ -56,8 +56,10 @@ struct PromiseRemindMe: View {
         return saved ?? opened?.reminder
     }
 
-    /// The pings the row shows: those not sent yet, soonest first.
-    static func toCome(_ reminder: ReminderItem) -> [ReminderItem.Ping] { reminder.pings.filter { !$0.sent } }
+    /// The pings the row shows: those not sent yet, soonest first. Off the main thread too, for the rules in TimeOfDay.
+    nonisolated static func toCome(_ reminder: ReminderItem) -> [ReminderItem.Ping] {
+        reminder.pings.filter { !$0.sent }
+    }
 
     /// The pings after the ping page: `old` (nil for a new one) taken out, `new` (nil when taken off) put in, each
     /// once, soonest first.
@@ -121,9 +123,19 @@ extension PromiseRemindMe {
 
 extension ReminderWords {
     /// A ping on a promise's Remind me row: "6 PM" on the promise's own day, else with its day ("Tomorrow 9 AM",
-    /// "Thu 9 AM", "Sun, Mar 21 9 AM").
+    /// "Thu 9 AM", "Sun, Mar 21 9 AM", "Tue, Dec 29 at 9 AM" for a promise on another Tuesday).
     static func onPromise(_ ping: ReminderItem.Ping, day: String, today: String) -> String {
-        ping.day == day
-            ? PromiseItem.clock(ping.time) : self.ping(ping, today: today).replacingOccurrences(of: " · ", with: " ")
+        if ping.day == day { return PromiseItem.clock(ping.time) }
+        return onSameWeekday(ping, as: day, today: today)
+            ?? self.ping(ping, today: today).replacingOccurrences(of: " · ", with: " ")
+    }
+
+    /// "Tue, Dec 29 at 9 AM": a ping on the same weekday as a promise on `day` but another date always has its date, as
+    /// "Tue" reads as the promise's own day. nil for any other ping, and for one today or tomorrow, which says so.
+    static func onSameWeekday(_ ping: ReminderItem.Ping, as day: String, today: String) -> String? {
+        let weekday = { LocalDay.words($0, .dateTime.weekday(.abbreviated)) }
+        guard ping.day != day, weekday(ping.day) == weekday(day), ping.day != today, !isTomorrow(ping, today: today)
+        else { return nil }
+        return "\(happens(ping.day)) at \(PromiseItem.clock(ping.time))"
     }
 }

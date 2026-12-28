@@ -11,7 +11,7 @@ public struct StreakMilestone: View {
     public nonisolated static func at(_ days: Int) -> Bool { [7, 30, 100, 365].contains(days) }
 
     let days: Int
-    let dayName: String
+    let dayName: String?
     let plays: Bool
     let onCarryOn: () -> Void
     @State private var step: Step
@@ -19,9 +19,10 @@ public struct StreakMilestone: View {
 
     /// - Parameters:
     ///   - days: the streak now, one of `at`'s days.
-    ///   - dayName: the day that did it, "Monday".
+    ///   - dayName: the day that did it under the old rules, "Monday"; nil for a flame that grows while nobody is late
+    ///     (spec 008), which has no day to name.
     ///   - step: one step, still (previews and pictures); nil plays all three.
-    public init(days: Int, dayName: String, step: Step? = nil, onCarryOn: @escaping () -> Void = {}) {
+    public init(days: Int, dayName: String? = nil, step: Step? = nil, onCarryOn: @escaping () -> Void = {}) {
         self.days = days
         self.dayName = dayName
         self.plays = step == nil
@@ -31,7 +32,10 @@ public struct StreakMilestone: View {
 
     private var was: StreakFlame.Tier { .init(days: days - 1) }
     private var now: StreakFlame.Tier { .init(days: days) }
-    private var line: String { "\(dayName) cleared. Your flame is \(now.name) now." }
+    private var line: String {
+        (dayName.map { "\($0) cleared. " } ?? "") + "Your flame is \(now.name) now."
+    }
+    private var label: String { dayName == nil ? "day flame" : "days showing up" }
 
     public var body: some View {
         GeometryReader { geo in
@@ -66,7 +70,7 @@ public struct StreakMilestone: View {
             withAnimation(.easeInOut(duration: 0.6)) { step = .after }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(days) days showing up. \(line)")
+        .accessibilityLabel("\(days) \(label). \(line)")
         .accessibilityHint("Tap to carry on")
         .accessibilityAddTraits(.isButton)
     }
@@ -94,7 +98,7 @@ public struct StreakMilestone: View {
             number("\(days - (rolling ? 0 : 1))", 132).foregroundStyle(.white)
                 .contentTransition(.numericText(value: Double(days)))
                 .position(x: mid, y: y(rolling ? 549 : 519))
-            Text("days showing up").font(NudgeFont.body(20, .semibold, relativeTo: .title3))
+            Text(label).font(NudgeFont.body(20, .semibold, relativeTo: .title3))
                 .foregroundStyle(.white.opacity(0.6)).position(x: mid, y: y(625)).opacity(rolling ? 0 : 1)
         }
     }
@@ -114,7 +118,7 @@ public struct StreakMilestone: View {
             Group {
                 // One stack, so the line wrapping on a narrow phone pushes down rather than over the label.
                 VStack(spacing: 4) {
-                    Text("days showing up").font(NudgeFont.body(22, .bold, relativeTo: .title2))
+                    Text(label).font(NudgeFont.body(22, .bold, relativeTo: .title2))
                         .foregroundStyle(now.words.opacity(0.8))
                     Text(line).font(NudgeFont.body(17, .regular, relativeTo: .body))
                         .foregroundStyle(now.words.opacity(0.6)).lineLimit(2).minimumScaleFactor(0.8)
