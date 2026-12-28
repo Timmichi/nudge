@@ -108,9 +108,9 @@ included (`specs/003-friends/spec.md`, "Friend history").
   (the seven kinds with their stars), and once late "I did it earlier". It has no Promise, no Skip and no Not today (Tim,
   2026-12-27), due, late, or after you let go of a promise.
 - **To plan another day,** make a promise with ＋ Promise. While its day is after today and someone on it is due today, it
-  says "Leo is due today and would be late until then."; someone already late, "Leo stays late until then." From midnight
-  to 3 AM "today" is "tonight". With several friends it's about the one due first, and never about one who already has a
-  promise on a sooner day. It saves as usual, and "Catch up with Leo" stays on Today.
+  says under the faces "Leo is due today and would be late until then."; someone already late, "Leo stays late until
+  then." From midnight to 3 AM "today" is "tonight". With several friends it's about the one due first, and never about
+  one who already has a promise on a sooner day. It saves as usual, and "Catch up with Leo" stays on Today.
 - **Notifications** (Tim, 2026-12-26), never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on the due
   day if you haven't caught up and aren't already late with them; 6 PM on the second day late, before the flame goes out; 10 AM on the third day late, if you
   can still save it. Several friends share one. Their words are in `specs/012-reminders`, spec 9.

@@ -205,8 +205,20 @@ struct PromiseSheet: View {
         return EarlierDay.before(today).filter { $0 >= from }
     }
 
-    /// The move warning for `day`, about the friends still on it.
-    private func moveWarning(for day: String) -> MoveWarning? {
+    /// What `day` means for the friends still on it: a new promise's for someone due now, unless they have a promise
+    /// sooner; else the move warning.
+    private func dayWarning(for day: String) -> MoveWarning? {
+        if promise == nil {
+            guard day > today else { return nil }
+            // Coming up's list too: it's read before the card opens, and has a repeat's dates not made yet.
+            let sooner =
+                allPlans.values.joined().filter { $0.day >= today && $0.day < day }.flatMap(\.openFriends).map(\.id)
+                + store.promisedAhead().filter { $0.day >= today && $0.day < day }.flatMap(\.friendIds)
+            return MoveWarning.new(
+                with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
+                    friendList.all.first { $0.id == id }
+                }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
+        }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)
     }
@@ -389,7 +401,7 @@ struct PromiseSheet: View {
             if promise == nil {
                 NewPromiseWho(
                     who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
-                    onTap: tapFace)
+                    warning: dayWarning(for: draft.day), onTap: tapFace)
             }
             if promise != nil { faceRow }
             FieldGroup {
@@ -496,6 +508,8 @@ struct PromiseSheet: View {
         // A new promise's title is typed as it opens: room for two lines, so the faces and the card under it never
         // move as the words wrap (40 characters is two lines).
         .sheetTitleLines(promise == nil ? 2 : 1)
+        // The rows slide down as the line about who would be late comes under the faces, and back up as it goes.
+        .animation(reduceMotion ? nil : NudgeMotion.settle, value: promise == nil ? dayWarning(for: draft.day) : nil)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
         .faceMenu(open: $menuFace, label: { id in "Remove \(name(of: id))" }) { id in
@@ -901,7 +915,7 @@ struct PromiseSheet: View {
     private var dayPage: some View {
         DayPage(
             day: fields.day, today: today, plans: plans, back: backWords,
-            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: moveWarning(for:)
+            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: dayWarning(for:)
         ) {
             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingDay = false }
         }

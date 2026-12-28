@@ -118,6 +118,8 @@ import SwiftUI
     var afterSave: (() async -> Void)?
     /// The promises after today that Coming up has.
     var comingUpPromises: () -> [PromiseItem] = { [] }
+    /// Who has a promise on each day after today, as Coming up last read it.
+    var promisedAhead: () -> [(day: String, friendIds: [String])] = { [] }
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
     var sheet: TodaySheet? {
         didSet {
