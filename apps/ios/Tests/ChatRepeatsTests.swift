@@ -203,6 +203,18 @@ import Testing
         #expect(once.remindMe(try Self.card(once).card) == [])
     }
 
+    // The usual ping read while the card repeated is still there once it's for one day. Break: no reminder line, and "No
+    // reminder" once it's saved, though it pings.
+    @Test func aCardMadeForOneDayAgainKeepsItsUsualPing() async throws {
+        let usual = #"{"pings":[{"day":"2036-12-23","time":"17:00"}]}"#
+        let (store, server) = await Self.chat(Self.gym(), then: [Self.answer(Self.gym(""))])
+        server.then(.json(.ok, usual), for: "/v1/reminders/default-pings?for=promise&day=2036-12-23&time=18%3A00")
+        await store.readUsualPings(try Self.card(store).card)
+        await store.send("Only once")
+        #expect(try Self.card(store).card.repeatsRow == "Never")
+        #expect(store.remindMe(try Self.card(store).card) == [.init(day: "2036-12-23", time: "17:00")])
+    }
+
     /// Break: a repeat that starts more than a week ahead says it also pings a week before, which only a promise made
     /// that early gets: each date of a repeat is made within the week.
     @Test func aRepeatFarAheadPingsAsEveryDateDoes() async throws {

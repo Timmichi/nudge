@@ -911,10 +911,10 @@ import Observation
     }
 
     /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
-    /// the next time the card shows.
+    /// the next time the card shows. A card that repeats reads them too, for when it's changed back to one day.
     func readUsualPings(_ card: ProposedCard) async {
         guard card.kind == .promise, let day = card.day, let when = card.time ?? card.partOfDay?.rawValue,
-            remindMe(card) == nil,
+            card.repeats?.pick != nil || remindMe(card) == nil,
             let read = await ReminderCalls.promiseDefaults(
                 api, day: day, time: card.time, partOfDay: card.partOfDay)
         else { return }
