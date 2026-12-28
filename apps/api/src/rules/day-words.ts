@@ -279,17 +279,25 @@ function weekdayRead({ said, modelRead }: CardDay, today: string) {
   return weekday === undefined || day === null ? null : { name, weekday, day, off: dayNumber(modelRead) - dayNumber(day) };
 }
 
+// The plain weekdays that aren't another day for this card: its own first, then each one with a card of its own that the
+// model has right or off the same way ("help Noah move Saturday and Sunday" read as Sunday and Monday). Empty when this
+// card's words aren't one.
+export function weekdaysBeside(card: CardDay, cards: CardDay[], today: string) {
+  const own = weekdayRead(card, today);
+  if (own === null) return [];
+  return [own, ...cards.flatMap((other) => weekdayRead(other, today) ?? [])].filter(({ off }) => off === 0 || off === own.off);
+}
+
 // Whether the model's date is its own miscount, so code's is kept (spec 010, "Days and times come from code"): it's the
 // day right before or after code's ("Friday" on Wed, Dec 30, 2026 read as Jan 2), and `said` is one plain weekday
 // ("Friday", "fri", "on Friday", "this Friday") typed in this message, the last of `yours`, with nothing else in it that
 // names another day or moves this one, and no "the day after" in your messages up to it. A date further off may be right:
 // "next week" was said a message ago (all from /code-review).
-// `cards` are the days of every card in the answer: a weekday with a card of its own isn't another day for this one when
-// the model has it right or off the same way ("help Noah move Saturday and Sunday" read as Sunday and Monday).
+// `cards` are the days of every card in the answer (weekdaysBeside).
 export function miscounted(modelRead: string, said: string, yours: string[], today: string, cards: CardDay[] = []): boolean {
-  const own = weekdayRead({ said, modelRead }, today);
-  if (own === null || Math.abs(own.off) !== 1) return false;
-  const days = [own, ...cards.flatMap((card) => weekdayRead(card, today) ?? [])].filter(({ off }) => off === 0 || off === own.off);
+  const days = weekdaysBeside({ said, modelRead }, cards, today);
+  const own = days[0];
+  if (own === undefined || Math.abs(own.off) !== 1) return false;
   // The model's own word counts too, for a typo it copied ("firday").
   const copied = wordsOf(said).at(-1);
   const isIt = (word: string): boolean => WEEKDAYS.get(word) === own.weekday || word === copied;

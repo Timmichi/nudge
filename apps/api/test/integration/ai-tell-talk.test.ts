@@ -154,9 +154,9 @@ describe("a talk answer", () => {
       }
     }
     // Two days, both a day late: "Sunday" is the other card's own day, and "Jan 4" is nobody's.
-    const two = (words: string) => {
-      const asked = { ...ask("maybe help Priya move saturday and sunday?"), today: "2026-12-30", date: "2026-12-30", clock: now };
-      const cards = [["saturday", "2027-01-03"], ["sunday", "2027-01-04"]].map(([day, dayAsDate]) => ({ ...dinner, what: "Help Priya move", day, dayAsDate }));
+    const two = (words: string, yours = "maybe help Priya move saturday and sunday?", read = [["saturday", "2027-01-03"], ["sunday", "2027-01-04"]]) => {
+      const asked = { ...ask(yours), today: "2026-12-30", date: "2026-12-30", clock: now };
+      const cards = read.map(([day, dayAsDate]) => ({ ...dinner, what: "Help Priya move", day, dayAsDate }));
       return tell(talking(words, cards).ai, pool, user, asked, randomUUID(), now);
     };
     const days = [{ day: "2027-01-02", needed: [] }, { day: "2027-01-03", needed: [] }];
@@ -164,6 +164,11 @@ describe("a talk answer", () => {
     expect(await two(plain)).toMatchObject({ line: plain, answer: { kind: "talk", cards: days } });
     expect(await two("Make it a promise for Jan 3 and one for Jan 4?")).toMatchObject({ answer: { kind: "cards", cards: days } });
     expect(await two("Make it a promise for Saturday, Jan 3 and one for Sunday?")).toMatchObject({ line: "Here are 2 plans for Priya.", answer: { cards: days } });
+    // The other card's day is a Saturday too, but as a date, so "Saturday" can still be the miscounted Friday.
+    expect(await two("Make it a promise for Saturday?", "maybe help Priya move friday?", [["friday", "2027-01-02"], ["Jan 9", "2027-01-09"]])).toMatchObject({
+      line: "Here are 2 plans for Priya.",
+      answer: { cards: [{ day: "2027-01-01", needed: [] }, { day: "2027-01-09", needed: [] }] },
+    });
     // One that repeats says code's day too, and a day that is one of its own is no miscount.
     expect(await say("Make it a promise from Sat, Jan 2?", "2027-01-02", "every other Friday")).toMatchObject({ line: "Here's a plan for Priya.", answer: { cards: [card] } });
     const right = "Make it a promise from Fri, Jan 1?";

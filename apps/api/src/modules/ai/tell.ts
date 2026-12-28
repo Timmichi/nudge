@@ -9,7 +9,7 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
-import { dayFor, inComingYear, saysHowLong } from "../../rules/day-words.js";
+import { dayFor, inComingYear, saysHowLong, weekdaysBeside } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
@@ -1158,14 +1158,14 @@ const weekdayNames = (day: string): string[] => [onDay(day, { weekday: "long" })
 // says code's, Fri, Jan 1 (dayMiscounted).
 function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
   const days = cardDays(cards, ask.today);
-  // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday". Its date still
-  // counts: "Saturday, Jan 3 and Sunday" would be wrong over a card for Sat, Jan 2.
-  const right = days.flatMap(({ said }) => dayFor(said, ask.today) ?? []).flatMap((day) => weekdayNames(day));
   return cards.some((card) => {
     if (card.kind === "note") return false;
     const [day, written] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
     const asDate = inComingYear(written, day, ask.today);
     if (!dayMiscounted(asDate, day, yourMessages(ask), ask.today, days)) return false;
+    // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday". Its date still
+    // counts: "Saturday, Jan 3 and Sunday" would be wrong over a card for Sat, Jan 2.
+    const right = weekdaysBeside({ said: day, modelRead: asDate }, days, ask.today).flatMap((read) => weekdayNames(read.day));
     const names = [...weekdayNames(asDate).filter((name) => !right.includes(name)), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
     return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);
   });
