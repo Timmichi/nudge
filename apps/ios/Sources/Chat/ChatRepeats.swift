@@ -5,11 +5,13 @@ import NudgeUI
 extension ChatStore {
     /// The tray for `card`, opened on its day. On a card Nudge asks about it starts at Never, which is what it shows.
     func repeatEdit(_ card: ProposedCard) -> RepeatEdit {
-        let pings = card.kind == .promise ? remindMe(card) : card.pings
+        var pings = card.kind == .promise ? pingsOfEachDate(card) : card.pings
+        // A promise starts today though its ping has passed; with that time the footer would say its next date.
+        if card.kind == .promise, !pings.contains(where: isAhead) { pings = [] }
         let day = max(ownDay(card), today())
         return RepeatEdit(
             card.repeats?.pick, words: card.repeats?.pick?.words ?? "Never", day: day, startsOn: day,
-            times: Set((pings ?? []).map(\.time)).sorted())
+            times: Set(pings.map(\.time)).sorted())
     }
 
     /// What the tray holds now: the card shows its pick at once, on the first day it comes on; only ✓ keeps it. Worked
