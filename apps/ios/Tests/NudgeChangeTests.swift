@@ -73,7 +73,7 @@ import Testing
     // uses a second roll (and a second AI call) instead of resending the first.
     @Test func theSameRollAfterAnUnknownOutcomeIsAResend() async {
         let (store, transport) = await store(then: [.json(.ok, "{not json"), Self.today, Self.rolled, Self.today])
-        #expect(await store.reroll("n1", .surprise) == "Couldn't reroll · Try again")
+        #expect(await store.reroll("n1", .surprise) == "Couldn't get another idea · Try again")
         #expect(await store.reroll("n1", .surprise) == nil)
         let rolls = sent(transport, to: "/v1/bubbles/n1/reroll")
         #expect(rolls.count == 2)
@@ -111,16 +111,24 @@ import Testing
     // specs/006-nudges, "When a call fails" and "The API": each no from the server in the spec's words, and the
     // roll isn't used. Break: a reason read wrongly, or a 503 (Nudge's AI down) shown as saved or as a bare error.
     @Test(arguments: [
-        (409, "daily_limit", "More rerolls at 3 AM"),
-        (409, "no_rerolls_left", "No rerolls left on this one"),
+        (409, "daily_limit", "More ideas at 3 AM"),
+        (409, "no_rerolls_left", "No more ideas for Noah this time"),
         (409, "not_open", "It was already answered."),
-        (409, "not_rhythm", "Only a rhythm nudge can be rerolled."),
-        (503, "nudge_unavailable", "Couldn't reroll · Try again"),
+        (409, "not_rhythm", "It was already answered."),
+        (503, "nudge_unavailable", "Couldn't get another idea · Try again"),
     ])
     func aRefusedRollSaysWhy(status: Int, error: String, words: String) async {
         let no = FakeServer.Answer.json(.init(code: status), #"{"error":"\#(error)"}"#)
         let (store, _) = await store(then: [no, Self.today])
         #expect(await store.reroll("n1", .surprise) == words)
+    }
+
+    // Tim, 2026-12-27: the line names the friend. Break: "No more ideas for  this time" once their bubble has left
+    // Today.
+    @Test func noRollsLeftWithNobodyToNameStillReads() async {
+        let no = FakeServer.Answer.json(.init(code: 409), #"{"error":"no_rerolls_left"}"#)
+        let (store, _) = await store(then: [no, Self.today])
+        #expect(await store.reroll("gone", .surprise) == "No more ideas for them this time")
     }
 
     // Spec 010, decision 8 and "What Allow covers": a reroll before Allow asks with the consent sheet; Allow saves it and
@@ -166,7 +174,7 @@ import Testing
         #expect(decomposed.utf16.count == 300 && decomposed.count == 150)
     }
 
-    // Break: the dice still saying "More rerolls at 3 AM" after 3 AM, while the sheet stayed open over the reset.
+    // Break: the dice still saying "More ideas at 3 AM" after 3 AM, while the sheet stayed open over the reset.
     @Test func aPauseIsReadAgainBeforeSayingSo() async {
         let paused = FakeServer.Answer.json(
             .ok, Self.todayJSON.replacingOccurrences(of: #""rerollsPaused":false"#, with: #""rerollsPaused":true"#))
@@ -230,7 +238,7 @@ import Testing
         var mine = Self.before
         mine.text = "Ask about the new job"
         edits.change(mine)
-        #expect(await store.reroll("n1", .surprise) == "No rerolls left on this one")
+        #expect(await store.reroll("n1", .surprise) == "No more ideas for Noah this time")
         #expect(store.inPlace["n1"]?.shown.text == "Ask about the new job")
     }
 
@@ -330,7 +338,7 @@ import Testing
         return store
     }
 
-    private static let renewed = TodayStore.Pill.Kind.renewed("Rhythm with Noah renewed · next due Dec 27")
+    private static let renewed = TodayStore.Pill.Kind.renewed("Caught up with Noah · next due Dec 27")
 
     /// Six seconds on, once the done pill's timer and the renewed line's are both waiting, and the line has had its go.
     private func undoWindowPasses(_ store: TodayStore, waiting: Int = 2) async {
@@ -339,7 +347,7 @@ import Testing
         await store.renewing?.value
     }
 
-    // Board "F5 done pills" (DECIDED 2026-12-12): after Did it, "Rhythm with Noah renewed · next due Dec 27" shows
+    // Board "F5 done pills" (DECIDED 2026-12-12): after Did it, "Caught up with Noah · next due Dec 27" shows
     // once the done pill's Undo is gone, never over it. Break: shown at once (covering Undo), or never.
     @Test func theRenewedRhythmShowsAfterTheDonePill() async throws {
         let store = try await keptNoah()
@@ -360,7 +368,7 @@ import Testing
             Issue.record("no Still want sheet")
             return
         }
-        #expect(asked.renewed == "Rhythm with Noah renewed · next due Dec 27")
+        #expect(asked.renewed == "Caught up with Noah · next due Dec 27")
         #expect(asked.text == "Ask about the wedding" && asked.friend.id == "noah")
         #expect(store.pill?.kind != Self.renewed)
     }

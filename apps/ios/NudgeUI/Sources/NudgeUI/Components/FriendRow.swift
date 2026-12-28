@@ -167,7 +167,7 @@ public struct FriendRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // VoiceOver: "Noah" as the name, then "Rhythm 9 days overdue, 2 of 5 pips" as the value.
+        // VoiceOver: "Noah" as the name, then "9 days late, 2 of 5 pips" as the value.
         .accessibilityLabel(name)
         .accessibilityValue(
             [status, tag?.words ?? pips.map { "\($0) of 5 pips" }].compactMap { $0 }.joined(separator: ", "))
@@ -201,14 +201,14 @@ public struct ListHeader: View {
 #Preview("Friend rows") {
     VStack(spacing: 0) {
         ListHeader("Needs you", count: 2, dot: true)
-        FriendRow(name: "Noah", status: "Rhythm 9 days overdue", urgent: true, pips: 2)
+        FriendRow(name: "Noah", status: "Catch up, 9 days late", urgent: true, pips: 2)
         FriendRow(
             name: "Priya", fullName: "Priya Shah", photo: Image("sample-face", bundle: .module),
-            status: "Rhythm due tonight", urgent: true, pips: 3)
+            status: "Catch up today", urgent: true, pips: 3)
         ListHeader("This week", count: 1)
-        FriendRow(name: "Leo", status: "Rhythm due Fri", pips: 4)
+        FriendRow(name: "Leo", status: "Catch up by Nov 27", pips: 4)
         ListHeader("Everyone else")
-        FriendRow(name: "Ben Kim", status: "No rhythm", pips: 5)
+        FriendRow(name: "Ben Kim", status: "No due day", pips: 5)
     }
     .padding(.horizontal, NudgeSpace.page)
     .background(NudgeColor.background)

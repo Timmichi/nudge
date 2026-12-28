@@ -39,7 +39,7 @@ export interface RerollStore {
   // Rerolls one of your rhythm nudges. `user` is your account as it really is (the caps count real days), `now` the
   // moment, `today` the day your Today shows (a pretend one on staging).
   reroll(user: AiUser, now: Date, today: string, id: string, request: RerollRequest): Promise<RerollAnswer>;
-  // Whether you're at the daily limit, so the dice say "More rerolls at 3 AM" before you tap (7b).
+  // Whether you're at the daily limit, so the dice say "More ideas at 3 AM" before you tap (7b).
   rerollsPaused(user: AiUser, now: Date): Promise<boolean>;
 }
 

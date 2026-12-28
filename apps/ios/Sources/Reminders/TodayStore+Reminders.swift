@@ -182,7 +182,7 @@ extension TodayStore {
         return done
     }
 
-    /// ✓ on "Due day and pings". It can open on a change still being saved, so once its turn comes it's compared with the
+    /// ✓ on "Day and pings". It can open on a change still being saved, so once its turn comes it's compared with the
     /// reminder as the server has it: if that change wasn't saved, this one sends it too, and the pill says so (from
     /// /code-review).
     func changeDue(_ due: DuePicking, askPush: () async -> Void) async -> Bool {

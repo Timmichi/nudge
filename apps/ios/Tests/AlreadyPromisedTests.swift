@@ -117,7 +117,8 @@ import Testing
             _ = try await VoiceOver.find("Promise it", in: view)
             #expect(server.changes.isEmpty)
             try await helpers.press("Promise it", in: view)
-            server.then(Self.made)
+            // Only the save may take it: the card's own reads can still be on their way.
+            server.then(Self.made, for: "/v1/bubbles")
             try await helpers.press("Make another", in: view)
             #expect(await eventually { store.sheet == nil })
         }

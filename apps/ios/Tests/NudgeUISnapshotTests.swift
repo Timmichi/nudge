@@ -615,7 +615,7 @@ struct NudgeUISnapshotTests {
             EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
     }
 
-    /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
+    /// The tray's "Day and pings" (spec 012, "The due day tray"; board "Day and pings"): its days as tiles with
     /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
     /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings. On one date of a
     /// repeat (specs/016-repeats), a day another of its dates is on is faded, and there is no No day yet.
@@ -665,7 +665,7 @@ struct NudgeUISnapshotTests {
     /// its time ("Pinged Nov 13…"), or a gap over "Still need it?".
     @Test func reminderRowLateLargeText() async throws {
         let row = ReminderRow(
-            what: "Send Sam the photos", due: "Was due Nov 13", ping: "Pinged Nov 13 5 PM", who: "Sam", person: .sam,
+            what: "Send Sam the photos", due: "Was for Nov 13", ping: "Pinged Nov 13 5 PM", who: "Sam", person: .sam,
             late: ReminderRow.Late(days: 41, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
         try await assertSnapshot(
             row.frame(width: 338), named: "reminder-row-late-large-text", .light, typeSize: .accessibility2)
@@ -914,7 +914,7 @@ struct NudgeUISnapshotTests {
     /// small for the tray's own picture to notice), which is a different grey in each.
     @Test func everythingOnASwipedRowTurnsWhite() async throws {
         let row = ReminderRow(
-            what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Sam", person: nil, tick: {}, peek: {},
+            what: "Gym", due: "For today", ping: "Pings 7 PM", who: "Sam", person: nil, tick: {}, peek: {},
             open: { _ in }, swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
         )
         .frame(width: 354).environment(\.dynamicTypeSize, .large)

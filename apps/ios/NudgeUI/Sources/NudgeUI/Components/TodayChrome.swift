@@ -685,8 +685,8 @@ public struct NotificationsOffLine: View {
         Spacer()
         ReminderTray(count: 2, add: {}, onClose: {}) {
             ReminderRow(
-                what: "Pick up Sam's jersey", due: "Due today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {})
-            ReminderRow(what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {})
+                what: "Pick up Sam's jersey", due: "For today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {})
+            ReminderRow(what: "Gym", due: "For today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {})
         }
         HStack(spacing: NudgeChrome.gap) {
             ActionBar()
@@ -701,7 +701,7 @@ public struct NotificationsOffLine: View {
         Spacer()
         ReminderTray(count: 1, add: {}, onClose: {}) {
             ReminderRow(
-                what: "Pick up Sam's jersey", due: "Due today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {})
+                what: "Pick up Sam's jersey", due: "For today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {})
         }
         .environment(\.reminderTrayReach, 120)
         // In the keyboard's place.

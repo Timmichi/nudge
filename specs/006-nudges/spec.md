@@ -218,8 +218,9 @@ Priya's birthday Sat Dec 19):
   list.
 - **When a call fails** (6b): the Anthropic SDK's own quick retries (2, within seconds) for an outage, overload or
   timeout; at night, one more try about a minute later, then the hand-written list. A refusal or a bad answer isn't
-  retried. A **reroll** (6c) waits at most 15 seconds; if it fails, "Couldn't reroll · Try again" and the roll isn't
-  used; at the daily limit the dice say "More rerolls at 3 AM" and the menu doesn't open.
+  retried. A **reroll** (6c) waits at most 15 seconds; if it fails, "Couldn't get another idea · Try again" and
+  the roll isn't used; at the daily limit the dice say "More ideas at 3 AM" and the menu doesn't open. With no rolls
+  left they say "No more ideas for Noah this time".
 - **When AI can't help** (cap reached, Anthropic down, a refusal, a bad answer): an idea from a short list written by
   hand (`src/rules/fallbacks.ts`, 3 to 5 per kind, for you to read in the PR), so a rhythm nudge always comes.
 - **Caps** (section 5): 40 calls per account a Nudge day, all back at 3 AM (nightly and rerolls together, all
@@ -248,26 +249,24 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. 409 `shares_bubbles` like Next day, so it never deletes your part of someone else's bubble. |
 
 **Today** (F3's answer) gains `rerollsPaused`, true while you're at the daily limit (7b), so the dice say "More
-rerolls at 3 AM" before you tap.
+ideas at 3 AM" before you tap.
 
 **A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
 nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its day), `notToday` (`allowed`,
 `locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's are
 "BIRTHDAY · DEC 19" (on the day the server still sends "Birthday · today", so older builds keep loading, and the app hides it when `birthdayToday` is true) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
-birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn` (for an overdue friend, the last day that still
-covers: today plus 7) and `rhythmOverdue` (true once today is past the rhythm's due day), so the app can warn before a move past it. Both are sent only while this promise is what hides the friend's rhythm
-nudge: not for a promise already past the limit (moving it further loses nothing), and not when another open promise
-with that friend also covers. The warning is a small line with a caution icon under the date picker, shown as
-soon as a day after `rhythmDueOn` is picked; Save still works. `rhythmOverdue` picks the words (copy approved
-2026-12-13):
-- Before the due day (Noah due Fri Dec 11, Sat Dec 12 picked): "Saturday is after Noah's due day" over "To keep your
-  rhythm with Noah, pick Fri Dec 11 or earlier. Saturday still works, but Noah will show as due on Friday." When the
-  due day is today, the end reads "…but Noah will show as due today."
-- Overdue (it's Sat Dec 5; Sat Dec 12 is the last day that covers; Sun Dec 13 picked): "Sunday is too late to catch up
-  with Noah" over "You're overdue with Noah, so pick Sat Dec 12 or earlier to get back on track. Sunday still works,
-  but Noah's nudge stays on Today until Sun Dec 6." The covering week moves with each day, so the promise hides the
-  nudge from 7 days before its day; the line names that day, the picked day minus 7 (Tim, 2026-12-13: the exact date,
-  not "a week before").
+birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn` (the
+friend's due day) and `rhythmOverdue` (always false now, and going), so the app can warn before a move past the due day.
+Both are sent only while this promise, dated from today to the due day, is what stands in for the friend's rhythm nudge:
+not when another open promise with that friend does too. The warning is a small line with a caution icon under the date
+picker, shown as soon as a day after `rhythmDueOn` is picked; Save still works. Its title is "Saturday is after Noah's
+due day" (Noah due Fri Dec 11, Sat Dec 12 picked), and the line under it says what happens (copy approved 2026-12-26):
+- 1 or 2 days late by the day picked: "Noah is due Fri Dec 11 and will be 1 day late by then. Your flame pauses until
+  you catch up."
+- 3 days or more (Mon Dec 14 picked): "Noah is due Fri Dec 11. Your flame goes out on Mon Dec 14 unless you catch up
+  sooner."
+- With no flame to lose: "Noah is due Fri Dec 11 and will be 1 day late by then."
+- With several friends, it names the one due first.
 
 ## Screens
 
@@ -285,7 +284,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
    Birthday nudges ("Noah's birthday is Mar 4…"; "Add Noah's birthday" when none) and Take a break from Noah are
    further down, each with one plain sentence.
 3. **After a done: DECIDED 2026-12-12.** Never more than two pills: "Met up with Noah ★ +80" with Undo, and the gold
-   "Kept your word ★ +40" if earned. When Undo runs out (6 s) they leave, then "Rhythm with Noah renewed · next due
+   "Kept your word ★ +40" if earned. When Undo runs out (6 s) they leave, then "Caught up with Noah · next due
    Dec 16" slides in: the same dark pill, rhythm icon, no button, 3 s, then fades. Gold is the only other colour.
 4. **Colours on a nudge's sheet: DECIDED 2026-12-12, Show up now changed 2026-12-13.** Did it filled maroon (the one
    main button), Promise and Show up now maroon outlines (maroon is doing something for the friend), Not today and
