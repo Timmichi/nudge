@@ -18,7 +18,7 @@ extension View {
     ///
     /// - Parameter restingAt: how far the view scrolls itself to show something from its top (a sheet's time wheel).
     ///   Stopped there, its top edge is sharp, as it is unscrolled.
-    func dissolvingEdges(restingAt: CGFloat = 0) -> some View { modifier(DissolvingEdges(restingAt: restingAt)) }
+    public func dissolvingEdges(restingAt: CGFloat = 0) -> some View { modifier(DissolvingEdges(restingAt: restingAt)) }
 
     /// On a pushed page's scroll view: its bar (Back, and ⋯) stays at the top, and the page's words go under the same
     /// frost as the list tabs' header, so they never run into the clock.
