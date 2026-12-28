@@ -77,6 +77,9 @@ describe("a repeat on a card", () => {
     ["every Wednesday", [{ day: "the day before", time: "20:00" }], "2031-07-23", ["2031-07-22 20:00"]],
     ["every Tuesday", [{ day: "Monday", time: "20:00" }], "2031-07-22", ["2031-07-21 20:00"]],
     ["every morning", [], "2031-07-17", ["2031-07-17 09:00"]],
+    // Break: a reminder for every Monday morning that never pings.
+    ["every Monday morning", [{ day: "that day", time: null }], "2031-07-21", ["2031-07-21 09:00"]],
+    ["every morning", [{ day: "every day", time: null }], "2031-07-17", ["2031-07-17 09:00"]],
   ])("pings for %s", (happensOn, pings, first, pinged) => {
     const card = vitamins({ happensOn, pings });
     expect(card).toMatchObject({ happensOn: first, needed: [] });
