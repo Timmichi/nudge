@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addDays, boardOrder, isOnBoard, daysLateOf, type BoardBubble, type NudgeType } from "./today.js";
+import { addDays, boardOrder, isOnBoard, daysLateOf, nextMonth, type BoardBubble, type NudgeType } from "./today.js";
 
 // Spec F3: "Given the same data, the order is identical on every load (rule test with 20 fixtures)." Each fixture is
 // a board written out by hand, with the order the spec's rule gives (Q22 d: promises, then birthdays, then rhythm
@@ -356,4 +356,9 @@ describe("a bubble from an earlier day", () => {
     expect(daysLateOf(promise, "2026-12-07")).toBeNull();
     expect(daysLateOf({ ...birthday, dueOn: null }, today)).toBeNull();
   });
+});
+
+// Break: a short month skipped, or December staying in its year.
+it("the 1st of next month", () => {
+  expect(["2027-01-31", "2027-02-01", "2026-12-31"].map(nextMonth)).toEqual(["2027-02-01", "2027-03-01", "2027-01-01"]);
 });

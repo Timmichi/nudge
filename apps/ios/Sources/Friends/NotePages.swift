@@ -8,10 +8,10 @@ struct NotePages {
     let chrome: ChromeState
     let keyboard: EarlyKeyboard
 
-    /// A note left has something to say that only Notes shows: "Deleted" with Undo, words or a delete that didn't get
-    /// through, or the crisis screen.
+    /// A note left has something to say that only Notes shows: "Deleted" with Undo, or words or a delete that didn't
+    /// get through.
     @MainActor func speaks(of note: String) -> Bool {
-        list.message != nil || list.crisisShown || list.unsaved.contains { $0.id == note }
+        list.message != nil || list.unsaved.contains { $0.id == note }
     }
 
     @MainActor func page(_ note: NotePageStore, friends: FriendsStore, photos: ContactPhotos) -> some View {

@@ -1,28 +1,26 @@
 import Foundation
 import NudgeUI
 
-/// One thing nobody ticked off, for one friend on one day (specs/008-stars-streak, "The check-in"): a promise, or a
-/// friend's due day.
+/// One friend on one missed day that waits for an answer (specs/008-stars-streak, "The morning check-in"): a promise
+/// you didn't tick off, or their due day that passed with nothing done.
 struct CheckInRow: Identifiable, Equatable, Sendable {
     enum Kind: String, Sendable {
         case promise
         case dueDay = "due_day"
     }
 
-    /// The day it was missed on ("2026-12-30").
+    /// The day it was for, "2026-12-30".
     let day: String
     let bubbleId: String
     let friendId: String
-    /// The friend's short name: "Leo", "Sam K.".
+    /// The friend's name as the rest of the app says it, "Mom".
     let name: String
     var contactId: String? = nil
     let kind: Kind
-    /// What you promised, as the server says it in the middle of a sentence.
-    var promised = CheckInPromised.did("keep your promise")
-    /// The repeating promise that made it: its missed dates share one question.
+    /// What you promised, naming them: "Call Mom", "Basketball with Sam".
+    let title: String
+    /// The repeat it came from: its missed dates are one question.
     var regularId: String? = nil
-    /// Its answer, once one is saved.
-    var given: CheckInGiven?
 
     var id: String { Self.id(day: day, bubbleId: bubbleId, friendId: friendId) }
 
@@ -31,43 +29,46 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     }
 }
 
-/// What was promised, mid-sentence: something you do ("call Mom"), or something that happens ("hotpot with Ingrid").
-enum CheckInPromised: Equatable, Sendable {
-    case did(String)
-    case happened(String)
-}
-
-/// A row's answer, in the API's words.
-enum CheckInAnswer: String, Sendable, CaseIterable {
+enum CheckInAnswer: String, Codable, Sendable, CaseIterable {
     case yes, cancelled
+    /// Didn't: it stays on Today as late.
     case notYet = "not_yet"
     case letGo = "let_go"
 }
 
-/// A row's saved answer, with what you did when it was a Yes to a due day.
-struct CheckInGiven: Equatable, Sendable {
+/// The answer a row gets. `countsAs` goes with a Yes to a due day, `doneOn` with a Yes on another day than the row's.
+struct CheckInGiven: Equatable, Codable, Sendable {
     let answer: CheckInAnswer
-    var countsAs: CountsAs? = nil
+    var countsAs: String? = nil
+    var doneOn: String? = nil
 }
 
-/// One question on the sheet: a promise with all its friends, all the missed dates of one repeating promise, or a
-/// friend's due day. The server counts "2 to answer" the same way.
+/// Rows answered together: one bubble's friends, or a repeating promise's missed dates.
 struct CheckInQuestion: Identifiable, Equatable, Sendable {
     let id: String
     var rows: [CheckInRow]
 
     var kind: CheckInRow.Kind { rows[0].kind }
-
-    /// The missed dates to tick, when a repeating promise has more than one; empty for one day.
+    /// The first day it was missed.
+    var day: String { rows.map(\.day).min() ?? rows[0].day }
+    /// A repeating promise's missed dates, when it has more than one.
     var dates: [String] {
         let days = Set(rows.map(\.day)).sorted()
         return kind == .promise && days.count > 1 ? days : []
     }
-
-    /// Who it's about, each once.
+    /// One row for each friend it's with.
     var friends: [CheckInRow] {
-        rows.reduce(into: []) { all, row in if !all.contains(where: { $0.friendId == row.friendId }) { all.append(row) }
+        rows.reduce(into: []) { all, row in
+            if !all.contains(where: { $0.friendId == row.friendId }) { all.append(row) }
         }
+    }
+
+    /// The days a Did it can have been on, once one from before yesterday asks which: the missed day up to yesterday.
+    /// Empty when there's nothing to ask, or its dates are ticked instead.
+    func daysToPick(today: String) -> [String] {
+        guard dates.isEmpty else { return [] }
+        let days = (1...6).reversed().map { LocalDay.adding(-$0, to: today) }.filter { $0 >= day }
+        return days.count > 1 ? days : []
     }
 
     static func of(_ rows: [CheckInRow]) -> [CheckInQuestion] {
@@ -80,79 +81,66 @@ struct CheckInQuestion: Identifiable, Equatable, Sendable {
             }
         }
     }
-
-    /// The saved answer the question shows; nil while a date or friend waits, or when they were answered differently.
-    var saved: CheckInPick? {
-        let given = rows.compactMap(\.given)
-        guard given.count == rows.count, let first = given.first else { return nil }
-        if Set(given.map(\.answer)).count == 1 {
-            return CheckInPick(first.answer, countsAs: first.countsAs, dates: Set(dates), for: self)
-        }
-        let did = Set(rows.filter { $0.given?.answer == .yes }.map(\.day))
-        let not = Set(rows.filter { $0.given?.answer == .notYet }.map(\.day))
-        guard did.isDisjoint(with: not), did.union(not) == Set(dates) else { return nil }
-        return CheckInPick(.yes, dates: did, for: self)
-    }
 }
 
-/// What's picked for one question, saved with Save.
+/// What's picked for one question. Nothing is sent until Open Today.
 struct CheckInPick: Equatable, Sendable {
-    let answer: CheckInAnswer
-    /// What you did, on a Yes to a due day; nil until it's tapped.
-    let countsAs: CountsAs?
-    /// The dates you did, on a Yes to several.
-    let dates: Set<String>
-    /// One per row, made with the pick. Try again sends the same ones, so an answer counts once.
-    let actionIds: [String: String]
+    var answer: CheckInAnswer
+    var countsAs: CountsAs? = nil
+    var doneOn: String? = nil
+    /// The dates of a repeating promise you did.
+    var dates: Set<String> = []
 
-    init(_ answer: CheckInAnswer, countsAs: CountsAs? = nil, dates: Set<String> = [], for question: CheckInQuestion) {
-        self.answer = answer
-        self.countsAs = countsAs
-        self.dates = dates
-        actionIds = Dictionary(question.rows.map { ($0.id, UUID().uuidString) }) { first, _ in first }
-    }
-
-    /// Yes still needs what you did, or the days you did it.
-    func isReady(for question: CheckInQuestion) -> Bool {
+    /// Whether it says all that Open Today sends: a Yes to a due day says what you did, and one from days ago which day.
+    func isReady(for question: CheckInQuestion, today: String) -> Bool {
         guard answer == .yes else { return true }
-        return question.kind == .dueDay ? countsAs != nil : question.dates.isEmpty || !dates.isEmpty
+        if question.kind == .dueDay && countsAs == nil { return false }
+        if !question.dates.isEmpty { return !dates.isEmpty }
+        return question.daysToPick(today: today).isEmpty || doneOn != nil
     }
 
-    /// The answer it gives one row: a date you didn't tick is a Not yet.
+    /// The answer one row gets: a date you didn't tick stays on Today as late.
     func given(for row: CheckInRow, in question: CheckInQuestion) -> CheckInGiven {
-        guard answer == .yes, !question.dates.isEmpty, !dates.contains(row.day) else {
-            return CheckInGiven(answer: answer, countsAs: countsAs)
-        }
-        return CheckInGiven(answer: .notYet)
+        guard answer == .yes else { return CheckInGiven(answer: answer) }
+        if !question.dates.isEmpty && !dates.contains(row.day) { return CheckInGiven(answer: .notYet) }
+        return CheckInGiven(answer: .yes, countsAs: countsAs?.rawValue, doneOn: doneOn == row.day ? nil : doneOn)
     }
 }
 
-/// One row's answer on its way to the server.
-struct CheckInSend: Equatable, Sendable {
+/// One row's answer on its way to the server. The same `actionId` goes with every try, so it never counts twice.
+struct CheckInSend: Equatable, Codable, Sendable {
     let actionId: String
-    let row: CheckInRow
+    let day: String
+    let bubbleId: String
+    let friendId: String
     let given: CheckInGiven
+
+    var rowId: String { CheckInRow.id(day: day, bubbleId: bubbleId, friendId: friendId) }
 }
 
-/// What a sent answer came to.
+/// What came of sending one answer.
 enum CheckInSent: Equatable, Sendable {
-    /// Saved, with your stars now, and the ids of the rows it took away.
-    case saved(stars: StarsNow, closed: [String])
-    /// The row doesn't wait any more, or the server refused the answer: read the check-in again.
-    case notWaiting
-    /// It didn't go through: "Couldn't save · Try again".
+    case saved(stars: StarsNow)
+    /// The server won't take it, now or later: the next check-in asks again if it's still open.
+    case refused
+    /// It never got there: it's sent again later, and so is every one after it.
     case failed
+    /// The server got it and broke on it: it's sent again later, but the next one may go through now.
+    case serverError
 }
 
-/// All your stars and this week's, as the stars chip shows them.
+/// The stars after an answer: all of them, and this week's.
 struct StarsNow: Equatable, Sendable {
+    /// An answer that paid or took back stars says so, so Today's count moves at once. Its object is a `StarsNow`.
+    static let moved = Notification.Name("StarsNow.moved")
+
     let total: Int
     let week: Int
 }
 
-/// Where the check-in comes from: the server (`CheckInCalls`), or a stand-in in the tests.
+/// Where the check-in comes from and its answers go: the API, or a stand-in in tests.
 @MainActor protocol CheckInSource {
-    /// Everything waiting and everything answered today, oldest day first; nil when the read failed.
+    /// Everything that waits for an answer, oldest first; nil when it couldn't be read.
     func waiting() async -> [CheckInRow]?
     func answer(_ send: CheckInSend) async -> CheckInSent
 }
