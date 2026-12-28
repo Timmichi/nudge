@@ -16,7 +16,7 @@
 | Push | APNs directly from the backend | No third-party push service needed at this size. |
 | Hosting | Railway for the API (already set up) | Staging and production as separate projects, databases and secrets. |
 | Errors and uptime | Sentry on iOS and backend, one external uptime check | From day one, proven with a staged error. |
-| Avatars | A fixed set of existing looks, each a small set of images (standing, happy, sad, head) served by URL | No generation in v1. A look is data, so a new art style later is a new set of files, not new code. |
+| Avatars | Drawn from your photos through fal.ai, with short clips for the moves, served by URL (`specs/017-photo-avatars`) | No ready-made looks. Photos go through the server, never straight from the phone (Tim, 2026-12-27). |
 | Assets | Asset catalog for a small fixed set of app art | No image over 200 KB in git, except the app icon (up to 1.5 MB), which Apple requires at 1024 pixels. |
 
 ## Words (one per thing, same on screen, in the API and in code)
@@ -25,7 +25,7 @@
 |---|---|
 | Friend | Someone the user keeps up with. |
 | Bubble | One thing to do for a friend, or for yourself (a promise to yourself). Every bubble is a nudge or a promise. |
-| Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; leaving it costs nothing) and rhythm ("Catch up with Leo", on Leo's due day when Leo has no other bubble). |
+| Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; leaving it costs nothing) and rhythm ("Catch up with Leo", on Leo's due day, unless you've promised Leo something). |
 | Due day | A friend's last catch-up plus their rhythm. From the day after, you're late with them; a missed promise makes you late too. |
 | Tag | How a friend is doing now: Caught up, Due, Drifting (1 or 2 days late), Far away (3 or more), On a break. |
 | Streak | Days in a row that nobody was late, shown as the flame. Paused while a friend is 1 or 2 days late, out on the third. |
