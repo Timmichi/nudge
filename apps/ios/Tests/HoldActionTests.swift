@@ -48,13 +48,7 @@ struct HoldActionTests {
         // No flame, or nobody on it to be late. Break: a flame that's already out said to go out.
         #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as a miss")
         #expect(HoldAction.skip.letGo() == "Let go: skip")
-        // Tim, 2026-12-16: done early, the bonus ends, said while it's on offer; on its day it's earned. Break: the
-        // words missing early, or showing on its day.
-        #expect(
-            HoldAction.showedUp.letGo(laterDay: true, endsBonus: true)
-                == "Let go: did it · ends the Kept your word bonus")
         #expect(HoldAction.showedUp.letGo(laterDay: true) == "Let go: did it")
-        #expect(HoldAction.showedUp.letGo(endsBonus: true) == "Let go: did it")
     }
 
     /// Breaks if Show up now stays open on what it can't show up for (from CodeRabbit): a nudge moved to tomorrow (Not

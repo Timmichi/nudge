@@ -62,7 +62,7 @@ async function tagByCode(db: Db, userId: string, noteId: string, lineId: string,
   // A "Sam?" you already answered on this line (one of them tagged yours or removed) isn't asked again (from
   // /code-review).
   const tagged = new Set(
-    (await db.query<{ friend_id: string }>("select friend_id::text from note_tags where line_id = $1 and user_id = $2", [lineId, userId])).rows.map(
+    (await db.query<{ friend_id: string }>("select friend_id::text from note_tags where line_id = $1 and user_id = $2 and friend_id is not null", [lineId, userId])).rows.map(
       (r) => r.friend_id,
     ),
   );

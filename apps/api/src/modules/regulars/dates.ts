@@ -3,6 +3,7 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { DAY_ENDS_AT, todayFor } from "../../rules/day.js";
+import type { PartOfDay } from "../../rules/part-of-day.js";
 import { allToCome, momentOf } from "../../rules/reminders.js";
 import { datesBetween, pingsOn, type Remind, type Repeat, type RulePing } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
@@ -34,6 +35,8 @@ export interface Regular {
   countsAs: CountsAs | null;
   place: string | null;
   time: string | null;
+  // A promise's part of the day, when it has one instead of a time.
+  partOfDay: PartOfDay | null;
   repeat: Repeat;
   remind: Remind;
   // The last day its dates are made up to; null before any.
@@ -62,6 +65,7 @@ export interface Row {
   counts_as: CountsAs | null;
   place: string | null;
   time: string | null;
+  part_of_day: PartOfDay | null;
   every: SentRepeat["every"];
   interval: number;
   weekdays: number[] | null;
@@ -86,7 +90,7 @@ const withPromises = (ruleId: string) => `
 
 // Your rules, for `regularFrom`; more conditions go after it. $1 is you, $2 is today.
 export const REGULARS = `
-  select g.id, g.text, g.details, g.counts_as, g.place, to_char(g.time, 'HH24:MI') as time, g.every, g.interval, g.weekdays, g.month_day,
+  select g.id, g.text, g.details, g.counts_as, g.place, to_char(g.time, 'HH24:MI') as time, g.part_of_day, g.every, g.interval, g.weekdays, g.month_day,
     g.starts_on::text, g.ends_on::text, g.remind_on, g.pings, g.made_through::text, g.ended_at,
     array(select f.friend_id::text from regular_friends f where f.regular_id = g.id order by f.created_at, f.id) as friend_ids,
     array(select f.id::text from regular_friends m join friends f on f.id = m.friend_id
@@ -132,6 +136,7 @@ export function regularFrom(row: Row): Regular {
     countsAs: row.counts_as,
     place: row.place,
     time: row.time,
+    partOfDay: row.part_of_day,
     repeat,
     remind: { time: row.time, on: row.remind_on, pings: row.pings },
     madeThrough: row.made_through,
@@ -190,7 +195,7 @@ export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today
 }
 
 // What Remind me says on one of a promise's dates (specs/016-repeats, 11): the repeat's own pings still to come, or the
-// default for its day and time (null).
+// default for its day and time of day (null).
 export const choiceOn = (day: string, remind: Remind, timeZone: string, now: Date): ReminderChoice => ({
   on: remind.on,
   pings: remind.pings === null ? null : pingsOn(day, { ...remind, on: true }).filter((ping) => allToCome(timeZone, [ping], now)),
@@ -202,16 +207,16 @@ export const choiceOn = (day: string, remind: Remind, timeZone: string, now: Dat
 export async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person, "daysAhead">, rule: Regular, days: string[], today: string, now: Date): Promise<void> {
   const made = await db.query<{ id: string; day: string }>(
     `${withPromises("$1")}
-     insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
-     select 'promise', $2, $3, $4, $4, d, d, $5, $6, $1, d from unnest($7::date[]) as d
+     insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, part_of_day, place, regular_id, regular_day)
+     select 'promise', $2, $3, $4, $4, d, d, $5, $6, $7, $1, d from unnest($8::date[]) as d
      where not exists (select 1 from promised where promised.day = d)
      on conflict (regular_id, regular_day) where regular_id is not null do nothing
      returning id, day::text as day`,
-    [rule.id, rule.text, rule.details, rule.countsAs, rule.time, rule.place, days],
+    [rule.id, rule.text, rule.details, rule.countsAs, rule.time, rule.partOfDay, rule.place, days],
   );
   for (const { id, day } of made.rows) {
     await addRows(db, userId, id, rule.friendIds, today);
-    const reminder = await promiseReminderOf(db, userId, now, { day, time: rule.time }, choiceOn(day, rule.remind, timeZone, now));
+    const reminder = await promiseReminderOf(db, userId, now, { day, time: rule.time, partOfDay: rule.partOfDay }, choiceOn(day, rule.remind, timeZone, now));
     if (reminder !== null) await savePromiseReminder(db, userId, now, { id, text: rule.text }, reminder);
   }
 }

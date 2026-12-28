@@ -1,7 +1,31 @@
 import NudgeUI
 import SwiftUI
 
-/// The sheet Today's store asks for (`TodaySheet`), drawn by HomeView over either tab.
+extension View {
+    /// Today's one presentation for all its sheets, over either tab.
+    func todaySheet(
+        _ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: @autoclosure @escaping () -> Bool
+    ) -> some View {
+        nudgeSheet(
+            isPresented: Binding {
+                store.sheet != nil && !waits()
+            } set: {
+                // iOS can write this too when a sheet closes to wait, and it would never come back.
+                if !$0, !waits() { store.sheet = nil }
+            },
+            height: store.sheetShown?.height ?? .fit, id: store.sheetShownId
+        ) {
+            if let sheet = store.sheetShown, let id = store.sheetShownId {
+                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(id)
+                    // Answered: nothing on it does more as it slides away.
+                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(id) { store.sheet != nil && store.sheetShownId == id })
+                    .allowsHitTesting(store.sheet != nil)
+            }
+        }
+    }
+}
+
+/// The sheet Today's store asks for (`TodaySheet`), drawn over either tab.
 struct TodaySheetView: View {
     let sheet: TodaySheet
     let store: TodayStore
@@ -12,10 +36,6 @@ struct TodaySheetView: View {
         switch sheet {
         case .card(let mode):
             PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
-        case .addTime(let promise):
-            PromiseSheet(.edit(promise), timeShown: true, store: store, photos: photos, friends: friends) {
-                store.sheet = nil
-            }
         case .cantMakeIt(let promise):
             CantMakeItSheet(promise: promise, store: store, photos: photos)
         case .stillWant(let promise, let flameOut):
@@ -34,23 +54,39 @@ struct TodaySheetView: View {
             RepeatAskSheet(asked: asked, store: store, photos: photos)
         case .count(let asked):
             CountAskSheet(asked: asked, store: store, photos: photos, friends: friends)
+        case .wasThatIt(let asked, let next, let log):
+            let next = next.map { TodaySheet.remember($0) }
+            WasThatItSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = next
+                Task { await store.thatWasIt(asked) }
+            } no: {
+                store.sheet = next
+                Task { await log() }
+            }
+        case .alreadyPromised(let asked, let make):
+            AlreadyPromisedSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = .card(.edit(asked.promise))
+            } another: {
+                store.sheet = nil
+                Task { await make() }
+            }
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, photos: photos, friends: friends)
-        case .promiseDay(let id):
-            PromiseDaySheet(id: id, store: store, photos: photos)
-        case .showUp(let id):
-            ShowUpSheet(id: id, store: store, photos: photos, friends: friends)
+        case .showUp(let id, let kind):
+            ShowUpSheet(id: id, opened: kind, store: store, photos: photos, friends: friends)
         case .welcomeBack(let waiting):
             WelcomeBackHost(waiting: waiting, store: store, photos: photos, friends: friends)
         case .remember(let ask):
             RememberHost(ask: ask, store: store)
         case .stillWantNudge(let asked):
             StillWantNudgeSheet(asked: asked, store: store)
-        case .streak:
+        case .streak(let side):
             StreakAndStarsSheet(
                 api: store.api, today: store.board?.days.first?.date ?? "", flame: store.board?.flame,
                 promised: store.board?.latePromises ?? [],
-                name: { id in friends.all.first { $0.id == id }?.name })
+                noRhythms: !friends.all.isEmpty && friends.all.allSatisfy { $0.rhythmDays == nil },
+                name: { id in friends.all.first { $0.id == id }?.name ?? store.board?.name(ofFriend: id) },
+                opensOn: side, onNext: { store.startANewFlame($0) })
         case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,
@@ -77,7 +113,7 @@ struct CantMakeItSheet: View {
     let photos: ContactPhotos
 
     var body: some View {
-        let flame = store.board?.flameToLose ?? 0
+        let flame = store.sheetBoard?.flameToLose ?? 0
         let today = store.board?.days.first?.date
         // The server takes "Mom cancelled" for 6 days after it.
         let canCancel = LocalDay.adding(6, to: promise.day) >= today ?? promise.day

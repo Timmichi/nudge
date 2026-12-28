@@ -11,7 +11,7 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   `details` (default ''), `happens_on` (date, null), `promise_id` (null, unique: at most one per promise, set when
   made and never changed, Q33; wiped with the promise), `switched_off_at` (null = on; the promise card's Remind me
   row switched off keeps the reminder and its pings), `switched_by_hand` (default false; true once the user switches
-  Remind me, so a change of the promise's time leaves the switch as it is; migration 0032), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
+  Remind me, so a change of the promise's time of day leaves the switch as it is; migration 0032), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
   the last ping's day, worked out on each save; set directly by New day), `undo` (jsonb, null: what the last done,
   New day or change sent with an `actionId` replaced, for Undo within 10 s; and `movedAt`, when it last moved to a later day, after
   which the pings sent before no longer show, hold it in the tray or move again), `action_id` (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`. No
@@ -42,16 +42,18 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   the changes sent with an `actionId`, within 10 s, as a bubble's).
 - `DELETE /reminders/:id`, `POST /reminders/:id/restore`, `DELETE /recently-deleted/reminders/:id`;
   `GET /recently-deleted` lists reminders too.
-- `GET /reminders/default-pings?for=&day=&time=&happensOn=` → `{ pings }` (`for`: `promise` or `reminder`, required:
+- `GET /reminders/default-pings?for=&day=&time=&partOfDay=&happensOn=` → `{ pings }` (`for`: `promise` or `reminder`, required:
   the two differ for a day more than 7 days ahead; 2026-12-16), so the card shows the server's default before
   saving, as `GET /friends/:id/rhythm-choices` does for the rhythm picker. The rule stays on the server.
+  `partOfDay` is for a promise only, and never with a `time` (400).
 - `POST /devices` (`token`, `environment`) → 204, upserted by token. `PATCH /me` (the notification settings; the
   first `PATCH /me`, which changes only the fields sent, as the main spec planned).
 - **Changed:** `GET /today` gains `reminders` (the tray, each with `daysLate` from 3 on, for "Still need it?") and
-  each promise's `reminder` (`on`, `pings`); `GET /coming-up` gains items `{ type: "reminder", reminder }` and a
+  each promise's `reminder` (`on`, `pings`, and `byHand`: `{ times, switch }`, which of the two you changed yourself, so
+  the card can say what a new time of day does before it's saved; Tim, 2026-12-27; left out on one made by hand); `GET /coming-up` gains items `{ type: "reminder", reminder }` and a
   `noDayYet` list (a new value in an existing list, so the app build that
   reads it ships first, section 9); `POST /bubbles` takes `reminder` (left out = the default, `{ on: false }`, or
-  pings); `PATCH /bubbles/:id` takes `reminder: "move" | "keep"` when the day or time changes; done marks it done,
+  pings); `PATCH /bubbles/:id` takes `reminder: "move" | "keep"` when the day or time of day changes; done marks it done,
   stopping its pings even one still to come (Tim, 2026-12-22); call-off deletes its unsent pings, kept in the `bubble_changes` row so Undo puts them back;
   `POST /bubbles/:id/make-reminder` (before its day: called off and the reminder kept, in one transaction).
 - **Not added** (from 010's draft): `GET /reminders` (the tray comes with `GET /today`, Coming up with
@@ -60,15 +62,14 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 
 ## API (`apps/api`)
 
-- **`src/rules/reminders.ts`**: the default pings, a reminder's day, the tray (from its day, or the Nudge day of its first
+- **`src/rules/reminders.ts`**: the default pings (by a promise's time or `part_of_day`), a reminder's day, the tray (from its day, or the Nudge day of its first
   ping if earlier, until ticked), "Still need it?" (3 days after its day), New day's dates, shifting pings on a move. Plain values, fast-check across time zones, the 3 AM day end and daylight saving.
 - **`src/modules/reminders/`**: the routes, and one pg-boss job **each minute** (cron `* * * * *`; the others are
   hourly). It works out each ping's moment from the owner's current time zone, as promises do (`specs/002`: after a
   flight, the old zone until the app opens). At least once: a ping is claimed, sent, then marked; one claimed over
   5 minutes ago and not marked is sent again, and the APNs `collapse-id` is the ping's id, so a repeat replaces the
-  first. Over an hour late, it isn't sent. The same job sends the evening review, the 6 PM one (Today's open count
-  from the bubbles module's exported function) and the check-in warning (`closes_at` within the hour, not
-  `warned_at`), skipping the first two when `opened_at` is over 72 hours old.
+  first. Over an hour late, it isn't sent. The same job sends Nudge's own (spec 9), skipping the evening review
+  and the 6 PM due one when `opened_at` is over 72 hours old. `check_in_warning_on` is the switch for the flame's two.
 - **APNs** with Node's own `http2` and `crypto` (an ES256 token from the .p8 key): no new package. A token Apple
   calls gone (410) is deleted.
 - Tests: two accounts on every route; a fake APNs and clock; a crash between send and mark; two runs at once.
@@ -77,7 +78,7 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 
 - **NudgeUI first, each its own PR** with previews of every state and Tim's OK: the reminder card (F11a; also used
   by 010's chat); the tray with its rows (the approved `ReminderRow` design, tick, day mark, the "Still need it?" row, +); the bell on `Bubble`
-  and the Remind me row on the promise card.
+  and Time of day, with its reminder line, on the promise card.
 - **Screens:** "Soon" tags and "Reminders are coming soon" go (promise sheet, nudge sheet, check-in, call-off,
   rhythm-kept sheet, Coming up, the tray, ＋ Reminder); Coming up's Reminders chip, "No day yet" and search; Settings › Notifications.
 - **Notifications:** the Push Notifications capability (`aps-environment` in `project.yml`), the token to
