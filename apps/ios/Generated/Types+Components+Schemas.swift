@@ -1244,6 +1244,30 @@ extension Components {
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/happensOn`.
                     internal var happensOn: Swift.String?
+                    /// How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/repeat`.
+                    internal struct _repeatPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/repeat/value1`.
+                        internal var value1: Components.Schemas.RepeatInput
+                        /// Creates a new `_repeatPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        internal init(value1: Components.Schemas.RepeatInput) {
+                            self.value1 = value1
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                        }
+                        internal func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                        }
+                    }
+                    /// How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/repeat`.
+                    internal var _repeat: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload._repeatPayload?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
                     internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case text = "text"
@@ -1291,6 +1315,8 @@ extension Components {
                     internal typealias pingsPayload = [Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayloadPayload]
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/pings`.
                     internal var pings: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayload?
+                    /// What to ask for before saving. "repeats": it repeats, but how is still to pick
+                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/needed`.
                     internal var needed: [Swift.String]?
                     /// A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
@@ -1333,11 +1359,12 @@ extension Components {
                     ///   - day:
                     ///   - time:
                     ///   - happensOn:
+                    ///   - _repeat: How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars
                     ///   - countsAs:
                     ///   - friendIds: A promise's friends, or a reminder's or note's one friend
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
-                    ///   - needed:
+                    ///   - needed: What to ask for before saving. "repeats": it repeats, but how is still to pick
                     ///   - guessed: A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
                     internal init(
                         kind: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.kindPayload,
@@ -1348,6 +1375,7 @@ extension Components {
                         day: Swift.String? = nil,
                         time: Swift.String? = nil,
                         happensOn: Swift.String? = nil,
+                        _repeat: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload._repeatPayload? = nil,
                         countsAs: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.countsAsPayload? = nil,
                         friendIds: [Swift.String],
                         unknownNames: [Swift.String],
@@ -1363,6 +1391,7 @@ extension Components {
                         self.day = day
                         self.time = time
                         self.happensOn = happensOn
+                        self._repeat = _repeat
                         self.countsAs = countsAs
                         self.friendIds = friendIds
                         self.unknownNames = unknownNames
@@ -1379,6 +1408,7 @@ extension Components {
                         case day
                         case time
                         case happensOn
+                        case _repeat = "repeat"
                         case countsAs
                         case friendIds
                         case unknownNames
@@ -2894,6 +2924,30 @@ extension Components {
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/happensOn`.
                     internal var happensOn: Swift.String?
+                    /// How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/repeat`.
+                    internal struct _repeatPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/repeat/value1`.
+                        internal var value1: Components.Schemas.Repeat
+                        /// Creates a new `_repeatPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        internal init(value1: Components.Schemas.Repeat) {
+                            self.value1 = value1
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                        }
+                        internal func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                        }
+                    }
+                    /// How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/repeat`.
+                    internal var _repeat: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload._repeatPayload?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
                     internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case text = "text"
@@ -2941,6 +2995,8 @@ extension Components {
                     internal typealias pingsPayload = [Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayloadPayload]
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/pings`.
                     internal var pings: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayload?
+                    /// What to ask for before saving. "repeats": it repeats, but how is still to pick
+                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/needed`.
                     internal var needed: [Swift.String]?
                     /// A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
@@ -2983,11 +3039,12 @@ extension Components {
                     ///   - day:
                     ///   - time:
                     ///   - happensOn:
+                    ///   - _repeat: How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars
                     ///   - countsAs:
                     ///   - friendIds: A promise's friends, or a reminder's or note's one friend
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
-                    ///   - needed:
+                    ///   - needed: What to ask for before saving. "repeats": it repeats, but how is still to pick
                     ///   - guessed: A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
                     internal init(
                         kind: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.kindPayload,
@@ -2998,6 +3055,7 @@ extension Components {
                         day: Swift.String? = nil,
                         time: Swift.String? = nil,
                         happensOn: Swift.String? = nil,
+                        _repeat: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload._repeatPayload? = nil,
                         countsAs: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.countsAsPayload? = nil,
                         friendIds: [Swift.String],
                         unknownNames: [Swift.String],
@@ -3013,6 +3071,7 @@ extension Components {
                         self.day = day
                         self.time = time
                         self.happensOn = happensOn
+                        self._repeat = _repeat
                         self.countsAs = countsAs
                         self.friendIds = friendIds
                         self.unknownNames = unknownNames
@@ -3029,6 +3088,7 @@ extension Components {
                         case day
                         case time
                         case happensOn
+                        case _repeat = "repeat"
                         case countsAs
                         case friendIds
                         case unknownNames
