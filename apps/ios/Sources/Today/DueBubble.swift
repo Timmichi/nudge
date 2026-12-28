@@ -41,7 +41,7 @@ extension TodayBoard.Item {
         guard kind == .rhythm, dueLabel(on: today) != nil, let friend = friends.first.map({ plainName($0.shortName) })
         else { return nil }
         return daysLate == nil
-            ? "\(friend) is due \(pastMidnight ? "tonight" : "today"), so \(friend) would be late first."
+            ? "\(friend) is due \(pastMidnight ? "tonight" : "today") and would be late until then."
             : "\(friend) stays late until then."
     }
 
@@ -79,5 +79,6 @@ extension TodayBoard.Item {
 }
 
 extension CountsAs {
+    /// The stars each kind is worth, to look the most up.
     static let worth = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.stars) })
 }
