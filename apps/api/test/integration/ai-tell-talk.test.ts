@@ -163,6 +163,7 @@ describe("a talk answer", () => {
     const plain = "Kind of you. Make it a promise for Saturday and one for Sunday?";
     expect(await two(plain)).toMatchObject({ line: plain, answer: { kind: "talk", cards: days } });
     expect(await two("Make it a promise for Jan 3 and one for Jan 4?")).toMatchObject({ answer: { kind: "cards", cards: days } });
+    expect(await two("Make it a promise for Saturday, Jan 3 and one for Sunday?")).toMatchObject({ line: "Here are 2 plans for Priya.", answer: { cards: days } });
     // One that repeats says code's day too, and a day that is one of its own is no miscount.
     expect(await say("Make it a promise from Sat, Jan 2?", "2027-01-02", "every other Friday")).toMatchObject({ line: "Here's a plan for Priya.", answer: { cards: [card] } });
     const right = "Make it a promise from Fri, Jan 1?";

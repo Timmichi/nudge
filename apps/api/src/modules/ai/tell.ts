@@ -1158,7 +1158,8 @@ const weekdayNames = (day: string): string[] => [onDay(day, { weekday: "long" })
 // says code's, Fri, Jan 1 (dayMiscounted).
 function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
   const days = cardDays(cards, ask.today);
-  // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday".
+  // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday". Its date still
+  // counts: "Saturday, Jan 3 and Sunday" would be wrong over a card for Sat, Jan 2.
   const right = days.flatMap(({ said }) => dayFor(said, ask.today) ?? []).flatMap((day) => weekdayNames(day));
   return cards.some((card) => {
     if (card.kind === "note") return false;
