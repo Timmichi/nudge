@@ -439,6 +439,8 @@ private struct SheetTitleField: View {
     /// The words as the sheet has them now, for a reset that runs a frame later: `text` inside it would be the binding
     /// as it was, and a Return that picks a face swaps the binding (/code-review on #529).
     @State private var words = ""
+    /// How tall the words are, without a Return.
+    @State private var wordsHeight: CGFloat?
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -458,6 +460,14 @@ private struct SheetTitleField: View {
                     }
                 }
             }
+            // A Return stays in the field for a moment, as a line of its own: nothing moves for it, "9 left" included.
+            .fixedSize(horizontal: false, vertical: slides)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                if !returning { wordsHeight = $0 }
+            }
+            .frame(height: returning ? wordsHeight : nil, alignment: .top)
             // A promise's "9 left" from 30 characters on, as on What; not while the title finds a friend by name, which
             // isn't What.
             if limit == .promise, onReturn?.findsNames != true, let counter = WhatField.counter(for: text) {
@@ -469,8 +479,7 @@ private struct SheetTitleField: View {
             }
         }
         .animation(NudgeMotion.settle, value: WhatField.namesFound(in: text, names: names))
-        // A Return stays in the field for a frame, as a line of its own: nothing moves for it.
-        .modifier(SlidesUnder(on: slides, held: shown.contains(where: \.isNewline)))
+        .modifier(SlidesUnder(on: slides))
         // Kept in step with the sheet's own, when it walks the keyboard: it gives the title the keyboard, and knows when
         // the title has it.
         .onChange(of: onReturn?.typing.wrappedValue, initial: true) { _, wanted in
@@ -487,6 +496,8 @@ private struct SheetTitleField: View {
             if let onReturn, onReturn.typing.wrappedValue != now { onReturn.typing.wrappedValue = now }
         }
     }
+
+    private var returning: Bool { slides && shown.contains(where: \.isNewline) }
 
     /// Whether the field's prompt is drawn here: the field itself cuts a long one short.
     private var asks: Bool { slides && typing && shown.isEmpty }
@@ -567,10 +578,7 @@ private struct SheetTitleField: View {
 /// animated: they're laid out at their own height at once, and only the room they take follows.
 private struct SlidesUnder: ViewModifier {
     let on: Bool
-    let held: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// How tall the words are now.
-    @State private var height: CGFloat?
     /// The room they take: their height, a slide behind. nil until they're first laid out.
     @State private var room: CGFloat?
 
@@ -579,11 +587,7 @@ private struct SlidesUnder: ViewModifier {
             .fixedSize(horizontal: false, vertical: on)
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
-            } action: {
-                height = $0
-            }
-            // Watched here, not set above: a height that came while held still counts once it's let go.
-            .onChange(of: held ? room : height) { _, now in
+            } action: { now in
                 guard on else { return }
                 withAnimation(room == nil || reduceMotion ? nil : NudgeMotion.settle) { room = now }
             }
