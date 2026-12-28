@@ -163,7 +163,7 @@ jobs:
     if: ${{ !cancelled() && (needs.ios-needed.result != 'success' || needs.ios-needed.outputs.run == 'true' || github.event_name != 'pull_request') }}
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Xcode 27
@@ -239,9 +239,9 @@ jobs:
             -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "$RUNNER_TEMP/dd"
       - name: Build and run the unit tests
         id: unit-tests
-        # Usually 6 to 9 minutes. A limit on the step, not only the job, makes a hung run count as failed, so the
-        # step below still keeps its results.
-        timeout-minutes: 30
+        # Usually 15 to 30 minutes (late December 2026). A limit on the step, shorter than the job's, makes a hung
+        # run count as failed, so the step below still keeps its results.
+        timeout-minutes: 45
         working-directory: apps/ios
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')

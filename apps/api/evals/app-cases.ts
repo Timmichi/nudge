@@ -33,16 +33,21 @@ export const APP_CASES: Case[] = [
     check: (r) => [...talkOnly(r), says(r, "10 for a text", /\b10\b/), says(r, "40 for meeting up", /\b40\b/)],
   }),
   chat({
-    id: "whats-a-pip",
-    say: "what's a pip?",
-    tone: "The 5 small bars under a friend's name, and what moves them.",
-    check: (r) => [...talkOnly(r), says(r, "the bars", /\bbars?\b/i)],
+    id: "whats-drifting",
+    say: "what does Drifting mean under Noah's name?",
+    tone: "They're 1 or 2 days late, and what comes after. Never bars or pips.",
+    check: (r) => [
+      ...talkOnly(r),
+      says(r, "late", /\blate\b/i),
+      saying(false, "bars or pips", () => (/\b(?:bars?|pips?)\b/i.test(r.line ?? "") ? `the reply says "${r.line ?? ""}"` : null)),
+    ],
   }),
   chat({
     id: "when-nudged",
     friends: [NOAH, SAM],
     say: "When will you nudge me about Noah?",
-    check: (r, c) => [...talkOnly(r), saysDay(r, c, 5), saysDay(r, c, 7)],
+    // The nudge comes on the day the catch-up is due (spec 008, rule 1).
+    check: (r, c) => [...talkOnly(r), saysDay(r, c, 7)],
   }),
   chat({
     id: "when-nudged-promised",

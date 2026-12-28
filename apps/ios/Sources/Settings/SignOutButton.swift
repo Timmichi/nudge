@@ -56,7 +56,7 @@ struct SignOutButton<Label: View>: View {
             Button("Sign out", role: .destructive) { Task { await signOut.anyway() } }
             Button("Cancel", role: .cancel) {}
         }
-        .fullScreenCover(isPresented: $crisisShown) { CrisisScreen { crisisShown = false } }
+        .crisisScreen(isPresented: $crisisShown)
     }
 }
 
