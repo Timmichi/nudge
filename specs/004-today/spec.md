@@ -75,7 +75,9 @@ optimisation if it ever grows too big.
 
 It answers `{ hasFriends, days: [Day ×7] }`, today first:
 
-- `hasFriends` tells "add your first friend" (`UpNext/empty`) from a quiet day with friends.
+- `hasFriends` tells "add your first friend" (`UpNext/empty`) from a quiet day with friends. The first says "Add a friend
+  and Nudge tells you when it's time to catch up. Your first friend gives you 100 stars." The second sentence shows only
+  at 0 stars: anyone who has had the 100 (`specs/008-stars-streak`, "100 to start") has at least that many.
 - A day is `{ date, name ("Wed"), bubbles, friends: [{ id, name, contactId?, count }], done, total }`. `bubbles` is that day's
   open bubbles **in order** (rules below), then, on today only, what you did today (by `done_on`), for "done / total"
   and Today's people. The app places the open ones as given and never sorts. `friends`, `done` and `total` are the
