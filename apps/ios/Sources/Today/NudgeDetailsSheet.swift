@@ -25,7 +25,7 @@ struct NudgeDetailsSheet: View {
                 allowing: store.allowingRoll, allow: { Task { problem = await store.allowRoll() } },
                 notNow: { Task { await store.notNowRoll() } }
             )
-        } else if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
+        } else if let today = store.sheetBoard?.days.first, let item = today.open.first(where: { $0.id == id }),
             let nudge = item.nudge
         {
             if item.kind == .rhythm {
@@ -43,7 +43,7 @@ struct NudgeDetailsSheet: View {
     }
 
     /// The nudge's changes, saved in place; nil until the first one, and again once a roll replaces them.
-    private var edits: InPlaceEdits? { store.inPlace[id] }
+    private var edits: InPlaceEdits? { store.sheetEdits(id) }
 
     private func sheet(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
@@ -51,8 +51,8 @@ struct NudgeDetailsSheet: View {
         // What you changed while it's saving, else the nudge as Today has it.
         let draft = edits?.shown ?? original
         let change = { (next: PromiseCalls.Fields) in
-            // A roll on its way replaces the words: nothing changes until it answers.
-            guard !rolling else { return }
+            // A roll on its way replaces the words: nothing changes until it answers, nor once the sheet is closing.
+            guard !rolling, store.sheet != nil else { return }
             let edits = store.editing(id, promise: false, from: original)
             edits.typing = typing
             edits.change(next)

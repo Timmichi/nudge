@@ -8,8 +8,9 @@ import type { AppleSignIn } from "./apple.js";
 import type { AppleIdOf, DeleteSignIn } from "./supabase-admin.js";
 import type { Account, UserStore } from "./users.js";
 
-// Settings › Notifications (specs/012-reminders, spec 10): the evening review (8 PM) and the still-open one (6 PM),
-// each with its switch and time, and the check-in warning's switch. Times are HH:MM on your clock.
+// Settings › Notifications (specs/012-reminders, spec 10): the evening review (review*, 8 PM) and Due today (stillOpen*,
+// 6 PM), each with its switch and time, and Last day for your flame (checkInWarningOn), the switch for the flame's two.
+// Two keep their names from before, which the TestFlight app sends. Times are HH:MM on your clock.
 const Notifications = z.object({
   reviewOn: z.boolean(),
   reviewAt: Clock,

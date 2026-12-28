@@ -49,14 +49,15 @@ const PAGES = 30;
 const FACES = 5;
 
 // SQL: a line `l` of note_lines as PageLine: its tags and "Sam?"s (friends in Recently deleted left out) and dates.
+// A "Who?" with no likely friend has no friendIds.
 export const LINE_COLUMNS = `l.id::text as id, l.text, l.written_on::text as "writtenOn",
             coalesce((select json_agg(json_build_object('friendId', t.friend_id, 'state', t.state) order by t.created_at, t.friend_id)
                       from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                       where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')), '[]') as tags,
             coalesce((select json_agg(json_build_object('said', u.said, 'friendIds', u.ids) order by u.said)
-                      from (select t.said, json_agg(t.friend_id order by t.created_at, t.friend_id) as ids
-                            from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
-                            where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure'
+                      from (select t.said, coalesce(json_agg(t.friend_id order by t.created_at, t.friend_id) filter (where t.friend_id is not null), '[]') as ids
+                            from note_tags t left join friends f on f.id = t.friend_id and f.deleted_at is null
+                            where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure' and (t.friend_id is null or f.id is not null)
                             group by t.said, t.person) u), '[]') as unsure,
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
             case when l.known in ('you', 'nudge') then l.known end as known, l.known is not distinct from 'removed' as "wontUse",
