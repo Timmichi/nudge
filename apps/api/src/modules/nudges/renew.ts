@@ -7,6 +7,7 @@ import { afterBreak, changeRhythm, renew, stretchOf, type RhythmFriend } from ".
 import { cancelledOnSql, firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Db } from "../promises/read.js";
 import { endIdeas, reopenIdeas } from "./ideas.js";
+import { NO_DRAFT } from "../show-up/no-draft.js";
 
 // A friend's rhythm and their open rhythm nudge as they were before, kept on the change row for Undo.
 export interface RhythmBefore {
@@ -142,6 +143,8 @@ export async function renewRhythms(
         row.nudge_id,
         userId,
       ]);
+      // Its Text draft is answered too: Undo brings the nudge back without it.
+      await db.query(`update bubbles set ${NO_DRAFT} where id = $1`, [row.nudge_id]);
       const shortName = shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.first_name_shared);
       floated.push({
         friendId: row.id,

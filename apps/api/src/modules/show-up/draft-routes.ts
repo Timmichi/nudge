@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
+import { todayFor } from "../../rules/day.js";
 import { NotFound } from "../promises/routes.js";
 import type { DraftStore } from "./draft.js";
 
@@ -33,7 +34,7 @@ const Saved = z.object({
   undo: z.uuid().nullable(),
 });
 const NotOpen = z.object({ error: z.literal("not_open") });
-// An actionId already used for another bubble, a bubble that isn't Text, a friend who isn't on it, or a body that
+// An actionId already used for another bubble, a bubble that takes no text, a friend who isn't on it, or a body that
 // doesn't fit.
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const CantUndo = z.object({ error: z.enum(["not_open", "nothing_to_undo"]) });
@@ -50,13 +51,14 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
       {
         schema: {
           operationId: "draftText",
-          summary: "A text message from Nudge for a Text bubble's friend",
+          summary: "A text message from Nudge to a bubble's friend",
           description:
             "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the " +
             "latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 " +
             "characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone " +
             "numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in " +
-            "draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, " +
+            "draftsLeft. Waits at most 15 seconds. Text bubbles, and a due friend's nudge of any " +
+            "kind. 409 not_open once it's done or deleted, " +
             "no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't " +
             "write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend " +
             "with the same actionId answers its own words with no new call, even at the limit, while they're the " +
@@ -82,7 +84,8 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
         const user = { id: account.id, timeZone: account.timeZone };
         const { actionId, friendId, change, current } = request.body;
         const asked = change === undefined || current === undefined ? undefined : { asked: change, current };
-        const result = await drafts.draft(user, clock(), request.params.id, { actionId, friendId, change: asked });
+        const moment = clock();
+        const result = await drafts.draft(user, moment, todayFor(account, moment).date, request.params.id, { actionId, friendId, change: asked });
         if (result.status === "drafted") return { text: result.text, draftsLeft: result.draftsLeft };
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });

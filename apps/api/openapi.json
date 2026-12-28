@@ -3964,7 +3964,7 @@
       "get": {
         "operationId": "getToday",
         "summary": "Today and the next 6 days, in your time zone",
-        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.",
+        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; what Nudge says about them is its suggestion. Today also lists what you did today, after its open bubbles.",
         "security": [
           {
             "bearerAuth": []
@@ -4332,6 +4332,32 @@
                           "nullable": true,
                           "type": "string"
                         },
+                        "gotTo": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "save": {
+                          "type": "object",
+                          "properties": {
+                            "open": {
+                              "type": "boolean"
+                            },
+                            "savedToday": {
+                              "type": "boolean"
+                            },
+                            "nextOn": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "open",
+                            "savedToday",
+                            "nextOn"
+                          ]
+                        },
                         "late": {
                           "type": "array",
                           "items": {
@@ -4344,6 +4370,13 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "due_day",
+                                  "promise"
+                                ]
                               }
                             },
                             "required": [
@@ -7783,8 +7816,8 @@
     "/v1/bubbles/{id}/draft": {
       "post": {
         "operationId": "draftText",
-        "summary": "A text message from Nudge for a Text bubble's friend",
-        "description": "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared. 409 no_consent before Allow on Nudge's consent sheet, with no call: the app shows the sheet. nudge_unavailable too, with no call, while Nudge is switched off or paused for you.",
+        "summary": "A text message from Nudge to a bubble's friend",
+        "description": "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles, and a due friend's nudge of any kind. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared. 409 no_consent before Allow on Nudge's consent sheet, with no call: the app shows the sheet. nudge_unavailable too, with no call, while Nudge is switched off or paused for you.",
         "requestBody": {
           "required": true,
           "content": {

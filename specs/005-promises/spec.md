@@ -16,8 +16,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    `specs/012-reminders`, point 7; Tim, 2026-12-26), Counts as (each kind with its stars, F7), and a place for Help and Meet
    up. With friends on it, the card says "Only you see this. Nobody on it is told." If the words match one already on that day (ignoring capitals and extra spaces): "You already have 'Go
    for a run' on Tue. Add Sam to it?"; yes adds Sam to that promise.
-   One of the same kind already open for that friend, with other words or on another day, asks "You already promised to call
-   Mom on Fri." (`specs/008-stars-streak`, "A second promise of the same kind"); the two never show together.
+   One of the same kind already open for that friend on that day, with other words, asks "You already promised to call Mom on
+   Fri." (`specs/008-stars-streak`, "A second promise of the same kind"); the two never show together.
 2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
    the promise, it isn't copied. A rhythm nudge can't be promised (`specs/008-stars-streak`, "Bubbles").
 3. **Move or edit it** before its day, freely. A move past its first day (which ends the Kept your word bonus) or to

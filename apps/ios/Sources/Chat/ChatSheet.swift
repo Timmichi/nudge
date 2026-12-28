@@ -15,8 +15,6 @@ struct ChatSheet: View {
     let loadPlans: () async -> [String: [PromiseItem]]
     /// Opened from the action bar, or sent from the box on the keyboard: the box gets the keyboard, as the bare box would.
     var startTyping = false
-    /// The keyboard is given once per opening: onAppear runs again when the crisis screen over the chat closes.
-    @State private var gaveKeyboard = false
     /// "＋ Promise", "＋ Reminder" and "＋ Note" over the box: the chat closes and what they make opens.
     let onPromise: () -> Void
     let onReminder: () -> Void
@@ -112,10 +110,7 @@ struct ChatSheet: View {
             store.startFreshIfNewDay()
             suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
             noteOffers()
-            if startTyping && !gaveKeyboard {
-                gaveKeyboard = true
-                typing = true
-            }
+            if startTyping { typing = true }
         }
         .task { plans = await loadPlans() }
         .nudgeSheet(
@@ -152,7 +147,6 @@ struct ChatSheet: View {
             withAnimation(NudgeMotion.settle) { heldKeyboard = nil }
             revealCard = nil
         }
-        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }
     }
 

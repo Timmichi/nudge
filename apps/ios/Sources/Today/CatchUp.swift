@@ -67,7 +67,18 @@ extension TodayStore {
         await save("Caught up", hiding: item.id, stars: done.moved) { [api] in
             await CatchUpCalls.caughtUp(api, friendId: friend.id, id: id, countsAs: countsAs, day: day)
         } then: { [weak self] made in
+            self?.dropDrafts(of: item.id)
             self?.finish(done, made.kept, undoing: made.bubbleId)
+        }
+    }
+
+    /// Done from Show up now or welcome back: "Catch up with Leo" catches you up by what you opened, a text or a call;
+    /// anything else is that bubble done, for `friendIds` (nil: everyone on it).
+    func finish(_ showUp: ShowUp, friendIds: [String]?) async {
+        if showUp.item.kind == .rhythm {
+            await caughtUp(showUp.item, by: showUp.kind)
+        } else {
+            await keep(showUp.answering, friendIds: friendIds)
         }
     }
 }

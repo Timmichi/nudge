@@ -4,6 +4,7 @@ import { keptYourWord, starsOf } from "../src/rules/promises.js";
 import { defaultPromisePings, defaultReminderPings } from "../src/rules/reminders.js";
 import { partsOfDay } from "../src/rules/part-of-day.js";
 import { standsIn } from "../src/rules/rhythm.js";
+import { tagWords } from "../src/rules/tag.js";
 import { fittedTalk, claimsSave } from "../src/rules/talk-reply.js";
 
 // Spec 010, "Answers about Nudge itself": what the chat may say about the app, with the numbers the specs give. A rule's
@@ -24,10 +25,15 @@ describe("the guide to Nudge", () => {
     ["a kept promise's stars (008 \"Stars\")", "adds 10, once a day for each friend: 20, 30 or 50 in all"],
     ["the week's stars (008 \"Stars\")", "400 stars a week"],
     ["the first friend's stars (008 \"Stars\")", "Your first friend gives you 100 once, outside that limit"],
-    ["the flame (008 \"The streak\")", "pauses while anyone is 1 or 2 days late and goes out on the third day"],
+    ["the flame (008 \"The streak\")", "The flame pauses while anyone is 1 or 2 days late and goes out on the third day"],
+    ["saving it (008 \"The streak\")", "Once a month, catching up on that third day saves its number"],
     ["the flame again (008 \"The streak\")", "starts again at 1"],
     ["the check-in (008 \"The check-in\")", "after 6 days a question goes away"],
-    ["the bars (008 \"The API\")", "The 5 small bars under a friend's name are all full while you're caught up or due, down to 2"],
+    ["the word under a name (008 \"The tag\")", "Caught up, Due, Drifting when they're 1 or 2 days late, Far away from the third day"],
+    ["on time (008 \"The tag\")", "the promises and catch-ups of the last 90 days that weren't late"],
+    ["I did it earlier (008 \"Logging an earlier day\")", "on a late bubble, picks a day up to 6 days back"],
+    ["a nudge you left (008 \"Bubbles and what leaving one does\")", "Any other nudge floats off at 3 AM, at no cost"],
+    ["a reminder's stars (agreed 2026-12-26)", "It earns no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up"],
     ["the day's end (006 \"The rules\")", "Days end at 3 AM"],
     ["Recently deleted (005)", "30 days"],
     ["a promise far ahead (012, 7)", "over 7 days away"],
@@ -50,8 +56,8 @@ describe("the guide to Nudge", () => {
     expect(defaultReminderPings(la, now, { happensOn: "2026-12-27" })).toEqual([]);
     // specs/008-stars-streak, "Due days and being late".
     expect(guide).toContain("on the day it's due, unless that friend has something else on Today");
-    expect(guide).toContain("The nudge itself can't be promised.");
-    expect(guide).toContain("A promise on or before the due day stands in for it; one after that doesn't move the due day");
+    expect(guide).toContain("That catch-up nudge can't be promised.");
+    expect(guide).toContain("A promise on or before the due day covers it, so no nudge comes; one after that doesn't move the due day");
     expect(["2026-12-26", "2026-12-27", "2026-12-28"].map((day) => standsIn("2026-12-27", day, "2026-12-24"))).toEqual([true, true, false]);
     // Moved, it loses that (specs/005-promises, "Kept your word").
     const row = { promisedOn: "2026-12-20", doneOn: "2026-12-26" } as Parameters<typeof keptYourWord>[1];
@@ -66,6 +72,13 @@ describe("the guide to Nudge", () => {
     expect(guide).toContain("one made another kind then (a call to a text) earns no extra stars unless changed back");
     expect(keptYourWord({ ...call, moved: false, countsAs: "text" }, row)).toBe(false);
     expect(guide).not.toContain("Not today");
+  });
+
+  // Agreed 2026-12-26: the bars are gone from a friend's page. Break: the chat explaining bars or pips nobody can see, or
+  // one of the app's words under a name missing.
+  it("says the words under a friend's name, and never bars or pips", () => {
+    expect(guide).not.toMatch(/\b(?:bars?|pips?)\b/i);
+    for (const tag of ["caught_up", "due", "drifting", "far_away"] as const) expect(guide).toContain(tagWords[tag]);
   });
 
   // Spec: what the guide doesn't cover is offered as feedback. Break: people sent to Help and feedback in the menu, which

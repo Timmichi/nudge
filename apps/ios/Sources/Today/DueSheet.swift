@@ -28,7 +28,7 @@ struct DueSheet: View {
     }
 
     /// The suggestion's changes, saved in place; nil until the first one, and again once a roll replaces them.
-    private var edits: InPlaceEdits? { store.inPlace[item.id] }
+    private var edits: InPlaceEdits? { store.sheetEdits(item.id) }
     /// A roll on its way: the words stay locked until it answers.
     private var rolling: Bool { store.rolling != nil }
 
@@ -36,7 +36,8 @@ struct DueSheet: View {
         if takingABreak, let friend {
             BreakSheet(
                 friend: friend, store: friends, flame: store.flameNow, taken: { store.sheet = nil },
-                close: { takingABreak = false })
+                // Not once the break is taken: the sheet slides away as it is.
+                close: { if store.sheet != nil { takingABreak = false } })
         } else if pickingADay {
             EarlierDaySheet(item: item, today: today, store: store, photos: photos, friend: friend)
         } else {
@@ -72,9 +73,10 @@ struct DueSheet: View {
         .onKeyboard { edits?.typing = $0 }
     }
 
-    /// The suggestion with Another nudge; a tap on its words types over them.
+    /// The suggestion with Try another idea; a tap on its words types over them.
     private var suggestion: some View {
-        SuggestedWords(typing: typing) {
+        let shown = words.wrappedValue
+        return SuggestedWords(fromNudge: item.nudgeSays && !shown.isEmpty && shown == item.title) {
             if typing {
                 TextField("Suggestion", text: words, prompt: Text("Your own words"), axis: .vertical)
                     .submitLabel(.done)
@@ -105,6 +107,12 @@ struct DueSheet: View {
                     await store.stillPaused()
                 }
             }
+        } reach: {
+            TextOrCall(name: item.friends.first.map { plainName($0.shortName) } ?? "them") {
+                store.sheet = .showUp(item.id, as: .text)
+            } call: {
+                store.sheet = .showUp(item.id, as: .call)
+            }
         }
         .disabled(rolling)
     }
@@ -116,7 +124,7 @@ struct DueSheet: View {
         return Binding {
             draft.text
         } set: { typed in
-            guard !rolling else { return }
+            guard !rolling, store.sheet != nil else { return }
             if typed.contains("\n") { focused = false }
             var next = draft
             next.text = WhatField.fitted(typed.replacingOccurrences(of: "\n", with: ""))

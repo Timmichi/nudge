@@ -117,7 +117,11 @@ struct StarsSheetStates: View {
 /// The stars side with the smaller stars (spec 008; board "Tap the stars"): 400 a week, what each kind is worth, and 10
 /// more for a kept promise.
 public struct StarsPageStates: View {
-    public enum Part { case page, underTiles }
+    public enum Part {
+        case page, underTiles
+        /// You've just added your first friend and earned nothing else: the 100 to start, and what they're for.
+        case start, startUnderTiles
+    }
 
     let part: Part
 
@@ -141,13 +145,26 @@ public struct StarsPageStates: View {
             } starsSide: {
                 starsSide
             }
-        case .underTiles:
+        case .start:
+            // The flame starts with your first catch-up, so there's none yet.
+            StreakStarsPage(streak: 0, stars: 100, opensOn: .stars) {
+                EmptyView()
+            } starsSide: {
+                starsSide
+            }
+        case .underTiles, .startUnderTiles:
             VStack(spacing: NudgeSpace.m) { starsSide }
         }
     }
 
     @ViewBuilder private var starsSide: some View {
-        StarsWeek(week: 240, limit: 400)
+        if part == .start || part == .startUnderTiles {
+            StarsWeek(week: 0, limit: 400)
+            RuleCard(
+                "100 stars to start", words: "For adding your first friend.", systemImage: "person.badge.plus")
+        } else {
+            StarsWeek(week: 240, limit: 400)
+        }
         StarValues("Stars for each", rows: Self.rows)
         RuleCard(
             promise: "Keep a promise: 10 more",
@@ -164,6 +181,10 @@ public struct StarsPageStates: View {
 
 #Preview("Stars page, large text") {
     ScrollView { StarsPageStates().padding(NudgeSpace.l) }.nudgeSoftPage().dynamicTypeSize(.accessibility2)
+}
+
+#Preview("Stars page, just started") {
+    ScrollView { StarsPageStates(.start).padding(NudgeSpace.l) }.nudgeSoftPage()
 }
 
 #Preview("Stars sheet parts") {

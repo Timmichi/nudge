@@ -69,5 +69,6 @@ extension TodayBoard.Item {
 }
 
 extension CountsAs {
+    /// The stars each kind is worth, to look the most up.
     static let worth = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.stars) })
 }

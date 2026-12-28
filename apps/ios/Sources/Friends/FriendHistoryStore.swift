@@ -78,6 +78,8 @@ extension FriendHistoryItem {
     /// Older ones asked for that didn't come.
     private(set) var problem: String?
     private(set) var readsMore = false
+    /// Those waiting for the read that's running.
+    private var waiting: [CheckedContinuation<Void, Never>] = []
     /// The first read came back, with something or not.
     private(set) var isAnswered = false
 
@@ -104,11 +106,16 @@ extension FriendHistoryItem {
         if !Task.isCancelled { isAnswered = true }
     }
 
-    /// The next page of older ones.
+    /// The next page of older ones. With one already on its way, it waits for that one.
     func more() async {
-        guard let after = next, !readsMore else { return }
+        guard let after = next else { return }
+        if readsMore { return await withCheckedContinuation { waiting.append($0) } }
         readsMore = true
-        defer { readsMore = false }
+        defer {
+            readsMore = false
+            for one in waiting { one.resume() }
+            waiting = []
+        }
         problem = nil
         do {
             let older = try await page(after: after)
@@ -118,7 +125,16 @@ extension FriendHistoryItem {
             next = older.next
         } catch {
             log(error)
-            problem = "Couldn't reach Nudge. Check your connection, then try again."
+            if !Task.isCancelled { problem = "Couldn't reach Nudge. Check your connection, then try again." }
+        }
+    }
+
+    /// Older pages, until it shows everything since this day.
+    func readBack(to day: String) async {
+        while let last = items.last, last.day >= day, let after = next {
+            await more()
+            // It couldn't be read, or the page was left: what shows stays, with "Show more" under it.
+            guard next != after, !Task.isCancelled else { return }
         }
     }
 

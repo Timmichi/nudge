@@ -6,6 +6,7 @@
 //   pnpm --filter @nudge/api evals --fake               no key, no cost: a stand-in model, to check the evals themselves
 //   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
+//   pnpm --filter @nudge/api evals --set read           Notes' reading call alone (read-cases.ts), not the chat
 //   pnpm --filter @nudge/api evals --keep-answers       also saves each passing chat case's answers for the app's tests (answers.ts)
 //   pnpm --filter @nudge/api evals --ids-only           a failure shows its case id and row, not the words or the answer
 // It fails when a group is under its pass bar, or the chat is slower than its targets (evals/speed.ts). The full results
@@ -15,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
+import { anthropicFrom, type Ai } from "../src/modules/ai/nudges.js";
 import { keepAnswers, type SavedCase } from "./answers.js";
 import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
@@ -23,6 +25,8 @@ import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, evalKey, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, keyProblem, type Verdict } from "./judge.js";
 import { CORE_ROWS, matrixCases } from "./matrix.js";
+import { READ_CASES, READ_FRIENDS, READ_GROUPS, WHO_CASES, type ReadCase, type WhoCase } from "./read-cases.js";
+import { readProblems, runRead, shownRead, type Read } from "./read-run.js";
 import { chatSpeed } from "./speed.js";
 
 const { values: options } = parseArgs({
@@ -39,8 +43,10 @@ const { values: options } = parseArgs({
   },
 });
 
+type AnyCase = Case | ReadCase | WhoCase;
+
 interface Run {
-  got: Reply | Draft | null;
+  got: Reply | Draft | Read | null;
   problems: string[];
   // Each chat message's time in ms, the first message of a follow-up included (evals/speed.ts); none for a draft.
   chatMs: number[];
@@ -65,16 +71,22 @@ const passed = (r: Result): boolean =>
 // Passed some runs and failed others: the same words got different answers.
 const mixed = (r: Result): boolean => r.runs.some((run) => run.problems.length === 0) && r.runs.some((run) => run.problems.length > 0);
 
+const isReadCase = (c: AnyCase): c is ReadCase | WhoCase => "line" in c;
 const isDraftCase = (c: Case): c is Extract<Case, { draft: unknown }> => "draft" in c;
 
 // The share of judged answers whose tone must pass (evals.md).
 const TONE_BAR = 0.9;
 
-type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool; cardRefs: boolean };
+type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool; cardRefs: boolean; ai: Ai | null };
 
 // One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit). Each chat message's time goes in
 // `chatMs` as it's sent, so it's kept even when the run throws.
-async function runOnce(c: Case, setup: Setup, judge: Judge, chatMs: number[]): Promise<Omit<Run, "chatMs"> & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
+async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[]): Promise<Omit<Run, "chatMs"> & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
+  if (isReadCase(c)) {
+    const reader = await signUp(setup.api, setup.signIn, setup.pool, READ_FRIENDS.map((firstName) => ({ firstName })));
+    const got = await runRead(c, reader, setup.pool, setup.ai);
+    return { said: c.line, got, problems: readProblems(c, got).filter((p) => p !== null), verdict: null, saved: null };
+  }
   const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends, chatMs, c.timeZone);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
   const context: Context = { today: account.today(), before: null };
@@ -117,7 +129,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge, chatMs: number[]): P
   return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved };
 }
 
-async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promise<Result> {
+async function runCase(c: AnyCase, setup: Setup, judge: Judge, reps: number): Promise<Result> {
   const runs: Run[] = [];
   let first: Awaited<ReturnType<typeof runOnce>> | null = null;
   for (let rep = 0; rep < reps; rep++) {
@@ -132,7 +144,7 @@ async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promi
       runs.push({ got: null, problems: [problem], chatMs });
     }
   }
-  const said = first?.said ?? ("say" in c ? c.say : c.draft.what);
+  const said = first?.said ?? (isReadCase(c) ? c.line : "say" in c ? c.say : c.draft.what);
   const saved = first !== null && first.problems.length === 0 ? first.saved : null;
   return { id: c.id, group: c.group, said, runs, verdict: first?.verdict ?? null, saved };
 }
@@ -141,8 +153,9 @@ async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promi
 type Judge = (friends: string[], said: string, words: string, also: string | undefined) => Promise<Verdict | null>;
 
 // What came back, short enough to read in a list.
-function shown(got: Reply | Draft | null): string {
+function shown(got: Run["got"]): string {
   if (got === null) return "nothing";
+  if ("asked" in got) return shownRead(got);
   if ("outcome" in got) {
     const cards = got.cards.map((c) => {
       const day = c.kind === "reminder" ? c.happensOn : c.day;
@@ -174,7 +187,7 @@ async function inBatches<T, R>(items: T[], limit: number, work: (item: T) => Pro
 
 async function main(): Promise<number> {
   const only = options.only?.split(",").map((id) => id.trim());
-  if (options.set !== "tune" && options.set !== "holdout") throw new Error("--set is tune or holdout.");
+  if (options.set !== "tune" && options.set !== "holdout" && options.set !== "read") throw new Error("--set is tune, holdout or read.");
   const reps = Number(options.reps);
   if (!Number.isInteger(reps) || reps < 1) throw new Error("--reps is a whole number, 1 or more.");
   // The file is rewritten whole, so it takes the whole tuning set; held-out words stay out of the repo.
@@ -182,7 +195,8 @@ async function main(): Promise<number> {
     throw new Error("--keep-answers runs the whole tuning set with the real model: no --set, --only or --fake.");
   }
   // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
-  const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
+  const reading = options.set === "read";
+  const all: AnyCase[] = reading ? [...WHO_CASES, ...READ_CASES] : options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
   const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
   if (cases.length === 0) throw new Error(`No case called ${options.only ?? ""}.`);
   const key = options.fake ? null : evalKey();
@@ -209,14 +223,19 @@ async function main(): Promise<number> {
     anthropicKey: key ?? "fake-key",
     ...(model === null ? {} : { anthropicUrl: model.url }),
     logPath: join(outDir, `${stamp}-api.log`),
+    // The runner reads the lines itself: the server's own job would read, and pay for, them again.
+    ...(reading ? { agentJobs: "" } : {}),
   });
+  // Named here, so an address left in this shell never gets the key.
+  if (reading) process.env.ANTHROPIC_BASE_URL = model?.url ?? "https://api.anthropic.com";
+  const ai = reading ? anthropicFrom({ ANTHROPIC_API_KEY: key ?? "fake-key" }, (message, reason) => { console.error(`${message}: ${reason}`); }) : null;
   const judge: Judge = key === null || options["no-judge"] ? () => Promise.resolve(null) : judgeWith(key);
   const cardRefs = takesCards();
   console.log(cardRefs ? "Follow-ups send the open cards with refs." : "This server takes no card refs: follow-ups send turns alone.");
   let results: Result[];
   try {
     results = await inBatches(cases, Number(options.concurrency), async (c) => {
-      const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool, cardRefs }, judge, reps);
+      const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool, cardRefs, ai }, judge, reps);
       // E: a run that couldn't finish (it got nothing back).
       process.stdout.write(result.runs.some((run) => run.got === null) ? "E" : passed(result) ? "." : "F");
       return result;
@@ -254,7 +273,7 @@ function report(results: Result[], saved: string, heldOut: boolean, idsOnly: boo
     console.log(`${name.padEnd(32)}${`${String(ok)}/${String(inGroup.length)}`.padEnd(9)}${String(unsteady).padEnd(8)}${shownBar.padEnd(6)}${verdict}`);
   };
   console.log(`${"Group".padEnd(32)}${"Passed".padEnd(9)}${"Mixed".padEnd(8)}Bar`);
-  for (const [group, bar] of Object.entries(GROUPS)) {
+  for (const [group, bar] of Object.entries({ ...GROUPS, ...READ_GROUPS })) {
     const inGroup = results.filter((r) => r.group === group);
     if (inGroup.length > 0) line(group, inGroup, bar);
   }
