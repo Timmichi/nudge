@@ -88,6 +88,14 @@ import Testing
         #expect(card.pings == [.init(day: "2036-12-24", time: "20:00")])
     }
 
+    // Break: "Every day" on a promise for today said to start tomorrow, as its ping has passed today.
+    @Test func thePreviewLeavesOutAPingThatHasPassed() async throws {
+        let (passed, _) = await Chat.chat(Chat.gym(pings: #"{"day":"2020-01-01","time":"20:00"}"#))
+        #expect(passed.repeatEdit(try Chat.card(passed).card).times == [])
+        let (usual, _) = await Chat.chat(Chat.gym())
+        #expect(usual.repeatEdit(try Chat.card(usual).card).times == ["17:00"])
+    }
+
     // A reminder's card is changed by talking, except how it repeats. Break: its row not opening the tray, or its other
     // parts opening trays made for promises.
     @Test func aReminderOpensOnlyItsRepeat() async throws {
