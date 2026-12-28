@@ -47,25 +47,6 @@ describe("a repeat on a card", () => {
     expect(vitamins({ happensOn: day, happensOnAsDate: dayAsDate })).toMatchObject({ happensOn: shown, needed: ["repeats"] });
   });
 
-  // Spec rule 10: days named alone could be those two once. Break: "help June move Saturday and Sunday" is promised every
-  // weekend without asking; or the card waits on today, a Wednesday.
-  it.each([
-    ["Saturday and Sunday", "2031-07-19", "2031-07-19"],
-    ["Saturday and Sunday", "2031-07-18", "2031-07-19"],
-    ["Saturday and Sunday", null, "2031-07-19"],
-    ["Tuesday/Thursday", null, "2031-07-17"],
-  ])("asks whether %s repeats, read as %s", (day, dayAsDate, shown) => {
-    const card = gym({ day, dayAsDate });
-    expect(card).toMatchObject({ day: shown, needed: ["repeats"] });
-    expect(card).not.toHaveProperty("repeat");
-    expect(vitamins({ happensOn: day, happensOnAsDate: dayAsDate, pings: [{ day: "that day", time: "09:00" }] })).toMatchObject({ happensOn: shown, pings: [{ day: shown, time: "09:00" }], needed: ["repeats"] });
-  });
-
-  // Break: "make it Tuesday and Thursday" asks again about a card that already repeats.
-  it("takes two days named alone on a card that repeats", () => {
-    expect(gym({ day: "Tuesday and Thursday", openDay: "2031-07-22", openRepeats: true })).toMatchObject({ day: "2031-07-22", repeat: { weekdays: [2, 4] }, needed: [] });
-  });
-
   // Spec 010, "Days and times come from code": a weekday you typed that the model counted a day off is code's.
   it("keeps the day you typed when the model only miscounted it", () => {
     const day = "every Tuesday";
@@ -124,6 +105,14 @@ describe("a repeat on a card", () => {
 
   it("leaves one day alone", () => {
     expect(gym({ day: "Tuesday night", dayAsDate: "2031-07-22" })).not.toHaveProperty("repeat");
+  });
+
+  // "Days named with no "every" are those days, once: a promise for each." On one card they're a day it can't place.
+  // Break: it takes Saturday and asks "Repeats?", and Sunday is lost when you say once.
+  it("asks for the day when one card names two", () => {
+    const card = gym({ day: "Saturday and Sunday", dayAsDate: "2031-07-19" });
+    expect(card).toMatchObject({ day: null, needed: ["day"] });
+    expect(card).not.toHaveProperty("repeat");
   });
 
   // Break: a date the model wrote as words ("next Tue") fails the whole message.
@@ -200,19 +189,11 @@ describe("a repeat on a card", () => {
     expect(gym({ pings: [{ day, time: "20:00" }] })).toMatchObject({ day: "2031-07-22", pings: [{ day: "2031-07-21", time: "20:00" }] });
   });
 
-  // Break: "remind me Sunday and Monday" for every Tuesday pings on Tuesday.
-  it("pings on each of two days named alone", () => {
-    const pings = [{ day: "2031-07-20", time: "20:00" }, { day: "2031-07-21", time: "20:00" }];
-    expect(gym({ pings: [{ day: "Sunday and Monday", time: "20:00" }] })).toMatchObject({ day: "2031-07-22", pings, needed: [] });
-  });
-
   // Break: two times on the same Mondays are taken for two repeats.
   it("takes a day named again as the same one", () => {
     const pings = [{ day: "every other Monday", time: "09:00" }, { day: "Monday", time: "17:00" }];
     expect(vitamins({ pings })).toMatchObject({ repeat: { interval: 2, weekdays: [1] }, pings: [{ time: "09:00" }, { time: "17:00" }], needed: [] });
     expect(vitamins({ pings: [...at9, { day: "Monday", time: "17:00" }] })).toMatchObject({ needed: ["repeats"] });
-    const two = [{ day: "every other Tuesday and Thursday", time: "09:00" }, { day: "Tuesday and Thursday", time: "17:00" }];
-    expect(vitamins({ pings: two })).toMatchObject({ repeat: { interval: 2, weekdays: [2, 4] }, pings: [{ time: "09:00" }, { time: "17:00" }], needed: [] });
   });
 
   // Asked how often, it keeps every time you gave. Break: 9 AM, gone by today, is lost; or 9 AM shows twice.
