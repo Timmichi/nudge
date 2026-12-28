@@ -9,6 +9,9 @@ struct SetupPage<Picture: View>: View {
     var main: SetupChoice?
     var quiet: SetupChoice?
     @ViewBuilder let picture: Picture
+    /// When this screen came up. A double tap's second tap lands on the next screen's button, in the same place.
+    @State private var shownAt = Date.now
+    @State private var scroll = ScrollPosition()
     @AccessibilityFocusState private var onTitle: Bool
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -26,6 +29,7 @@ struct SetupPage<Picture: View>: View {
                 // The whole screen when it all fits; it scrolls at the largest text sizes.
                 .frame(minHeight: screen.size.height)
             }
+            .scrollPosition($scroll)
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
         }
@@ -33,8 +37,12 @@ struct SetupPage<Picture: View>: View {
             if !textSize.isAccessibilitySize { buttons }
         }
         .nudgeSky()
-        // A new screen: VoiceOver starts at its title.
-        .onChange(of: title) { onTitle = true }
+        // A new screen: it starts at its title, for VoiceOver too.
+        .onChange(of: title) {
+            scroll.scrollTo(edge: .top)
+            onTitle = true
+            shownAt = .now
+        }
     }
 
     private var buttons: some View {
@@ -61,10 +69,14 @@ struct SetupPage<Picture: View>: View {
         .padding(.horizontal, NudgeSpace.xxl)
     }
 
+    private func tapped(_ action: () -> Void) {
+        if Date.now.timeIntervalSince(shownAt) > 0.4 { action() }
+    }
+
     /// A button that isn't on this screen still keeps its room.
     @ViewBuilder private func button(_ choice: SetupChoice?, _ kind: NudgeButton.Kind) -> some View {
         if let choice {
-            NudgeButton(choice.title, kind: kind, action: choice.action)
+            NudgeButton(choice.title, kind: kind) { tapped(choice.action) }
         } else {
             NudgeButton(" ", kind: kind) {}.hidden()
         }
