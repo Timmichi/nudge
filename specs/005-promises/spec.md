@@ -12,7 +12,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    What (at most 40 characters, a counter from 30, "Remove the name"), Details, the day on a month calendar that
    shows what's on each day (two faces then "+3", maroon sections, "Show less" / "Show month"; any day can be picked,
    with no warning; it starts on the day Today's strip shows when ＋ Promise is tapped there, else today, Tim
-   2026-12-15), an optional time, Counts as (each kind with its stars, F7), and a place for Help and Meet
+   2026-12-15), an optional time of day (Morning, Afternoon, Evening or an exact time, which also sets the reminder:
+   `specs/012-reminders`, point 7; Tim, 2026-12-26), Counts as (each kind with its stars, F7), and a place for Help and Meet
    up. With friends on it, the card says "Only you see this. Nobody on it is told." If the words match one already on that day (ignoring capitals and extra spaces): "You already have 'Go
    for a run' on Tue. Add Sam to it?"; yes adds Sam to that promise.
    One of the same kind already open for that friend on that day, with other words, asks "You already promised to call Mom on
@@ -78,6 +79,7 @@ A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` wh
 | Column | Type | Why |
 |---|---|---|
 | `place` | text, 1 to 200 characters, or empty | Only for Help and Meet up (a CHECK); changing the kind to another one empties it. |
+| `part_of_day` | `morning`, `afternoon`, `evening`, or empty | Only on a promise, and never with a `time` (CHECKs; migration `0053_part_of_day`). It holds the choice, so "Evening" stays when the reminder is moved. |
 | `first_day` | date, or empty | A promise's day as first set; never changes. Set exactly when `kind` is `promise`. |
 | `moved_at` | timestamptz(3), or empty | When it was first moved. Empty = never moved, or moved back to `first_day` (2026-12-16). Pick a new day sets it at once, and moving a make-up back never empties it. |
 | `promised_counts_as` | a kind, or empty | What it counted as when promised: follows every change before its day, stays put on its day and after. Kept your word needs `counts_as` to match it. Set exactly for a promise. |
@@ -144,7 +146,7 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   works it out again from the done rows left, so it never erases a later catch-up. "I went
   anyway" doesn't (no catch-up with Sam: the due day is unchanged). "Sam cancelled" keeps Sam's rhythm as if caught
   up, with no stars, once in a row; a second in a row lets it run out (F5 reads the rows).
-- **Editing**: before its day, anything, as often as you like. On its day: what, details, time, place and counts as (another
+- **Editing**: before its day, anything, as often as you like. On its day: what, details, time of day, place and counts as (another
   kind loses the bonus);
   the day is locked (to change it, call it off, which counts as broken, then Pick a new day). Who: on its day you can
   add a person (promised that day); swapping is "Sam cancelled" plus a new promise.
@@ -163,7 +165,9 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   `last_caught_up_on` and that date; its stars count on that day, under F7's limits). The days since are counted again, so it can
   take a miss away and bring the streak back (F7, "Logging an earlier day", 2026-12-26); title "Caught up" unless typed; counts as is
   required and sets the stars; the "Anything to remember" line goes in `details` until notes exist (F8).
-- **Day and time** follow F3: local dates from the time zone on `users`; a time is clock time.
+- **Day and time** follow F3: local dates from the time zone on `users`; a time is clock time. A part of the day belongs to the promise's day,
+  and Evening lasts until that day ends at 3 AM. The time of day is only when you mean to do it: missing it costs nothing, and
+  you have until the day ends.
 - **Checks** (the database refuses what the API would): place only with Help or Meet up; `first_day` and
   `promised_counts_as` exactly for a promise (a later migration, plan step 1); `makes_up_for_bubble_id` never the bubble itself; `visibility` = `private`; the
   state list with `cancelled`; the new `done_on` rule.
@@ -176,13 +180,13 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (1 to 5) | 201 the promise. 200 if `id` is already yours (a retry). 400 `no_friend` with nobody on it, `past_day`, or `bad_request`. 404 not your friend. 409 `id_taken`. |
-| `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 404 not your friend. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
+| `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, partOfDay?, place?, friendIds }` (1 to 5) | 201 the promise. 200 if `id` is already yours (a retry). 400 `no_friend` with nobody on it, `past_day`, or `bad_request`. 404 not your friend. 409 `id_taken`. |
+| `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `partOfDay`, `place`, `friendIds`, `remove: ["time" \| "partOfDay" \| "place"]` | 200 the promise and, for a move, `changeId`. 404 not your friend. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
 | `POST /bubbles/:id/done` | `{ actionId, friendIds?, day? }` (`day` on a late promise only: "I did it earlier", specs/008-stars-streak) | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, changeId }` (`streak` joins in F7, which builds it). On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
 | `POST /bubbles/:id/call-off` | `{ actionId, friendIds?, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
 | `POST /bubbles/:id/friend-cancelled` | `{ friendId }` | 200 the bubble. 409 `not_its_day`, 409 `no_friend`. |
-| `POST /bubbles/:id/new-day` | `{ id, day, time?, friendIds? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). With `friendIds` (at least one), only those friends' parts; 400 `not_missed` when one of them isn't such a part. |
-| `POST /bubbles/:id/promise` | `{ day, time?, text?, details?, countsAs?, place? }` | 200 the bubble, now a promise. Already one: 200. 400 a past day. |
+| `POST /bubbles/:id/new-day` | `{ id, day, time?, partOfDay?, friendIds? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). With `friendIds` (at least one), only those friends' parts; 400 `not_missed` when one of them isn't such a part. |
+| `POST /bubbles/:id/promise` | `{ day, time?, partOfDay?, text?, details?, countsAs?, place? }` | 200 the bubble, now a promise. Already one: 200. 400 a past day. |
 | `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or the bubble changed since, by any edit or action). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
 | `POST /bubbles/:id/restore` | | 200 the promise. Not deleted: 200. |
@@ -190,6 +194,10 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `GET /recently-deleted` | | 200 `{ promises }`, each with `deletedAt` and `wipedOn`; `friends` joins with the F2 follow-up's soft delete. |
 | `DELETE /recently-deleted/bubbles/:id` | | 204, gone for good. 404 if not in Recently deleted. |
 | `GET /coming-up` | | 200 `{ days: [{ date, name, items }], months: [{ month, name, count, days }] }`: everything ahead. |
+
+**A time and a part of the day replace each other**, on a promise and on one that repeats: sending `time` clears the saved
+part, and sending `partOfDay` clears the saved time. Both at once is 400 `bad_request`. `remove: ["time"]` leaves a part
+as it is, so an app from before Time of day never wipes one.
 
 - **A promise reads** as F3's bubble plus `place`, `firstDay`, `keptYourWord` (the bonus is still on offer),
   `bonusStars`, `makesUpForBubbleId`, and `friends: [{ id, shortName, contactId, state, doneOn }]`, at least one. On Today it replaces F3's single friend once the app reads it (step 8); until then Today also sends

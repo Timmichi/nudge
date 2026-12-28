@@ -50,7 +50,7 @@ calling it off the same day counts as missed (`call-off.ts`).
 
 - **I1 One tap.** `TodayStore.promise(_:day:)`: the save path every answer uses (quiet retries, "Couldn't save ·
   Try again"), then Today reads again so the bubble shows as the promise it now is. A new pill kind `.promised`
-  ("Promised for today", "· Add a time"); Add a time opens the promise's sheet with the time wheel open and
+  ("Promised for today", "· Add a time"); Add a time opens the promise's sheet at Time of day and
   takes the pill away, Undo with it (a saved time is a later change Undo would refuse). The nudge
   sheet's Promise and the drop on Promise call it for a today-only or dated nudge; Remind me instead (Soon) moves to
   that sheet as a quiet line.
