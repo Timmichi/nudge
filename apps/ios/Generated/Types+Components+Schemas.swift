@@ -217,6 +217,14 @@ extension Components {
             internal var day: Swift.String?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/partOfDay`.
+            internal var partOfDay: Components.Schemas.BubbleInput.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/state`.
             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case open = "open"
@@ -352,6 +360,7 @@ extension Components {
             ///   - stars:
             ///   - day:
             ///   - time:
+            ///   - partOfDay:
             ///   - state:
             ///   - label:
             ///   - line:
@@ -375,6 +384,7 @@ extension Components {
                 stars: Swift.Int,
                 day: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.BubbleInput.partOfDayPayload? = nil,
                 state: Components.Schemas.BubbleInput.statePayload,
                 label: Swift.String,
                 line: Swift.String? = nil,
@@ -398,6 +408,7 @@ extension Components {
                 self.stars = stars
                 self.day = day
                 self.time = time
+                self.partOfDay = partOfDay
                 self.state = state
                 self.label = label
                 self.line = line
@@ -422,6 +433,7 @@ extension Components {
                 case stars
                 case day
                 case time
+                case partOfDay
                 case state
                 case label
                 case line
@@ -1785,6 +1797,14 @@ extension Components {
             internal var day: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Bubble/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/partOfDay`.
+            internal var partOfDay: Components.Schemas.Bubble.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/Bubble/state`.
             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case open = "open"
@@ -1920,6 +1940,7 @@ extension Components {
             ///   - stars:
             ///   - day:
             ///   - time:
+            ///   - partOfDay:
             ///   - state:
             ///   - label:
             ///   - line:
@@ -1943,6 +1964,7 @@ extension Components {
                 stars: Swift.Int,
                 day: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.Bubble.partOfDayPayload? = nil,
                 state: Components.Schemas.Bubble.statePayload,
                 label: Swift.String,
                 line: Swift.String? = nil,
@@ -1966,6 +1988,7 @@ extension Components {
                 self.stars = stars
                 self.day = day
                 self.time = time
+                self.partOfDay = partOfDay
                 self.state = state
                 self.label = label
                 self.line = line
@@ -1990,6 +2013,7 @@ extension Components {
                 case stars
                 case day
                 case time
+                case partOfDay
                 case state
                 case label
                 case line

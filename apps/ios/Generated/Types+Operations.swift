@@ -5432,6 +5432,14 @@ internal enum Operations {
                                 internal var day: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/time`.
                                 internal var time: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/partOfDay`.
+                                internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case morning = "morning"
+                                    case afternoon = "afternoon"
+                                    case evening = "evening"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/partOfDay`.
+                                internal var partOfDay: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.partOfDayPayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/state`.
                                 internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                     case open = "open"
@@ -5663,6 +5671,7 @@ internal enum Operations {
                                 ///   - stars:
                                 ///   - day:
                                 ///   - time:
+                                ///   - partOfDay:
                                 ///   - state:
                                 ///   - label:
                                 ///   - line:
@@ -5696,6 +5705,7 @@ internal enum Operations {
                                     stars: Swift.Int,
                                     day: Swift.String? = nil,
                                     time: Swift.String? = nil,
+                                    partOfDay: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.partOfDayPayload? = nil,
                                     state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload,
                                     label: Swift.String,
                                     line: Swift.String? = nil,
@@ -5729,6 +5739,7 @@ internal enum Operations {
                                     self.stars = stars
                                     self.day = day
                                     self.time = time
+                                    self.partOfDay = partOfDay
                                     self.state = state
                                     self.label = label
                                     self.line = line
@@ -5763,6 +5774,7 @@ internal enum Operations {
                                     case stars
                                     case day
                                     case time
+                                    case partOfDay
                                     case state
                                     case label
                                     case line
@@ -6514,7 +6526,7 @@ internal enum Operations {
     }
     /// Make a promise, for 1 to 5 friends
     ///
-    /// friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
+    /// friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. time or partOfDay, never both (400). Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time or a part of the day and off with neither; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
     ///
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
@@ -6559,6 +6571,14 @@ internal enum Operations {
                     internal var day: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/partOfDay`.
+                    internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case morning = "morning"
+                        case afternoon = "afternoon"
+                        case evening = "evening"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/partOfDay`.
+                    internal var partOfDay: Operations.makePromise.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/place`.
                     internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/friendIds`.
@@ -6624,6 +6644,7 @@ internal enum Operations {
                     ///   - countsAs:
                     ///   - day:
                     ///   - time:
+                    ///   - partOfDay:
                     ///   - place:
                     ///   - friendIds:
                     ///   - reminder:
@@ -6635,6 +6656,7 @@ internal enum Operations {
                         countsAs: Operations.makePromise.Input.Body.jsonPayload.countsAsPayload,
                         day: Swift.String,
                         time: Swift.String? = nil,
+                        partOfDay: Operations.makePromise.Input.Body.jsonPayload.partOfDayPayload? = nil,
                         place: Swift.String? = nil,
                         friendIds: [Swift.String],
                         reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload? = nil,
@@ -6646,6 +6668,7 @@ internal enum Operations {
                         self.countsAs = countsAs
                         self.day = day
                         self.time = time
+                        self.partOfDay = partOfDay
                         self.place = place
                         self.friendIds = friendIds
                         self.reminder = reminder
@@ -6658,6 +6681,7 @@ internal enum Operations {
                         case countsAs
                         case day
                         case time
+                        case partOfDay
                         case place
                         case friendIds
                         case reminder
@@ -7097,9 +7121,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
+    /// Change a promise (words, details, kind, day, time of day, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.
+    /// Only the fields sent change; remove clears time, partOfDay or place. A time and a part of the day replace each other: sending one clears the other, and both is 400. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. With another part of the day, or a time in place of one, pings you didn't pick become the new choice's own. 409 not_open when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -7155,6 +7179,14 @@ internal enum Operations {
                     internal var day: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/partOfDay`.
+                    internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case morning = "morning"
+                        case afternoon = "afternoon"
+                        case evening = "evening"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/partOfDay`.
+                    internal var partOfDay: Operations.changePromise.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/place`.
                     internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/friendIds`.
@@ -7162,6 +7194,7 @@ internal enum Operations {
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/removePayload`.
                     internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case time = "time"
+                        case partOfDay = "partOfDay"
                         case place = "place"
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/remove`.
@@ -7185,6 +7218,7 @@ internal enum Operations {
                     ///   - countsAs:
                     ///   - day:
                     ///   - time:
+                    ///   - partOfDay:
                     ///   - place:
                     ///   - friendIds:
                     ///   - remove:
@@ -7196,6 +7230,7 @@ internal enum Operations {
                         countsAs: Operations.changePromise.Input.Body.jsonPayload.countsAsPayload? = nil,
                         day: Swift.String? = nil,
                         time: Swift.String? = nil,
+                        partOfDay: Operations.changePromise.Input.Body.jsonPayload.partOfDayPayload? = nil,
                         place: Swift.String? = nil,
                         friendIds: [Swift.String]? = nil,
                         remove: Operations.changePromise.Input.Body.jsonPayload.removePayload? = nil,
@@ -7207,6 +7242,7 @@ internal enum Operations {
                         self.countsAs = countsAs
                         self.day = day
                         self.time = time
+                        self.partOfDay = partOfDay
                         self.place = place
                         self.friendIds = friendIds
                         self.remove = remove
@@ -7219,6 +7255,7 @@ internal enum Operations {
                         case countsAs
                         case day
                         case time
+                        case partOfDay
                         case place
                         case friendIds
                         case remove
@@ -7964,7 +8001,7 @@ internal enum Operations {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). time or partOfDay, never both (400). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -8004,6 +8041,14 @@ internal enum Operations {
                     internal var day: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/partOfDay`.
+                    internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case morning = "morning"
+                        case afternoon = "afternoon"
+                        case evening = "evening"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/partOfDay`.
+                    internal var partOfDay: Operations.promiseNudge.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/text`.
                     internal var text: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/details`.
@@ -8029,6 +8074,7 @@ internal enum Operations {
                     /// - Parameters:
                     ///   - day:
                     ///   - time:
+                    ///   - partOfDay:
                     ///   - text:
                     ///   - details:
                     ///   - countsAs:
@@ -8037,6 +8083,7 @@ internal enum Operations {
                     internal init(
                         day: Swift.String,
                         time: Swift.String? = nil,
+                        partOfDay: Operations.promiseNudge.Input.Body.jsonPayload.partOfDayPayload? = nil,
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
                         countsAs: Operations.promiseNudge.Input.Body.jsonPayload.countsAsPayload? = nil,
@@ -8045,6 +8092,7 @@ internal enum Operations {
                     ) {
                         self.day = day
                         self.time = time
+                        self.partOfDay = partOfDay
                         self.text = text
                         self.details = details
                         self.countsAs = countsAs
@@ -8054,6 +8102,7 @@ internal enum Operations {
                     internal enum CodingKeys: String, CodingKey {
                         case day
                         case time
+                        case partOfDay
                         case text
                         case details
                         case countsAs
@@ -10644,7 +10693,7 @@ internal enum Operations {
     }
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day, or bad_request for a day with another date of its repeat; 409 nothing_to_make_up, id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day, or bad_request for a day with another date of its repeat or for both a time and a partOfDay; 409 nothing_to_make_up, id_taken.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
@@ -10686,6 +10735,14 @@ internal enum Operations {
                     internal var day: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/partOfDay`.
+                    internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case morning = "morning"
+                        case afternoon = "afternoon"
+                        case evening = "evening"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/partOfDay`.
+                    internal var partOfDay: Operations.pickNewDay.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/friendIds`.
                     internal var friendIds: [Swift.String]?
                     /// Creates a new `jsonPayload`.
@@ -10694,22 +10751,26 @@ internal enum Operations {
                     ///   - id:
                     ///   - day:
                     ///   - time:
+                    ///   - partOfDay:
                     ///   - friendIds:
                     internal init(
                         id: Swift.String,
                         day: Swift.String,
                         time: Swift.String? = nil,
+                        partOfDay: Operations.pickNewDay.Input.Body.jsonPayload.partOfDayPayload? = nil,
                         friendIds: [Swift.String]? = nil
                     ) {
                         self.id = id
                         self.day = day
                         self.time = time
+                        self.partOfDay = partOfDay
                         self.friendIds = friendIds
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
                         case day
                         case time
+                        case partOfDay
                         case friendIds
                     }
                 }
@@ -32875,6 +32936,14 @@ internal enum Operations {
                             internal var day: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/time`.
                             internal var time: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/partOfDay`.
+                            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case morning = "morning"
+                                case afternoon = "afternoon"
+                                case evening = "evening"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/partOfDay`.
+                            internal var partOfDay: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.partOfDayPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/state`.
                             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case open = "open"
@@ -33014,6 +33083,7 @@ internal enum Operations {
                             ///   - stars:
                             ///   - day:
                             ///   - time:
+                            ///   - partOfDay:
                             ///   - state:
                             ///   - label:
                             ///   - line:
@@ -33039,6 +33109,7 @@ internal enum Operations {
                                 stars: Swift.Int,
                                 day: Swift.String? = nil,
                                 time: Swift.String? = nil,
+                                partOfDay: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.partOfDayPayload? = nil,
                                 state: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.statePayload,
                                 label: Swift.String,
                                 line: Swift.String? = nil,
@@ -33064,6 +33135,7 @@ internal enum Operations {
                                 self.stars = stars
                                 self.day = day
                                 self.time = time
+                                self.partOfDay = partOfDay
                                 self.state = state
                                 self.label = label
                                 self.line = line
@@ -33090,6 +33162,7 @@ internal enum Operations {
                                 case stars
                                 case day
                                 case time
+                                case partOfDay
                                 case state
                                 case label
                                 case line

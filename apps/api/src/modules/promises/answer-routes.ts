@@ -7,6 +7,7 @@ import { todayFor } from "../../rules/day.js";
 import type { CheckInStore, Person } from "../checkin/store.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
+import { partsOfDay, setsBoth } from "../../rules/part-of-day.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
@@ -79,9 +80,15 @@ const MadeReminderShape = z.object({ bubble: BubbleShape, reminder: ReminderShap
 const TakenBackShape = z.object({ reminder: ReminderShape.nullable() });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
-// The new promise's own id (a resend makes one), its day and an optional time.
+// The new promise's own id (a resend makes one), its day and an optional time or part of the day (both is 400).
 // friendIds: only those friends' parts (the check-in's Pick a new day is per friend); left out, every part.
-const NewDay = z.object({ id: z.uuid(), day: Day, time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
+const NewDay = z.object({
+  id: z.uuid(),
+  day: Day,
+  time: Clock.optional(),
+  partOfDay: z.enum(partsOfDay).optional(),
+  friendIds: z.array(z.uuid().toLowerCase()).min(1).optional(),
+});
 const NewDayRefused = z.object({ error: z.enum(["bad_request", "past_day", "not_missed"]) });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
@@ -261,7 +268,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
             "bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 " +
             "not_missed when one of them isn't such a part. The same id again: the promise already made (200). " +
-            "400 past_day, or bad_request for a day with another date of its repeat; 409 nothing_to_make_up, id_taken.",
+            "400 past_day, or bad_request for a day with another date of its repeat or for both a time and a partOfDay; 409 nothing_to_make_up, id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: NewDay,
@@ -273,7 +280,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null, partOfDay: null };
+        const { id, day, time = null, partOfDay = null } = request.body;
+        if (setsBoth({ time, partOfDay })) return reply.code(400).send({ error: "bad_request" });
+        const made = { id, day, time, partOfDay };
         const friends = request.body.friendIds ?? null;
         const result = await bubbles.newDay(request.userId, now.date, clockFor(account, moment), request.params.id, made, friends, moment);
         if (result.status === "new" || result.status === "again") {
