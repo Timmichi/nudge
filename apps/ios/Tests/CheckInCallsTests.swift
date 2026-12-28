@@ -15,19 +15,26 @@ import Testing
 
     private static func send(_ answer: CheckInAnswer, _ countsAs: CountsAs? = nil, to row: CheckInRow) -> CheckInSend {
         CheckInSend(
-            actionId: UUID().uuidString, row: row, given: CheckInGiven(answer: answer, countsAs: countsAs))
+            actionId: UUID().uuidString, day: row.day, bubbleId: row.bubbleId, friendId: row.friendId,
+            given: CheckInGiven(answer: answer, countsAs: countsAs?.rawValue))
     }
 
     // A 409 (answered on another phone meanwhile) or a 400 (its 6 days have passed): sending it again can't help.
-    // Break: the card offering Try again for an answer that can never go in.
+    // Break: an answer that can never go in kept on the phone, holding back every answer after it.
     @Test(arguments: [(409, "not_waiting"), (400, "bad_request")])
-    func aRefusedAnswerMeansReadItAgain(_ status: Int, _ error: String) async {
+    func aRefusedAnswerIsNotSentAgain(_ status: Int, _ error: String) async {
         let refused = StubTransport(status: .init(code: status), json: #"{"error":"\#(error)"}"#)
-        #expect(await calls(refused).answer(Self.send(.yes, to: CheckInTests.mom)) == .notWaiting)
+        #expect(await calls(refused).answer(Self.send(.yes, to: CheckInRow.mom)) == .refused)
+    }
+
+    // Break: an answer thrown away because the server was down for a minute.
+    @Test func aServerThatIsDownGetsItLater() async {
+        let down = StubTransport(status: .init(code: 503), json: #"{"error":"unavailable"}"#)
+        #expect(await calls(down).answer(Self.send(.yes, to: CheckInRow.mom)) == .serverError)
     }
 
     // specs/008-stars-streak, "The API": POST /check-in/answers. Break: what you did left out, so the server refuses a
-    // Yes on a due day; the wrong day answered; or the due day it covered not taken off the sheet.
+    // Yes on a due day; or the wrong day answered.
     @Test func aYesOnADueDayGoesWithWhatYouDid() async throws {
         let ok = StubTransport(
             json: #"""
@@ -39,8 +46,8 @@ import Testing
                  "standing":"open"}
                 """#)
         #expect(
-            await calls(ok).answer(Self.send(.yes, .call, to: CheckInTests.leo))
-                == .saved(stars: StarsNow(total: 360, week: 260), closed: ["2026-12-29/old/leo"]))
+            await calls(ok).answer(Self.send(.yes, .call, to: CheckInRow.leo))
+                == .saved(stars: StarsNow(total: 360, week: 260)))
         let body = try #require(ok.bodies.first.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) })
         let sent = try #require(body as? [String: String])
         #expect(sent["answer"] == "yes")
@@ -49,8 +56,8 @@ import Testing
         #expect(sent["friendId"] == "leo")
     }
 
-    // Break: an answer given earlier today shown as waiting, or a title that isn't a verb asked as "Did you hotpot?".
-    @Test func theQuestionsComeWithTheirAnswersAndWords() async throws {
+    // Break: an answer given earlier today asked again, or "Hotpot" asked without saying who it's with.
+    @Test func onlyWhatIsStillOpenIsAsked() async throws {
         let old =
             #"{"bubbleId":"hotpot","friendId":"ingrid","shortName":"Ingrid","title":"Hotpot","#
             + #""sentence":"Hotpot with Ingrid","shortSentence":"Hotpot with Ingrid","#
@@ -68,9 +75,8 @@ import Testing
             json: #"{"days":[{"day":"2026-12-30","closesAt":"2026-12-31T04:40:00.000Z","streakAtRisk":false,"#
                 + #""streak":3,"standing":"open","answered":[],"rows":[\#(old)]}],"questions":\#(questions)}"#)
         let rows = try #require(await calls(ok).waiting())
-        #expect(rows.map(\.promised).first == .happened("hotpot with Ingrid"))
-        #expect(rows.map(\.given) == [nil, CheckInGiven(answer: .yes, countsAs: .call)])
-        #expect(CheckInCalls.promised("Still want to call Mom?") == .did("call Mom"))
+        #expect(rows.map(\.id) == ["2026-12-30/hotpot/ingrid"])
+        #expect(rows.first?.title == "Hotpot with Ingrid")
     }
 
     // Today's staging server doesn't send the questions yet. Break: the check-in failing to read, so it never settles.

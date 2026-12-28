@@ -1,7 +1,7 @@
 import type pg from "pg";
 
-// Settings › Notifications (specs/012-reminders, spec 9 and 10): the evening review and the still-open one, each with
-// its switch and time (HH:MM), and the check-in warning's switch.
+// Settings › Notifications (specs/012-reminders, spec 9 and 10): the evening review and Due today (stillOpen*),
+// each with its switch and time (HH:MM), and Last day for your flame (checkInWarningOn), the flame's two's switch.
 export interface Notifications {
   reviewOn: boolean;
   reviewAt: string;
@@ -53,7 +53,7 @@ export interface Account {
 export interface UserStore {
   find(id: string): Promise<Account | null>;
   // Makes the account the first time, updates its time zone after that. `now` is when the app last opened: Nudge's
-  // review and still-open notifications go quiet 72 hours after it (specs/012-reminders, spec 9).
+  // review and due-today notifications go quiet 72 hours after it (specs/012-reminders, spec 9).
   saveTimeZone(id: string, timeZone: string, now: Date): Promise<Account>;
   // Changes only the settings given; null when you have no account yet.
   saveNotifications(id: string, changes: { [K in keyof Notifications]?: Notifications[K] | undefined }): Promise<Account | null>;

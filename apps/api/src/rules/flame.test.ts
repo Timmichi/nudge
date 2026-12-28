@@ -11,6 +11,7 @@ const THU = "2026-12-31";
 const FRI = "2027-01-01";
 const SAT = "2027-01-02";
 const SUN = "2027-01-03";
+const MON = "2027-01-04";
 
 const friend = (friendId: string, changes: Partial<FriendHistory> = {}): FriendHistory => ({
   friendId,
@@ -25,20 +26,22 @@ const friend = (friendId: string, changes: Partial<FriendHistory> = {}): FriendH
   ...changes,
 });
 const grown = (day: string, count: number): FlameDay => ({ day, change: "grew", count, cause: null });
-const flameOf = (friends: FriendHistory[], today: string, from: string, before: FlameDay | null): FlameDay[] => {
+const flameOf = (friends: FriendHistory[], today: string, from: string, before: FlameDay | null, lastSave: string | null = null): FlameDay[] => {
   const known: FlameFriend[] = friends.map((f) => ({ friendId: f.friendId, catchUps: f.catchUps, ...lateDays(f, today) }));
-  return flameDays(known, from, today, before);
+  return flameDays(known, from, today, { day: before, lastSave });
 };
 // The week from Wednesday, as "22 grew", "22 paused" or "0 out".
-const week = (friends: FriendHistory[], today: string): string[] =>
-  flameOf(friends, today, WED, grown(TUE, 21)).map((d) => `${String(d.count)} ${d.change}`);
+const told = (d: FlameDay): string => `${String(d.count)} ${d.change}`;
+const week = (friends: FriendHistory[], today: string, lastSave: string | null = null): string[] =>
+  flameOf(friends, today, WED, grown(TUE, 21), lastSave).map(told);
+const saveOf = (d: FlameDay | undefined): "open" | "used" | null => (d?.change === "paused" ? (d.save ?? null) : null);
 const promise = (day: string, answer: object = { state: "open" }): PromiseDay => ({ bubbleId: `on-${day}`, day, ...answer }) as PromiseDay;
 
 describe("the worked example: the flame is at 22 and Leo is due Wednesday", () => {
   // Break: a pause that loses the number, or a flame that goes out a day early or late.
   it("waits Thursday and Friday, and is out on Saturday", () => {
-    expect(week([friend("leo")], SAT)).toEqual(["22 grew", "22 paused", "22 paused", "0 out"]);
-    expect(flameOf([friend("leo")], SAT, WED, grown(TUE, 21)).at(-1)?.cause).toEqual({ friendId: "leo", why: "far_away" });
+    expect(week([friend("leo")], SUN)).toEqual(["22 grew", "22 paused", "22 paused", "0 out", "0 out"]);
+    expect(flameOf([friend("leo")], SUN, WED, grown(TUE, 21)).at(-1)?.cause).toEqual({ friendId: "leo", why: "far_away" });
   });
 
   // Break: the day you catch up not counting.
@@ -49,6 +52,57 @@ describe("the worked example: the flame is at 22 and Leo is due Wednesday", () =
   // Break: starting again only the day after, or from the old number.
   it("out stays out until nobody is late, then starts again at 1 that day", () => {
     expect(week([friend("leo", { catchUps: ["2026-12-23", SUN] })], SUN).slice(-2)).toEqual(["0 out", "1 grew"]);
+  });
+});
+
+describe("the once-a-month save, on the third day late", () => {
+  const caughtUpOn = (...days: string[]) => friend("leo", { catchUps: ["2026-12-23", ...days] });
+  const saturday = (friends: FriendHistory[], today: string, lastSave: string | null = null) =>
+    flameOf(friends, today, WED, grown(TUE, 21), lastSave).find((d) => d.day === SAT);
+
+  // Break: the flame out while there's still time to save it.
+  it("Saturday keeps 22 while it's still Saturday, and says it can be saved", () => {
+    expect(saturday([friend("leo")], SAT)).toEqual({ day: SAT, change: "paused", count: 22, cause: null, save: "open" });
+    expect(saveOf(flameOf([friend("leo")], FRI, WED, grown(TUE, 21)).at(-1))).toBe(null);
+  });
+
+  // Break: a save that grows the number that day, loses it, or never grows again.
+  it("catching up on Saturday keeps 22, and Sunday is 23", () => {
+    expect(week([caughtUpOn(SAT)], SUN)).toEqual(["22 grew", "22 paused", "22 paused", "22 paused", "23 grew"]);
+    expect(saveOf(saturday([caughtUpOn(SAT)], SUN))).toBe("used");
+  });
+
+  // Break: a second save in the month, or a new month still waiting for one.
+  it("is out at once on Saturday when this month's save is used, and can be saved when last month's was", () => {
+    expect(week([friend("leo")], SAT, FRI)).toEqual(["22 grew", "22 paused", "22 paused", "0 out"]);
+    // Out, and starts again that day.
+    expect(week([caughtUpOn(SAT)], SAT, FRI)).toEqual(["22 grew", "22 paused", "22 paused", "1 grew"]);
+    expect(saveOf(saturday([friend("leo")], SAT, "2026-12-31"))).toBe("open");
+  });
+
+  // Break: one friend's catch-up saving it while another has waited as long.
+  it("needs everyone who is 3 days late, and nobody who is less", () => {
+    const mom = friend("mom");
+    expect(saveOf(saturday([caughtUpOn(SAT), mom], SAT))).toBe("open");
+    expect(week([caughtUpOn(SAT), mom], SUN).at(-2)).toBe("0 out");
+    // Sam was due Thursday: 2 days late on Saturday, and Sunday is his third, with the save used.
+    const sam = friend("sam", { catchUps: ["2026-12-24"] });
+    expect(saveOf(saturday([caughtUpOn(SAT), sam], SAT))).toBe("used");
+    expect(week([caughtUpOn(SAT), sam], SUN).slice(-2)).toEqual(["22 paused", "0 out"]);
+  });
+
+  // Break: a break or a deletion on the last day as a way to keep the number.
+  it("doesn't cover a break or taking the friend off", () => {
+    const noah = friend("noah", { catchUps: [TUE] });
+    for (const gone of [friend("leo", { breaks: [{ startedOn: SAT, until: null }] }), friend("leo", { removedOn: SAT })]) {
+      expect(saturday([gone, noah], SAT)).toMatchObject({ change: "out", count: 0 });
+    }
+  });
+
+  // Break: a flame already out brought back by a save, or the save told a day late not counting.
+  it("told on Sunday that you called on Saturday saves it; calling on Sunday doesn't", () => {
+    expect(week([caughtUpOn(SAT)], MON).slice(-2)).toEqual(["23 grew", "24 grew"]);
+    expect(week([caughtUpOn(SUN)], MON).slice(-3)).toEqual(["0 out", "1 grew", "2 grew"]);
   });
 });
 
@@ -65,8 +119,8 @@ describe("several friends", () => {
 
   // Break: each late friend pausing it again, or the newest one deciding when it goes out.
   it("pause it once, and the one waiting longest puts it out", () => {
-    const days = flameOf([friend("leo"), mia], FRI, WED, grown(TUE, 21));
-    expect(days.map((d) => `${String(d.count)} ${d.change}`)).toEqual(["21 paused", "21 paused", "0 out"]);
+    const days = flameOf([friend("leo"), mia], SAT, WED, grown(TUE, 21)).slice(0, 3);
+    expect(days.map(told)).toEqual(["21 paused", "21 paused", "0 out"]);
     expect(days.at(-1)?.cause?.friendId).toBe("mia");
   });
 
@@ -131,16 +185,21 @@ const END = addDays(START, 40);
 
 describe("whatever happened", () => {
   // Break: a day that grows while someone waits, or a flame still alive on a third day late.
-  it("never grows on a day someone is late, and never survives a third day late", () => {
+  it("never grows on a day someone is late, and survives a third day late once a month at most", () => {
     fc.assert(
       fc.property(anyFriends, (friends) => {
         const known = friends.map((f) => lateDays(f, END).misses);
         let before = 0;
+        const saved = new Set<string>();
         for (const { day: on, change, count } of flameOf(friends, END, START, null)) {
           const late = known.some((misses) => lateFrom(misses, on) !== null);
           const third = known.some((misses) => daysLateFrom(lateFromAtStart(misses, on), on) >= 3);
           if (change === "grew" && late) return false;
-          if (third && count > 1) return false;
+          if (third && count > 1) {
+            const month = on.slice(0, 7);
+            if (saved.has(month) || change !== "paused") return false;
+            saved.add(month);
+          }
           if (count > before + 1) return false;
           before = count;
         }
@@ -165,7 +224,8 @@ describe("whatever happened", () => {
       fc.property(anyFriends, day, (friends, from) => {
         const whole = flameOf(friends, END, START, null);
         const before = whole.filter((d) => d.day < from).at(-1) ?? null;
-        expect(flameOf(friends, END, from, before)).toEqual(whole.filter((d) => d.day >= from));
+        const lastSave = whole.filter((d) => d.day < from && saveOf(d) === "used").at(-1)?.day ?? null;
+        expect(flameOf(friends, END, from, before, lastSave)).toEqual(whole.filter((d) => d.day >= from));
       }),
     );
   });

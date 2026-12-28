@@ -4,11 +4,24 @@
 import { createServer, type Server } from "node:http";
 import { listen } from "./harness.js";
 
+// Reading lines: "Who?" about every she, he, her or him, with nobody likely. Right for "He got the job!", and wrong for
+// "My dentist says she's retiring", so a run shows both.
+function readingFor(sent: string): unknown {
+  const { lines } = JSON.parse(sent) as { lines: { ref: string; text: string }[] };
+  return {
+    lines: lines.map(({ ref, text }) => {
+      const said = /\b(she|he|her|him)\b/i.exec(text)?.[0];
+      return { ref, who: [], unsure: said === undefined ? [] : [{ said, likely: [], person: "p1" }], dateWords: [], lasting: false, fact: null, share: "open", replaces: [] };
+    }),
+  };
+}
+
 function answerFor(request: { max_tokens: number; system: string | { text: string }[]; messages: { content: unknown }[] }): unknown {
   if (request.max_tokens === 50) return { harmful: false, self_harm: false };
   const system = typeof request.system === "string" ? request.system : (request.system[0]?.text ?? "");
   if (system.startsWith("You write a short text message")) return { text: "Thinking of you. Want to talk tonight?" };
   const content = request.messages[0]?.content;
+  if (system.startsWith("You read new lines")) return readingFor(content as string);
   const sent = JSON.stringify(content);
   const today = /\\"today\\":\\"(\d{4}-\d{2}-\d{2})\\"/.exec(sent)?.[1] ?? "2099-01-01";
   const gym = { kind: "promise", ref: "", what: "Go to the gym", details: "", day: today, dayAsDate: "", dayFromNote: 0, time: "", timeWords: "", friends: [{ name: "June", friend: "", between: [] }] };

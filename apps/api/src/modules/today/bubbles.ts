@@ -104,7 +104,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       const b = friends.rows[1]?.id ?? a;
       const c = friends.rows[2]?.id ?? b;
       // No title holds a name: the chip shows who (decision D).
-      type Sample = [string, string | null, string, string, string | null, string | null, string];
+      type Sample = [string, string | null, string, string, string, string | null, string];
       const playlist = (friendId: string): Sample =>
         ["nudge", "rhythm", "Send that playlist", "text", today, null, friendId];
       const samples: Sample[] = [
@@ -116,7 +116,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
         // (its nudge_key, which links it to them, as the nightly job's are), so with two friends there's no second one.
         ["nudge", "rhythm", "Ask how the week went", "call", addDays(today, -1), null, c],
         ...(b === c ? [] : [playlist(b)]),
-        ["nudge", "just_in_time", "Ask how the offer went", "text", null, null, c],
+        ["nudge", "just_in_time", "Ask how the offer went", "text", today, null, c],
         ["promise", null, "Bring some soup", "give", addDays(today, 2), null, a],
       ];
       // Each friend's rhythm matches their sample (specs/006-nudges "The rules"), so the rhythm flows show: c was

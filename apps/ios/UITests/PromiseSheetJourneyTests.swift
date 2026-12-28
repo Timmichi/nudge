@@ -223,12 +223,9 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(waitUntil { !jeun.exists }, "Remove should take Jeun off")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Remove should save, with Undo")
         attachScreenshot(named: "faces-removed")
-        let bonusLine = app.descendants(matching: .any)["early-keep"]
-        let before = bonusLine.frame.minY
         undo.tap()
         XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Undo should put Jeun back")
         sleep(1)
-        XCTAssertEqual(bonusLine.frame.minY, before, accuracy: 1, "The bonus line should keep its height")
         XCTAssertLessThan(jeun.frame.minX, mia.frame.minX, "Jeun should be back in the old place, before Mia")
         attachScreenshot(named: "faces-undone")
     }
@@ -292,6 +289,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let app = try launchWithJeun()
         let jeun = try openLunchWithJeunAndMia(app).buttons["Jeun"]
         let remove = app.buttons["Remove Jeun"]
+        let title = app.descendants(matching: .any)["title-words"]
+        let atTop = title.frame
 
         jeun.tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
@@ -319,9 +318,13 @@ final class PromiseSheetJourneyTests: XCTestCase {
             XCTAssertFalse(remove.exists, "A second tap that slid by \(slide) should close Remove, not open it again")
         }
 
+        // The drag left the title scrolled out of sight, with Remove over its place: back to the top, where it can be seen.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        XCTAssertTrue(waitUntil { title.frame == atTop }, "A drag down should bring the title back")
         if !remove.exists { jeun.tap() }
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
-        app.descendants(matching: .any)["title-words"].tap()
+        title.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["sheet-title-field"].waitForExistence(timeout: 5),
             "One tap on the title should edit it")
@@ -422,12 +425,13 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let day = try openLunchTomorrow(app)
         let before = day.label
         let later = Calendar.current.date(byAdding: .day, value: 3, to: .now) ?? .now
-        // Tim, 2026-12-16: the bonus is only for its day, and the sheet says so before. Break: no line, or one that
-        // asks first.
-        let early = app.descendants(matching: .any)["early-keep"]
-        XCTAssertTrue(early.exists, "Before its day the sheet should say doing it now ends the bonus")
-        XCTAssertTrue(early.label.contains("Doing it today ends the Kept your word bonus"), early.label)
-        attachScreenshot(named: "early-keep")
+        // Tim, 2026-12-27: doing it early keeps the bonus. Break: the sheet warning that it ends, or no button to do it.
+        XCTAssertTrue(app.buttons["Already showed up"].exists, "Before its day you can already mark it done")
+        XCTAssertFalse(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ends the Kept your word bonus'")).firstMatch
+                .exists,
+            "Doing it early keeps the bonus, so nothing should say it ends")
+        attachScreenshot(named: "later-day")
 
         day.tap()
         var laterDay = calendarDay(app, later)

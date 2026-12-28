@@ -65,6 +65,16 @@ import Testing
         #expect(months.first?.count == 1)
     }
 
+    // "One who already has a promise on a sooner day" (specs/008-stars-streak): a promise that repeats is one before its
+    // date is made. Break (from /code-review): Priya's Gym on Jan 5 left out, or a reminder counted as a promise.
+    @Test func aRepeatNotMadeYetIsAPromiseAhead() async {
+        let store = await loaded(
+            #"{"days":[{"date":"2027-01-05","name":"Tue","items":[{"type":"repeat","repeat":\#(Self.gym)},"#
+                + #"{"type":"repeat","repeat":\#(Self.vitamins)}]}],"months":[],"noDayYet":[],"repeating":[]}"#)
+        #expect(store.promisedAhead.map(\.day) == ["2027-01-05"])
+        #expect(store.promisedAhead.map(\.friendIds) == [["priya"]])
+    }
+
     // What a repeat's question names (rule 7): its time, and the days it names. Break: a promise moved by itself
     // counted on its new day, or a date not made yet left out, so "Dec 29 and later" names another day.
     @Test func readsTheDaysARepeatNames() async throws {
@@ -89,6 +99,30 @@ import Testing
                     time: "18:00", pick: .init(every: .week, weekdays: [2]), startsOn: "2026-12-22",
                     days: ["2026-12-29", "2027-01-05"]))
         #expect(read.days["2026-12-30"]?.map(\.id) == ["p2"])
+    }
+
+    // A friend's page lists what's ahead with them; what repeats has its own part there (specs/003-friends, "A friend's
+    // page"). Break: another friend's promise on it, a repeat listed twice on the page, or an empty day left standing.
+    @Test func aFriendsPageHasOnlyWhatIsAheadWithThem() async throws {
+        func promise(_ id: String, with friend: String, repeats: Bool = false) -> String {
+            #"{"type":"promise","promise":{"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
+                + #""countsAs":"meet_up","sentence":"Dinner","shortSentence":"Dinner","stars":40,"day":"2026-12-30","#
+                + #""time":null,"state":"open","label":"Promise","line":null,"place":null,"firstDay":"2026-12-30","#
+                + #""keptYourWord":true,"bonusStars":10,"makesUpForBubbleId":null,"friend":null,"#
+                + #""repeat":\#(repeats ? #"{"words":"Every Tue","regularId":"Gym"}"# : "null"),"#
+                + #""friends":[{"id":"\#(friend)","shortName":"Someone","state":"open","doneOn":null}]}}"#
+        }
+        let days = [
+            ("2026-12-30", "Wed", [promise("a", with: "priya"), promise("b", with: "leo")]),
+            ("2026-12-31", "Thu", [promise("c", with: "leo")]),
+            ("2027-01-05", "Tue", [promise("d", with: "priya", repeats: true)]),
+        ].map { #"{"date":"\#($0.0)","name":"\#($0.1)","items":[\#($0.2.joined(separator: ","))]}"# }
+        let store = await loaded(
+            #"{"days":[\#(days.joined(separator: ","))],"months":[],"noDayYet":[],"repeating":[]}"#)
+        #expect(store.promises.count == 4)
+        let ahead = store.with("priya")
+        #expect(ahead.map(\.date) == ["2026-12-30"])
+        #expect(ahead.flatMap(\.rows).count == 1)
     }
 
     // An older server doesn't send `repeating`. Break: the whole list failing to load without it.
