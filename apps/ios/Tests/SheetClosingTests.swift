@@ -51,7 +51,7 @@ import UIKit
             #expect(button.accessibilityActivate(), "\(label) did nothing")
         }
 
-        /// The sheet's text field or time wheel.
+        /// The sheet's text field.
         func field<Kind>() async throws -> Kind {
             var found: Kind?
             #expect(
@@ -260,15 +260,13 @@ import UIKit
         }
     }
 
-    // The time wheel is still turning as the promise's sheet slides away. Break: the new time is saved after you closed
-    // it, or on a promise you had answered.
-    @Test func aWheelStillTurningAsItClosesChangesNothing() async throws {
-        try await open(WasThatItTests.today([.init(time: "\"18:00\"")])) { opened in
-            try await opened.show(.addTime(opened.promise()))
-            let wheel: UIDatePicker = try await opened.field()
+    // Evening tapped as the promise's sheet slides away. Break: it's saved on a promise you closed or had answered.
+    @Test func aTimeOfDayTappedAsItClosesChangesNothing() async throws {
+        try await open(WasThatItTests.today([.init()])) { opened in
+            try await opened.show(.card(.edit(opened.promise())))
+            let evening = try await VoiceOver.find("Evening", in: try #require(opened.sheet))
             opened.store.sheet = nil
-            wheel.date = wheel.date.addingTimeInterval(3600)
-            wheel.sendActions(for: .valueChanged)
+            #expect(evening.accessibilityActivate(), "Evening did nothing")
             for _ in 0..<50 {
                 clock.advance(by: InPlaceEdits.quiet)
                 try await Task.sleep(for: .milliseconds(10))
