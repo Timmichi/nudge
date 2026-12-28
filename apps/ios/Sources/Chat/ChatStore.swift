@@ -889,7 +889,7 @@ import Observation
         if let saved = card.savedPings { return saved }
         // Each date of a repeat has its own, so one passed today still pings on the next.
         if card.repeats?.pick != nil { return pingsOfEachDate(card) }
-        let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
+        let ahead = card.pings.filter(isAhead)
         if !ahead.isEmpty { return ahead }
         guard let day = card.day, let when = card.time ?? card.partOfDay?.rawValue else { return [] }
         // One that has passed since it was read isn't what the save gets any more.
@@ -921,6 +921,8 @@ import Observation
         usualPings["\(day) \(when)"] = read.map { .init(day: $0.day, time: $0.time) }
             .filter { Self.isAhead($0, of: now()) }
     }
+
+    func isAhead(_ ping: ProposedCard.Ping) -> Bool { Self.isAhead(ping, of: now()) }
 
     private nonisolated static func isAhead(_ ping: ProposedCard.Ping, of now: Date) -> Bool {
         ReminderWords.moment(ReminderItem.Ping(day: ping.day, time: ping.time)).map { $0 > now } ?? false
@@ -1122,7 +1124,8 @@ import Observation
 
     /// Field names once each, in the server's order.
     nonisolated static func ordered(_ fields: [String]) -> [String] {
-        ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"].filter(fields.contains)
+        ["what", "details", "line", "day", "time", "happensOn", "repeat", "friends", "countsAs", "pings"]
+            .filter(fields.contains)
     }
 
     /// The fields changed by hand since Nudge filled the card in, as the server names them (`edited`).
@@ -1135,6 +1138,7 @@ import Observation
         }
         if proposed.day != saved.day { fields.append(saved.kind == .reminder ? "happensOn" : "day") }
         if proposed.when != saved.when { fields.append("time") }
+        if !proposed.repeatsAs(saved) { fields.append("repeat") }
         if proposed.countsAs != saved.countsAs { fields.append("countsAs") }
         if proposed.pings != saved.pings { fields.append("pings") }
         return fields
