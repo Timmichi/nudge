@@ -163,6 +163,34 @@ import Testing
         #expect(try Self.card(store).card.ready)
     }
 
+    /// "Gym with June" with no time on it, so a part of the day can be picked.
+    private nonisolated static func gymAnyTime(_ repeats: String = everyTuesday, needed: String = "") -> String {
+        gym(repeats, needed: needed).replacingOccurrences(of: #""time":"18:00","#, with: "")
+    }
+
+    // Time of day on a card that repeats (specs/012-reminders, point 7): Evening is saved for every date, with its usual
+    // pings. Break: the repeat promised with no part of the day, or with its pings off because it has no clock time.
+    @Test func aRepeatIsSavedWithItsPartOfTheDay() async throws {
+        let (store, server) = await Self.chat(
+            Self.gymAnyTime(), then: [.json(.created, StopRepeatingTests.regular)])
+        let id = try Self.card(store).id
+        store.pick(part: .evening, on: id)
+        await store.save(id, savedWords: "Promised")
+        let sent = try #require(server.changes.dropFirst().first)
+        #expect(sent.contains(#""partOfDay":"evening","remind":{"on":true},"repeat":{"every":"week""#))
+    }
+
+    // Nudge isn't told about a part of the day you picked, so an answer without one didn't change it. Break: "only once"
+    // still asking "Repeats?" on a card with Evening picked.
+    @Test func onlyOnceAnswersRepeatsWithEveningPicked() async throws {
+        let (store, _) = await Self.chat(
+            Self.gymAnyTime("", needed: #""repeats""#), then: [Self.answer(Self.gymAnyTime(""))])
+        store.pick(part: .evening, on: try Self.card(store).id)
+        await store.send("Only once")
+        #expect(try Self.card(store).card.repeatsRow == "Never")
+        #expect(try Self.card(store).card.partOfDay == .evening)
+    }
+
     // A repeat promised after its usual ping has passed today still pings on its later dates. Break: "No reminder" on a
     // card that pings every Tuesday.
     @Test func aRepeatKeepsItsUsualPings() async throws {
