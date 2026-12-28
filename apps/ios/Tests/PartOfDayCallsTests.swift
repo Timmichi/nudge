@@ -4,7 +4,8 @@ import Testing
 
 @testable import Nudge
 
-/// A promise for a part of the day instead of a time (specs/005-promises, "The API"): sent and read back.
+/// A promise for a part of the day instead of a time (specs/005-promises, "The API"): sent, read back, and its reminder
+/// on the card of a repeating one (specs/012-reminders, point 7).
 @MainActor struct PartOfDayCallsTests {
     private static let untimed = PromiseCalls.Fields(
         text: "Basketball", details: "", countsAs: .meetUp, day: "2036-12-12", time: nil, place: "", friendIds: ["sam"]
@@ -71,6 +72,66 @@ import Testing
         #expect(evening.when == "Evening")
         #expect(PromiseCalls.Fields(evening).partOfDay == .evening)
         #expect(try read(StopRepeatingTests.gym("p1", "2036-12-12")).when == "6 PM")
+    }
+
+    /// A repeating date's reminder as its card shows it once its time of day goes from `before` to `after`.
+    private func shown(
+        _ time: String, on: Bool, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields,
+        _ change: RemindChange = RemindChange()
+    ) -> ReminderItem {
+        change.shown(
+            on: .init(
+                id: "rem1", friendId: "sam", what: "Basketball", details: "", happensOn: before.day, day: before.day,
+                pings: [.init(day: before.day, time: time)], on: on), from: before, to: after)
+    }
+
+    // The card waits to save, so it works out the reminder the server will make. Break: Evening picked with the line
+    // still "No reminder" or "at 9 AM", a reminder you changed by hand moved, or one you switched off back on.
+    @Test func aRepeatingDatesReminderFollowsItsPart() {
+        let evening = shown("09:00", on: false, from: Self.untimed, to: Self.during(.evening))
+        #expect(evening.on)
+        #expect(evening.pings.map(\.time) == ["17:00"])
+        let atEight = shown("17:00", on: true, from: Self.during(.evening), to: Self.at("20:00"))
+        #expect(atEight.pings.map(\.time) == ["19:00"])
+        #expect(!shown("17:00", on: true, from: Self.during(.evening), to: Self.untimed).on)
+
+        let byHand = shown("15:30", on: true, from: Self.during(.evening), to: Self.during(.morning))
+        #expect(byHand.on)
+        #expect(byHand.pings.map(\.time) == ["15:30"])
+        #expect(!shown("17:00", on: false, from: Self.during(.evening), to: Self.during(.morning)).on)
+    }
+
+    // What you pick on the card is kept for the time of day it had when it opened. Break: 3:30 PM picked after Evening
+    // showing as another time, or saved as one.
+    @Test func aPingPickedAfterAPartStaysAsPicked() {
+        let (before, after) = (Self.untimed, Self.during(.evening))
+        let opened = ReminderItem(
+            id: "rem1", friendId: "sam", what: "Basketball", details: "", happensOn: before.day, day: before.day,
+            pings: [.init(day: before.day, time: "09:00")], on: false)
+        for times in [["15:30"], ["17:00"], ["15:30", "17:00"]] {
+            let toCome = times.map { ReminderItem.Ping(day: before.day, time: $0) }
+            let change = RemindChange(opened, on: true, toCome: toCome, from: before, to: after)
+            let now = change.shown(on: opened, from: before, to: after)
+            #expect(now.on)
+            #expect(now.pings == toCome)
+        }
+    }
+
+    // The day and the part changed together, then 8:15 that morning picked, for every date. Break: the repeat keeping
+    // its old reminder (moved later), or every date reminding you days too early (moved earlier).
+    @Test(arguments: ["2036-12-14", "2036-12-10"])
+    func aPingPickedForANewDayAndPartGoesToEveryDate(day: String) {
+        let before = Self.at("18:00")
+        var after = Self.during(.evening)
+        after.day = day
+        let opened = ReminderItem(
+            id: "rem1", friendId: "sam", what: "Basketball", details: "", happensOn: before.day, day: before.day,
+            pings: [.init(day: before.day, time: "17:00")], on: true)
+        let picked = [ReminderItem.Ping(day: day, time: "08:15")]
+        after.remind = RemindChange(opened, on: true, toCome: picked, from: before, to: after)
+        #expect(after.remind.shown(on: opened, from: before, to: after).pings == picked)
+        let every = after.forEveryDate(from: before).pingsForEveryDate(from: before)
+        #expect(every == [.init(daysBefore: 0, time: "08:15")])
     }
 
     // A new time of day on a date that repeats asks first. Break: "Change Basketball?" for a move to the evening, or

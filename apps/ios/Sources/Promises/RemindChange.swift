@@ -17,9 +17,11 @@ struct RemindChange: Equatable, Sendable {
         _ reminder: ReminderItem, on: Bool, toCome: [ReminderItem.Ping], from before: PromiseCalls.Fields,
         to after: PromiseCalls.Fields
     ) {
-        if on != reminder.on { self.on = on }
-        let toCome = Self.moved(toCome, from: after, to: before)
-        if toCome != PromiseRemindMe.toCome(reminder) { pings = reminder.pings.filter(\.sent) + toCome }
+        let own = RemindChange().shown(on: reminder, from: before, to: after)
+        if on != own.on { self.on = on }
+        if toCome != PromiseRemindMe.toCome(own) {
+            pings = reminder.pings.filter(\.sent) + Self.moved(toCome, from: after, to: before)
+        }
     }
 
     /// The reminder as the card shows it, once the promise has the card's day and time: a ping then past is gone.
@@ -27,18 +29,36 @@ struct RemindChange: Equatable, Sendable {
         -> ReminderItem
     {
         var changed = reminder
-        changed.on = on ?? reminder.on
         changed.pings = Self.moved(pings ?? reminder.pings, from: before, to: after)
             .filter { $0.sent || (ReminderWords.moment($0).map { $0 > .now } ?? true) }
+        let follows = !Self.alike(before, after) && Self.isUsual(reminder.pings, for: before)
+        if follows, pings == nil, PromiseRemindMe.toCome(changed).isEmpty {
+            changed.pings += TimeOfDay.late(after, now: .now)
+        }
+        // The switch follows the time of day too, unless you had switched it.
+        changed.on = on ?? (follows && reminder.on == before.remindsByDefault ? after.remindsByDefault : reminder.on)
         return changed
     }
 
     /// Pings still to come as they go with a new day or time, as the server moves them (rules/reminders.ts,
-    /// `shiftPings`): by its days, and by its minutes when it had a time and has one now.
+    /// `shiftPings`): by its days, and by its minutes when it had a time and has one now. One that changes between a time,
+    /// a part of the day and neither, or to another part, gets the default ping for that instead, unless you picked its
+    /// pings yourself: those only go with its days. Both ways round, so what's picked on the card can be counted back to how
+    /// the promise was.
     static func moved(_ pings: [ReminderItem.Ping], from before: PromiseCalls.Fields, to after: PromiseCalls.Fields)
         -> [ReminderItem.Ping]
     {
         let days = ReminderCardPings.daysBefore(.init(day: before.day, time: ""), day: after.day)
+        guard alike(before, after) else {
+            let (old, new) = (TimeOfDay.usual(before), TimeOfDay.usual(after))
+            let sent = pings.filter(\.sent)
+            if isUsual(pings, for: before) { return sent + new }
+            if isUsual(pings, for: after) { return sent + old }
+            // Yours: they go with a new day, at the time you picked.
+            return pings.map {
+                $0.sent ? $0 : .init(day: LocalDay.adding(days, to: $0.day), time: $0.time)
+            }
+        }
         let times = [before.time, after.time].compactMap { $0.map { minutes($0) + (isNight($0) ? 1440 : 0) } }
         let later = times.count == 2 ? times[1] - times[0] : 0
         return pings.map { ping in
@@ -48,6 +68,20 @@ struct RemindChange: Equatable, Sendable {
             return .init(
                 day: LocalDay.adding(days + total / 1440 - 2, to: ping.day),
                 time: String(format: "%02d:%02d", total % 1440 / 60, total % 60))
+        }
+    }
+
+    /// Both at a time, both for the same part of the day, or neither.
+    private static func alike(_ before: PromiseCalls.Fields, _ after: PromiseCalls.Fields) -> Bool {
+        (before.time == nil) == (after.time == nil) && before.partOfDay == after.partOfDay
+    }
+
+    /// Nobody picked these pings: they're the default for `fields`. With none left to come, the sent ones say so.
+    private static func isUsual(_ pings: [ReminderItem.Ping], for fields: PromiseCalls.Fields) -> Bool {
+        let toCome = pings.filter { !$0.sent }
+        let usual = TimeOfDay.usual(fields)
+        return (toCome.isEmpty ? pings : toCome).allSatisfy { ping in
+            usual.contains { $0.day == ping.day && $0.time == ping.time }
         }
     }
 
@@ -80,6 +114,9 @@ struct RemindChange: Equatable, Sendable {
 }
 
 extension PromiseCalls.Fields {
+    /// Whether its reminder starts on: with a time or a part of the day.
+    var remindsByDefault: Bool { NewReminder.startsOn(time: time, partOfDay: partOfDay, picked: nil) }
+
     /// These changes without what is always this date's own: a new day, and pings a repeat can't hold.
     func forEveryDate(from before: Self) -> Self {
         var every = self
