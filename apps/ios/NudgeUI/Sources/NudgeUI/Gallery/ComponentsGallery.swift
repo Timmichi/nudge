@@ -104,6 +104,8 @@ public struct ComponentsGallery: View {
                 NudgeMarkStates()
                 Text("Remind me").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 RemindMeStates()
+                Text("Time of day").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                TimeOfDayStates()
                 Text("Reminders tray").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ReminderTrayStates()
                 Text("Reminder card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

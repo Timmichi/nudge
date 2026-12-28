@@ -711,6 +711,24 @@ struct NudgeUISnapshotTests {
             scheme)
     }
 
+    /// A promise's Time of day (specs/012-reminders, point 7; Tim's drawing, 2026-12-26), then at the largest text.
+    /// Break: the picked choice losing its maroon edge, Change showing with nothing picked, a passed part looking like
+    /// the others, "Notifications are off" going, or a choice's words cut at large text.
+    @Test(arguments: [ColorScheme.light, .dark], TimeOfDayStates.Part.allCases)
+    func timeOfDay(_ scheme: ColorScheme, _ part: TimeOfDayStates.Part) async throws {
+        try await assertSnapshot(
+            TimeOfDayStates([part]), named: "time-of-day-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func timeOfDayLargestText() async throws {
+        try await assertSnapshot(
+            TimeOfDayRow(
+                picked: .part(.evening), passed: [.morning],
+                reminder: ReminderLine("Reminds you Wed, Dec 30 at 9 AM, and at 5 PM on the day", isOn: true),
+                pick: { _ in }, pickTime: {}, change: {}), named: "time-of-day-largest-text", .light,
+            typeSize: .accessibility3)
+    }
+
     /// Nudge's mark (spec 010, "How it looks and sounds"), stopped at set moments: at rest at 18, 28 and 64; cooking as a
     /// bubble rises, wobbles and pops; a tap's pop; Reduce Motion's fade. Break: the small bubble leaving its place on
     /// the big one's top right, cooking showing nothing rising, a pop with no rainbow droplets, or Reduce Motion
