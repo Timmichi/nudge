@@ -73,7 +73,7 @@ export interface Agent {
 }
 
 // The fields of a chat card you can change before saving it (the app's card, ChatModel's comparison).
-export const EDITABLE = ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"] as const;
+export const EDITABLE = ["what", "details", "line", "day", "time", "happensOn", "repeat", "friends", "countsAs", "pings"] as const;
 export interface SavedCard {
   actionId: string;
   // The card's place in the answer, from 0.

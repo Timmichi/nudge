@@ -890,6 +890,14 @@
                     "happensOn": {
                       "type": "string"
                     },
+                    "repeat": {
+                      "description": "How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/RepeatInput"
+                        }
+                      ]
+                    },
                     "countsAs": {
                       "type": "string",
                       "enum": [
@@ -935,6 +943,7 @@
                       }
                     },
                     "needed": {
+                      "description": "What to ask for before saving. \"repeats\": it repeats, but how is still to pick",
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -2001,6 +2010,14 @@
                     "happensOn": {
                       "type": "string"
                     },
+                    "repeat": {
+                      "description": "How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Repeat"
+                        }
+                      ]
+                    },
                     "countsAs": {
                       "type": "string",
                       "enum": [
@@ -2046,6 +2063,7 @@
                       }
                     },
                     "needed": {
+                      "description": "What to ask for before saving. \"repeats\": it repeats, but how is still to pick",
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -17996,6 +18014,13 @@
                           "type": "string",
                           "maxLength": 10
                         },
+                        "repeat": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/RepeatInput"
+                            }
+                          ]
+                        },
                         "countsAs": {
                           "type": "string",
                           "enum": [
@@ -18313,7 +18338,7 @@
                     ]
                   },
                   "edited": {
-                    "maxItems": 9,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -18324,6 +18349,7 @@
                         "day",
                         "time",
                         "happensOn",
+                        "repeat",
                         "friends",
                         "countsAs",
                         "pings"
