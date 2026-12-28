@@ -71,7 +71,9 @@ struct PromiseDaySheet: View {
     let photos: ContactPhotos
 
     var body: some View {
-        if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }), item.nudge != nil {
+        if let today = store.sheetBoard?.days.first, let item = today.open.first(where: { $0.id == id }),
+            item.nudge != nil
+        {
             let friend = item.friends.first
             NudgeSheet {
                 FriendSheetTop(

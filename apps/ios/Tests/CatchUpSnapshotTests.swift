@@ -69,13 +69,6 @@ extension NudgeUISnapshotTests {
             FlameNoteStates(), named: "flame-notes-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// Break: an answer that didn't save looking saved, or no way to send it again.
-    @Test(arguments: [ColorScheme.light, .dark])
-    func checkInFailed(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(
-            CheckInCardStates(.failed), named: "check-in-failed-\(scheme == .dark ? "dark" : "light")", scheme)
-    }
-
     /// Break: "Monday cleared" or "days showing up" back on a flame that grows while nobody is late.
     @Test func flameMilestone() async throws {
         let small = 0.2

@@ -135,7 +135,8 @@ struct RepeatAskSheet: View {
         } footer: {
             NudgeButton("Promise it") {
                 store.promiseOrAsk(
-                    store.alreadyPromised(asked.ask.countsAs, with: [asked.friend.id], on: asked.firstDay)
+                    store.alreadyPromised(
+                        asked.ask.countsAs, with: [asked.friend.id], on: asked.firstDay, repeats: asked.repeats)
                 ) { [store, asked] in await store.promiseEvery(asked) }
             }
             NudgeButton("Keep as a reminder", kind: .choice) { store.sheet = nil }
