@@ -140,9 +140,9 @@ describe("a talk answer", () => {
   it("drops words that name the day the model miscounted", async () => {
     const user = await newUser();
     const now = new Date("2026-12-30T20:00:00Z");
-    const say = (words: string, dayAsDate = "2027-01-02") => {
+    const say = (words: string, dayAsDate = "2027-01-02", day = "friday") => {
       const asked = { ...ask("maybe dinner with Priya friday?"), today: "2026-12-30", date: "2026-12-30", clock: now };
-      return tell(talking(words, [{ ...dinner, day: "friday", dayAsDate }]).ai, pool, user, asked, randomUUID(), now);
+      return tell(talking(words, [{ ...dinner, day, dayAsDate }]).ai, pool, user, asked, randomUUID(), now);
     };
     const card = { day: "2027-01-01", needed: [] };
     const fine = "Sounds fun. Make it a promise for Friday?";
@@ -153,6 +153,10 @@ describe("a talk answer", () => {
         expect(await say(words, dayAsDate)).toMatchObject({ line: "Here's a plan for Priya.", answer: { kind: "cards", cards: [card] } });
       }
     }
+    // One that repeats says code's day too, and a day that is one of its own is no miscount.
+    expect(await say("Make it a promise from Sat, Jan 2?", "2027-01-02", "every other Friday")).toMatchObject({ line: "Here's a plan for Priya.", answer: { cards: [card] } });
+    const right = "Make it a promise from Fri, Jan 1?";
+    expect(await say(right, "2027-01-01", "every Thursday and Friday")).toMatchObject({ line: right });
   });
 
   // Spec: Nudge asks only for what's missing ("Who is Lily?", "Which day…?"), also under an offer (from /code-review).
