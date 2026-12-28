@@ -313,7 +313,7 @@ public struct ReminderRow: View {
                     .accessibilityLabel([due, ping, named ? nil : name].compactMap { $0 }.joined(separator: ", "))
                 }
                 .layoutPriority(1)
-                .accessibilityHint(open == nil ? "" : "Change the due day and pings")
+                .accessibilityHint(open == nil ? "" : "Change the day and pings")
                 .accessibilityIdentifier("reminder-row-time")
                 .accessibilityActions {
                     if !named, name != nil, let open {
