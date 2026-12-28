@@ -103,7 +103,11 @@ describe("the repeat some words mean", () => {
   it.each(["every weekend", "every second Tuesday", "daily", "once a week", "tuesdays", "Tuesday nights", "Mon to Fri", "every 3 weeks"])("hears that %s repeats", (said) => {
     expect(saysRepeat(said)).toBe(true);
   });
-  it.each(["Tuesday", "Tuesday night", "next Friday", "tonight", "the 22nd", "the last day of the month", "2026-12-24"])("hears one day in %s", (said) => {
+  // Break: words for more than one day a week count as one day, and the card never asks "Repeats?".
+  it.each(["twice a week", "two times a week", "3 times a month", "3x a week", "twice per week", "Tuesday and Thursday", "mon wed fri", "Mon, Wed and Fri nights"])("hears that %s repeats too", (said) => {
+    expect(saysRepeat(said)).toBe(true);
+  });
+  it.each(["Tuesday", "Tuesday night", "Tuesday or Thursday", "Tuesday Tuesday", "twice", "next Friday", "tonight", "the 22nd", "the last day of the month", "2026-12-24"])("hears one day in %s", (said) => {
     expect(saysRepeat(said)).toBe(false);
   });
 
