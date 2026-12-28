@@ -4,8 +4,8 @@ import XCTest
 /// real app against `pnpm dev`, run by hand with the "Nudge Journeys" scheme like the other journeys.
 final class PromiseSheetJourneyTests: XCTestCase {
     /// Break: the promise's sheet opening at full height with everything on it, New promise opening short or without
-    /// the keyboard on What (spec 014, points 2 and 7), the day, time and Counts as rows missing from its card, its buttons moving through the Day page, the answers staying under the thumb while the
-    /// time is changed, or a swipe up not showing the details and who's on it.
+    /// the keyboard on What (spec 014, points 2 and 7), the day, time and Counts as rows missing from its card, anything on the card moving when a
+    /// time of day is picked, or a swipe up not showing the details and who's on it.
     @MainActor
     func testAPromisesSheetOpensShortAndSwipesUpForTheRest() throws {
         let app = try launchWithJeun()
@@ -23,8 +23,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "new-promise")
         // New promise is the same glass: What, then the card, then Details.
         XCTAssertTrue(app.buttons["promise-day"].isHittable, "New promise's day row should be in the card")
-        XCTAssertTrue(app.buttons["Add a time"].isHittable, "New promise's time row should be in the card")
-        XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "New promise's Counts as should be in the card")
+        XCTAssertTrue(app.buttons["Pick a time"].isHittable, "New promise's Time of day should be in the card")
         XCTAssertTrue(app.staticTexts["Details"].exists, "New promise should open at full height, Details showing")
 
         // The Day page and Back: the sheet is never shorter than the Day page made it.
@@ -42,6 +41,10 @@ final class PromiseSheetJourneyTests: XCTestCase {
 
         typeTitle(app, "Basketball")
         app.buttons["keyboard-strip-hide"].tap()
+        // The keyboard covers it until now.
+        XCTAssertTrue(
+            waitUntil { app.buttons["Counts as Meet up"].isHittable },
+            "New promise's Counts as should be in the card")
         app.buttons["Promise it"].tap()
         XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
         // The tab at the bottom (the day strip has a "Today" too).
@@ -61,41 +64,42 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let day = app.buttons["promise-day"]
         XCTAssertEqual(day.label, "Today")
         XCTAssertEqual(day.value as? String, "Locked on its day")
-        XCTAssertTrue(app.buttons["Add a time"].isHittable, "The time row should be in the card")
+        XCTAssertTrue(app.buttons["Pick a time"].isHittable, "Time of day should be in the card")
         XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "Counts as should be in the card")
         XCTAssertFalse(app.staticTexts["Details"].exists, "Details should wait for a swipe up")
         let shown = app.buttons["Already showed up"]
         XCTAssertTrue(shown.isHittable)
         let start = shown.frame
 
-        // Edit in place (Tim, 2026-12-16): turning the time saves it by itself, "Saved · Undo" on the top line, and
-        // the answers stay where they are, under the wheel; Undo puts it back to the 6 PM the wheel opened on, which
-        // was itself saved (spec 014, point 5: the wheel's time is the promise's time).
-        app.buttons["Add a time"].tap()
-        let wheel = app.pickerWheels.firstMatch
-        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
-        XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
+        // Edit in place (Tim, 2026-12-16): a tap on a part of the day saves it by itself, "Saved · Undo" on the top line,
+        // and nothing on the card moves. An exact time is chosen on its own page, and Undo puts the part back.
+        let evening = app.buttons["Evening"]
+        let countsAs = app.buttons["Counts as Meet up"].frame
+        XCTAssertTrue(app.staticTexts["No reminder"].exists, "With nothing picked there's no reminder")
+        evening.tap()
         let undo = app.buttons["saved-undo"]
-        // Opening the wheel saves its 6 PM as a change of its own; a turn before that save is back joins it, and
-        // Undo would then take both.
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Opening the wheel should save 6 PM, with Undo")
-        wheel.adjust(toPickerWheelValue: "7")
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Evening should save by itself, with Undo")
+        XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
+        XCTAssertTrue(evening.isSelected)
         sleep(1)
-        attachScreenshot(named: "time-saved")
-        XCTAssertTrue(shown.isHittable, "Already showed up should stay while the time is changed")
-        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Already showed up shouldn't move")
-        XCTAssertLessThanOrEqual(
-            app.datePickers.firstMatch.frame.maxY, shown.frame.minY, "The wheel should show whole above the buttons")
-        let picked = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch
-        XCTAssertTrue(picked.exists, "The time row should say the time picked")
+        attachScreenshot(named: "evening-saved")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 1, "Already showed up shouldn't move")
+        XCTAssertEqual(
+            app.buttons["Counts as Meet up"].frame.minY, countsAs.minY, accuracy: 1, "Nothing under it should move")
+        app.buttons["Pick a time"].tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Pick a time should open the wheel's page")
+        wheel.adjust(toPickerWheelValue: "7")
+        attachScreenshot(named: "what-time")
+        app.buttons["Choose 7 PM"].tap()
+        let picked = app.buttons["7 PM"]
+        XCTAssertTrue(picked.waitForExistence(timeout: 5), "The card should say the time chosen")
+        XCTAssertFalse(evening.isSelected, "A time takes the evening's place")
+        sleep(1)
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 1, "Already showed up should be where it was")
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
         undo.tap()
-        XCTAssertTrue(waitUntil { !picked.exists }, "Undo should put the time back")
-        let opened = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '6 PM'")).firstMatch
-        XCTAssertTrue(opened.waitForExistence(timeout: 5), "Undo should go back to the time the wheel opened on")
-        // Done on the time row closes the wheel, so the swipe below has the card's own height.
-        opened.tap()
-        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5), "Done should close the wheel")
+        XCTAssertTrue(waitUntil { !picked.exists && evening.isSelected }, "Undo should put the evening back")
 
         // Frame F: a swipe up shows Details and who's on it. Quick, since the card, with its faces, is nearly as tall as
         // the screen once the wheel has grown it, so a slow drag this short doesn't open it.
@@ -107,16 +111,20 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 5), "Swiping up should show Details")
         sleep(1)
         attachScreenshot(named: "swiped-up")
-        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].isHittable, "Who should show")
         XCTAssertTrue(app.buttons["Add a friend"].isHittable)
         // On its day a friend already on it can't come off (spec F4, "Everyone on a promise"): a tap shows no menu.
         app.otherElements["promise-faces"].buttons["Jeun"].tap()
         sleep(1)
         XCTAssertFalse(app.buttons["Remove Jeun"].exists, "On its day Jeun's face shouldn't offer Remove")
+        // Who sees it is under the details, a scroll down. The sheet itself stays, so its top is where it was.
+        let sheetTop = title.frame.minY - 50
+        app.swipeUp()
+        XCTAssertTrue(
+            waitUntil { app.staticTexts["Only you see this. Nobody on it is told."].isHittable }, "Who should show")
 
         // A new sheet in the same place opens at its own height: New promise, swiped up to full height, then "Open it"
         // on the Basketball already on today opens that promise short again.
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: sheetTop))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
 
@@ -254,9 +262,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
 
         jeun.tap()
         XCTAssertTrue(removeJeun.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
-        app.buttons["Add a time"].tap()
-        XCTAssertTrue(
-            app.buttons["Remove the time"].waitForExistence(timeout: 5), "One tap on the time should open its wheel")
+        app.buttons["Pick a time"].tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "One tap should open the wheel")
         XCTAssertFalse(removeJeun.exists, "Remove should be gone")
         attachScreenshot(named: "remove-gone-time-open")
     }
@@ -274,7 +281,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(faces.buttons["Mia"].waitForExistence(timeout: 5), "Mia's face should join the row")
         // "Who else?" stands where the day and time do.
         whoElse.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Done should show the time again")
+        XCTAssertTrue(app.buttons["Pick a time"].waitForExistence(timeout: 5), "Done should show the time again")
         return faces
     }
 
@@ -343,6 +350,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let places = { [app.descendants(matching: .any)["title-words"].frame, app.buttons["Call it off"].frame] }
         let before = places()
         let day = app.buttons["promise-day"].frame
+        // This card can fill the screen by itself, and then Details waits under the buttons from the start.
+        let details = app.staticTexts["Details"].exists
         faces.buttons["Add a friend"].tap()
         XCTAssertTrue(whoElse.buttons["2 more friends"].waitForExistence(timeout: 5), "Four of six, then More")
         sleep(1)
@@ -370,7 +379,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(faces.buttons[hidden].waitForExistence(timeout: 5), "\(hidden) should join the row")
         XCTAssertFalse(whoElse.exists, "Done in More should bring the day, time and counts as back")
         sleep(1)
-        XCTAssertFalse(app.staticTexts["Details"].exists, "Opened short, the card should be short again")
+        XCTAssertEqual(
+            app.staticTexts["Details"].exists, details, "The card should be as short as it opened, Details too")
         XCTAssertEqual(places(), before, "The card should be back where it was")
 
         faces.buttons["Add a friend"].tap()
