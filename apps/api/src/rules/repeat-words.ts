@@ -88,6 +88,18 @@ export function saysRepeat(said: string): boolean {
   return WEEKDAY_S.test(words) || (listed !== null && (listed.days.length > 1 || PART.exec(words)?.[1] === "s"));
 }
 
+// Two or more days said by name alone, each with its part of the day ("tuesday and thursday morning"): every week, or
+// those two once. Null for one day, and for words that say they repeat ("tuesdays", "every tuesday and thursday").
+export function daysNamed(said: string): string[] | null {
+  const all = plain(said);
+  const words = spoken(all);
+  const part = PART.exec(words);
+  const names = words.slice(0, part?.index).split(" ").filter((word) => word !== "and");
+  const days = new Set(names.map((name) => WEEKDAYS.get(name)));
+  if (REPEATS.test(all) || part?.[1] === "s" || days.size < 2 || days.has(undefined)) return null;
+  return names.map((name) => `${name}${part?.[0] ?? ""}`);
+}
+
 // A repeat in words repeatFor reads back as the same one, for the model to copy: "every tue from 2026-12-29 until
 // 2027-01-31".
 export function repeatSaid(repeat: Repeat, today: string): string {
