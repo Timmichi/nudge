@@ -64,6 +64,22 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A friend's page shows 2 of the things Nudge knows, then "See all 5". Break: everything showing at once, or "See
+    /// all" when there's nothing more to see.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsFirst(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsFirstStates(), named: "nudge-knows-first-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// What to do for a friend: four side by side, two by two at the largest text. Break: a word cut or its icon gone.
+    @Test func friendActions() async throws {
+        try await assertSnapshot(FriendActionsStates(), named: "friend-actions-light", .light)
+        try await assertSnapshot(FriendActionsStates(), named: "friend-actions-dark", .dark)
+        try await assertSnapshot(
+            FriendActionsStates(), named: "friend-actions-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// The rows of that card with a one-line and a five-line fact and a pattern, then at the largest text. Break: words
     /// touching a line between rows or the card's edge, or ↗ alone on a line.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -478,6 +494,22 @@ struct NudgeUISnapshotTests {
             PickerTrayStates(withDay: false), named: "picker-tray-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Who is "he"? (spec 015, "Who?" with no guess; drawing "Tray", approved 2026-12-26): nothing picked, Noah picked,
+    /// Not a friend picked. Break: Not a friend not first, on one line or cut short, its x lost, or the ring and check
+    /// missing from the pick.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func whoNoGuess(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WhoNoGuessStates(scrolls: false), named: "who-no-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: "Not a friend" cut short or broken inside a word at the largest text size, or the title losing its "he".
+    @Test func whoNoGuessLargestText() async throws {
+        try await assertSnapshot(
+            WhoNoGuessStates(scrolls: false, names: ["Noah"]), named: "who-no-guess-largest-text", .light,
+            typeSize: .accessibility5)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.
@@ -808,6 +840,17 @@ struct NudgeUISnapshotTests {
             named: "streak-milestone-\(days)-\(step)", .light)
     }
 
+    /// The all-clear moment's last picture, small (spec F3), as Reduce Motion shows it. Break: Nudge or the words
+    /// missing or running into each other, or the light picture in dark mode.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func allClearFilm(_ scheme: ColorScheme) async throws {
+        let small = 0.2
+        try await assertSnapshot(
+            AllClearFilm(still: true).frame(width: 402, height: 874)
+                .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
+            named: "all-clear-film-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A pill over someone's own long words, and over a line of the app's own (Tim, 2026-12-24). Break: their words
     /// wrapping again, which makes the pill taller and moves its Undo down, or the app's own line cut, so it no longer
     /// says what to do.
@@ -820,6 +863,20 @@ struct NudgeUISnapshotTests {
     @Test func toastOwnWordsLargestText() async throws {
         try await assertSnapshot(
             ToastOwnWordsStates(), named: "toast-own-words-largest-text", .light, typeSize: .accessibility5)
+    }
+
+    /// Pills too narrow for one line, as in a page title's place: a done, Kept your word and Full week. Break: a line
+    /// ending on the star with its "+80" alone on the next, or "Full week" losing its star to a line of its own.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func toastStarKeepsItsNumber(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            VStack(spacing: NudgeSpace.m) {
+                Toast("Met up with Sam", systemImage: CountsAs.meetUp.systemImage, stars: 80).frame(width: 190)
+                Toast("Kept your word", stars: 40, style: .gold).frame(width: 160)
+                Toast("Full week", star: true, style: .gold).frame(width: 100)
+            }
+            .frame(maxWidth: .infinity),
+            named: "toast-star-keeps-its-number-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// Seconds a picture may take to render. A normal one takes under 2.
@@ -918,12 +975,26 @@ struct NudgeUISnapshotTests {
     }
 
     /// The share of pixels that differ by more than a hair (edge smoothing), or nil when the sizes differ.
+    /// Rows and pixels with the same bytes are skipped: tests are built without optimisation, and working out the
+    /// difference for every pixel took most of these tests' time.
     private static func difference(_ one: Data, _ other: Data) -> Double? {
         guard let a = pixels(one), let b = pixels(other), a.width == b.width, a.height == b.height else { return nil }
+        let row = a.width * 4
         var differing = 0
-        for start in stride(from: 0, to: a.bytes.count, by: 4)
-        where (0..<4).contains(where: { abs(Int(a.bytes[start + $0]) - Int(b.bytes[start + $0])) > 8 }) {
-            differing += 1
+        a.bytes.withUnsafeBytes { one in
+            b.bytes.withUnsafeBytes { other in
+                func same(_ start: Int, _ count: Int) -> Bool {
+                    memcmp(one.baseAddress! + start, other.baseAddress! + start, count) == 0
+                }
+                for start in stride(from: 0, to: one.count, by: row) where !same(start, row) {
+                    for pixel in stride(from: start, to: start + row, by: 4)
+                    where !same(pixel, 4)
+                        && (0..<4).contains(where: { abs(Int(one[pixel + $0]) - Int(other[pixel + $0])) > 8 })
+                    {
+                        differing += 1
+                    }
+                }
+            }
         }
         return Double(differing) / Double(a.width * a.height)
     }
