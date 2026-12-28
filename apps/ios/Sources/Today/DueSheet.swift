@@ -28,7 +28,7 @@ struct DueSheet: View {
     }
 
     /// The suggestion's changes, saved in place; nil until the first one, and again once a roll replaces them.
-    private var edits: InPlaceEdits? { store.inPlace[item.id] }
+    private var edits: InPlaceEdits? { store.sheetEdits(item.id) }
     /// A roll on its way: the words stay locked until it answers.
     private var rolling: Bool { store.rolling != nil }
 
@@ -36,7 +36,8 @@ struct DueSheet: View {
         if takingABreak, let friend {
             BreakSheet(
                 friend: friend, store: friends, flame: store.flameNow, taken: { store.sheet = nil },
-                close: { takingABreak = false })
+                // Not once the break is taken: the sheet slides away as it is.
+                close: { if store.sheet != nil { takingABreak = false } })
         } else if pickingADay {
             EarlierDaySheet(item: item, today: today, store: store, photos: photos, friend: friend)
         } else {
@@ -117,7 +118,7 @@ struct DueSheet: View {
         return Binding {
             draft.text
         } set: { typed in
-            guard !rolling else { return }
+            guard !rolling, store.sheet != nil else { return }
             if typed.contains("\n") { focused = false }
             var next = draft
             next.text = WhatField.fitted(typed.replacingOccurrences(of: "\n", with: ""))
