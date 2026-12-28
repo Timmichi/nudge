@@ -87,6 +87,7 @@ struct TodayView: View {
     @State private var heldOver: String?
     /// The app's frame (absent in the sample): told when a bubble is held, so its row steps aside.
     @Environment(ChromeState.self) private var chrome: ChromeState?
+    @Environment(\.crisisShown) private var crisisShown
     /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
     /// is home again.
     @State private var clipBelow: CGFloat = 0
@@ -366,6 +367,7 @@ struct TodayView: View {
         .onChange(of: clears) { if shown { justCleared = true } }
         .onChange(of: bubbles.map(\.id)) { old, new in if Self.cameBack(old, new) { notClear() } }
         .onChange(of: clearPlaying) { onClearPlaying(clearPlaying) }
+        .onChange(of: crisisShown) { if crisisShown { FlameMoment.still { clearPlaying = false } } }
         .onChange(of: undos) {
             notClear()
             // The stars went back with Undo: any still flying go too.

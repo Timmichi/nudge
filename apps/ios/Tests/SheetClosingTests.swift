@@ -15,11 +15,25 @@ import UIKit
     private static let friendList = FakeServer.Answer.json(
         .ok, #"{"groups":[{"group":"needs_you","friends":[\#(mom)]}]}"#)
 
+    /// Something else has the screen, as the crisis screen does.
+    @MainActor @Observable final class Wait { var on = false }
+
+    private struct Page: View {
+        let store: TodayStore
+        let friends: FriendsStore
+        let wait: Wait
+
+        var body: some View {
+            Color.clear.todaySheet(store, photos: ContactPhotos(), friends: friends, waits: wait.on)
+        }
+    }
+
     /// The sheet a test opened over an empty page, as Home does.
     @MainActor private struct Opened {
         let page: UIView
         let store: TodayStore
         let server: FakeServer
+        let wait: Wait
 
         /// The open sheet, or the one sliding away; nil once it's gone.
         var sheet: UIView? { page.window?.rootViewController?.presentedViewController?.viewIfLoaded }
@@ -84,9 +98,9 @@ import UIKit
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(friends),
                 accessToken: { realToken }))
         await known.load()
-        let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: known, waits: false)
-        try await VoiceOver.onScreen(page) { view in
-            try await check(Opened(page: view, store: store, server: server))
+        let wait = Wait()
+        try await VoiceOver.onScreen(Page(store: store, friends: known, wait: wait)) { view in
+            try await check(Opened(page: view, store: store, server: server, wait: wait))
         }
     }
 
@@ -202,6 +216,23 @@ import UIKit
             await opened.store.load()
             let words = try await opened.readWhileItCloses()
             #expect(!words.contains { $0.localizedCaseInsensitiveContains("already on") }, "\(words)")
+        }
+    }
+
+    // The crisis screen comes up over Mom's sheet, and her nudge turns into Sam's before it's closed. Break: the sheet
+    // stays in its way, or comes back empty or with the old nudge on it.
+    @Test func aSheetThatWaitedComesBackUpToDate() async throws {
+        let nudge = WasThatItTests.nudge("rhythm")
+        try await open(WasThatItTests.today([], nudge: nudge)) { opened in
+            await opened.show(.nudge("nudge"))
+            _ = try await VoiceOver.find("Catch up with Mom", in: try #require(opened.sheet))
+            opened.wait.on = true
+            #expect(await eventually { opened.sheet == nil }, "It never made way")
+            opened.server.today = WasThatItTests.today([], nudge: nudge.replacing("Mom", with: "Sam"))
+            await opened.store.load()
+            opened.wait.on = false
+            #expect(await eventually { opened.sheet != nil }, "It never came back")
+            _ = try await VoiceOver.find("Catch up with Sam", in: try #require(opened.sheet))
         }
     }
 

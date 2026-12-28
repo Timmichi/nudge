@@ -41,6 +41,8 @@ struct HomeView: View {
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
+    /// The chat opened itself for its crisis screen, and is still open.
+    @State private var chatShownForCrisis = false
     /// The chat opened from the action bar, or sent from the box on the keyboard: its box gets the keyboard. Opened by
     /// itself (the consent card, the crisis screen), it doesn't.
     @State private var chatTyping = false
@@ -181,8 +183,9 @@ struct HomeView: View {
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
-                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
-                            || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                        of: crisisShown || chatShown || settingsShown || addFriendShown || checkIn.shown
+                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
+                        initial: true
                     ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -278,8 +281,12 @@ struct HomeView: View {
                     \.notePages,
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
-                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
-                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil)
+                .environment(\.crisisShown, crisisShown)
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close. One that's
+                // open closes for the crisis screen.
+                .todaySheet(
+                    today, photos: photos, friends: friends, waits: flameScreens.showing != nil || sheetsWait
+                )
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
@@ -299,7 +306,7 @@ struct HomeView: View {
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
-                            && flameScreens.showing == nil
+                            && flameScreens.showing == nil && !crisisShown
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit, swipesAway: false
@@ -322,20 +329,20 @@ struct HomeView: View {
                         },
                         startTyping: chatTyping,
                         onPromise: {
-                            chatShown = false
+                            leaveChat()
                             today.newPromise(onToday: chrome.tab == .today)
                         },
                         onReminder: {
-                            chatShown = false
+                            leaveChat()
                             today.newReminder(onToday: chrome.tab == .today)
                         },
                         onNote: {
-                            chatShown = false
+                            leaveChat()
                             chrome.trayOpen = false
                             newNote()
                         },
                         openFriend: { id in
-                            chatShown = false
+                            leaveChat()
                             today.friendPage = id
                         },
                         close: { chatShown = false })
@@ -344,14 +351,14 @@ struct HomeView: View {
                 // answered (from /code-review).
                 .onChange(of: chat.crisisShown, initial: true) { _, shown in
                     guard shown else { return }
-                    // A full screen of the flame's would hide it.
-                    flameScreens.close()
                     chatShown = true
+                    chatShownForCrisis = true
                 }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
                 .onChange(of: chatShown) { _, shown in
                     guard !shown else { return }
+                    chatShownForCrisis = false
                     let sentFromBox = chatTyping && chrome.boxOpen
                     chatTyping = false
                     // The box it was sent from stayed open under the chat, words and all; the pill is back as the
@@ -388,7 +395,13 @@ struct HomeView: View {
                     if friends.all.isEmpty { await friends.load() }
                     await chat.checkForHelp()
                 }
-                .nudgeSheet(isPresented: $addFriendShown, height: .full) {
+                .nudgeSheet(
+                    isPresented: Binding {
+                        addFriendShown && !sheetsWait
+                    } set: {
+                        if !$0, !sheetsWait { addFriendShown = false }
+                    }, height: .full
+                ) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)
                     ) { addFriendShown = false }
@@ -474,6 +487,13 @@ struct HomeView: View {
         }
     }
 
+    /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
+    private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
+
+    /// Sheets close for the crisis screen, and come back once the chat it opened is closed too. A chat that opens to
+    /// ask if AI is OK closes none.
+    private var sheetsWait: Bool { crisisShown || chatShownForCrisis }
+
     /// Opens a blank page, or one that starts with an example's words.
     private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
 
@@ -549,7 +569,9 @@ struct HomeView: View {
         settingsShown = false
         notificationsShown = false
         notificationsWaitForSettings = false
-        chatShown = false
+        // Except the crisis screen, which shows over the chat: only its Close puts it away.
+        chatShown = chat.crisisShown
+        chatShownForCrisis = chat.crisisShown
         addFriendShown = false
         flameScreens.close()
         today.sheet = nil
@@ -600,6 +622,13 @@ struct HomeView: View {
             today.outdated()
             refresh += 1
         }
+    }
+
+    /// From the chat to something else you tapped. A sheet that waited behind it would come up over that.
+    private func leaveChat() {
+        chatShown = false
+        today.sheet = nil
+        addFriendShown = false
     }
 
     private func addFriend(_ name: String) {

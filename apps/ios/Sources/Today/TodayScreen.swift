@@ -39,6 +39,8 @@ struct TodayScreen: View {
     @State private var catchingUp = false
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
+    @Environment(\.crisisShown) private var crisisShown
+    @State private var built = false
 
     var body: some View {
         Group {
@@ -101,7 +103,7 @@ struct TodayScreen: View {
         .onDisappear { if !fullScreen { leave() } }
         // Only on Today, with nothing over it. A sheet opening first makes it wait; it plays once.
         .task(id: FlameKey(wentUp: store.board?.flame?.wentUp, ready: flameReady)) {
-            guard flameReady, let wentUp = store.board?.flame?.wentUp else { return }
+            guard flameReady, !Task.isCancelled, let wentUp = store.board?.flame?.wentUp else { return }
             await flame.play(wentUp, reduceMotion: reduceMotion) {
                 // Its own task: a sheet opening ends this one, and the server still hears.
                 Task { await store.streakShown(wentUp.to) }
@@ -113,12 +115,20 @@ struct TodayScreen: View {
             guard screenReady, let due = flameDue else { return }
             // Saved comes after the stars have landed, as the all-clear moment does.
             let wait = due.friendId == nil ? NudgeMotion.AllClear.after : FlameMoment.beat
-            guard (try? await Task.sleep(for: wait)) != nil else { return }
+            guard (try? await Task.sleep(for: wait)) != nil, !Task.isCancelled else { return }
             flameScreens.show(due)
         }
         // One left open overnight is about yesterday.
         .onChange(of: store.board?.days.first?.date) { flameScreens.close() }
-        .fullScreenCover(isPresented: .constant(fullScreen)) {
+        // Any full screen here would hide the crisis screen (spec 010). `TodayView` closes All clear.
+        .onChange(of: crisisShown, initial: true) {
+            guard crisisShown else { return }
+            flameScreens.close()
+            flame.carryOn()
+        }
+        .onAppear { built = true }
+        // One still open when Today is built again ("Try again") doesn't show over the crisis screen even for a moment.
+        .fullScreenCover(isPresented: .constant(fullScreen && (built || !crisisShown))) {
             if let screen = flameScreens.showing {
                 FlameScreen(screen.kind, line: screen.line, button: screen.button) {
                     // One change, or the screen slides away.
@@ -247,7 +257,9 @@ struct TodayScreen: View {
     private var inSight: Bool { shown && store.sheet == nil && store.friendPage == nil && !checkInOpen }
 
     /// Neither the check-in nor a full screen of the flame's is on its way either, nor the sheet its button opens.
-    private var flameReady: Bool { inSight && !checkInFirst && !flameFirst && !catchingUp && !clearPlaying }
+    private var flameReady: Bool {
+        inSight && !store.covered && !checkInFirst && !flameFirst && !catchingUp && !clearPlaying
+    }
 
     private var flameDue: FlameScreens.Screen? { flameScreens.due(store.board, name: friendName) }
 
@@ -271,6 +283,11 @@ struct TodayScreen: View {
         let wentUp: Flame.WentUp?
         let ready: Bool
     }
+}
+
+extension EnvironmentValues {
+    /// The crisis screen is due or showing.
+    @Entry var crisisShown = false
 }
 
 extension TodayView {
