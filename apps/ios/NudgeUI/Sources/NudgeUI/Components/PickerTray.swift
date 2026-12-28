@@ -106,6 +106,43 @@ public struct PickerTrayStates: View {
     }
 }
 
+/// Who is "he"? (drawing "Tray", approved 2026-12-26): nothing picked, Noah picked, then Not a friend. For the gallery
+/// and the snapshot tests.
+public struct WhoNoGuessStates: View {
+    let scrolls: Bool
+    let names: [String]
+
+    /// - Parameters:
+    ///   - scrolls: off for the snapshot test, which can't draw a scroll view.
+    ///   - names: the friends after Not a friend. Three fit the snapshot's width.
+    public init(scrolls: Bool = true, names: [String] = ["Leo", "Noah", "Priya"]) {
+        self.scrolls = scrolls
+        self.names = names
+    }
+
+    public var body: some View {
+        VStack(spacing: NudgeSpace.xl) {
+            tray("Pick a friend, or Not a friend", picked: nil)
+            tray("Noah", picked: "Noah")
+            tray("Not a friend", picked: "not_a_friend")
+        }
+        .environment(\.editBarFits, true)
+    }
+
+    private func tray(_ detail: String, picked: String?) -> some View {
+        let friends = names.map {
+            FacePicker.Face(id: $0, person: Bubble.Person(name: $0), state: picked == $0 ? .picked : .plain)
+        }
+        let first = FacePicker.Face.notAFriend(
+            id: "not_a_friend", state: picked == "not_a_friend" ? .picked : .plain)
+        return PickerTray(
+            title: "Who is \"he\"?", detail: detail, height: 0, cancel: {}, keep: {},
+            picker: {
+                FacePicker(faces: [first] + friends) { _ in }.scrolling(scrolls)
+            })
+    }
+}
+
 #Preview("Picker tray: the day, the time, who") {
     ScrollView { PickerTrayStates() }.nudgeSoftPage()
 }

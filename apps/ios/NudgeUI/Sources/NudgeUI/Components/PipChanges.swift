@@ -62,6 +62,7 @@ public struct PipChanges: View {
         .padding(.vertical, 4).padding(.leading, 5).padding(.trailing, 12)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .shadow(color: NudgeColor.pipChipShadow, radius: 4, y: 2)
+        .toastAnchor()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .task {

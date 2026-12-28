@@ -4,12 +4,13 @@ import { dueBubbleAgain } from "../nudges/due-bubble.js";
 import { endIdeas } from "../nudges/ideas.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { sameTiming, timingAfter, type PartOfDay } from "../../rules/part-of-day.js";
-import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { fingerprint, isBubbleId, isMakeUp, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
 import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
 import { isAnothersDay } from "../regulars/same-day.js";
 import { defaultChoice, movePromiseReminder, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
+import { NO_DRAFT } from "../show-up/no-draft.js";
 
 // A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time, partOfDay or place null removes
 // it. Setting the time empties the part of the day, and the other way round (rules/part-of-day.ts timingAfter).
@@ -84,13 +85,10 @@ export function placeAfter(
   return { place: placeAllowed(countsAs) ? (changes.place === undefined ? bubble.place : changes.place) : null };
 }
 
-// What moving a promise to another day writes. The first move is when the bonus goes. Moving back to its first day brings
-// it back, as if never moved (Tim, 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns
-// one. A make-up is told by its link to the broken promise, or, once that's emptied, by moved_at set the moment it was made.
+// What moving a promise to another day writes: moving back to its first day is as if it never moved (Tim, 2026-12-16),
+// except on a make-up. Whether the bonus goes with the move is factsOf's (read.ts).
 export function movedTo(bubble: YourBubble, day: string, now: Date): { day: string; moved_at: Date | null } {
-  const madeUp =
-    bubble.makesUpForBubbleId !== null || (bubble.movedAt !== null && bubble.movedAt.getTime() === bubble.createdAt.getTime());
-  const back = day === bubble.firstDay && !madeUp;
+  const back = day === bubble.firstDay && !isMakeUp(bubble);
   return { day, moved_at: back ? null : (bubble.movedAt ?? now) };
 }
 
@@ -317,6 +315,10 @@ async function changeNudge(db: Db, userId: string, bubble: YourBubble, changes: 
     ...(details === undefined ? {} : { details }),
     ...(countsAs === undefined ? {} : { counts_as: countsAs }),
   });
+  // A Text draft was about the words it had.
+  if ((text ?? bubble.text) !== bubble.text || (details ?? bubble.details) !== bubble.details) {
+    await db.query(`update bubbles set ${NO_DRAFT} where id = $1`, [bubble.id]);
+  }
   return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId: null };
 }
 

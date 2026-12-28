@@ -54,8 +54,6 @@ struct PromiseSheet: View {
     @State private var newRepeat: RepeatEdit?
     /// The card was short when the friend list or the repeats tray opened, and goes back to short.
     @State private var wasShort = false
-    /// The most height the bonus line has had.
-    @State private var bonusHeight: CGFloat = 0
     /// The face whose Remove menu shows.
     @State private var menuFace: String?
     /// The part below the fold shows: swiped up, on a screen too short to fold it away, or with VoiceOver.
@@ -152,7 +150,7 @@ struct PromiseSheet: View {
     }
 
     /// A promise's changes, saved in place; nil until the first one.
-    private var edits: InPlaceEdits? { promise.flatMap { store.inPlace[$0.id] } }
+    private var edits: InPlaceEdits? { promise.flatMap { store.sheetEdits($0.id) } }
 
     /// What the card shows: a new promise's fields, or a promise's as changed in place, which every change saves.
     private var draft: PromiseCalls.Fields {
@@ -162,6 +160,8 @@ struct PromiseSheet: View {
                 newDraft = newValue
                 return
             }
+            // A time of day can still be tapped as the sheet slides away.
+            guard store.sheet != nil else { return }
             let edits = store.editing(
                 promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
             edits.typing = typing
@@ -196,7 +196,7 @@ struct PromiseSheet: View {
     private var onToday: PromiseItem? { bubble?.promise }
     private var bubble: TodayBoard.Item? {
         guard let promise else { return nil }
-        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
+        return store.sheetBoard?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
     }
 
     /// The days I did it earlier offers: up to 6 back, never before the promise was made. None when it isn't late.
@@ -205,8 +205,20 @@ struct PromiseSheet: View {
         return EarlierDay.before(today).filter { $0 >= from }
     }
 
-    /// The move warning for `day`, about the friends still on it.
-    private func moveWarning(for day: String) -> MoveWarning? {
+    /// What `day` means for the friends still on it: a new promise's for someone due now, unless they have a promise
+    /// sooner; else the move warning.
+    private func dayWarning(for day: String) -> MoveWarning? {
+        if promise == nil {
+            guard day > today else { return nil }
+            // Coming up's list too: it's read before the card opens, and has a repeat's dates not made yet.
+            let sooner =
+                allPlans.values.joined().filter { $0.day >= today && $0.day < day }.flatMap(\.openFriends).map(\.id)
+                + store.promisedAhead().filter { $0.day >= today && $0.day < day }.flatMap(\.friendIds)
+            return MoveWarning.new(
+                with: draft.friendIds.filter { !sooner.contains($0) }.compactMap { id in
+                    friendList.all.first { $0.id == id }
+                }, today: today, pastMidnight: NudgeDay.isPastMidnight(.now))
+        }
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
         return MoveWarning.of(onIt, picked: day, today: today)
     }
@@ -389,7 +401,7 @@ struct PromiseSheet: View {
             if promise == nil {
                 NewPromiseWho(
                     who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
-                    onTap: tapFace)
+                    warning: dayWarning(for: draft.day), onTap: tapFace)
             }
             if promise != nil { faceRow }
             FieldGroup {
@@ -493,9 +505,10 @@ struct PromiseSheet: View {
             WalkedByReturn(
                 on: promise == nil, typing: $titleTyping, findsNames: whoPick.choosing, action: titleReturn)
         )
-        // A new promise's title is typed as it opens: room for two lines, so the faces and the card under it never
-        // move as the words wrap (40 characters is two lines).
-        .sheetTitleLines(promise == nil ? 2 : 1)
+        // A new promise's title is typed as it opens: the faces and the card slide down as its words wrap.
+        .slidesUnderSheetTitle(promise == nil)
+        // The rows slide down as the line about who would be late comes under the faces, and back up as it goes.
+        .animation(reduceMotion ? nil : NudgeMotion.settle, value: promise == nil ? dayWarning(for: draft.day) : nil)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
         .faceMenu(open: $menuFace, label: { id in "Remove \(name(of: id))" }) { id in
@@ -728,11 +741,6 @@ struct PromiseSheet: View {
             }
             stopRepeating(promise)
         } else if let promise = current {
-            // Before its day, while the bonus is on offer: keeping it now ends it, said first, never asked (Tim,
-            // 2026-12-16).
-            if let line = saved.flatMap({ MoveCost.earlyKeep($0, today: today) }) {
-                EarlyKeepLine(line: line, tallest: $bonusHeight)
-            }
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 closeToAnswer()
                 Task { await store.keep(promise) }
@@ -906,7 +914,7 @@ struct PromiseSheet: View {
     private var dayPage: some View {
         DayPage(
             day: fields.day, today: today, plans: plans, back: backWords,
-            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: moveWarning(for:)
+            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: dayWarning(for:)
         ) {
             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingDay = false }
         }
@@ -1073,7 +1081,7 @@ struct PromiseSheet: View {
         saved.flatMap { MoveCost.of($0, picked: picked, today: today) }
     }
 
-    /// This promise as the server has it, for what a move or an early keep costs; nil for a new promise.
+    /// This promise as the server has it, for what a move costs; nil for a new promise.
     private var saved: MoveCost.Promise? {
         guard let promise else { return nil }
         // The day the server has: a move still in edit in place's half second hasn't cost anything yet, so picking the
@@ -1081,6 +1089,7 @@ struct PromiseSheet: View {
         let day = edits?.saved.day ?? draft.day
         return MoveCost.Promise(
             day: day,
+            firstDay: promise.firstDay ?? day,
             // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
             bonusOnOffer: MoveCost.bonusOnOffer(
                 saved: day, readings: [onComingUp, current, promise].compactMap { $0 }),
@@ -1105,7 +1114,7 @@ struct PromiseSheet: View {
     /// Coming up; this promise left out.
     private var allPlans: [String: [PromiseItem]] {
         var plans = comingUp
-        for day in store.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
+        for day in store.sheetBoard?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
         return plans.mapValues { $0.filter { $0.id != promise?.id } }
     }
 
@@ -1143,7 +1152,8 @@ struct PromiseSheet: View {
     /// 'Go for a run' on Tue", which says it, nor on a resend, which may find the promise the first try made.
     private func promiseIt() {
         if match == nil, sent == nil,
-            let asked = store.alreadyPromised(draft.countsAs, with: draft.friendIds, on: draft.day)
+            let asked = store.alreadyPromised(
+                draft.countsAs, with: draft.friendIds, on: draft.day, repeats: newRepeat?.pick?.sent(from: draft.day))
         {
             ask(asked)
         } else {

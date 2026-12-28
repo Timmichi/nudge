@@ -89,14 +89,24 @@ public struct Bubble: Identifiable, Sendable {
     }
 }
 
+/// The chip with the room a name gets. It's a view of its own so that the room stops growing where the bubble's text
+/// does: read by `BubbleView` itself, it would follow the phone's text size past that cap.
+private struct BubbleChip: View {
+    let people: [Bubble.Person]
+    /// Room for a name of about 15 letters.
+    @ScaledMetric(relativeTo: .caption) private var width: CGFloat = 145
+
+    var body: some View {
+        PersonChip(people).layoutValue(key: CircleFit.LeastOffer.self, value: width)
+    }
+}
+
 /// Draws a `Bubble` as big as its words need: at least `margin` (26 pt) between every line and the edge, with the
 /// wrapping that gives the smallest circle. The stamp sits on the edge, its centre on
 /// the circle at 45° top right, inside the reported size, so layouts can space bubbles by their frames.
 public struct BubbleView: View {
     let bubble: Bubble
     @Environment(\.colorScheme) private var scheme
-    /// Room for a name of about 15 letters.
-    @ScaledMetric(relativeTo: .caption) private var chipWidth: CGFloat = 145
 
     /// The least room between the words and the edge.
     public static let margin: CGFloat = 26
@@ -138,7 +148,7 @@ public struct BubbleView: View {
         CircleFit(margin: Self.margin) {
             if !bubble.people.isEmpty {
                 // A very long name ends in "…" instead of widening the bubble. Tapping the bubble shows all of it.
-                PersonChip(bubble.people).layoutValue(key: CircleFit.LeastOffer.self, value: chipWidth)
+                BubbleChip(people: bubble.people)
             }
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             // One Nudge is still asking about keeps its "Promise?".

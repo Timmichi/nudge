@@ -13,6 +13,7 @@ import Testing
         var id = "call"
         var kind = "call"
         var day = "2026-12-30"
+        var time = "null"
         var late: Int?
         var doneFrom = "2026-12-26"
         var friends = ["mom"]
@@ -23,7 +24,7 @@ import Testing
                 #"{"id":"\#($0)","shortName":"\#($0.capitalized)","state":"open","doneOn":null}"#
             }
             return #"{"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Ring about the trip","details":"","#
-                + #""countsAs":"\#(kind)","stars":20,"day":"\#(day)","time":null,"state":"open","label":"Promise","#
+                + #""countsAs":"\#(kind)","stars":20,"day":"\#(day)","time":\#(time),"state":"open","label":"Promise","#
                 + #""line":null,"place":null,"firstDay":"\#(day)","keptYourWord":true,"bonusStars":10,"#
                 + #""makesUpForBubbleId":null,\#(late)"friends":[\#(friends.joined(separator: ","))]}"#
         }
@@ -51,7 +52,7 @@ import Testing
                 + #""stars":{"total":340,"week":240,"weekLimit":400},"toSettle":null}"#)
     }
 
-    private static func done(_ id: String, _ kind: String, bonus: Int) -> FakeServer.Answer {
+    static func done(_ id: String, _ kind: String, bonus: Int) -> FakeServer.Answer {
         .json(
             kind == "caught_up" ? .created : .ok,
             #"{"bubble":{"id":"\#(id)","kind":"\#(kind)","nudgeType":null,"text":"Call Mom","details":"","#
@@ -63,8 +64,11 @@ import Testing
     }
     private static let kept = done("call", "promise", bonus: 10)
 
-    func store(_ promises: [Promised], nudge: String? = nil) async -> (TodayStore, FakeServer) {
-        let (store, server) = await StopRepeatingTests.store(Self.today(promises, nudge: nudge), then: [])
+    func store(
+        _ promises: [Promised], nudge: String? = nil, clock: ManualClock = ManualClock()
+    ) async -> (TodayStore, FakeServer) {
+        let (store, server) = await StopRepeatingTests.store(
+            Self.today(promises, nudge: nudge), then: [], clock: clock)
         server.today = Self.today(promises, nudge: nudge)
         return (store, server)
     }
@@ -200,6 +204,76 @@ import Testing
         #expect(
             server.changes.suffix(2).map { $0.components(separatedBy: " {")[0] } == [
                 "POST /v1/bubbles/call/undo", "POST /v1/bubbles/nudge/undo",
+            ])
+    }
+
+    /// The nudge ticked off, then "Yes, that was it".
+    private func tickAndSayYes(_ store: TodayStore) async throws {
+        let nudge = try #require(store.board?.days.first?.open.first { $0.id == "nudge" })
+        store.logOrAsk(nudge, as: .call) { Issue.record("saved as well") }
+        guard case .wasThatIt(let asked, _, _)? = store.sheet else { throw Missing() }
+        await store.thatWasIt(asked)
+    }
+
+    /// "Yes, that was it" on a nudge ticked off, with the server's answer to the nudge's Skip held back.
+    private func yesWithTheSkipStillOut(
+        clock: ManualClock = ManualClock()
+    ) async throws -> (TodayStore, FakeServer, FakeServer.Held) {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"), clock: clock)
+        let skip = FakeServer.Held(Self.done("nudge", "nudge", bonus: 0))
+        server.then(Self.kept)
+        server.then(.held(skip))
+        try await tickAndSayYes(store)
+        await skip.sent()
+        return (store, server, skip)
+    }
+
+    private func sent(_ server: FakeServer) -> [String] { server.changes.map { $0.components(separatedBy: " {")[0] } }
+
+    // Break: Undo tapped before the Skip has answered undoes the promise alone, then the Skip lands and the nudge is gone
+    // for good.
+    @Test func undoBeforeTheSkipAnswersBringsTheNudgeBack() async throws {
+        let (store, server, skip) = try await yesWithTheSkipStillOut()
+        let undo = try #require(store.pill?.undo)
+        server.then(.json(.ok, Promised().json))
+        server.then(.json(.ok, Self.nudge("just_in_time")))
+        let undone = Task { await store.undo(undo) }
+        #expect(await eventually { store.pill == nil })
+        skip.release()
+        await undone.value
+        #expect(
+            sent(server) == [
+                "POST /v1/bubbles/call/done", "POST /v1/bubbles/nudge/skip", "POST /v1/bubbles/call/undo",
+                "POST /v1/bubbles/nudge/undo",
+            ])
+    }
+
+    // Break: a pill that closed by itself taken for a tap on Undo, so the nudge comes back unasked.
+    @Test func aPillThatClosesByItselfLeavesTheNudgeSkipped() async throws {
+        let clock = ManualClock()
+        let (store, server, skip) = try await yesWithTheSkipStillOut(clock: clock)
+        await clock.waitForSleepers()
+        clock.advance(by: NudgeMotion.undoWindow)
+        #expect(await eventually { store.pill == nil })
+        skip.release()
+        #expect(await eventually { !store.saving.contains("nudge") })
+        #expect(sent(server) == ["POST /v1/bubbles/call/done", "POST /v1/bubbles/nudge/skip"])
+    }
+
+    // Break: a Skip that couldn't get through waiting behind Try again, which skips the nudge after the promise it
+    // answered was undone.
+    @Test func tryAgainAfterUndoDoesNotSkipTheNudge() async throws {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"))
+        server.then(Self.kept)
+        try await tickAndSayYes(store)
+        #expect(await eventually { sent(server).count == 4 && !store.saving.contains("nudge") })
+        server.then(.json(.ok, Promised().json))
+        await store.undo(try #require(store.pill?.undo))
+        await store.tryAgain()
+        #expect(
+            sent(server).dropFirst() == [
+                "POST /v1/bubbles/nudge/skip", "POST /v1/bubbles/nudge/skip", "POST /v1/bubbles/nudge/skip",
+                "POST /v1/bubbles/call/undo",
             ])
     }
 

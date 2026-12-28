@@ -24,6 +24,10 @@ why: `docs/history.md`, 2026-12-16.
    for What are kept, hidden while on Who, and come back with the next pick (Tim, 2026-12-16).
 4. **After a pick, the cursor is on What** in the same title, empty: "What will you do for
    Noah & Priya?". The name typed to find them goes with the pick; it never becomes the promise's words. The faces stay, so another tap adds someone without moving the cursor.
+   The title is one line high until the words wrap (Tim, 2026-12-27; it kept a second line empty). When they wrap, and
+   when "9 left" shows, what's below slides down to make room; delete words and it slides back up. With Reduce Motion it
+   moves at once. The question stays on one line, a little smaller when the names need it, so picking another face moves
+   nothing (at the accessibility text sizes it wraps).
 5. **The keyboard's Return walks the steps:** Who, What, Day, Time. It reads "next", and "done" on Time.
    - **Day:** the Day row becomes a small field and the keyboard stays up. On the keyboard's top edge: Today and the
      next 6 days ("Today", "Tomorrow", then "Thu 26"), then "More days…". Each shows who's already on that day, as
@@ -47,9 +51,9 @@ why: `docs/history.md`, 2026-12-16.
    is a short list of words on the phone ("gift", "call", "text", "dinner", "basketball"), never an AI call; words
    that point two ways ("Call Sam about dinner") guess nothing. On a promise that's already made, only once its words
    are changed there, as its kind may have been picked by hand before.
-9. **Promise it asks first when you already promised the same kind** (Tim, 2026-12-26): "You already promised to call Mom on
-   Fri.", with Change that one and Make another, in the sheet's place. Closed, the card is as you left it. The rules are in
-   `specs/008-stars-streak`, "A second promise of the same kind".
+9. **Promise it asks first when you already promised the same kind for that day** (Tim, 2026-12-27): "You already promised to
+   call Mom on Fri.", with Change that one and Make another, in the sheet's place. Closed, the card is as you left it. The
+   rules are in `specs/008-stars-streak`, "A second promise of the same kind".
 
 Nothing is saved before Promise it, as before. A day past a friend's due day still shows the rhythm warning on the
 card once it's picked.

@@ -10,6 +10,12 @@ import SwiftUI
     private(set) var listTab = TabBar.Tab.friends
     /// How far each list has scrolled (0 at the top): the header over the lists frosts over with the one showing.
     var listScroll: [TabBar.Tab: CGFloat] = [:]
+    /// The header over the lists, and each list's filters, as tall as they're drawn, so a pill clears them at any text
+    /// size.
+    var listHeaderHeight: CGFloat = 0
+    var filtersHeight: [TabBar.Tab: CGFloat] = [:]
+    /// Friends' "Met up with ..." pill, as tall as it's drawn, with the gold one under it.
+    var donePillHeight: CGFloat = 0
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
     var boxOpen = false
@@ -43,9 +49,9 @@ import SwiftUI
     var condensed = false
     /// Today's reminders tray is open, risen from the reminders button.
     var trayOpen = false
-    /// Where Today's pills are on screen (global), by pill: a tap on one reaches it, so its Undo works with the tray
-    /// open and the tray stays (Tim, 2026-12-21).
-    var toasts: [String: CGRect] = [:]
+    /// Where the pills are on screen (global), by message, a gold one under it on its own: a tap on one reaches it, so
+    /// its Undo works with the tray open and the tray stays (Tim, 2026-12-21).
+    var toasts: [String: [CGRect]] = [:]
     /// A reminder's words are being changed in the tray: it rides on the keyboard, with the row and tabs under it gone.
     var trayTyping = false
     /// Where a pill under Today's strip ends on screen, whether or not one shows (`PillPlace`); nil until it's measured.
@@ -73,6 +79,19 @@ import SwiftUI
             self.select($0)
         }
     }
+
+    /// Where a pill comes to rest on Coming up and Friends, from the bottom of the header: under the filters, where they
+    /// are at the top of the list. Scrolling the list doesn't move it.
+    /// With words typed in Friends' search the filters are away, so it rests right under the header.
+    /// `underDone`: Friends' "Met up with ..." is there already, so this one rests under it and both can be tapped.
+    func pillTop(on tab: TabBar.Tab, underDone: Bool = false) -> CGFloat {
+        let filters = showsFilters(on: tab) ? filtersHeight[tab] ?? 0 : 0
+        let top = filters + NudgeChrome.underFilters
+        return underDone ? top + donePillHeight + NudgeSpace.s : top
+    }
+
+    /// Friends puts its filters away while search has words in it; Coming up keeps its own.
+    func showsFilters(on list: TabBar.Tab) -> Bool { list != .friends || tab != .friends || searchText.isEmpty }
 
     func select(_ next: TabBar.Tab) {
         guard next != tab else { return }
@@ -182,7 +201,10 @@ private struct ToastFrame: ViewModifier {
     let again: AnyView?
     /// This pill's own place in `toasts`: one still fading out never clears the next one's.
     @State private var id = UUID().uuidString
-    @State private var frame: CGRect?
+    @State private var frames: [CGRect] = []
+    /// Where it has been since its words began to change, while its width eases from there: `frames` has the new width at
+    /// once.
+    @State private var easing: [CGRect] = []
     /// Still sliding in.
     @State private var arriving = true
 
@@ -197,13 +219,23 @@ private struct ToastFrame: ViewModifier {
             .anchorPreference(key: PillInFront.Key.self, value: .bounds) { place in
                 again.map { PillInFront(id: id, view: $0, place: place, shows: inFront) }
             }
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .global)
-            } action: {
-                frame = $0
+            // Each pill as it's drawn: beside it is the page.
+            .backgroundPreferenceValue(ToastAnchor.self) { pills in
+                Color.clear.onGeometryChange(for: [CGRect].self) { page in
+                    let origin = page.frame(in: .global).origin
+                    return pills.map { page[$0].offsetBy(dx: origin.x, dy: origin.y) }
+                } action: { was, now in
+                    easing += was
+                    frames = now
+                }
+            }
+            .task(id: frames) {
+                guard (try? await Task.sleep(for: .seconds(NudgeMotion.settleTime))) != nil else { return }
+                easing = []
             }
             .onChange(
-                of: shown ? frame.map { TapOutsideArea.pill($0, above: above, arriving: arriving) } : nil, initial: true
+                of: shown ? (easing + frames).map { TapOutsideArea.pill($0, above: above, arriving: arriving) } : nil,
+                initial: true
             ) {
                 _, now in chrome?.toasts[id] = now
             }

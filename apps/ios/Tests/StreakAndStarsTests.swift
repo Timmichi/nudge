@@ -24,15 +24,31 @@ import UIKit
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
-        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find(says, in: view)
             #expect(pill.accessibilityHint == "Opens your streak and stars")
             #expect(pill.accessibilityActivate())
         }
-        guard case .streak = store.sheet else {
+        // One button to VoiceOver, so it opens on the flame, or on the stars while there's no flame.
+        guard case .streak(streak == 0 ? .stars : .streak) = store.sheet else {
             Issue.record("The pill should open the page, not \(String(describing: store.sheet))")
             return
+        }
+    }
+
+    // specs/004-today, "The API". Break: the 100 promised to someone who already had them and then deleted their last
+    // friend, or not mentioned to someone new.
+    @Test(arguments: [(0, " Your first friend gives you 100 stars."), (100, "")])
+    func theEmptyTodayPromisesThe100OnlyBeforeYouHaveThem(stars: Int, promise: String) async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: false, streak: 0, stars: stars)))
+        await store.load()
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
+        try await VoiceOver.onScreen(screen) { view in
+            _ = try await VoiceOver.find(
+                "Add a friend and Nudge tells you when it's time to catch up.\(promise)", in: view)
         }
     }
 
@@ -41,13 +57,13 @@ import UIKit
     @Test func aTapOnATileSwapsWhatsUnderThem() async throws {
         try await VoiceOver.onScreen(page(streakSide: 100, starsSide: 100)) { view in
             let stars = try await VoiceOver.find("12400 stars", in: view)
-            let streak = try await VoiceOver.find("41 day streak", in: view)
+            let streak = try await VoiceOver.find("41 day flame", in: view)
             #expect(streak.accessibilityTraits.isSuperset(of: [.button, .selected]))
             #expect(stars.accessibilityTraits.contains(.button) && !stars.accessibilityTraits.contains(.selected))
-            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Streak side"])
+            #expect(VoiceOver.read(in: view) == ["41 day flame", "12400 stars", "Streak side"])
             #expect(stars.accessibilityActivate())
             _ = try await VoiceOver.find("Stars side", in: view)
-            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Stars side"])
+            #expect(VoiceOver.read(in: view) == ["41 day flame", "12400 stars", "Stars side"])
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
         }
     }
@@ -106,12 +122,62 @@ import UIKit
     // Break: the page opening on the stars, or a side with the other's numbers.
     @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
         try await VoiceOver.onScreen(sheet(Self.streakAndStars)) { view in
-            #expect(try await VoiceOver.find("41 day streak", in: view).accessibilityTraits.contains(.selected))
+            #expect(try await VoiceOver.find("41 day flame", in: view).accessibilityTraits.contains(.selected))
             #expect(VoiceOver.read(in: view).contains("Best flame, 41 days"))
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityActivate())
             _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
             let read = VoiceOver.read(in: view)
             #expect(read.contains("Meet up, 40 stars") && !read.contains("Best flame, 41 days"))
+        }
+    }
+
+    // Break: a tap on the pill's star opening the flame's side.
+    @Test func thePageOpensOnTheStarsWhenTheStarWasTapped() async throws {
+        try await VoiceOver.onScreen(sheet(Self.streakAndStars, opensOn: .stars)) { view in
+            _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
+            #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
+            #expect(!VoiceOver.read(in: view).contains("Best flame, 41 days"))
+        }
+    }
+
+    // Spec 008, "Stars": the 100 to start count toward no week, and the page explains them until you earn anything else.
+    // Break: the card staying once you've earned something (this week, or in one that's over), or showing before there's
+    // a friend.
+    @Test(arguments: [(100, 0, true), (110, 0, false), (110, 10, false), (100, 10, false), (0, 0, false)])
+    func theStartIsExplainedUntilYouEarnMore(total: Int, week: Int, explained: Bool) {
+        #expect(StarsRead.onlyTheStart(total: total, week: week) == explained)
+    }
+
+    // Break: the rule right and the page not asking it, or passing it the wrong numbers.
+    @Test(arguments: [(100, 0, true), (110, 0, false)])
+    func thePageSaysWhatTheFirst100AreFor(total: Int, week: Int, explained: Bool) async throws {
+        let json = Self.streakAndStars.replacing(
+            #""total":12400,"week":320"#, with: #""total":\#(total),"week":\#(week)"#)
+        try await VoiceOver.onScreen(sheet(json, opensOn: .stars)) { view in
+            _ = try await VoiceOver.find("This week, \(week) of 400 stars", in: view)
+            let card = "100 stars to start, For adding your first friend."
+            #expect(VoiceOver.read(in: view).contains(card) == explained)
+        }
+    }
+
+    // Tim, 2026-12-26: "day flame", never "day streak". A new account's flame is "none" until the first catch-up,
+    // which Today passes to the page as no flame.
+    // Break: the tile saying "day streak" to someone with no flame yet.
+    @Test func withNoFlameYetItsStillADayFlame() async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: true, streak: 0, flame: "none")))
+        await store.load()
+        let board = try #require(store.board)
+        #expect(board.streak == 0 && board.flame == nil)
+        let json = Self.streakAndStars.replacing(#""days":41"#, with: #""days":0"#)
+        try await VoiceOver.onScreen(sheet(json)) { view in
+            _ = try await VoiceOver.find("0 day flame", in: view)
+        }
+    }
+
+    // Break: the menu's flame still a "day streak" when Today comes without a flame.
+    @Test func theMenusFlameIsADayFlameToo() async throws {
+        try await VoiceOver.onScreen(FlameChip(streak: 41)) { view in
+            #expect(VoiceOver.read(in: view) == ["41 day flame"])
         }
     }
 
@@ -148,10 +214,10 @@ import UIKit
         + #""weekLimit":400,"values":{"text":10,"call":20,"think_of_them":10,"play":20,"give":40,"help":40,"#
         + #""meet_up":40},"yourself":10}"#
 
-    private func sheet(_ json: String) -> some View {
+    private func sheet(_ json: String, opensOn side: StreakStarsSide = .streak) -> some View {
         let api = api(json)
         return TodaySheetView(
-            sheet: .streak, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+            sheet: .streak(side), store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
     }
 
     private func api(_ json: String) -> Client {
@@ -193,10 +259,29 @@ import UIKit
         }
     }
 
-    private static func today(hasFriends: Bool, streak: Int) -> String {
-        #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
-            + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":12400,"week":0},"#
-            + #""streak":{"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
+    // Your only friend was late and you deleted them, so the flame went out. Break: the empty Today's pill without the
+    // flame the menu shows, or opening on the stars.
+    @Test func anEmptyTodayStillShowsTheFlameThatWentOut() async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: false, streak: 0, flame: "out")))
+        await store.load()
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
+        try await VoiceOver.onScreen(screen) { view in
+            let pill = try await VoiceOver.find("Your flame is out, 12400 stars", in: view)
+            #expect(pill.accessibilityActivate())
+        }
+        guard case .streak(.streak) = store.sheet else {
+            Issue.record("The pill should open the flame, not \(String(describing: store.sheet))")
+            return
+        }
+    }
+
+    private static func today(hasFriends: Bool, streak: Int, flame: String? = nil, stars: Int = 12_400) -> String {
+        let flame = flame.map { #""flame":"\#($0)","late":[],"# } ?? ""
+        return
+            #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
+            + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":\#(stars),"week":0},"#
+            + #""streak":{\#(flame)"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
             + #""toSettle":null}"#
     }
 }

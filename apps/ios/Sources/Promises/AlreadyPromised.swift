@@ -2,23 +2,23 @@ import NudgeUI
 import SwiftUI
 
 /// "You already promised to call Mom on Fri." (specs/008-stars-streak, "A second promise of the same kind"; Tim,
-/// 2026-12-26): you're about to make a promise of a kind you already promised them.
+/// 2026-12-27): you're about to make a promise of a kind you already promised them for that day.
 struct AlreadyPromised {
     let promise: PromiseItem
     /// Who the new one is for that it's already promised to.
     let friends: [PromiseItem.Friend]
     let today: String
 
-    /// nil when none of `promises` is that kind for one of them. Of several, the one on the new promise's day, else the
-    /// soonest.
+    /// nil when none of `promises` is that kind for one of them on the new promise's day, or on any of its dates when it
+    /// repeats. It names the first.
     init?(
-        _ kind: CountsAs, with friendIds: [String], on day: String, among promises: [PromiseItem], today: String
+        _ kind: CountsAs, with friendIds: [String], on day: String, repeats: PromiseCalls.RepeatDates? = nil,
+        among promises: [PromiseItem], today: String
     ) {
         let theirs = { (promise: PromiseItem) in promise.openFriends.filter { friendIds.contains($0.id) } }
-        let fits = promises.filter { $0.countsAs == kind && !theirs($0).isEmpty }
-        guard let promise = fits.first(where: { $0.day == day }) ?? fits.min(by: { $0.day < $1.day }) else {
-            return nil
-        }
+        let sameDay = promises.filter { repeats?.comesOn($0.day) ?? ($0.day == day) }
+        let fits = sameDay.filter { $0.countsAs == kind && !theirs($0).isEmpty }
+        guard let promise = fits.min(by: { $0.day < $1.day }) else { return nil }
         self.promise = promise
         self.friends = theirs(promise)
         self.today = today
@@ -33,18 +33,21 @@ struct AlreadyPromised {
 
 extension TodayStore {
     /// The question about a new promise for `day`: against the days Today has, and Coming up after them.
-    func alreadyPromised(_ kind: CountsAs, with friendIds: [String], on day: String) -> AlreadyPromised? {
+    func alreadyPromised(
+        _ kind: CountsAs, with friendIds: [String], on day: String, repeats: Components.Schemas.RepeatInput? = nil
+    ) -> AlreadyPromised? {
         guard let board, let today = board.days.first?.date else { return nil }
         let week = Set(board.days.map(\.date))
         return AlreadyPromised(
-            kind, with: friendIds, on: day,
+            kind, with: friendIds, on: day, repeats: repeats.flatMap(PromiseCalls.RepeatDates.init),
             among: promises + comingUpPromises().filter { !week.contains($0.day) }, today: today)
     }
 
-    /// The same for a nudge's Promise, with the kind as its sheet shows it.
+    /// The same for a nudge's Promise, with the kind as its sheet shows it. One from an earlier day is promised for today.
     func alreadyPromised(_ nudge: TodayBoard.Item, on day: String) -> AlreadyPromised? {
         alreadyPromised(
-            inPlace[nudge.id]?.shown.countsAs ?? nudge.editableCountsAs, with: nudge.friends.map(\.id), on: day)
+            inPlace[nudge.id]?.shown.countsAs ?? nudge.editableCountsAs, with: nudge.friends.map(\.id),
+            on: max(day, board?.days.first?.date ?? day))
     }
 
     /// Makes a promise from a sheet, or from Today's question: it asks first in the sheet's place, or the sheet closes
@@ -72,7 +75,8 @@ struct AlreadyPromisedSheet: View {
     var body: some View {
         NudgeSheet(back: back) {
             PromisedTop(
-                asked.title, promise: asked.promise, friend: asked.friends.first, photos: photos, friends: friends)
+                title: asked.title, promise: asked.promise, friend: asked.friends.first, photos: photos,
+                friends: friends)
         } footer: {
             NudgeButton("Change that one", kind: .choice, action: change)
             NudgeButton("Make another", kind: .choice, action: another)
@@ -88,17 +92,6 @@ struct PromisedTop: View {
     let friend: PromiseItem.Friend?
     let photos: ContactPhotos
     let friends: FriendsStore
-
-    init(
-        _ title: String, promise: PromiseItem, friend: PromiseItem.Friend?, photos: ContactPhotos,
-        friends: FriendsStore
-    ) {
-        self.title = title
-        self.promise = promise
-        self.friend = friend
-        self.photos = photos
-        self.friends = friends
-    }
 
     var body: some View {
         FriendSheetTop(
