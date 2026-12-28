@@ -153,6 +153,9 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
   friend you delete between Stop repeating and its Undo.
 - A ping 7 days before whose new time falls on the 8th day before stays at 7.
 - A new time of day for the rule reaches every date already made, one with its own time included, as any new time does.
+- A reminder set for every date to the time its time of day gives anyway is the usual one (Tim, 2026-12-27): "Call Mom,
+  Sundays", evening, set to 6 PM and back to 5 PM, reminds you at 9 AM on every date once you pick Morning. A date you
+  gave a 6 PM of its own keeps it.
 - The reminder switched on for a repeat with no time, then a time added and taken away: dates already made keep pinging,
   later ones don't.
 - A stopped repeat's words stay in the database until you delete your account; Recently deleted wipes only its

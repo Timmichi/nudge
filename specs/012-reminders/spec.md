@@ -306,7 +306,9 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   "Reminders keep pinging by default" of 2026-12-21). On a made
   promise, the server counts a ping as picked by hand when it is neither the default the promise got when it was made
   nor an hour before its time, its time, its part's time, or 9 AM on a day with no time; changing the time of day leaves such a reminder as
-  it is. A reminder counts as switched by hand once the user flips it on the promise's card, or when the New promise
+  it is. A time you change and then put back to the usual one counts as the usual one again, so the next change moves it
+  (Tim, 2026-12-27): "Call Mom, Fri evening" moved to 6 PM and back to 5 PM reminds you at 9 AM once you pick Morning.
+  A reminder counts as switched by hand once the user flips it on the promise's card, or when the New promise
   card saves it the other way from how it starts (off with a time of day, on without); from then on the switch stays as the
   user left it.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
