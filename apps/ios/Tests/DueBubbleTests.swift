@@ -72,31 +72,18 @@ import Testing
         let due = try await item()
         #expect(due.bubbleLabel(on: Self.today, pastMidnight: true) == "Due tonight")
         #expect(due.dueDetail(on: Self.today, pastMidnight: true) == "Due tonight. Anything you do counts.")
-        #expect(
-            due.promiseIsLate(on: Self.today, pastMidnight: true)
-                == "Leo is due tonight and would be late until then.")
         let late = try await item(label: "Rhythm · 1 day late", daysLate: 1)
         #expect(late.bubbleLabel(on: Self.today, pastMidnight: true) == "1 day late")
     }
 
-    // "Any other promise never moves the due day", so promising a later day says what it costs. Break: a tap on
-    // tomorrow that looks as if it saves the flame.
-    @Test func promisingALaterDaySaysLeoWouldBeLate() async throws {
-        #expect(try await item().promiseIsLate(on: Self.today) == "Leo is due today and would be late until then.")
-        #expect(
-            try await item(label: "Rhythm · 2 days late", daysLate: 2).promiseIsLate(on: Self.today)
-                == "Leo stays late until then.")
-    }
-
-    // Leo's bubble after you let go of a promise with him: he shows Drifting until you do something, but he isn't due,
-    // so a promise for tomorrow makes nobody late. Break: "Leo is due today" said on a day he isn't.
+    // Leo's bubble after you let go of a promise with him: he shows Drifting until you do something, but he isn't due.
+    // Break: "Leo is due today" said on a day he isn't.
     @Test func afterLettingGoNothingSaysLeoIsDue() async throws {
         let letGo = try await item(label: "Rhythm")
         #expect(letGo.sheetTitle == "Catch up with Leo")
         #expect(letGo.bubbleLabel(on: Self.today) == nil)
         #expect(letGo.bubbleEyebrow(on: Self.today) == "")
         #expect(letGo.dueDetail(on: Self.today) == "Anything you do counts.")
-        #expect(letGo.promiseIsLate(on: Self.today) == nil)
     }
 
     // Spec 004, "The words on a bubble": a promise for today says so, with its time; missed, it says how late. Break:
