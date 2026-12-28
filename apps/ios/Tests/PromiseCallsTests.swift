@@ -66,16 +66,15 @@ struct PromiseCallsTests {
     }
 
     // Spec 7 ("with no ping still to come it starts off"): when every default time has passed and none was picked,
-    // the New promise card's switch shows off, as the server will make it; on with a default not read yet, the server
-    // picks the pings. Break: the row showing on while the promise is made with its reminder off.
+    // the New promise card's switch shows off, as the server will make it. You didn't switch it off, so it isn't sent as
+    // off: "counts as switched by hand once the user flips it". Break: the row showing on while the promise is made with
+    // its reminder off, or Evening picked later staying off.
     @Test func aNewPromiseWithNoTimeLeftShowsRemindMeOff() {
         let five = ReminderItem.Ping(day: "2026-12-12", time: "17:00")
         #expect(!NewReminder.shownOn(on: true, picked: nil, defaults: []))
-        #expect(NewReminder.from(on: true, picked: nil, defaults: []) == .off)
-        #expect(NewReminder.from(on: true, picked: nil, defaults: nil) == .on)
-        #expect(NewReminder.from(on: true, picked: nil, defaults: [five]) == .on)
-        #expect(NewReminder.from(on: true, picked: [five], defaults: []) == .pings([five]))
-        #expect(NewReminder.from(on: false, picked: [five], defaults: [five]) == .off)
+        #expect(NewReminder.from(on: true, picked: nil) == .on)
+        #expect(NewReminder.from(on: true, picked: [five]) == .pings([five]))
+        #expect(NewReminder.from(on: false, picked: [five]) == .off)
     }
 
     // Spec 7 (Tim, 2026-12-21): the New promise card's Remind me starts on with a time and off without, and a time

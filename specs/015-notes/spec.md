@@ -377,7 +377,8 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
 3. **See and fix a date.** Under "Noah has knee surgery Tuesday", written Sun Dec 20: "Tue Dec 22", plain, since
    Tuesday is one day. Under "Noah has an interview next week": "Week of Dec 21?". Tap either for **That's right**,
    another day, or **No date**.
-4. **A friend's page** lists What Nudge knows, then every line tagged to them, newest first, grouped by day with
+4. **A friend's page** shows What Nudge knows and the newest line about them, with a row that opens every line tagged
+   to them (2026-12-26; `specs/003-friends/spec.md`, "A friend's page"), newest first, grouped by day with
    **Open** (frame `Friend/tagged-lines`), and **Search Noah's notes**.
 5. **Search all notes** by friends, words or both, and by meaning (section "Searching notes").
 6. **Speak a note.** The mic records up to 10 minutes and the phone turns it into words on today's page. **Tidy**

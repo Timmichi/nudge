@@ -1,7 +1,31 @@
 import NudgeUI
 import SwiftUI
 
-/// The sheet Today's store asks for (`TodaySheet`), drawn by HomeView over either tab.
+extension View {
+    /// Today's one presentation for all its sheets, over either tab.
+    func todaySheet(
+        _ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: @autoclosure @escaping () -> Bool
+    ) -> some View {
+        nudgeSheet(
+            isPresented: Binding {
+                store.sheet != nil && !waits()
+            } set: {
+                // iOS can write this too when a sheet closes to wait, and it would never come back.
+                if !$0, !waits() { store.sheet = nil }
+            },
+            height: store.sheetShown?.height ?? .fit, id: store.sheetShownId
+        ) {
+            if let sheet = store.sheetShown, let id = store.sheetShownId {
+                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(id)
+                    // Answered: nothing on it does more as it slides away.
+                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(id) { store.sheet != nil && store.sheetShownId == id })
+                    .allowsHitTesting(store.sheet != nil)
+            }
+        }
+    }
+}
+
+/// The sheet Today's store asks for (`TodaySheet`), drawn over either tab.
 struct TodaySheetView: View {
     let sheet: TodaySheet
     let store: TodayStore
@@ -12,10 +36,6 @@ struct TodaySheetView: View {
         switch sheet {
         case .card(let mode):
             PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
-        case .addTime(let promise):
-            PromiseSheet(.edit(promise), timeShown: true, store: store, photos: photos, friends: friends) {
-                store.sheet = nil
-            }
         case .cantMakeIt(let promise):
             CantMakeItSheet(promise: promise, store: store, photos: photos)
         case .stillWant(let promise):
@@ -30,20 +50,45 @@ struct TodaySheetView: View {
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
         case .askedDay(let question):
             AskedDaySheet(question: question, store: store)
+        case .askedEvery(let asked):
+            RepeatAskSheet(asked: asked, store: store, photos: photos)
+        case .count(let asked):
+            CountAskSheet(asked: asked, store: store, photos: photos, friends: friends)
+        case .wasThatIt(let asked, let next, let log):
+            let next = next.map { TodaySheet.remember($0) }
+            WasThatItSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = next
+                Task { await store.thatWasIt(asked) }
+            } no: {
+                store.sheet = next
+                Task { await log() }
+            }
+        case .alreadyPromised(let asked, let make):
+            AlreadyPromisedSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = .card(.edit(asked.promise))
+            } another: {
+                store.sheet = nil
+                Task { await make() }
+            }
         case .nudge(let id):
-            NudgeDetailsSheet(id: id, store: store, friends: friends)
+            NudgeDetailsSheet(id: id, store: store, photos: photos, friends: friends)
         case .promiseDay(let id):
-            PromiseDaySheet(id: id, store: store, friends: friends)
-        case .showUp(let id):
-            ShowUpSheet(id: id, store: store, photos: photos, friends: friends)
+            PromiseDaySheet(id: id, store: store, photos: photos)
+        case .showUp(let id, let kind):
+            ShowUpSheet(id: id, opened: kind, store: store, photos: photos, friends: friends)
         case .welcomeBack(let waiting):
             WelcomeBackHost(waiting: waiting, store: store, photos: photos, friends: friends)
         case .remember(let ask):
             RememberHost(ask: ask, store: store)
         case .stillWantNudge(let asked):
             StillWantNudgeSheet(asked: asked, store: store)
-        case .streak:
-            StreakAndStarsSheet(api: store.api, today: store.board?.days.first?.date ?? "")
+        case .streak(let side):
+            StreakAndStarsSheet(
+                api: store.api, today: store.board?.days.first?.date ?? "", flame: store.board?.flame,
+                promised: store.board?.latePromises ?? [],
+                noRhythms: !friends.all.isEmpty && friends.all.allSatisfy { $0.rhythmDays == nil },
+                name: { id in friends.all.first { $0.id == id }?.name ?? store.board?.name(ofFriend: id) },
+                opensOn: side, onNext: { store.startANewFlame($0) })
         case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,
@@ -61,23 +106,27 @@ struct TodaySheetView: View {
     }
 }
 
-/// "I can't make it", on its day (spec F4, "Editing" and section 5; the final Sheet/call-off): calling it off today
-/// counts as broken, so it asks first, with Keep the promise as the main button. "Sam cancelled" (one for each friend
-/// still on it, with their face and "No penalty") costs nothing; Call it off says it "Counts as broken". Both are
-/// bordered options, never maroon (Tim, 2026-12-14). The pip and streak
-/// lines are F7's.
+/// "I can't make it", from its day on (specs/008-stars-streak, "The streak"): calling it off then is letting go, so it
+/// says what that costs first, with Keep the promise as the main button. "Sam cancelled" (one for each friend still on
+/// it, with their face and "No penalty") costs nothing. Both are bordered options, never maroon (Tim, 2026-12-14).
 struct CantMakeItSheet: View {
     let promise: PromiseItem
     let store: TodayStore
     let photos: ContactPhotos
 
     var body: some View {
+        let flame = store.sheetBoard?.flameToLose ?? 0
+        let today = store.board?.days.first?.date
+        // The server takes "Mom cancelled" for 6 days after it.
+        let canCancel = LocalDay.adding(6, to: promise.day) >= today ?? promise.day
         NudgeSheet(
-            eyebrow: promise.line, eyebrowEnd: "· Today", title: "Call off this promise?",
-            message: Self.message(friends: promise.openFriends.map { plainName($0.shortName) })
+            eyebrow: promise.line, eyebrowEnd: "· \(Self.when(promise.day, today: today))",
+            title: "Call off this promise?",
+            message: Self.message(
+                flame: flame, friends: promise.openFriends.map { plainName($0.shortName) }, canCancel: canCancel)
         ) {
             NudgeButton("Keep the promise") { store.sheet = nil }
-            ForEach(promise.openFriends, id: \.id) { friend in
+            ForEach(canCancel ? promise.openFriends : [], id: \.id) { friend in
                 NudgeButton(
                     "\(plainName(friend.shortName)) cancelled", detail: "No penalty",
                     person: Bubble.Person(name: friend.shortName, photo: photos.photo(for: friend.contactId)),
@@ -88,18 +137,35 @@ struct CantMakeItSheet: View {
                     Task { await store.friendCancelled(promise, friend: friend) }
                 }
             }
-            NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {
+            NudgeButton(
+                "Call it off", detail: Self.detail(flame: flame, friends: promise.openFriends.count),
+                systemImage: "xmark", kind: .setAside
+            ) {
                 store.sheet = nil
                 Task { await store.callOff(promise, onItsDay: true) }
             }
         }
     }
 
-    /// Both outcomes in one line: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
-    nonisolated static func message(friends names: [String]) -> String {
-        guard let last = names.last else { return "It's today, so calling it off counts as broken." }
+    /// "Today", or "1 day late".
+    nonisolated static func when(_ day: String, today: String?) -> String {
+        guard let today, day < today else { return "Today" }
+        var late = 1
+        while LocalDay.adding(late, to: day) < today { late += 1 }
+        return TodayBoard.Item.late(late)
+    }
+
+    /// Both ways out: "This puts out your 22-day flame, and Mom shows Drifting. If Mom cancelled, it costs nothing."
+    /// A promise with no friend on it can't make anyone late, so it only counts as a miss.
+    nonisolated static func message(flame: Int, friends names: [String], canCancel: Bool = true) -> String {
+        guard let last = names.last else { return "It counts as a miss." }
         let who = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " or " + last
-        return "It's today, so calling it off counts as broken. If \(who) cancelled, it doesn't."
+        let cost = LetGoWords.cost(flame: flame, names: names)
+        return canCancel ? "\(cost) If \(who) cancelled, it costs nothing." : cost
+    }
+
+    nonisolated static func detail(flame: Int, friends: Int) -> String {
+        flame > 0 && friends > 0 ? "Puts out your flame" : "Counts as a miss"
     }
 }
 
@@ -161,7 +227,8 @@ struct NewDaySheet: View {
                 Task { await store.newDay(promise, day: day) }
             }
             .disabled(day == nil)
-            if let cancelled {
+            // The server marks a cancelled part done only on its day.
+            if let cancelled, !store.isLate(promise) {
                 NudgeButton("Went anyway? Mark it done", kind: .quiet) {
                     store.sheet = nil
                     Task { await store.keep(promise, friendIds: [cancelled.id]) }

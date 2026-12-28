@@ -8,9 +8,11 @@ import SwiftUI
 /// The streak flame: one drawn shape whose colour marks the streak (spec F7): a smaller starter flame for days 0 to 6,
 /// orange from 7, gold from 30, blue from 100, violet from 365, with a hot core that flickers inside it.
 ///
-/// At 0 (no streak yet, or just lost) the flame is faded and still, with no glow.
+/// While someone is late it burns lower and paler and gutters (`LateFlame`). At 0 (no streak yet, or just lost) the flame
+/// is faded and still, with no glow.
 public struct StreakFlame: View {
     let days: Int
+    let daysLate: Int
     let grey: Bool
     @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,49 +21,40 @@ public struct StreakFlame: View {
 
     /// - Parameters:
     ///   - size: at the standard text size; it grows and shrinks with the chip's number.
-    ///   - grey: paused or out (`FlameState`): all grey and still, with no glow, and full size even at 0.
-    public init(days: Int, size: CGFloat = 20, grey: Bool = false) {
+    ///   - daysLate: how many days it has been paused, 1 or 2; 0 when nobody is late.
+    ///   - grey: out (`FlameState`): all grey and still, with no glow, and full size even at 0.
+    public init(days: Int, size: CGFloat = 20, daysLate: Int = 0, grey: Bool = false) {
         self.days = days
+        self.daysLate = daysLate
         self.grey = grey
         _size = ScaledMetric(wrappedValue: size, relativeTo: .callout)
     }
 
     public var body: some View {
-        let tier = grey && days < 7 ? .orange : Tier(days: days)
+        let tier = Tier(days: days, grey: grey)
+        let late = LateFlame(daysLate: Double(grey ? 0 : daysLate))
         let still = reduceMotion || !shown || days == 0 || grey
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { timeline in
             let time = still ? 0 : moment ?? timeline.date.timeIntervalSinceReferenceDate
             let sway = noise(time, 3.1, 7.7, 13.3)
             let stretch = noise(time, 5.3, 11.9, 17.1)
             let core = noise(time + 4, 6.7, 9.3, 15.7)
-            flame(tier, core: core)
-                .frame(width: size, height: size)
-                .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
-                .rotationEffect(.degrees(5 * sway), anchor: .bottom)
-                .shadow(
-                    color: tier.glow.opacity(days == 0 || grey ? 0 : 0.5 + 0.2 * stretch),
-                    radius: size * (0.22 + 0.08 * stretch))
+            let low = still ? 0 : late.gutter(at: time)
+            FlameArt(
+                tier: tier, size: size, core: CGSize(width: 1 - 0.1 * core, height: 1 + 0.18 * core - 0.4 * low),
+                lean: 7 * core
+            )
+            .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
+            .rotationEffect(.degrees(5 * sway), anchor: .bottom)
+            .modifier(BurningLow(late: late, low: low))
+            .shadow(
+                color: tier.glow.opacity(days == 0 || grey ? 0 : (0.5 + 0.2 * stretch) * late.glow * (1 - low)),
+                radius: size * (0.22 + 0.08 * stretch))
         }
         .saturation(grey ? 0 : days == 0 ? 0.2 : 1)
         .opacity(days == 0 && !grey ? 0.5 : 1)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
-    }
-
-    /// The flame art with its core sitting low inside it, scaled to the tier's height.
-    private func flame(_ tier: Tier, core: Double) -> some View {
-        let k = tier.height
-        return ZStack {
-            Image(tier.image, bundle: .module).resizable()
-            Image("flame-core", bundle: .module).resizable()
-                // The core art is cream: inside a blue or violet flame it is whitened so it reads white-hot.
-                .saturation(tier.whiteCore ? 0.1 : 1)
-                .brightness(tier.whiteCore ? 0.12 : 0)
-                .frame(width: size * 0.44 * k, height: size * 0.44 * k)
-                .scaleEffect(x: 1 - 0.1 * core, y: 1 + 0.18 * core, anchor: .bottom)
-                .rotationEffect(.degrees(7 * core), anchor: .bottom)
-                .offset(y: size * (0.48 - 0.333 * k))
-        }
     }
 
     enum Tier: Equatable {
@@ -70,6 +63,9 @@ public struct StreakFlame: View {
         init(days: Int) {
             self = days >= 365 ? .violet : days >= 100 ? .blue : days >= 30 ? .gold : days >= 7 ? .orange : .starter
         }
+
+        /// A grey flame is full size even at 0.
+        init(days: Int, grey: Bool) { self = grey && days < 7 ? .orange : Tier(days: days) }
 
         var image: String {
             switch self {
@@ -94,6 +90,31 @@ public struct StreakFlame: View {
         /// How tall the flame stands in its frame: the starter is the small one.
         var height: Double { self == .starter ? 0.74 : 1 }
         var whiteCore: Bool { self == .blue || self == .violet }
+    }
+}
+
+/// The flame's drawing: its colour's shape with the hot core sitting low inside it, scaled to the colour's height.
+struct FlameArt: View {
+    let tier: StreakFlame.Tier
+    let size: CGFloat
+    /// The core's stretch, and its lean in degrees, both from its foot.
+    let core: CGSize
+    let lean: Double
+
+    var body: some View {
+        let k = tier.height
+        ZStack {
+            Image(tier.image, bundle: .module).resizable()
+            Image("flame-core", bundle: .module).resizable()
+                // The core art is cream: inside a blue or violet flame it is whitened so it reads white-hot.
+                .saturation(tier.whiteCore ? 0.1 : 1)
+                .brightness(tier.whiteCore ? 0.12 : 0)
+                .frame(width: size * 0.44 * k, height: size * 0.44 * k)
+                .scaleEffect(core, anchor: .bottom)
+                .rotationEffect(.degrees(lean), anchor: .bottom)
+                .offset(y: size * (0.48 - 0.333 * k))
+        }
+        .frame(width: size, height: size)
     }
 }
 
@@ -213,10 +234,15 @@ private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double
 
 #Preview("The chips at the largest text size") {
     HStack(spacing: NudgeSpace.s) {
-        Chip(text: "41", label: "41 day streak") { StreakFlame(days: 41) }
+        Chip(text: "41", label: "41 day flame") { StreakFlame(days: 41) }
         Chip(text: "45", label: "45 stars") { GlowingStar() }
     }
     .padding()
     .background(NudgeColor.sky)
     .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+extension Image {
+    /// A promise's mark, the handshake on its bubble, in the colour of the words beside it.
+    public static var promiseMark: Image { Image("stamp-handshake", bundle: .module) }
 }

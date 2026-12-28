@@ -2,8 +2,9 @@ import Foundation
 import Observation
 import os
 
-/// Your choices for Nudge's own three notifications, as GET /v1/me gives them: the evening review and Still open, each
-/// with a switch and a time ("20:00"), and the check-in warning's switch.
+/// Your choices for Nudge's own three notifications, as GET /v1/me gives them: the evening review and Due today
+/// (stillOpen*), each with a switch and a time ("20:00"), and the switch for Last day for your flame
+/// (checkInWarningOn).
 typealias NotificationSettings = Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload
 
 /// Settings › Notifications (specs/012-reminders, spec 10): reads your choices from GET /v1/me and saves each change on

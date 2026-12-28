@@ -49,6 +49,20 @@ struct RememberAsk {
         while cut.utf16.count > limit { cut.removeLast() }
         return cut
     }
+
+    /// `text` as lines the server keeps, cut between words: "We caught up" takes more than one line holds.
+    static func lines(_ text: String) -> [String] {
+        var rest = Substring(text)
+        var lines: [String] = []
+        while !rest.isEmpty {
+            var line = Substring(fitted(String(rest)))
+            if line.count < rest.count, let space = line.lastIndex(where: \.isWhitespace) { line = line[...space] }
+            guard !line.isEmpty else { break }
+            lines.append(String(line))
+            rest = rest.dropFirst(line.count)
+        }
+        return lines
+    }
 }
 
 /// Saving the line (POST /v1/notes/today/lines).

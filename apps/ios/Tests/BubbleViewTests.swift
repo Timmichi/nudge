@@ -28,11 +28,34 @@ struct BubbleViewTests {
         #expect(threeLines == fourLines)
     }
 
+    /// Text stops growing at xLarge, and so does the room for a name. Break: reading the name's room outside that cap
+    /// lets a long name widen the circle at the accessibility sizes.
+    @Test func aLongNameWidensNothingAtTheLargestText() {
+        let bubble = Bubble(
+            id: "b", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 20,
+            person: .init(name: "Bartholomew-James Featherstonehaugh"))
+        func size(_ text: DynamicTypeSize) -> CGSize {
+            UIHostingController(rootView: BubbleView(bubble).environment(\.dynamicTypeSize, text))
+                .sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        }
+        #expect(size(.accessibility5) == size(.xLarge))
+    }
+
     /// A bubble that would add nothing shows no number at all, never "★ 0" (Tim, 2026-12-15). Break: showing the star
     /// row whatever the number makes the zero bubble as tall as one with stars.
     @Test func noStarsShowsNoNumber() {
         #expect(size(stars: 0).height < size(stars: 20).height)
         #expect(size(stars: 10).height == size(stars: 20).height)
+    }
+
+    /// VoiceOver reads no number for it either. Break: "0 stars" read at the end.
+    @Test func noStarsReadsNoNumber() async throws {
+        let bubble = Bubble(
+            id: "b", kind: .justInTime, eyebrow: "Nudge", title: "Ask how the offer went", stars: 0,
+            person: .init(name: "Noah"))
+        try await VoiceOver.onScreen(BubbleView(bubble)) { view in
+            _ = try await VoiceOver.find("Noah, From Nudge, optional, Ask how the offer went", in: view)
+        }
     }
 
     /// A promise Nudge is asking about fills in where it is: the same size before and after, whatever its words. Break:
@@ -62,7 +85,7 @@ struct BubbleViewTests {
         let board = { (promised: Bool) in
             TodayView(
                 board: TodayBoard(hasFriends: true, days: [day]), photos: ContactPhotos(), stars: 0, onMenu: {},
-                pill: nil, pips: { _ in nil }, asking: (item("asked"), promised)
+                pill: nil, asking: (item("asked"), promised)
             ).bubbles
         }
         #expect(board(false).map(\.id) == ids + (open < 4 ? ["asked"] : []))
