@@ -72,10 +72,14 @@ const SAID_ALONE = /^\s*(?:(?:it|that)(?:'s| is|'d be| would be)\s+)?(?:only |ju
 const WORTH_IT = /(?:^\s*|(?:\b(?:is|be|worth|not|or|and|of|so)|'s|\bup:)\s+)(?:only |just )?$/i;
 
 // "Promises can repeat every week, every 2 weeks or monthly." says how a repeat works, and so does "Daily, every 2 weeks
-// or monthly." when you asked how one can. "Your gym promise repeats every 2 weeks" says what yours does.
-const CAN_REPEAT = /\bcan (?!see|tell).*\brepeat\b/i;
-const ASKS_HOW_TO_REPEAT = /\b(?:can|could|how do)\b.*\brepeat\b|\bhow do repeats\b/i;
-const SOMEONES = /\b(?:your|Friend|he|she|they|his|her|their|rhythms?)\b/i;
+// or monthly." when you asked how one can. "Your gym promise repeats every 2 weeks" says what yours does, and so does
+// "Every 2 weeks." when you asked how often yours do.
+const CAN_REPEAT =
+  /\bcan (?:also |only )?(?:(?:be set|(?:set|make) (?:it|them|one|(?:(?:an?|any|your|the) (?:\w+ )?)?(?:promises?|reminders?))) (?:to )?)?repeat\b(?!.*\b(?:yours?|Friend|he|she|they|his|her|their|is|are|repeats|rhythms?)\b)/i;
+const ASKS_HOW_TO_REPEAT =
+  /^(?!.*\bhow often (?:do |does |is |are )?(?:my|our|the)\b).*(?:\b(?:can|could) (?!you\b|I\b|we\b)(?:\w+ ){1,5}?repeat\b|\b(?:can|could|do) (?:I|you|we) (?:set|make|get)\b.*\brepeat\b|\bhow do (?:promises |reminders )?repeats?\b)/is;
+const SOMEONES = /\b(?:yours?|Friend|he|she|they|his|her|their|rhythms?)\b/i;
+const IT_REPEATS = /(?<!\bhow often (?:\w+ ){1,3})(?<=\w )repeats\b/;
 
 // "asked" is your message, for a short answer to it ("How many stars is a call?", "20, or 30 if you keep a promise.").
 // "soFar" is the answer up to the end of this sentence: "His daughter is 5. Want a reminder?" isn't about Nudge yet, and
@@ -93,7 +97,8 @@ export function fromGuide(guide: string, asked: string, lookedUp: boolean): From
     const after = sentence.slice(number.index + number[0].length);
     // The guide's own words for it, so "every 3 weeks" and "every 2 months", which Nudge can't do, are never its.
     const howOften = /\bevery $/i.test(before) && /^ weeks\b/i.test(after) && guide.includes(`every ${number[0]} weeks`);
-    if (howOften) return CAN_REPEAT.test(sentence) || (!lookedUp && ASKS_HOW_TO_REPEAT.test(asked) && !SOMEONES.test(sentence));
+    const saysYours = SOMEONES.test(sentence) || IT_REPEATS.test(sentence);
+    if (howOften) return CAN_REPEAT.test(before) || (!lookedUp && ASKS_HOW_TO_REPEAT.test(asked) && !saysYours);
     return (
       (ABOUT_NUDGE.test(soFar) || ABOUT_NUDGE.test(asked) || (rule && ABOUT_NUDGE.test(all))) &&
       !counts &&

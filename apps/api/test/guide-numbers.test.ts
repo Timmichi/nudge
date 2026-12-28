@@ -212,6 +212,8 @@ describe("the guide's numbers", () => {
     ["How do repeats work?", "Say how often: daily, on chosen days of the week, every 2 weeks or monthly."],
     ["Can my gym promise repeat?", "Your gym promise can repeat every week, every 2 weeks or monthly."],
     ["How often can a reminder repeat?", "Daily, weekly, every 2 weeks or monthly."],
+    ["How do repeats work?", "You pick how often it repeats: daily, every 2 weeks or monthly."],
+    ["How do repeats work?", "You can set a promise to repeat daily, every 2 weeks or monthly."],
     ["What if I call and text Noah the same day?", "Only the bigger one counts, so you'd get 20 for the call. Stars are once a day for each friend."],
   ])("back up the rule you asked about: %s %s", (asked, words) => {
     expect(left(words, asked)).toEqual([]);
@@ -225,6 +227,10 @@ describe("the guide's numbers", () => {
     ["Does my gym promise repeat?", "Yes, every 2 weeks."],
     ["Does my gym promise repeat?", "I can see it repeats every 2 weeks."],
     ["Can you check how often my gym promise repeats?", "Every 2 weeks."],
+    ["Can you check how often my gym and piano promises repeat?", "Every 2 weeks."],
+    ["Does my gym promise repeat?", "You can open your gym promise, which is set to repeat every 2 weeks."],
+    ["Does my gym promise repeat?", "Promises can repeat, and yours is every 2 weeks."],
+    ["Can my gym promise repeat?", "It repeats every 2 weeks."],
     ["Which of my promises repeat?", "Gym with Noah repeats every 2 weeks."],
     ["How often do I see Noah?", "You see Noah every 2 weeks."],
     ["What's my rhythm with Noah?", "Your rhythm with Noah is every 2 weeks."],
