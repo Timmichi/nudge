@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { repeatFor, repeatSaid, saysRepeat } from "./repeat-words.js";
+import { daysNamed, repeatFor, repeatSaid, saysRepeat } from "./repeat-words.js";
 import { nextDate, repeatWords, type Repeat } from "./repeats.js";
 
 // specs/016-repeats, "Tell Nudge", and plan.md's list of words. Dec 24 2026 is a Thursday. Expected dates are read off
@@ -109,6 +109,16 @@ describe("the repeat some words mean", () => {
   });
   it.each(["Tuesday", "Tuesday night", "Tuesday or Thursday", "Tuesday Tuesday", "twice", "next Friday", "tonight", "the 22nd", "the last day of the month", "2026-12-24"])("hears one day in %s", (said) => {
     expect(saysRepeat(said)).toBe(false);
+  });
+
+  // Break: "move Saturday and Sunday" is taken for every weekend, or "Tuesdays and Thursdays" for two days once.
+  it("tells days named alone from days that repeat", () => {
+    expect(daysNamed("Saturday and Sunday")).toEqual(["saturday", "sunday"]);
+    expect(daysNamed("Tuesday/Thursday")).toEqual(["tuesday", "thursday"]);
+    expect(daysNamed("Mon, Wed and Fri morning")).toEqual(["mon morning", "wed morning", "fri morning"]);
+    for (const said of ["Tuesdays and Thursdays", "every Tuesday and Thursday", "Tuesday and Thursday nights", "Mon to Fri", "Tuesday", "Tuesday Tuesday", "Tuesday or Thursday", ""]) {
+      expect(daysNamed(said)).toBeNull();
+    }
   });
 
   // Said at 3 PM: today's 9 AM has gone by. Break: "for 2 weeks" ends a day early, counted from today.
