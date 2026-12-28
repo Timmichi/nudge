@@ -321,11 +321,11 @@ extension ComponentsGallery {
             }
             VStack(spacing: 0) {
                 ListHeader("Needs you", count: 1, dot: true)
-                FriendRow(name: "Noah", status: "9 days late", urgent: true, pips: 2)
+                FriendRow(name: "Noah", status: "Catch up, 9 days late", urgent: true, pips: 2)
                 ListHeader("This week", count: 1)
                 FriendRow(
                     name: "Priya", fullName: "Priya Shah", photo: Image("sample-face", bundle: .module),
-                    status: "Due Fri, Nov 27", pips: 3)
+                    status: "Catch up by Nov 27", pips: 3)
                 ListHeader("Everyone else")
                 FriendRow(name: "Ben", fullName: "Ben Kim", status: "No due day", pips: 5)
             }
