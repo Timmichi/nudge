@@ -15,7 +15,7 @@ import UIKit
     private static let friendList = FakeServer.Answer.json(
         .ok, #"{"groups":[{"group":"needs_you","friends":[\#(mom)]}]}"#)
 
-    /// Something else has the screen, as the crisis screen does.
+    /// Something else has the screen, as a full screen of the flame's does.
     @MainActor @Observable final class Wait { var on = false }
 
     private struct Page: View {
@@ -219,7 +219,7 @@ import UIKit
         }
     }
 
-    // The crisis screen comes up over Mom's sheet, and her nudge turns into Sam's before it's closed. Break: the sheet
+    // A full screen comes up over Mom's sheet, and her nudge turns into Sam's before it's closed. Break: the sheet
     // stays in its way, or comes back empty or with the old nudge on it.
     @Test func aSheetThatWaitedComesBackUpToDate() async throws {
         let nudge = WasThatItTests.nudge("rhythm")
