@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -151,5 +152,34 @@ describe("staging samples and rhythms", () => {
     });
     expect(promised.statusCode).toBe(200);
     expect((await samples(staging, authorization)).json()).toEqual({ added: 7 });
+  });
+
+  // Spec 008, "Bubbles and what leaving one does": the suggestion is the line on Leo's own bubble, and "Popping the
+  // bubble with anything counts". Break: the suggestion left open, a bubble of its own once you've caught up with Leo.
+  it("take the late friend's suggestion with them when you catch up", async () => {
+    staging.clock.now = new Date("2026-12-08T09:00:00Z"); // Tuesday 8 December, 10 am in Paris
+    const authorization = await signedUp(staging);
+    for (const firstName of ["Sam", "Priya", "Leo"]) {
+      await staging.app.inject({ method: "POST", url: "/v1/friends", headers: { authorization }, payload: { firstName } });
+    }
+    await samples(staging, authorization);
+    const leosOpen = async () => {
+      const res = await staging.app.inject({ method: "GET", url: "/v1/today", headers: { authorization } });
+      const { days } = res.json<{
+        days: { bubbles: { id: string; state: string; nudgeType: string | null; suggestion?: string; friend: { name: string } | null }[] }[];
+      }>();
+      return (days[0]?.bubbles ?? []).filter((b) => b.friend?.name === "Leo" && b.state === "open");
+    };
+    const late = (await leosOpen()).find((b) => b.nudgeType === "rhythm");
+    expect(late?.suggestion).toBe("Ask how the offer went");
+
+    const done = await staging.app.inject({
+      method: "POST",
+      url: `/v1/bubbles/${late?.id ?? "none"}/done`,
+      headers: { authorization },
+      payload: { actionId: randomUUID() },
+    });
+    expect(done.statusCode).toBe(200);
+    expect((await leosOpen()).map((b) => b.nudgeType)).toEqual(["birthday"]);
   });
 });

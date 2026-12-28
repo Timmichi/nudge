@@ -82,6 +82,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ReminderInput/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/byHand`.
+            internal var byHand: Components.Schemas.ReminderInput.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/ReminderInput/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ReminderInput/repeat`.
@@ -120,6 +145,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -135,6 +161,7 @@ extension Components {
                 pings: Components.Schemas.ReminderInput.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.ReminderInput.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.ReminderInput._repeatPayload? = nil,
                 next: Swift.String? = nil
@@ -150,6 +177,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -166,6 +194,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -217,6 +246,14 @@ extension Components {
             internal var day: Swift.String?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/partOfDay`.
+            internal var partOfDay: Components.Schemas.BubbleInput.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/state`.
             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case open = "open"
@@ -352,6 +389,7 @@ extension Components {
             ///   - stars:
             ///   - day:
             ///   - time:
+            ///   - partOfDay:
             ///   - state:
             ///   - label:
             ///   - line:
@@ -375,6 +413,7 @@ extension Components {
                 stars: Swift.Int,
                 day: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.BubbleInput.partOfDayPayload? = nil,
                 state: Components.Schemas.BubbleInput.statePayload,
                 label: Swift.String,
                 line: Swift.String? = nil,
@@ -398,6 +437,7 @@ extension Components {
                 self.stars = stars
                 self.day = day
                 self.time = time
+                self.partOfDay = partOfDay
                 self.state = state
                 self.label = label
                 self.line = line
@@ -422,6 +462,7 @@ extension Components {
                 case stars
                 case day
                 case time
+                case partOfDay
                 case state
                 case label
                 case line
@@ -739,6 +780,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/byHand`.
+            internal var byHand: Components.Schemas.TrayReminderInput.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/repeat`.
@@ -779,6 +845,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -795,6 +862,7 @@ extension Components {
                 pings: Components.Schemas.TrayReminderInput.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.TrayReminderInput.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.TrayReminderInput._repeatPayload? = nil,
                 next: Swift.String? = nil,
@@ -811,6 +879,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -828,6 +897,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -915,6 +985,14 @@ extension Components {
             internal var place: Swift.String?
             /// - Remark: Generated from `#/components/schemas/RegularInput/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/RegularInput/partOfDay`.
+            internal var partOfDay: Components.Schemas.RegularInput.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/RegularInput/repeat`.
             internal var _repeat: Components.Schemas.RepeatInput
             /// - Remark: Generated from `#/components/schemas/RegularInput/words`.
@@ -1009,6 +1087,7 @@ extension Components {
             ///   - countsAs:
             ///   - place:
             ///   - time:
+            ///   - partOfDay:
             ///   - _repeat:
             ///   - words:
             ///   - next:
@@ -1024,6 +1103,7 @@ extension Components {
                 countsAs: Components.Schemas.RegularInput.countsAsPayload? = nil,
                 place: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.RegularInput.partOfDayPayload? = nil,
                 _repeat: Components.Schemas.RepeatInput,
                 words: Swift.String,
                 next: Swift.String? = nil,
@@ -1039,6 +1119,7 @@ extension Components {
                 self.countsAs = countsAs
                 self.place = place
                 self.time = time
+                self.partOfDay = partOfDay
                 self._repeat = _repeat
                 self.words = words
                 self.next = next
@@ -1055,6 +1136,7 @@ extension Components {
                 case countsAs
                 case place
                 case time
+                case partOfDay
                 case _repeat = "repeat"
                 case words
                 case next
@@ -1650,6 +1732,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Reminder/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Reminder/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Reminder/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/Reminder/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Reminder/byHand`.
+            internal var byHand: Components.Schemas.Reminder.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/Reminder/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/Reminder/repeat`.
@@ -1688,6 +1795,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -1703,6 +1811,7 @@ extension Components {
                 pings: Components.Schemas.Reminder.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.Reminder.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.Reminder._repeatPayload? = nil,
                 next: Swift.String? = nil
@@ -1718,6 +1827,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -1734,6 +1844,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -1785,6 +1896,14 @@ extension Components {
             internal var day: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Bubble/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/partOfDay`.
+            internal var partOfDay: Components.Schemas.Bubble.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/Bubble/state`.
             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case open = "open"
@@ -1920,6 +2039,7 @@ extension Components {
             ///   - stars:
             ///   - day:
             ///   - time:
+            ///   - partOfDay:
             ///   - state:
             ///   - label:
             ///   - line:
@@ -1943,6 +2063,7 @@ extension Components {
                 stars: Swift.Int,
                 day: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.Bubble.partOfDayPayload? = nil,
                 state: Components.Schemas.Bubble.statePayload,
                 label: Swift.String,
                 line: Swift.String? = nil,
@@ -1966,6 +2087,7 @@ extension Components {
                 self.stars = stars
                 self.day = day
                 self.time = time
+                self.partOfDay = partOfDay
                 self.state = state
                 self.label = label
                 self.line = line
@@ -1990,6 +2112,7 @@ extension Components {
                 case stars
                 case day
                 case time
+                case partOfDay
                 case state
                 case label
                 case line
@@ -2307,6 +2430,31 @@ extension Components {
             internal var promiseId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/on`.
             internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand`.
+            internal struct byHandPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand/times`.
+                internal var times: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand/switch`.
+                internal var _switch: Swift.Bool
+                /// Creates a new `byHandPayload`.
+                ///
+                /// - Parameters:
+                ///   - times:
+                ///   - _switch:
+                internal init(
+                    times: Swift.Bool,
+                    _switch: Swift.Bool
+                ) {
+                    self.times = times
+                    self._switch = _switch
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case times
+                    case _switch = "switch"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/byHand`.
+            internal var byHand: Components.Schemas.TrayReminder.byHandPayload?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/done`.
             internal var done: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/TrayReminder/repeat`.
@@ -2347,6 +2495,7 @@ extension Components {
             ///   - pings:
             ///   - promiseId:
             ///   - on:
+            ///   - byHand:
             ///   - done:
             ///   - _repeat:
             ///   - next:
@@ -2363,6 +2512,7 @@ extension Components {
                 pings: Components.Schemas.TrayReminder.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
+                byHand: Components.Schemas.TrayReminder.byHandPayload? = nil,
                 done: Swift.Bool,
                 _repeat: Components.Schemas.TrayReminder._repeatPayload? = nil,
                 next: Swift.String? = nil,
@@ -2379,6 +2529,7 @@ extension Components {
                 self.pings = pings
                 self.promiseId = promiseId
                 self.on = on
+                self.byHand = byHand
                 self.done = done
                 self._repeat = _repeat
                 self.next = next
@@ -2396,6 +2547,7 @@ extension Components {
                 case pings
                 case promiseId
                 case on
+                case byHand
                 case done
                 case _repeat = "repeat"
                 case next
@@ -2483,6 +2635,14 @@ extension Components {
             internal var place: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Regular/time`.
             internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Regular/partOfDay`.
+            internal enum partOfDayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case morning = "morning"
+                case afternoon = "afternoon"
+                case evening = "evening"
+            }
+            /// - Remark: Generated from `#/components/schemas/Regular/partOfDay`.
+            internal var partOfDay: Components.Schemas.Regular.partOfDayPayload?
             /// - Remark: Generated from `#/components/schemas/Regular/repeat`.
             internal var _repeat: Components.Schemas.Repeat
             /// - Remark: Generated from `#/components/schemas/Regular/words`.
@@ -2577,6 +2737,7 @@ extension Components {
             ///   - countsAs:
             ///   - place:
             ///   - time:
+            ///   - partOfDay:
             ///   - _repeat:
             ///   - words:
             ///   - next:
@@ -2592,6 +2753,7 @@ extension Components {
                 countsAs: Components.Schemas.Regular.countsAsPayload? = nil,
                 place: Swift.String? = nil,
                 time: Swift.String? = nil,
+                partOfDay: Components.Schemas.Regular.partOfDayPayload? = nil,
                 _repeat: Components.Schemas.Repeat,
                 words: Swift.String,
                 next: Swift.String? = nil,
@@ -2607,6 +2769,7 @@ extension Components {
                 self.countsAs = countsAs
                 self.place = place
                 self.time = time
+                self.partOfDay = partOfDay
                 self._repeat = _repeat
                 self.words = words
                 self.next = next
@@ -2623,6 +2786,7 @@ extension Components {
                 case countsAs
                 case place
                 case time
+                case partOfDay
                 case _repeat = "repeat"
                 case words
                 case next

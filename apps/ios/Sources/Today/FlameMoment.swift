@@ -30,7 +30,7 @@ import SwiftUI
         guard wentUp != shown else { return }
         if let day = wentUp.milestone {
             // It opens on its own, dark: no slide up over Today.
-            still {
+            Self.still {
                 milestone = day
                 shown = wentUp
             }
@@ -54,9 +54,10 @@ import SwiftUI
     }
 
     /// A tap on the full screen: Today is there at once, with the new number.
-    func carryOn() { still { milestone = nil } }
+    func carryOn() { Self.still { milestone = nil } }
 
-    private func still(_ change: () -> Void) {
+    /// A full screen opens and closes at once, with no slide over Today.
+    static func still(_ change: () -> Void) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction, change)

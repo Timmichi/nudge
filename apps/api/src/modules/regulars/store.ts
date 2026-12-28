@@ -3,6 +3,7 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
+import type { PartOfDay } from "../../rules/part-of-day.js";
 import { allToCome, movedLater } from "../../rules/reminders.js";
 import { nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
@@ -27,6 +28,8 @@ export interface NewRegular {
   text: string;
   details: string;
   place: string | null;
+  // A promise's only, and never with remind's time.
+  partOfDay: PartOfDay | null;
   repeat: Repeat;
   remind: Remind;
   // A saved reminder that becomes the first date; null: none.
@@ -129,8 +132,8 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
         const saved = await db.query<{ id: string }>(
           `with made as (
              insert into regulars (user_id, makes, every, interval, weekdays, month_day, starts_on, ends_on, text, details,
-                                   time, remind_on, pings, action_id, counts_as, place)
-             values ($1, $14, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16) returning id, user_id),
+                                   time, remind_on, pings, action_id, counts_as, place, part_of_day)
+             values ($1, $14, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $18) returning id, user_id),
            friends as (
              insert into regular_friends (regular_id, user_id, friend_id, created_at)
              select made.id, made.user_id, friend, now() + make_interval(secs => n / 1000.0)
@@ -149,6 +152,7 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
             sent.countsAs,
             sent.place,
             sent.friendIds,
+            sent.partOfDay,
           ],
         );
         const id = insertedId(saved.rows);

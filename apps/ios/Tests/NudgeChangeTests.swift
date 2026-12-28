@@ -242,6 +242,39 @@ import Testing
         #expect(store.inPlace["n1"]?.shown.text == "Ask about the new job")
     }
 
+    // Spec 007, "The API": a draft goes when the suggestion it was written for changes. Break: Text Noah still showing
+    // the message about the old suggestion; or one you've edited lost because only the kind changed or a roll failed.
+    @Test func aDraftGoesOnlyWhenItsWordsDo() async {
+        let saved = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble),"changeId":null}"#)
+        var words = Self.before
+        words.text = "Ask about the new job"
+        var kind = Self.before
+        kind.countsAs = .text
+        let refused = FakeServer.Answer.json(.init(code: 409), #"{"error":"no_rerolls_left"}"#)
+
+        let (typed, _) = await store(then: [saved, Self.today, saved, Self.today])
+        write(typed)
+        _ = await typed.change("n1", actionId: "a1", from: Self.before, to: kind)
+        #expect(typed.drafts.keys.sorted() == ["n1 noah", "n10 noah"])
+        _ = await typed.change("n1", actionId: "a2", from: Self.before, to: words)
+        #expect(typed.drafts.keys.sorted() == ["n10 noah"])
+
+        let (another, _) = await store(then: [refused, Self.today, Self.rolled, Self.today])
+        write(another)
+        _ = await another.reroll("n1", .surprise)
+        #expect(another.drafts.keys.sorted() == ["n1 noah", "n10 noah"])
+        _ = await another.reroll("n1", .surprise)
+        #expect(another.drafts.keys.sorted() == ["n10 noah"])
+    }
+
+    /// A draft for Noah on this nudge, and one on another.
+    private func write(_ store: TodayStore) {
+        for id in ["n1", "n10"] {
+            store.drafts["\(id) noah"] = TextDraftDesk(
+                api: store.api, bubble: id, friend: "noah", clock: clock, retryPause: .zero)
+        }
+    }
+
     private static let before = PromiseCalls.Fields(
         text: "Ask how the week went", details: "", countsAs: .call, day: "2026-12-13", time: nil, place: "",
         friendIds: ["noah"])

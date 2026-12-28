@@ -107,7 +107,7 @@ struct EarlierDayTests {
             #expect(days.count == 6, "Up to 6 days back: \(days)")
             #expect(try await VoiceOver.find("Monday, December 28", in: view).accessibilityActivate())
             _ = try await VoiceOver.find("That’s on time. Save it and Nudge counts your flame again.", in: view)
-            server.then(.json(.ok, Self.kept))
+            server.then(.json(.ok, Self.kept), for: "/v1/bubbles/call/done")
             #expect(try await VoiceOver.find("Save", in: view).accessibilityActivate())
             #expect(await eventually { store.pill != nil })
             #expect(store.pill?.kind == .done(.call, "Mom", stars: 20, keptYourWord: 10))

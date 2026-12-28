@@ -26,7 +26,7 @@ export async function becomeFirstPromise(
   named: string,
   sent: NewRegular,
 ): Promise<void> {
-  const { text, details, place, remind, friendIds } = sent;
+  const { text, details, place, partOfDay, remind, friendIds } = sent;
   const countsAs = sent.countsAs ?? first.countsAs;
   const day = first.day === today ? today : named;
   await writeBubble(db, first.id, {
@@ -36,12 +36,13 @@ export async function becomeFirstPromise(
     text,
     details,
     time: remind.time,
+    part_of_day: partOfDay,
     place,
     counts_as: countsAs,
     promised_counts_as: promisedKindAfter({ day: first.day, promisedCountsAs: first.promisedCountsAs ?? first.countsAs }, countsAs, today),
   });
   await setDateFriends(db, person.id, first, first.day, friendIds, today);
-  const date = { id: first.id, text, day, time: remind.time };
+  const date = { id: first.id, text, day, time: remind.time, partOfDay };
   const choice = choiceOn(day, remind, person.timeZone, now);
   // One made before promises had reminders has none to change.
   const missing = first.reminder === null ? await promiseReminderOf(db, person.id, now, date, choice) : null;

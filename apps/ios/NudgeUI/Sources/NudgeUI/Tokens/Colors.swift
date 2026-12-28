@@ -11,6 +11,9 @@ public enum NudgeColor {
     /// The soft page under Friends, Coming up and Settings (spec "The app's frame", 2026-12-14): a cool off-white, not
     /// pure white, so the chrome's glass reads as glass; Obsidian's near-black in dark. Only Today has the sky.
     public static let softPage = Color(light: 0xF5F7FA, dark: 0x0A0B0F)
+    /// A friend's name in the sky on their page, and the soft shadow that lifts it off the clouds.
+    public static let skyName = Color(light: 0xFFFFFF, dark: 0xC5CFF0)
+    public static let skyNameShadow = Color(light: 0x3F7CC4, lightAlpha: 0.4, dark: 0x0A1024, darkAlpha: 0.4)
     /// The faint wash of Today's sky over the top of the soft page (light only).
     public static let skyWash = Color(light: 0x9CC7F2, dark: 0x0A0B0F, darkAlpha: 0)
     /// A white card's edge on the soft page.
@@ -91,6 +94,9 @@ public enum NudgeColor {
     public static let choiceThumbShadow = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0)
     /// An answer you haven't picked in the morning check-in.
     public static let answer = Color(light: 0xEEF3FA, dark: 0xFFFFFF, darkAlpha: 0.10)
+    /// A promise's Time of day (Tim's drawing, 2026-12-26): a choice, and the picked one under its maroon edge.
+    public static let choice = Color(light: 0xF2F2F4, dark: 0xFFFFFF, darkAlpha: 0.08)
+    public static let choiceWash = Color(light: 0xB3264F, lightAlpha: 0.08, dark: 0xFF5C8A, darkAlpha: 0.15)
 
     /// Friends: an empty pip (and a ghost's edge), a ghost's disc and the initials on it, and the search field.
     public static let pipEmpty = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0xFFFFFF, darkAlpha: 0.14)
@@ -187,6 +193,11 @@ extension UIColor {
             red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
+}
+
+/// The flame's own full screens (board `CFrlT`): night while it's going out or out, and gold's fill once it's saved.
+enum FlameScreenColor {
+    static let night = [Color(hex: 0x04133A), Color(hex: 0x041942), Color(hex: 0x0B1A3C)]
 }
 
 /// The streak milestone screen's colours (boards `Moment/streak milestone · 1 · day 29`, `· 2`, `· 3 · gold`; the other

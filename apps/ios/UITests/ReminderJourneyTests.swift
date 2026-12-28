@@ -792,9 +792,9 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "14-now-a-reminder")
     }
 
-    /// Spec 7: a promise made by hand reminds you by default: its bubble shows the bell, and its card the Remind me row
-    /// with the ping an hour before (6 PM for 7 PM), shown on the New promise card already. Switched off, the bell goes.
-    /// Break: a new promise saved without its reminder, the row missing from either card, or the switch not saving.
+    /// Spec 7: a promise made by hand reminds you by default: its bubble shows the bell, and its card says it
+    /// reminds you an hour before (6 PM for 7 PM), as the New promise card does already. Switched off, the bell goes.
+    /// Break: a new promise saved without its reminder, the line wrong on either card, or the switch not saving.
     @MainActor
     func testAPromiseRemindsYouUntilSwitchedOff() throws {
         let app = XCUIApplication()
@@ -814,9 +814,9 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("tom\n")
         XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3))
         app.typeText("7p\n")
+        let line = app.buttons["Reminds you at 6 PM"]
         XCTAssertTrue(
-            app.buttons["Reminder at 6 PM"].waitForExistence(timeout: 5),
-            "The New promise card should show Remind me with the default, an hour before 7 PM")
+            line.waitForExistence(timeout: 5), "The New promise card should say the default, an hour before 7 PM")
         attachScreenshot(named: "18-new-promise")
         app.buttons["Promise it"].tap()
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it")
@@ -830,28 +830,32 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "15-bell")
 
         dinner.tap()
-        let ping = app.buttons["Reminder at 6 PM"]
-        XCTAssertTrue(ping.waitForExistence(timeout: 5), "The card should show Remind me with its 6 PM ping")
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "The card should say it reminds you at 6 PM")
         attachScreenshot(named: "16-remind-me")
 
         // Tim, 2026-12-20 (option c): a new time moves the reminder by as much, and the card says so, with a way back.
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch.tap()
         let wheel = app.pickerWheels.firstMatch
-        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "The time row should open the wheel")
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "The time should open the wheel")
         wheel.adjust(toPickerWheelValue: "8")
+        app.buttons["Choose 8 PM"].tap()
         let movedLine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminder moved to'")).firstMatch
         XCTAssertTrue(movedLine.waitForExistence(timeout: 10), "The card should say the reminder moved")
-        XCTAssertTrue(app.buttons["Reminder at 7 PM"].exists, "The ping should move with the time")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '8 PM'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Reminds you at 7 PM"].exists, "The reminder should move with the time")
         sleep(1)
         attachScreenshot(named: "21-moved")
         movedLine.tap()
-        XCTAssertTrue(ping.waitForExistence(timeout: 10), "Keep the old time should put 6 PM back")
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "Keep the old time should put 6 PM back")
         XCTAssertTrue(movedLine.waitForNonExistence(timeout: 5), "Kept, the line should go")
 
+        line.tap()
         let remindMe = app.switches.matching(NSPredicate(format: "label CONTAINS 'Remind me'")).firstMatch
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 5), "The line should open its reminder's page")
         remindMe.switches.firstMatch.exists ? remindMe.switches.firstMatch.tap() : remindMe.tap()
-        XCTAssertTrue(ping.waitForNonExistence(timeout: 5), "Switched off, the pings should hide")
+        XCTAssertTrue(
+            app.buttons["Reminder at 6 PM"].waitForNonExistence(timeout: 5), "Switched off, the pings should hide")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["No reminder"].waitForExistence(timeout: 5), "The card should say it's off")
         attachScreenshot(named: "17-off")
         app.swipeDown(velocity: .fast)
         let quiet = app.descendants(matching: .any)
@@ -859,9 +863,9 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Switched off and saved, the bell should go")
     }
 
-    /// Spec 7 (Tim, 2026-12-21): on the New promise card, Remind me starts off with no time; adding a time turns it on
-    /// an hour before, and removing the time turns it back off. Break: "Gym" with no time pinging at 9 AM unasked, or
-    /// the switch not following the time.
+    /// Spec 7 (Tim, 2026-12-21): a new promise with no time of day has no reminder; a time brings one an hour before,
+    /// and taking it off takes the reminder too. Break: "Gym" with no time pinging at 9 AM unasked, or the line not
+    /// following the time.
     @MainActor
     func testANewPromiseRemindsYouOnlyWithATime() throws {
         let app = XCUIApplication()
@@ -881,23 +885,19 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("tom\n")
         XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3))
         app.typeText("no\n")
-        let remindMe = app.switches.matching(NSPredicate(format: "label CONTAINS 'Remind me'")).firstMatch
-        let ping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminder at'")).firstMatch
-        XCTAssertTrue(remindMe.waitForExistence(timeout: 5), "The New promise card should show Remind me")
-        XCTAssertEqual(remindMe.value as? String, "0", "With no time, Remind me should start off")
-        XCTAssertFalse(ping.exists, "Off, no ping should show")
+        XCTAssertTrue(app.staticTexts["No reminder"].waitForExistence(timeout: 5), "With no time there's no reminder")
         attachScreenshot(named: "22-no-time-off")
 
-        // The wheel opens on a time and sets it: Remind me turns on, an hour before it.
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add a time'")).firstMatch.tap()
-        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
-        XCTAssertTrue(ping.waitForExistence(timeout: 5), "With a time, Remind me should turn on with its ping")
-        XCTAssertEqual(remindMe.value as? String, "1")
+        app.buttons["Pick a time"].tap()
+        XCTAssertTrue(app.buttons["Choose 6 PM"].waitForExistence(timeout: 5), "Pick a time should open the wheel")
+        app.buttons["Choose 6 PM"].tap()
+        XCTAssertTrue(app.buttons["Reminds you at 5 PM"].waitForExistence(timeout: 5), "A time should bring a reminder")
         attachScreenshot(named: "23-time-on")
 
+        app.buttons["6 PM"].tap()
+        XCTAssertTrue(app.buttons["Remove the time"].waitForExistence(timeout: 5))
         app.buttons["Remove the time"].tap()
-        XCTAssertTrue(ping.waitForNonExistence(timeout: 5), "Without the time, Remind me should turn back off")
-        XCTAssertEqual(remindMe.value as? String, "0")
+        XCTAssertTrue(app.staticTexts["No reminder"].waitForExistence(timeout: 5), "Without it, no reminder")
     }
 
     /// Spec "Smaller rules": Remind me on "Still want to?", right after calling off today's Basketball with Noah, saves a

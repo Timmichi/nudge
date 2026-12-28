@@ -59,6 +59,13 @@ extension TodayStore {
         if question?.promised == false { question = nil }
     }
 
+    /// Your answer. Already promised them that kind, it asks about that first; closed, this question is still there.
+    func promiseAskedOrAsk(_ question: PromiseQuestion, on day: String) {
+        promiseOrAsk(alreadyPromised(question.ask.countsAs, with: [question.friend.id], on: day)) { [weak self] in
+            await self?.promiseAsked(on: day)
+        }
+    }
+
     /// Today, Tomorrow, a picked day, or Promise it: the bubble fills in at once. Instead of the reminder, one call
     /// makes the promise and deletes the reminder, so a dropped connection never leaves both or neither.
     func promiseAsked(on day: String) async {
@@ -115,9 +122,7 @@ struct PromiseQuestionCard: View {
         }
     }
 
-    private func promise(on day: String) {
-        Task { await store.promiseAsked(on: day) }
-    }
+    private func promise(on day: String) { store.promiseAskedOrAsk(question, on: day) }
 }
 
 /// Pick a day, on "Also promise to give it to Sam?": closed without one, the question is still there.
@@ -134,8 +139,7 @@ struct AskedDaySheet: View {
         } footer: {
             NudgeButton(DayChoice.promiseIt(day)) {
                 guard let day else { return }
-                store.sheet = nil
-                Task { await store.promiseAsked(on: day) }
+                store.promiseAskedOrAsk(question, on: day)
             }
             .disabled(day == nil)
             NudgeButton("Cancel", kind: .quiet) { store.sheet = nil }

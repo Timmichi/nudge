@@ -26,7 +26,7 @@ import Testing
         return json["notifications"] as? NSDictionary
     }
 
-    // Break: the page shows the defaults instead of what you chose (Still open off here), or reads the wrong route.
+    // Break: the page shows the defaults instead of what you chose (Due today off here), or reads the wrong route.
     @Test func readsYourChoicesFromMe() async {
         let transport = StubTransport(json: Self.me)
         let settings = store(transport)
