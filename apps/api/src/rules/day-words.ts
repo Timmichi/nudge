@@ -177,7 +177,7 @@ export function dayFor(said: string, today: string): string | null {
   return later[2] === "month" ? addMonths(today, count) : addDays(today, count * (later[2] === "week" ? 7 : 1));
 }
 
-// Day words as people type them, made plain: "on Friday", "nxt fri", "this wknd", "Friday next week".
+// Day words as people type them, made plain: "on Friday", "nxt fri", "this wknd", "Friday next week", "just this Friday".
 function spoken(said: string): string {
   return said
     .trim()
@@ -189,6 +189,7 @@ function spoken(said: string): string {
     .split(" ")
     .map(typoFixed)
     .join(" ")
+    .replace(/^(?:just|only) (?:once )?| only$/g, "")
     .replace(/^on /, "")
     .replace(/^([a-z]+) (?:of )?next week$/, "next $1");
 }
@@ -238,6 +239,16 @@ export function pingDayFor(said: string, today: string, cardDay: string | null):
   const back = -(count ?? 0);
   const day = unit === "month" ? addMonths(cardDay, back) : addDays(cardDay, back * (unit === "week" ? 7 : 1));
   return dayNumber(day) < dayNumber(today) ? today : day;
+}
+
+// The date the model read a day's words as, with its year put right: near New Year it writes the year that is ending for
+// a day in the next one ("Saturday" on Dec 30, 2026 as 2026-01-02; Dec 28's real-AI run). A date gone by that comes
+// around again within a month of `from` is that one. Any other stays ("Noah had surgery March 5"), and so does one whose
+// words say its year or that it's behind you ("Jan 5, 2026", "last January").
+export function inComingYear(date: string, words: string, from: string): string {
+  if (!isDay(date) || date >= from || /\b(?:\d{4}|last|ago)\b/i.test(words)) return date;
+  const yearOn = addMonths(date, 12);
+  return yearOn >= from && yearOn <= addMonths(from, 1) ? yearOn : date;
 }
 
 // The day code read from the words, checked against the date the model read them as: code's when they agree or the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreedDay, agreedTime, dayFor, dayGuessed, miscounted, monthFirstIfThisMonth, movedBy, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, inComingYear, miscounted, monthFirstIfThisMonth, movedBy, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
 
 // Wednesday Dec 16 2026, the day Tim's "on Friday" came back as Friday Dec 25.
 const WED = "2026-12-16";
@@ -242,6 +242,31 @@ describe("days on the edges", () => {
     expect(dayFor("next Monday", yearEnd)).toBe("2027-01-04");
     expect(dayFor("12/31", yearEnd)).toBe(yearEnd);
     expect(dayFor("Jan 3", yearEnd)).toBe("2027-01-03");
+  });
+
+  // Spec 010, "Days and times come from code". Said Wed, Dec 30, 2026, whose next Tuesday is Jan 5. Break: "no, just this
+  // Tuesday", said to a card for every Tuesday, asks which day.
+  it("reads a day with just or only beside it", () => {
+    const wed = "2026-12-30";
+    for (const said of ["just this Tuesday", "Just Tuesday", "only this Tuesday", "this Tuesday only", "just on Tuesday", "just once, this Tuesday"])
+      expect([said, dayFor(said, wed)]).toEqual([said, "2027-01-05"]);
+    expect(dayFor("just tomorrow", wed)).toBe("2026-12-31");
+    expect(dayFor("just Jan 9", wed)).toBe("2027-01-09");
+    expect(["just", "only", "just once", "just Tuesdays"].map((said) => dayFor(said, wed))).toEqual([null, null, null, null]);
+  });
+
+  // The same section, the year that is ending. Break: a day in the new year lost to a slip in the year, or a day that has
+  // passed moved a year on.
+  it("counts a date of the year that is ending as the one within a month", () => {
+    const wed = "2026-12-30";
+    const read = (words: string, dates: string[]): string[] => dates.map((date) => inComingYear(date, words, wed));
+    expect(read("Saturday", ["2026-01-02", "2026-01-05", "2026-01-30"])).toEqual(["2027-01-02", "2027-01-05", "2027-01-30"]);
+    const stay = ["2026-01-31", "2026-03-05", "2026-09-01", "2026-12-18", "2026-12-29", "2026-12-30", "2027-01-02", "2027-12-29"];
+    expect(read("Saturday", stay)).toEqual(stay);
+    // Words the model wrote for a date stay words.
+    expect(read("next Tue", ["next Tue"])).toEqual(["next Tue"]);
+    // From /code-review: words that put it in the past themselves.
+    for (const words of ["Jan 5, 2026", "last January", "a year ago"]) expect(read(words, ["2026-01-05"])).toEqual(["2026-01-05"]);
   });
 
   // Break: the model's date taken over code's, or one of two disagreeing dates picked instead of asking.

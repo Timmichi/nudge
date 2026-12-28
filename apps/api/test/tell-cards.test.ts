@@ -362,6 +362,41 @@ describe("days and times read by code", () => {
     expect(sent("remind me Friday to send Sam the photos", asPing)).toMatchObject({ happensOn: "2027-01-01", pings: [], needed: [] });
   });
 
+  // The same day: the model wrote Jan 2 of the year that is ending. Break: "Which day do you want to have dinner with
+  // Noah?" asked of someone who typed the day, or a ping lost.
+  it("keeps a day in the new year the model wrote with the old one", () => {
+    const saturday = { ...promise, day: "Saturday", dayAsDate: "2026-01-02", pings: [{ day: "the day before", dayAsDate: "2026-01-01", time: "09:00" }] };
+    expect(sent("dinner with Noah Saturday", saturday)).toMatchObject({ day: "2027-01-02", pings: [{ day: "2027-01-01", time: "09:00" }], needed: [] });
+    // Kept too on a later message, which doesn't type the day again.
+    expect(sent("8 works", saturday)).toMatchObject({ day: "2027-01-02", needed: [] });
+    const photos = { ...reminder, happensOn: "Saturday", happensOnAsDate: "2026-01-02", pings: [{ day: "Saturday", dayAsDate: "2026-01-02", time: "17:00" }] };
+    expect(sent("8 works", photos)).toMatchObject({ happensOn: "2027-01-02", pings: [{ day: "2027-01-02", time: "17:00" }], needed: [] });
+    // Counted from the day a note was written, Dec 28.
+    expect(sent("8 works", { ...saturday, dayFromNote: 1 })).toMatchObject({ day: "2027-01-02", needed: [] });
+    // Another day of the old year is still another day, and so is one a few days ago.
+    for (const dayAsDate of ["2026-01-09", "2026-12-26"]) expect(sent("8 works", { ...saturday, dayAsDate })).toMatchObject({ day: null, needed: ["day"] });
+  });
+
+  // From /code-review: a day that has been ("Noah had surgery March 5, remind me Friday to check on him") still gives way
+  // to the ping's. Break: a reminder for next March, or one with no day, pinging Friday at a 9 AM nobody asked for.
+  it("keeps a day long gone by as gone by", () => {
+    const friday = { day: "Friday", dayAsDate: "2027-01-01", time: null };
+    for (const happensOn of ["March 5, 2026", "last March", "March 5"]) {
+      expect(sent("remind me Friday to check on him", { ...reminder, happensOn, happensOnAsDate: "2026-03-05", pings: [friday] })).toMatchObject({
+        happensOn: "2027-01-01",
+        pings: [],
+        needed: [],
+      });
+    }
+  });
+
+  // From Dec 28's real-AI run: "no, just this Tuesday" to a card for every Tuesday. Break: it asks which day.
+  it("reads just this Tuesday as that day", () => {
+    const tuesday = { ...promise, day: "just this Tuesday", dayAsDate: "2027-01-05", pings: [] };
+    expect(sent("no, just this Tuesday", tuesday)).toMatchObject({ day: "2027-01-05", needed: [] });
+    expect(sent("no, just this Tuesday", { ...tuesday, dayAsDate: "2026-01-05" })).toMatchObject({ day: "2027-01-05", needed: [] });
+  });
+
   // Break: one of two days picked quietly (Tim, 2026-12-20), when the message names two, or the weekday isn't this
   // message's.
   it("still asks when the weekday isn't all this message says about the day", () => {
