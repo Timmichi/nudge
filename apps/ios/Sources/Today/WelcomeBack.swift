@@ -97,7 +97,7 @@ struct WelcomeBackHost: View {
     let friends: FriendsStore
 
     var body: some View {
-        if let found = store.board?.showUp(waiting.bubbleId) {
+        if let found = store.sheetBoard?.showUp(waiting.bubbleId) {
             let showUp = ShowUp(item: found.item, answering: found.answering)
             let words = WelcomeBackWords(
                 showUp: showUp, today: store.board?.days.first?.date, friendIds: waiting.friendIds)
@@ -109,8 +109,12 @@ struct WelcomeBackHost: View {
                 question: words.question, done: showUp.doneWords, notReached: words.notReached, foot: words.foot,
                 onDone: {
                     // Then anything to remember, after a text, a call or a meet-up.
-                    store.sheet = RememberAsk.after(showUp, friendIds: waiting.friendIds).map { .remember($0) }
-                    Task { await store.keep(found.answering, friendIds: waiting.friendIds) }
+                    store.logOrAsk(
+                        showUp.item, as: showUp.kind, friendIds: waiting.friendIds,
+                        then: RememberAsk.after(showUp, friendIds: waiting.friendIds)
+                    ) {
+                        await store.keep(found.answering, friendIds: waiting.friendIds)
+                    }
                 },
                 onNotReached: { store.sheet = nil },
                 onNotYet: { store.sheet = nil })

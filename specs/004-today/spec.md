@@ -136,7 +136,7 @@ its own NudgeUI pull request.
   nudge stays on Today. F7 moves past days into the check-in.
 
 **The order** (Q22 d, a rule module with a 20-fixture test; the same data always gives the same order):
-1. Your promises for the day shown (on a later day, the only rank). 2. Birthdays (and, in v1.1, what a person sent you). 3. Rhythm nudges due today or
+1. Your promises for the day shown (on a later day, the only rank). 2. Birthdays (and, with friend links, what a person sent you). 3. Rhythm nudges due today or
 overdue. 4. Nudge's other nudges, rhythm nudges not yet due included. 5. Anything that costs nothing to leave (none in
 v1). Within a rank: a time before no time (decision C), earliest time first, then longest waiting (`created_at`), then
 the id.

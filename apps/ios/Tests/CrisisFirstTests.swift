@@ -164,6 +164,25 @@ import Testing
         }
     }
 
+    // Break: the new promise you had open gone for good, or still in the way, once the crisis screen closes.
+    @Test func aSheetComesBackAfterTheCrisisScreen() async throws {
+        let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        try await atHome(answer: .offline) { window, server in
+            #expect(await soon { server.requests.contains { $0.path == Self.messages } })
+            server.then(.held(answer), for: Self.messages)
+            #expect(try await VoiceOver.find("Tell Nudge anything", in: window).accessibilityActivate())
+            let again = try await VoiceOver.find("Nudge: Couldn't reach Nudge · Try again", in: window)
+            #expect(again.accessibilityActivate())
+            await answer.sent()
+            #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
+            _ = try await VoiceOver.find("Promise it", in: window)
+            answer.release()
+            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
+            #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
+            _ = try await VoiceOver.find("Promise it", in: window)
+        }
+    }
+
     private static let day = "2027-03-03"
     private static let messages = "/v1/agent/messages"
 

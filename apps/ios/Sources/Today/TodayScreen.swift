@@ -188,14 +188,28 @@ struct TodayScreen: View {
         switch action {
         // "Catch up with Leo" asks what you did, on its sheet.
         case .didIt where bubble.kind == .rhythm: openAfterDrop(id, .nudge(id))
-        case .didIt, .showedUp: Task { await store.keep(item) }
+        // A kind you promised them asks first; a promise's own done never does.
+        case .didIt, .showedUp:
+            if bubble.promise == nil,
+                let asked = store.wasThatIt(item.countsAs, with: item.friends.map(\.id), ticked: bubble)
+            {
+                openAfterDrop(id, .wasThatIt(asked) { await store.keep(item) })
+            } else {
+                Task { await store.keep(item) }
+            }
         // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
         // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
         case .promise:
+            let day = bubble.nudge?.day ?? today.date
+            let promise: @MainActor () async -> Void = { [store] in
+                await store.promise(bubble, on: day, today: today.date)
+            }
             if bubble.kind == .rhythm {
                 openAfterDrop(id, .promiseDay(id))
+            } else if let asked = store.alreadyPromised(bubble, on: day) {
+                openAfterDrop(id, .alreadyPromised(asked, make: promise))
             } else {
-                Task { await store.promise(bubble, on: bubble.nudge?.day ?? today.date, today: today.date) }
+                Task { await promise() }
             }
         // Show up now on a promise: its sheet, the same way.
         case .showUpNow: openAfterDrop(id, .showUp(id))
@@ -345,6 +359,8 @@ extension TodayView {
             onClearPlaying: onClearPlaying, undos: undos)
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
+        self.stillPromising = Set(
+            board.days.flatMap(\.open).filter { $0.kind == .promise && $0.promise == nil }.map(\.id))
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state

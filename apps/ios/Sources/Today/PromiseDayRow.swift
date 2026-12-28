@@ -53,8 +53,9 @@ struct PromiseDayRow: View {
     private func promise(_ day: String) {
         guard picked == nil else { return }
         picked = day
-        store.sheet = nil
-        Task { await store.promise(item, on: day, today: today) }
+        store.promiseOrAsk(store.alreadyPromised(item, on: day)) { [store, item, today] in
+            await store.promise(item, on: day, today: today)
+        }
     }
 
     private static func words(_ day: String) -> String {
@@ -70,7 +71,9 @@ struct PromiseDaySheet: View {
     let photos: ContactPhotos
 
     var body: some View {
-        if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }), item.nudge != nil {
+        if let today = store.sheetBoard?.days.first, let item = today.open.first(where: { $0.id == id }),
+            item.nudge != nil
+        {
             let friend = item.friends.first
             NudgeSheet {
                 FriendSheetTop(

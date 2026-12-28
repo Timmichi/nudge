@@ -1,7 +1,31 @@
 import NudgeUI
 import SwiftUI
 
-/// The sheet Today's store asks for (`TodaySheet`), drawn by HomeView over either tab.
+extension View {
+    /// Today's one presentation for all its sheets, over either tab.
+    func todaySheet(
+        _ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: @autoclosure @escaping () -> Bool
+    ) -> some View {
+        nudgeSheet(
+            isPresented: Binding {
+                store.sheet != nil && !waits()
+            } set: {
+                // iOS can write this too when a sheet closes to wait, and it would never come back.
+                if !$0, !waits() { store.sheet = nil }
+            },
+            height: store.sheetShown?.height ?? .fit, id: store.sheetShownId
+        ) {
+            if let sheet = store.sheetShown, let id = store.sheetShownId {
+                TodaySheetView(sheet: sheet, store: store, photos: photos, friends: friends).id(id)
+                    // Answered: nothing on it does more as it slides away.
+                    .environment(\.nudgeSheetIsOpen, SheetIsOpen(id) { store.sheet != nil && store.sheetShownId == id })
+                    .allowsHitTesting(store.sheet != nil)
+            }
+        }
+    }
+}
+
+/// The sheet Today's store asks for (`TodaySheet`), drawn over either tab.
 struct TodaySheetView: View {
     let sheet: TodaySheet
     let store: TodayStore
@@ -42,6 +66,13 @@ struct TodaySheetView: View {
             } no: {
                 store.sheet = next
                 Task { await log() }
+            }
+        case .alreadyPromised(let asked, let make):
+            AlreadyPromisedSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = .card(.edit(asked.promise))
+            } another: {
+                store.sheet = nil
+                Task { await make() }
             }
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, photos: photos, friends: friends)
@@ -88,7 +119,7 @@ struct CantMakeItSheet: View {
     let photos: ContactPhotos
 
     var body: some View {
-        let flame = store.board?.flameToLose ?? 0
+        let flame = store.sheetBoard?.flameToLose ?? 0
         let today = store.board?.days.first?.date
         // The server takes "Mom cancelled" for 6 days after it.
         let canCancel = LocalDay.adding(6, to: promise.day) >= today ?? promise.day

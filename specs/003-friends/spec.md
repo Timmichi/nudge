@@ -149,7 +149,7 @@ girls to guys?", stored on each friend and shown as pronouns, not as "girl, guy,
   note reader and the friend page don't read it.
 - **What the AI gets:** a look-up's counts, or the friends that matched, and the pronouns of the friends the chat is
   about (spec 010, decision 11). They are never in the friends list sent with every message, and never sent with nudges.
-- **Private:** only you see it. In v1.1 a linked friend never sees what you picked for them.
+- **Private:** only you see it. A linked friend never sees what you picked for them.
 - **Not logged** in `friend_changes`: like a name, it's a correction, not a change in the relationship.
 
 **API.** `POST /friends` and `PATCH /friends/:id` take `pronouns: "she" | "he" | "they"`: left out is none on POST
@@ -265,7 +265,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   check-in closes with no answer. Move to today puts it on Today at once, with the new due day.
 - **Friends list:** a fourth group, `taking_a_break`, last; the app shows it folded ("Taking a break (2)"), closed by
   default. Its status line is "Taking a break until Jan 5" or "Taking a break".
-- **Private:** in v1.1 a linked friend never sees it.
+- **Private:** a linked friend never sees it.
 - **Schema:** `friends.break_started_on` and `friends.break_until` (local dates, or empty). `break_until` is the day
   they're back; empty with `break_started_on` set is "Until I'm ready". A friend is on a break from `break_started_on`
   until the day before `break_until`; after that the dates stay, so the rhythm counts from the later of
