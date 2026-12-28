@@ -81,6 +81,9 @@ describe("numbersNotGiven", () => {
     "Invite 2 or 3 friends who are free.",
     "I'd go with 7 or 8 if Noah is free.",
     "Book a table for 4 if everyone is coming.",
+    // A month with its year is a date (real-AI runs, 2026-12-28).
+    "Indonesia in 4 months is around late April 2027.",
+    "The move is in Mar. 2027, so there's time.",
   ])("lets through %s", (words) => {
     expect(numbersNotGiven(words, ['{"day":"2026-12-25","time":"19:00","line":"Dinner with Noah"}', "Mike 3"], TODAY)).toEqual([]);
   });
@@ -110,6 +113,8 @@ describe("numbersNotGiven", () => {
     ["The wedding is on Jan 9, about 4 weeks away.", [4]],
     ["You have twelve friends who like sushi.", [12]],
     ["You have 12 friends who like sushi.", [12]],
+    ["You'll have 2027 stars in April.", [2027]],
+    ["In April 2027 promises were kept.", [2027]],
   ])("still drops %s", (words, wrong) => {
     expect(numbersNotGiven(words, ['{"day":"2026-12-25"}'], TODAY)).toEqual(wrong);
   });

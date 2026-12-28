@@ -26,6 +26,8 @@ const NOT_COUNTS = [
   /\b(?:911|988|741741)\b/g,
   new RegExp(`\\b${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?${MORE_DAYS}(?:,?\\s+\\d{4})?\\b${NOT_COUNTED}`, "gi"),
   new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b`, "gi"),
+  // "late April 2027"
+  new RegExp(`\\b${MONTH}\\.?\\s+20\\d{2}\\b${NOT_COUNTED}`, "gi"),
   new RegExp(`\\bthe\\s+\\d{1,2}(?:st|nd|rd|th)(?:${TO}(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th))?\\b`, "gi"),
   /[$£€]\s?\d+(?:[,.]\d+)*|\b\d+\s+(?:dollars?|bucks)\b/gi,
   new RegExp(`\\b(?:${LONG}${TO})?${LONG}[-\\s]+(?:min(?:ute)?s?|hours?)\\b`, "gi"),
