@@ -141,8 +141,10 @@ struct NudgeDetailsSheet: View {
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             // One tap, for its own day (specs/011-one-tap-promise).
             NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                store.sheet = nil
-                Task { await store.promise(item, on: nudge.day ?? today, today: today) }
+                let day = nudge.day ?? today
+                store.promiseOrAsk(store.alreadyPromised(item, on: day)) { [store] in
+                    await store.promise(item, on: day, today: today)
+                }
             }
             NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
                 guard let answering else { return }

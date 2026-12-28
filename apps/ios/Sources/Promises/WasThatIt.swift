@@ -108,12 +108,10 @@ struct WasThatItSheet: View {
     let no: () -> Void
 
     var body: some View {
-        let first = asked.friends.first
         NudgeSheet {
-            FriendSheetTop(
-                asked.title, detail: asked.promise.titleWithTime,
-                name: friends.all.first { $0.id == first?.id }?.initialsName ?? first?.shortName ?? "",
-                photo: photos.photo(for: first?.contactId))
+            PromisedTop(
+                title: asked.title, promise: asked.promise, friend: asked.friends.first, photos: photos,
+                friends: friends)
         } footer: {
             NudgeButton("Yes, that was it", action: yes)
             NudgeButton("No, keep my promise", kind: .choice, action: no)
@@ -125,10 +123,12 @@ struct WasThatItSheet: View {
 /// White in light, as a sheet at full height is, so a maroon button under a question's glass never glows through its
 /// words. Dark's sheets are near-black already.
 struct QuestionBackground: ViewModifier {
+    /// A page inside another sheet, which keeps that sheet's background.
+    var isPage = false
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        if scheme == .dark {
+        if scheme == .dark || isPage {
             content
         } else {
             content.presentationBackground(NudgeColor.paper)

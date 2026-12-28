@@ -190,10 +190,16 @@ struct TodayScreen: View {
         // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
         // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
         case .promise:
+            let day = bubble.nudge?.day ?? today.date
+            let promise: @MainActor () async -> Void = { [store] in
+                await store.promise(bubble, on: day, today: today.date)
+            }
             if bubble.kind == .rhythm {
                 openAfterDrop(id, .promiseDay(id))
+            } else if let asked = store.alreadyPromised(bubble, on: day) {
+                openAfterDrop(id, .alreadyPromised(asked, make: promise))
             } else {
-                Task { await store.promise(bubble, on: bubble.nudge?.day ?? today.date, today: today.date) }
+                Task { await promise() }
             }
         // Show up now on a promise: its sheet, the same way.
         case .showUpNow: openAfterDrop(id, .showUp(id))

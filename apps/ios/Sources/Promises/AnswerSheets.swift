@@ -43,6 +43,13 @@ struct TodaySheetView: View {
                 store.sheet = next
                 Task { await log() }
             }
+        case .alreadyPromised(let asked, let make):
+            AlreadyPromisedSheet(asked: asked, photos: photos, friends: friends) {
+                store.sheet = .card(.edit(asked.promise))
+            } another: {
+                store.sheet = nil
+                Task { await make() }
+            }
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, photos: photos, friends: friends)
         case .promiseDay(let id):
