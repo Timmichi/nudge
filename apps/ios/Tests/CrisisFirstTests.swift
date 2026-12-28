@@ -191,7 +191,12 @@ import Testing
         server.then(answer, for: Self.messages)
         let home = HomeView(api: api(server), account: account, isTestUser: false, signOut: {})
         try await VoiceOver.onScreen(home.environment(push)) { view in
-            try await check(try #require(view.window), server)
+            let window = try #require(view.window)
+            try await check(window, server)
+            // A sheet left open keeps its keyboard, and the next test's page then stops short of its last line.
+            window.rootViewController?.dismiss(animated: false)
+            #expect(await soon { !Self.open(in: window) })
+            window.rootViewController = nil
         }
     }
 
