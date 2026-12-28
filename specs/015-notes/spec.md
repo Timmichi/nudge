@@ -76,8 +76,8 @@ read once: code tags names it knows, and one AI call reads who the rest are abou
 
 How each piece is used:
 - **Ideas for Priya** leave out a steakhouse ("vegetarian", from your note, Dec 20).
-- **A nudge on Mon Jan 4:** "Wish Priya luck on day one", with Why this nudge quoting "starts Jan 4". Had the line
-  said a day already past, there would be no nudge (the rule being built), and the chat would still know it.
+- **A nudge on Mon Jan 4:** "Wish Priya luck on day one", with the sentence under its fields quoting "starts Jan 4".
+  Had the line said a day already past, there would be no nudge (the rule being built), and the chat would still know it.
 - **Fri Dec 25 may bring "Text Priya merry Christmas"**, quoting "Her sister Lena visits at Christmas". Lena isn't
   one of your friends, so nothing is made for her.
 - **"When does Priya start?"** → "Jan 4, from your note, Sun Dec 20."
@@ -97,7 +97,7 @@ flowchart LR
   F --> G[Friend's lines, and What Nudge knows]
   G --> H[Chat answers, with the note and its day]
   G --> I[Ideas and rerolls]
-  G --> J[Nudges overnight, Why quotes your words]
+  G --> J[Nudges overnight, quoting your words]
   G --> K[Text drafts: Nudge noticed]
 ```
 
@@ -578,10 +578,10 @@ The @ button beside the mic in a note, "Which Sam?" and friends in the search bo
   "From your note, Tue Dec 1" with a link to the line. The AI never writes the date. A question with nothing behind
   it gets "You haven't noted that about Noah", never a guess.
 - **"Nudge noticed · from your notes"** on the Text sheet (F6) lists the lines the draft used, each with its day.
-- **Why this nudge** on a nudge from a note quotes your line and its day: "You noted on Tue, after your call: 'He
-  has an interview coming up.'" (frame `Sheet/details · nudge from your note`). Tapping it opens the line.
-- **Editing a line changes what the AI reads next time.** An open nudge keeps its words, and its Why shows the line as
-  it is now. Deleting the line, removing its tag, or fixing its date ends that open nudge (`not_needed`: nothing
+- **The sentence under a nudge's fields** says why it's here, with no title. On a nudge from a note it quotes your line
+  and its day: "You noted on Tue, after your call: 'He has an interview coming up.'" (frame `Sheet/details · nudge from your note`). Tapping it opens the line.
+- **Editing a line changes what the AI reads next time.** An open nudge keeps its words, and the sentence under its
+  fields shows the line as it is now. Deleting the line, removing its tag, or fixing its date ends that open nudge (`not_needed`: nothing
   earned or lost, and the day can still clear). Deleting does it in the same transaction, ending the nudge before the
   line goes and `from_line` is emptied.
 
@@ -606,8 +606,8 @@ becomes a nudge the next morning at the earliest.
   (decision 5), picked dated first, then the line written earliest, then the friend's first name, then their id; undated ones wait at most 3 days, then they're dropped.
 - **One line, one nudge per friend:** key `note:<friend id>:<line id>:<date or undated>` on `bubble_member` (like
   006's `rhythm:<friend id>` and `birthday:<friend id>:…`), unique among all rows. Skip means that line never brings that nudge back.
-- **On Today:** a just-in-time nudge, "TODAY ONLY" (F5), labelled from the line ("NUDGE · HE'S SICK"), with Why this
-  nudge. Like every bubble it needs an answer for the day to clear; Skip is free.
+- **On Today:** a just-in-time nudge, "TODAY ONLY" (F5), labelled from the line ("NUDGE · HE'S SICK"), with the
+  sentence under its fields quoting your line and its day. Like every bubble it needs an answer for the day to clear; Skip is free.
 - **Only on the event's day** (decision 7): "Wish Noah luck today", or "Ask how it went" until that night.
 
 ## Privacy and safety
@@ -654,7 +654,7 @@ Lines get their own table.
 | `notes` · `wont_use` (2026-12-23) | Yes when the whole note is marked "Nudge won't use this"; no by default | Covers lines added later, and leaves each line's own mark alone |
 | `friends` · `other_names` | Names you've tagged them by ("Pri") | Code tags the next line with them |
 | `friends` · `hidden_patterns` | Patterns you removed ("mostly:text") | Never shown or sent again |
-| `bubbles` · `from_line` | The line a nudge came from; emptied when the line goes, after its open nudge is ended | Why this nudge, and ending it when the line goes |
+| `bubbles` · `from_line` | The line a nudge came from; emptied when the line goes, after its open nudge is ended | The sentence saying why it's here, and ending it when the line goes |
 | `ai_calls` · `purpose` | Gains `read_lines` | Its own 100 a day, and the month's cap |
 | `note_line_vectors` (2026-12-23) · `line_id`, `user_id` | The line and its owner; deleted with either | One row a line |
 | · `vector` | 512 bytes, one whole number (-128 to 127) each: the meaning of the words the line has now | Notes search finds lines by meaning |
@@ -671,7 +671,7 @@ and search couldn't use an index, and tags would stay unlinked to their lines.
 | `GET /v1/notes?before=` | The Notes list: each day's first words and tagged faces, 30 days at a time |
 | `GET /v1/notes/:day` | One page with its lines, each with tags, date and whether it's in What Nudge knows |
 | `PUT /v1/notes/:day` | Saves the whole page as typed (its lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
-| `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to What Nudge knows, mark it "Nudge won't use this" or let Nudge use it again (or its whole note), Me |
+| `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, the sentence under a nudge's fields): add or remove a tag, confirm or fix the date, add to What Nudge knows, mark it "Nudge won't use this" or let Nudge use it again (or its whole note), Me |
 | `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted, listed in `GET /v1/recently-deleted` with Delete now; wiped 30 days on |
 | `GET /v1/friends/:id/notes?before=` | What Nudge knows about them, then their lines newest first, 50 at a time |
 | `DELETE /v1/friends/:id/patterns/:key` | Removes a pattern from What Nudge knows |

@@ -67,7 +67,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Pick a time"].isHittable, "Time of day should be in the card")
         XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "Counts as should be in the card")
         XCTAssertFalse(app.staticTexts["Details"].exists, "Details should wait for a swipe up")
-        let shown = app.buttons["Already showed up"]
+        let shown = app.buttons["Did it"]
         XCTAssertTrue(shown.isHittable)
         let start = shown.frame
 
@@ -83,7 +83,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(evening.isSelected)
         sleep(1)
         attachScreenshot(named: "evening-saved")
-        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 1, "Already showed up shouldn't move")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 1, "Did it shouldn't move")
         XCTAssertEqual(
             app.buttons["Counts as Meet up"].frame.minY, countsAs.minY, accuracy: 1, "Nothing under it should move")
         app.buttons["Pick a time"].tap()
@@ -96,7 +96,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(picked.waitForExistence(timeout: 5), "The card should say the time chosen")
         XCTAssertFalse(evening.isSelected, "A time takes the evening's place")
         sleep(1)
-        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 1, "Already showed up should be where it was")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 1, "Did it should be where it was")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
         undo.tap()
         XCTAssertTrue(waitUntil { !picked.exists && evening.isSelected }, "Undo should put the evening back")
@@ -426,7 +426,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let before = day.label
         let later = Calendar.current.date(byAdding: .day, value: 3, to: .now) ?? .now
         // Tim, 2026-12-27: doing it early keeps the bonus. Break: the sheet warning that it ends, or no button to do it.
-        XCTAssertTrue(app.buttons["Already showed up"].exists, "Before its day you can already mark it done")
+        XCTAssertTrue(app.buttons["Did it"].exists, "Before its day you can already mark it done")
         XCTAssertFalse(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ends the Kept your word bonus'")).firstMatch
                 .exists,

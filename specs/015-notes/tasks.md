@@ -55,7 +55,7 @@ iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
 - [ ] **I6. A friend's page**: What Nudge knows, their lines by day with Open, search.
 - [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes** (Tidy returns one line per
   thought).
-- [ ] **I8. Why this nudge and Nudge noticed** open the line.
+- [ ] **I8. The sentence under a nudge's fields, and Nudge noticed,** open the line.
 
 How you talk (spec, "How you talk", 2026-12-22). In this order; each a small PR.
 - [ ] **V0. F: OK `how_you_talk`, `DELETE /v1/how-you-talk/:id`, `POST /v1/bubbles/:id/draft/sent` and `howYouTalk`

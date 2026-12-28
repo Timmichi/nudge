@@ -179,7 +179,7 @@ struct TodayScreen: View {
     }
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes. On a later day only a promise
-    /// lifts, with Already showed up and Call it off (`HoldAction.actions(for:laterDay:)`).
+    /// lifts, with Did it and Call it off (`HoldAction.actions(for:laterDay:)`).
     private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
         guard let today = board.days.first,
             let day = board.days.first(where: { $0.open.contains { $0.id == id } }),
@@ -356,6 +356,8 @@ extension TodayView {
             onClearPlaying: onClearPlaying, undos: undos)
         self.stillPromising = Set(
             board.days.flatMap(\.open).filter { $0.kind == .promise && $0.promise == nil }.map(\.id))
+        self.flameAtStake = Set(
+            (today?.open ?? []).filter { $0.promise.map(board.flameAtStake) == true }.map(\.id))
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state

@@ -46,6 +46,12 @@ struct BubbleStrip {
     /// When `wide`: clear space at the left and right ends, and how far off an end a bubble fades out.
     static let margin: CGFloat = 6
     static let fadeOver: CGFloat = 40
+    /// When `wide`: how much higher or lower than the one before each bubble is, as a share of the heights it can have
+    /// (the second more, to be in view), how much further right than it must it may stand, and how much of the third shows.
+    static let apart: CGFloat = 0.4
+    static let secondApart: CGFloat = 0.65
+    static let uneven: CGFloat = 14
+    static let peek: CGFloat = 90
     /// When `wide`, the room a bubble not measured yet is given: about a usual one's.
     static let usualRadius: CGFloat = 100
 
@@ -70,10 +76,10 @@ struct BubbleStrip {
     /// Five or more have a line under them, with the "N more" pill or the hint. Fewer need its room, and the one peeking
     /// in says there's more.
     var hasPill: Bool { order.count > 4 }
-    /// How many bubbles aren't wholly in view at the start, for the "N more" pill.
-    var more: Int {
-        wide ? circles.count { $0.maxX > zone.width } : max(order.count - 4, 0)
-    }
+    /// How many bubbles aren't in view at the start, for the "N more" pill.
+    var more: Int { wide ? circles.count(where: isOut) : max(order.count - 4, 0) }
+    /// `wide`: whether a bubble isn't in view at the start. One the edge only trims still is.
+    private func isOut(_ circle: CGRect) -> Bool { circle.maxX > zone.width + Self.margin }
     /// How far the finger goes to scroll one bubble: further when `wide`, whose bubbles are further apart.
     var travelPerBubble: CGFloat {
         guard wide, circles.count > 1 else { return NudgeMotion.travelPerBubble }
@@ -280,7 +286,7 @@ struct BubbleStrip {
     private func wideTarget(_ k: Int) -> (spot: CGPoint, size: CGFloat, fade: Double) {
         let circle = circles[k]
         var x = circle.midX - moved(scroll)
-        if teasing, !still, k == circles.firstIndex(where: { $0.maxX > zone.width }) { x -= nudgeIn }
+        if teasing, !still, k == circles.firstIndex(where: isOut) { x -= nudgeIn }
         let radius = circle.width / 2
         let inView = min(x + radius, zone.width - x + radius)
         return (CGPoint(x: x, y: circle.midY), 1, Double(min(max(1 + inView / Self.fadeOver, 0), 1)))
@@ -295,25 +301,73 @@ struct BubbleStrip {
         return from - circles[0].minX + (circles[k + 1].minX - from) * CGFloat(scroll - Double(k))
     }
 
-    /// `wide`: lays the bubbles out left to right in two rows, the first on top, each as far left as it goes without
-    /// touching the two before it. Every row is as near the usual one as its bubble's size allows.
+    /// `wide`: lays the bubbles out left to right, loosely scattered. Each has its own height, clearly off the one before
+    /// it, and stands a little further right than it must, both from its id, so the same day always looks the same. The
+    /// first is near the top; the second is wholly in view and the third peeks in, whenever a height does that.
     private mutating func pack() {
         circles = []
         guard wide else { return }
-        let float = NudgeMotion.Bubbles.floatHeight
         for (k, id) in order.enumerated() {
-            let r = radii[id] ?? Self.usualRadius
-            let top = max(zone.height * (0.5 - Self.row), r + float)
-            let y = k % 2 == 0 ? top : zone.height - top
-            // Its left edge is always past the one before's, so scrolling to a bubble always moves the strip on.
-            var x = Self.margin + r + (circles.last.map { $0.minX - Self.margin + NudgeSpace.xl } ?? 0)
-            for other in circles.suffix(2) {
-                let apart = r + other.width / 2
-                let down = abs(y - other.midY)
-                if down < apart { x = max(x, other.midX + sqrt(apart * apart - down * down)) }
+            let r = radius(k)
+            let heights = heights(k)
+            guard let before = circles.last else {
+                // Low enough to look scattered, high enough to leave the second its place.
+                let room = order.count > 1 ? self.heights(1).upperBound - drop(1, from: Self.margin + r, r) : .infinity
+                let own = heights.lowerBound + (heights.upperBound - heights.lowerBound) * 0.3 * Self.share(id)
+                let y = max(min(own, room), heights.lowerBound)
+                circles.append(CGRect(x: Self.margin, y: y - r, width: 2 * r, height: 2 * r))
+                continue
             }
+            let span = heights.upperBound - heights.lowerBound
+            let share = k == 1 ? Self.secondApart : Self.apart
+            let apart = max(span * share, drop(k, from: before.midX, before.width / 2))
+            var y = heights.lowerBound + span * Self.share(id)
+            if abs(y - before.midY) < apart {
+                // To the side it's on already, or if there's no room there, to the one with more.
+                let above = before.midY - heights.lowerBound
+                let below = heights.upperBound - before.midY
+                let goesUp = min(above, below) >= apart ? y < before.midY : above > below
+                y = before.midY + (goesUp ? -min(apart, above) : min(apart, below))
+            }
+            // Its left edge is always past the one before's, so scrolling to a bubble always moves the strip on.
+            var x = before.minX + NudgeSpace.xl + r
+            for other in circles {
+                let touching = r + other.width / 2
+                let down = abs(y - other.midY)
+                if down < touching { x = max(x, other.midX + sqrt(touching * touching - down * down)) }
+            }
+            x += min(Self.uneven * Self.share(id + "x"), max(furthest(k) - x, 0))
             circles.append(CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
+            // Room to spare beside the first two: they move in off the left edge.
+            if k == 1 {
+                let spare = min(max(furthest(1) - x, 0) / 2, Self.uneven)
+                circles = circles.map { $0.offsetBy(dx: spare, dy: 0) }
+            }
         }
+    }
+
+    private func radius(_ k: Int) -> CGFloat { radii[order[k]] ?? Self.usualRadius }
+
+    /// `wide`: how high and how low bubble `k` can rest and still float clear of the day strip and the line under it.
+    private func heights(_ k: Int) -> ClosedRange<CGFloat> {
+        let top = min(radius(k) + NudgeMotion.Bubbles.floatHeight, zone.height / 2)
+        return top...(zone.height - top)
+    }
+
+    /// `wide`: how far right bubble `k` may be: the second wholly in view, the third peeking in, the rest anywhere.
+    private func furthest(_ k: Int) -> CGFloat {
+        switch k {
+        case 1: zone.width - Self.margin - radius(k)
+        case 2: zone.width - Self.peek + radius(k)
+        default: .infinity
+        }
+    }
+
+    /// `wide`: how much higher or lower than one of radius `r` at `x` bubble `k` must be to get that far left.
+    private func drop(_ k: Int, from x: CGFloat, _ r: CGFloat) -> CGFloat {
+        let touching = radius(k) + r
+        let across = min(max(furthest(k) - x, 0), touching)
+        return sqrt(touching * touching - across * across)
     }
 
     /// Where strip place `k` rests with the strip at `at`.
@@ -327,7 +381,12 @@ struct BubbleStrip {
     /// A bubble's own height when it peeks in, as a share of the zone's: between the top row and the bottom row, the
     /// same each time for the same bubble (the prototype picked it at random, once).
     static func peekHeight(_ id: String) -> CGFloat {
+        0.5 - row + 2 * row * share(id)
+    }
+
+    /// A number from 0 to 1 that is a bubble's own, the same each time.
+    static func share(_ id: String) -> CGFloat {
         let hash = id.unicodeScalars.reduce(UInt32(2_166_136_261)) { ($0 ^ $1.value) &* 16_777_619 }
-        return 0.5 - row + 2 * row * CGFloat(hash % 1000) / 999
+        return CGFloat(hash % 1000) / 999
     }
 }

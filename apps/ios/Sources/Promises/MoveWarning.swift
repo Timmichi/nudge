@@ -1,33 +1,34 @@
 import NudgeUI
 import SwiftUI
 
-/// The line under the day picker when the day picked is past the last day that keeps a friend's rhythm
-/// (specs/006-nudges "A bubble reads", copy approved 2026-12-13). Save still works; it only says what happens.
+/// The line under the day picker when the day picked is past a friend's due day
+/// (specs/006-nudges "A bubble reads", copy approved 2026-12-26). Save still works; it only says what happens.
 struct MoveWarning: Equatable {
     let title: String
     var detail: String?
 
-    /// nil while `picked` still keeps every rhythm this promise alone keeps. With several friends, the first past it.
-    static func of(_ friends: [PromiseItem.Friend], picked: String, today: String) -> MoveWarning? {
+    /// nil while `picked` is no later than every due day this promise stands in for. With several friends, the
+    /// one due first. `flame` is the days there are to lose, 0 once it's out.
+    static func of(_ friends: [PromiseItem.Friend], picked: String, flame: Int) -> MoveWarning? {
         guard
-            let friend = friends.first(where: { $0.state == "open" && $0.rhythmDueOn.map { picked > $0 } == true }),
-            let last = friend.rhythmDueOn
+            let (friend, last) = friends.filter({ $0.state == "open" })
+                .compactMap({ friend in friend.rhythmDueOn.map { (friend, $0) } })
+                .min(by: { $0.1 < $1.1 }), picked > last
         else { return nil }
         let name = plainName(friend.shortName)
-        let pickedDay = weekday(picked)
-        if friend.rhythmOverdue {
-            // The covering week moves with each day, so the promise hides the nudge from 7 days before its day.
-            return MoveWarning(
-                title: "\(pickedDay) is too late to catch up with \(name)",
-                detail: "You're overdue with \(name), so pick \(date(last)) or earlier to get back on track. "
-                    + "\(pickedDay) still works, but \(name)'s nudge stays on Today until "
-                    + "\(date(LocalDay.adding(-7, to: picked))).")
-        }
-        let due = last == today ? "today" : "on \(weekday(last))"
-        return MoveWarning(
-            title: "\(pickedDay) is after \(name)'s due day",
-            detail: "To keep your rhythm with \(name), pick \(date(last)) or earlier. "
-                + "\(pickedDay) still works, but \(name) will show as due \(due).")
+        let due = "\(name) is due \(date(last))"
+        var late = 1
+        while LocalDay.adding(late, to: last) < picked { late += 1 }
+        let detail =
+            if flame == 0 {
+                "\(due) and will be \(StreakRead.days(late)) late by then."
+            } else if late <= Flame.pausedDays {
+                "\(due) and will be \(StreakRead.days(late)) late by then. Your flame pauses until you catch up."
+            } else {
+                "\(due). Your flame goes out on \(date(LocalDay.adding(Flame.pausedDays + 1, to: last))) unless you "
+                    + "catch up sooner."
+            }
+        return MoveWarning(title: "\(weekday(picked)) is after \(name)'s due day", detail: detail)
     }
 
     /// On a new promise for a later day, when someone on it is due now: it doesn't move the due day (specs/

@@ -108,12 +108,12 @@ public struct TitleWithButtonsStates: View {
     }
 }
 
-/// A stand-in for a rhythm nudge's dice ("⚄ New idea · 3"), drawn as the app's `NudgeDice` chip is.
+/// A stand-in for a rhythm nudge's dice ("⚄ Try another idea · 3"), drawn as the app's `NudgeDice` chip is.
 private struct DiceSample: View {
     var body: some View {
         HStack(spacing: NudgeSpace.xs) {
             Image(systemName: "dice")
-            Text("New idea")
+            Text("Try another idea")
             Text("· 3").font(NudgeFont.link)
         }
         .lineLimit(1).fixedSize()

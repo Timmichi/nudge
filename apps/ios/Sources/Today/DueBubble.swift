@@ -44,6 +44,9 @@ extension TodayBoard.Item {
         return "Catch up with \(plainName(friend.shortName))"
     }
 
+    /// "Leo", for sentences about whoever this is for; "them" when nobody's on it.
+    var friendName: String { friends.first.map { plainName($0.shortName) } ?? "them" }
+
     /// "Catch up" for a friend who's due: their chip is right above it. Anything else says what to do.
     var bubbleTitle: String { kind == .rhythm ? "Catch up" : title }
 

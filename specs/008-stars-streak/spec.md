@@ -101,7 +101,7 @@ included (`specs/003-friends/spec.md`, "Friend history").
 | Next morning | Nudge asks | Gone | Nudge asks; the bubble stays |
 
 - **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble: "Ask
-  about the new job", with Another nudge (the reroll) and your own words. On its sheet the alien stands beside it, never beside
+  about the new job", with Try another idea (the reroll) and your own words. On its sheet the alien stands beside it, never beside
   words you typed (2026-12-27). Popping the bubble with anything counts.
 - **"Catch up with Leo" offers, from the top:** the suggestion with **Text Leo** and **Call Leo** under it (Text: Nudge writes
   a text you can change; Call: starts the call; back in Nudge it asks how it went, `specs/007-hold-drop`), then what you did

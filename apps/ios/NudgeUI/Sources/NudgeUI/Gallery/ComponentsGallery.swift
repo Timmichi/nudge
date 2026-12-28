@@ -175,21 +175,21 @@ public struct ComponentsGallery: View {
                 Text("Picker tray").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PickerTrayStates()
                 WhoNoGuessStates()
-                Text("Due day and pings").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                Text("Day and pings").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 ReminderDueFieldsStates()
                 Text("Crisis screen").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 CrisisScreen {}.frame(height: 560)
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
                     NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
                 }
                 NudgeButton("Keep it as it was", kind: .soft) {}
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
-                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
-                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
                 Text("A nudge's sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeSheetActions()
                 NudgeButton("Saving", isLoading: true) {}
@@ -230,7 +230,7 @@ public struct ComponentsGallery: View {
                 NudgeField("What") { Text("Help Noah move") }
                 NudgeField("Details") { Text("Saturday morning. Bring the car and the big boxes.") }
             } footer: {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSheetSpace.buttonGap) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
                     NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
@@ -246,11 +246,11 @@ public struct ComponentsGallery: View {
             NudgeSheet(
                 eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
                 title: "Call off this promise?",
-                message: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
+                message: "It's today, so calling it off puts out your flame. If Jeun cancelled, it doesn't."
             ) {
                 NudgeButton("Keep the promise") {}
-                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
-                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
             }
         }
     }
@@ -290,9 +290,9 @@ extension ComponentsGallery {
             ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(count: 2, add: {}, onClose: {}) {
                 ReminderRow(
-                    what: "Pick up Sam's jersey", due: "Due today", ping: "Pings 6 PM", who: "Sam", person: .sam,
+                    what: "Pick up Sam's jersey", due: "For today", ping: "Pings 6 PM", who: "Sam", person: .sam,
                     tick: {})
-                ReminderRow(what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {})
+                ReminderRow(what: "Gym", due: "For today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {})
             }
             HStack(spacing: NudgeChrome.gap) {
                 ActionBar()
@@ -321,13 +321,13 @@ extension ComponentsGallery {
             }
             VStack(spacing: 0) {
                 ListHeader("Needs you", count: 1, dot: true)
-                FriendRow(name: "Noah", status: "Rhythm 9 days overdue", urgent: true, pips: 2)
+                FriendRow(name: "Noah", status: "Catch up, 9 days late", urgent: true, pips: 2)
                 ListHeader("This week", count: 1)
                 FriendRow(
                     name: "Priya", fullName: "Priya Shah", photo: Image("sample-face", bundle: .module),
-                    status: "Rhythm due Fri", pips: 3)
+                    status: "Catch up by Nov 27", pips: 3)
                 ListHeader("Everyone else")
-                FriendRow(name: "Ben", fullName: "Ben Kim", status: "No rhythm", pips: 5)
+                FriendRow(name: "Ben", fullName: "Ben Kim", status: "No due day", pips: 5)
             }
             PhotoSuggestion(firstName: "Ben", name: "Ben Kim") {}
             ChoiceCard("Close friends", subtitle: "About 15", selected: sampleRhythm == 14) { sampleRhythm = 14 }
@@ -346,7 +346,7 @@ extension ComponentsGallery {
             }
             ResultLine("Next due Sat Dec 19")
             ResultLine("Monthly after your next catch-up", detail: "Still due Mon Dec 21")
-            ResultLine("No rhythm nudges for Noah", systemImage: "calendar.badge.minus")
+            ResultLine("No due days for Noah", systemImage: "calendar.badge.minus")
             ResultLine("Due Mon Dec 21 · no change")
         }
     }
