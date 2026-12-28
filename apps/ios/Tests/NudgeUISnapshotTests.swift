@@ -64,6 +64,22 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A friend's page shows 2 of the things Nudge knows, then "See all 5". Break: everything showing at once, or "See
+    /// all" when there's nothing more to see.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsFirst(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsFirstStates(), named: "nudge-knows-first-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// What to do for a friend: four side by side, two by two at the largest text. Break: a word cut or its icon gone.
+    @Test func friendActions() async throws {
+        try await assertSnapshot(FriendActionsStates(), named: "friend-actions-light", .light)
+        try await assertSnapshot(FriendActionsStates(), named: "friend-actions-dark", .dark)
+        try await assertSnapshot(
+            FriendActionsStates(), named: "friend-actions-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// The rows of that card with a one-line and a five-line fact and a pattern, then at the largest text. Break: words
     /// touching a line between rows or the card's edge, or ↗ alone on a line.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -327,12 +343,14 @@ struct NudgeUISnapshotTests {
     func chatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatCardsStates([.promises]), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatCardsStates([.long]), named: "chat-cards-long-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
-    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "No reminder" row (the card would
-    /// change size when pings come), or the note losing "Goes in today's note".
+    /// waiting day losing "Needed" or its pink, a card with nothing picked losing its quiet "No reminder" line (the card would
+    /// change size when one is), or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -346,7 +364,8 @@ struct NudgeUISnapshotTests {
         let card = ChatCard(eyebrow: "New promise · Noah") {
             ChatPromiseFields(
                 what: "Dinner with Noah at Lucia's", details: "Bring the Lisbon photos", who: "Noah", day: nil,
-                time: "7:00 PM", countsAs: .meetUp, reminder: "Fri 6:00 PM", guessed: [.time]
+                time: .time("7 PM"), countsAs: .meetUp,
+                reminder: ReminderLine("Reminds you at 6 PM", isOn: true, canChange: false), guessed: [.time]
             ) { _ in }
         } footer: {
             NudgeButton("Promise it", systemImage: "checkmark") {}
@@ -378,6 +397,8 @@ struct NudgeUISnapshotTests {
     func chatTalkGuess(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatTalkStates([.guess]), named: "chat-talk-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatTalkStates([.guessOpen]), named: "chat-talk-guess-open-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A card whose save didn't go through: why in the buttons' place, with Not now and Promise it as links beside it,
@@ -386,6 +407,9 @@ struct NudgeUISnapshotTests {
     func chatTalkProblem(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatTalkStates([.problem]), named: "chat-talk-problem-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatTalkStates([.problemShort]), named: "chat-talk-problem-short-\(scheme == .dark ? "dark" : "light")",
+            scheme)
     }
 
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
@@ -695,6 +719,24 @@ struct NudgeUISnapshotTests {
             scheme)
     }
 
+    /// A promise's Time of day (specs/012-reminders, point 7; Tim's drawing, 2026-12-26), then at the largest text.
+    /// Break: the picked choice losing its maroon edge, Change showing with nothing picked, a passed part looking like
+    /// the others, "Notifications are off" going, or a choice's words cut at large text.
+    @Test(arguments: [ColorScheme.light, .dark], TimeOfDayStates.Part.allCases)
+    func timeOfDay(_ scheme: ColorScheme, _ part: TimeOfDayStates.Part) async throws {
+        try await assertSnapshot(
+            TimeOfDayStates([part]), named: "time-of-day-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func timeOfDayLargestText() async throws {
+        try await assertSnapshot(
+            TimeOfDayRow(
+                picked: .part(.evening), passed: [.morning],
+                reminder: ReminderLine("Reminds you Wed, Dec 30 at 9 AM, and at 5 PM on the day", isOn: true),
+                pick: { _ in }, pickTime: {}, change: {}), named: "time-of-day-largest-text", .light,
+            typeSize: .accessibility3)
+    }
+
     /// Nudge's mark (spec 010, "How it looks and sounds"), stopped at set moments: at rest at 18, 28 and 64; cooking as a
     /// bubble rises, wobbles and pops; a tap's pop; Reduce Motion's fade. Break: the small bubble leaving its place on
     /// the big one's top right, cooking showing nothing rising, a pop with no rainbow droplets, or Reduce Motion
@@ -796,6 +838,17 @@ struct NudgeUISnapshotTests {
             StreakMilestone(days: days, dayName: "Monday", step: step).frame(width: 402, height: 874)
                 .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
             named: "streak-milestone-\(days)-\(step)", .light)
+    }
+
+    /// The all-clear moment's last picture, small (spec F3), as Reduce Motion shows it. Break: Nudge or the words
+    /// missing or running into each other, or the light picture in dark mode.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func allClearFilm(_ scheme: ColorScheme) async throws {
+        let small = 0.2
+        try await assertSnapshot(
+            AllClearFilm(still: true).frame(width: 402, height: 874)
+                .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
+            named: "all-clear-film-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A pill over someone's own long words, and over a line of the app's own (Tim, 2026-12-24). Break: their words
@@ -922,12 +975,26 @@ struct NudgeUISnapshotTests {
     }
 
     /// The share of pixels that differ by more than a hair (edge smoothing), or nil when the sizes differ.
+    /// Rows and pixels with the same bytes are skipped: tests are built without optimisation, and working out the
+    /// difference for every pixel took most of these tests' time.
     private static func difference(_ one: Data, _ other: Data) -> Double? {
         guard let a = pixels(one), let b = pixels(other), a.width == b.width, a.height == b.height else { return nil }
+        let row = a.width * 4
         var differing = 0
-        for start in stride(from: 0, to: a.bytes.count, by: 4)
-        where (0..<4).contains(where: { abs(Int(a.bytes[start + $0]) - Int(b.bytes[start + $0])) > 8 }) {
-            differing += 1
+        a.bytes.withUnsafeBytes { one in
+            b.bytes.withUnsafeBytes { other in
+                func same(_ start: Int, _ count: Int) -> Bool {
+                    memcmp(one.baseAddress! + start, other.baseAddress! + start, count) == 0
+                }
+                for start in stride(from: 0, to: one.count, by: row) where !same(start, row) {
+                    for pixel in stride(from: start, to: start + row, by: 4)
+                    where !same(pixel, 4)
+                        && (0..<4).contains(where: { abs(Int(one[pixel + $0]) - Int(other[pixel + $0])) > 8 })
+                    {
+                        differing += 1
+                    }
+                }
+            }
         }
         return Double(differing) / Double(a.width * a.height)
     }

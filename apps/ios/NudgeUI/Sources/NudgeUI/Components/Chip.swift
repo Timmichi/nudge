@@ -5,12 +5,14 @@ public struct Chip: View {
     let icon: AnyView
     let text: String?
     let label: String
+    /// How strongly its number shows: a late flame's fades a little.
+    var fade = 1.0
     let action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - text: the number next to the icon; `nil` makes a round icon button.
-    ///   - label: what VoiceOver says, like "41 day streak" or "Settings".
+    ///   - label: what VoiceOver says, like "41 day flame" or "Settings".
     ///   - action: what a tap does; `nil` for a chip that only shows something.
     public init(
         systemImage: String, tint: Color = NudgeColor.ink, text: String? = nil, label: String,
@@ -24,11 +26,13 @@ public struct Chip: View {
 
     /// A chip with drawn art for its icon (the streak's flame, the stars' star).
     public init(
-        text: String? = nil, label: String, action: (() -> Void)? = nil, @ViewBuilder icon: () -> some View
+        text: String? = nil, label: String, fade: Double = 1, action: (() -> Void)? = nil,
+        @ViewBuilder icon: () -> some View
     ) {
         self.icon = AnyView(icon())
         self.text = text
         self.label = label
+        self.fade = fade
         self.action = action
     }
 
@@ -45,7 +49,7 @@ public struct Chip: View {
             icon.accessibilityHidden(true)
             // A number rolls to its new value (the stars counting up as they land).
             if let text {
-                Text(text).foregroundStyle(NudgeColor.ink).contentTransition(.numericText()).lineLimit(1)
+                Text(text).foregroundStyle(NudgeColor.ink).contentTransition(.numericText()).lineLimit(1).opacity(fade)
             }
         }
         .font(NudgeFont.chip)

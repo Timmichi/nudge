@@ -19,11 +19,11 @@ import { localThreeAM } from "../../test/support/local-time.js";
 // Every expected answer below is the spec's (specs/005-promises "The rules", specs/008-stars-streak "Stars"), written
 // out by hand. Its day as first set is Sat Dec 12, 2026.
 const firstDay = "2026-12-12";
-const basketball: PromiseFacts = { firstDay, moved: false, countsAs: "meet_up" };
+const basketball: PromiseFacts = { firstDay, moved: false, countsAs: "meet_up", promisedCountsAs: "meet_up" };
 
 describe("Kept your word", () => {
-  // Break: any of the three conditions (made ahead, on its first day, done on that day) dropped, or the bonus following
-  // the kind (half of it, as it was before).
+  // Break: any of the four conditions (made ahead, on its first day, done on that day, still the kind promised) dropped, or
+  // the bonus following the kind (half of it, as it was before).
   it.each([
     ["made ahead, kept on its day", basketball, "2026-12-10", firstDay, { kind: 40, keptYourWord: 10 }],
     // Tim, 2026-12-16: only on its day.
@@ -31,8 +31,10 @@ describe("Kept your word", () => {
     ["made on its day, or a friend added on its day (their part)", basketball, firstDay, firstDay, { kind: 40, keptYourWord: 0 }],
     ["moved (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 40, keptYourWord: 0 }],
     ["done after its first day", basketball, "2026-12-10", "2026-12-13", { kind: 40, keptYourWord: 0 }],
-    ["a text", { ...basketball, countsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 10 }],
-    ["a call", { ...basketball, countsAs: "call" }, "2026-12-10", firstDay, { kind: 20, keptYourWord: 10 }],
+    ["a text", { ...basketball, countsAs: "text", promisedCountsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 10 }],
+    ["a call", { ...basketball, countsAs: "call", promisedCountsAs: "call" }, "2026-12-10", firstDay, { kind: 20, keptYourWord: 10 }],
+    // Tim, 2026-12-26: another kind than the one promised.
+    ["promised a meet-up, made a call on its day", { ...basketball, countsAs: "call" }, "2026-12-10", firstDay, { kind: 20, keptYourWord: 0 }],
   ] as const)("%s", (_case, facts, promisedOn, doneOn, stars) => {
     expect(starsOf(facts, { promisedOn, doneOn })).toEqual(stars);
   });
@@ -43,6 +45,7 @@ describe("Kept your word", () => {
     expect(bonusOnOffer(basketball, made, "2026-12-11")).toBe(true);
     expect(bonusOnOffer(basketball, made, "2026-12-13")).toBe(false);
     expect(bonusOnOffer({ ...basketball, moved: true }, made, "2026-12-11")).toBe(false);
+    expect(bonusOnOffer({ ...basketball, countsAs: "call" }, made, firstDay)).toBe(false);
     expect(bonusOnOffer(basketball, { promisedOn: firstDay, doneOn: null }, firstDay)).toBe(false);
   });
 });

@@ -32,17 +32,19 @@ struct BubbleLetGoTests {
         return physics
     }
 
-    /// Lifts `id`, drags it to `point` over half a second, holds it there half a second, and lets go.
-    private func letGo(_ id: String, at point: CGPoint, in physics: inout BubblePhysics) {
+    /// Lifts `id`, drags it to `point` over `drag` seconds, holds it there for `still` seconds, and lets go.
+    private func letGo(
+        _ id: String, at point: CGPoint, in physics: inout BubblePhysics, drag: Double = 0.5, still: Double = 0.5
+    ) {
         physics.hold(id, radius: NudgeMotion.Hold.heldSize / 2)
         let start = physics.body(id)!.position
-        let steps = seconds(0.5)
+        let steps = seconds(drag)
         for i in 1...steps {
             let t = CGFloat(i) / CGFloat(steps)
             physics.heldPoint = CGPoint(x: start.x + (point.x - start.x) * t, y: start.y + (point.y - start.y) * t)
             _ = physics.step(frame)
         }
-        for _ in 0..<seconds(0.5) { _ = physics.step(frame) }
+        for _ in 0..<seconds(still) { _ = physics.step(frame) }
         physics.hold(nil)
     }
 
@@ -100,5 +102,78 @@ struct BubbleLetGoTests {
                 #expect(apart >= (a.radius + b.radius) * NudgeMotion.Bubbles.pushTo - 0.5, "\(a.id) into \(b.id)")
             }
         }
+    }
+
+    /// Breaks if a neighbour is back at full strength while the bubble gliding home is still over it, so both bubbles'
+    /// words are read through each other (Tim's recording, 2026-12-27). It may not go faint a second time either: that
+    /// would flicker. Each bubble let go all over the board, from its corners to under the tray.
+    @Test(arguments: sizes)
+    func noWordsAreReadThroughTheBubbleGlidingHome(sizes: [CGFloat]) {
+        let rested = settled(sizes)
+        var passed = 0
+        for held in ids {
+            for x in stride(from: CGFloat(40), through: 360, by: 80) {
+                for y in stride(from: CGFloat(40), through: 560, by: 80) {
+                    var physics = rested
+                    letGo(held, at: CGPoint(x: x, y: y), in: &physics)
+                    var back: Set<String> = []
+                    for _ in 0..<seconds(3) {
+                        _ = physics.step(frame)
+                        for other in ids where other != held {
+                            let faint = physics.isFaint(other)
+                            #expect(!(faint && back.contains(other)), "\(other) goes faint again")
+                            if !faint { back.insert(other) }
+                            guard wordsOverlap(held, other, in: physics) else { continue }
+                            passed += 1
+                            #expect(faint, "\(held) let go at \(x), \(y) is over \(other)'s words")
+                        }
+                    }
+                    #expect(back.count == 3, "Every other bubble comes back: \(back)")
+                }
+            }
+        }
+        #expect(passed > 0, "Some of these have to pass over another bubble's words")
+    }
+
+    /// Breaks if the bubbles below come back early because one of them is headed for a new spot, not back where it was: the
+    /// one let go changed its words (a nudge made a promise), or it was lifted and flicked just after another one's words
+    /// changed, so they were all still moving.
+    @Test(arguments: sizes, [true, false])
+    func noWordsAreReadThroughItWhenItsSpotIsNew(sizes: [CGFloat], newWords: Bool) {
+        var moving = settled(sizes)
+        if !newWords {
+            moving.setRadius(sizes[1] - 14, for: ids[1])
+            for _ in 0..<seconds(0.1) { _ = moving.step(frame) }
+        }
+        var passed = 0
+        for held in ids where newWords || held != ids[1] {
+            for x in stride(from: CGFloat(40), through: 360, by: 80) {
+                for y in stride(from: CGFloat(40), through: 560, by: 80) {
+                    var physics = moving
+                    letGo(
+                        held, at: CGPoint(x: x, y: y), in: &physics, drag: newWords ? 0.5 : 0.25,
+                        still: newWords ? 0.5 : 0)
+                    for i in 0..<seconds(3) {
+                        if newWords, i == seconds(0.1) {
+                            physics.setRadius(physics.body(held)!.radius + 10, for: held)
+                        }
+                        _ = physics.step(frame)
+                        for other in ids where other != held && wordsOverlap(held, other, in: physics) {
+                            passed += 1
+                            #expect(physics.isFaint(other), "\(held) let go at \(x), \(y) is over \(other)'s words")
+                        }
+                    }
+                    #expect(!ids.contains { physics.isFaint($0) }, "They all come back")
+                }
+            }
+        }
+        #expect(passed > 0, "Some of these have to pass over another bubble's words")
+    }
+
+    /// Whether the circles two bubbles' words sit in overlap, as drawn.
+    private func wordsOverlap(_ one: String, _ other: String, in physics: BubblePhysics) -> Bool {
+        let (a, b) = (physics.body(one)!, physics.body(other)!)
+        let words = (a.radius - BubbleView.margin) * a.scale + (b.radius - BubbleView.margin) * b.scale
+        return hypot(a.position.x - b.position.x, a.position.y - b.position.y) < words
     }
 }

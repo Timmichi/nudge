@@ -66,7 +66,7 @@ day strip and bubbles (F3); the other Settings rows; editing a name or email (Nu
    accounts our setup command marks demo; production refuses every email sign-in. Built with the first feature that
    needs test scenarios, not in F1 (see "Later"). Founder: "Agreed with 1A and 3A."
 2. **Your day follows where your phone is.**
-   - Today is the date on your phone where you are now. Midnight, the 6 pm reminder and the check-in follow it. The
+   - Today is the date on your phone where you are now. The end of the day (3 AM), the 6 pm reminder and the check-in follow it. The
      phone tells the server its time zone each time the app opens, and when the time zone changes while it's open.
    - Travel never gives you a strike: a date that travel skipped or cut short costs nothing.
    - Today never goes backwards: crossing the date line back to a date you already finished keeps Nudge on the newer

@@ -141,7 +141,17 @@ import os
     /// The whole note as one text, a row for each line.
     var text: String { lines.map(\.text).joined(separator: "\n") }
 
-    var hasWords: Bool { !lines.allSatisfy(\.isBlank) }
+    var hasWords: Bool { !lines.allSatisfy(\.isBlank) && !onlyStarted }
+
+    /// What a new note opens with that isn't yours yet: the friend's name, from their page. Alone it's never saved, and
+    /// leaving it leaves nothing.
+    var starter: String?
+
+    private var onlyStarted: Bool {
+        guard let starter, !isThere else { return false }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+            == starter.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     /// Every word was cleared. It's never saved like that: its last words stay on the server, and leaving it deletes it
     /// with Undo (`NoteListStore.left`).
@@ -424,7 +434,7 @@ import os
             return
         }
         let sent = lines.filter { !$0.isBlank }
-        guard !sent.isEmpty else {
+        guard hasWords else {
             // What couldn't be saved is gone too, so there's nothing to try again.
             if problem == .couldntSave || problem == .full { problem = nil }
             edited = true

@@ -13,7 +13,7 @@ struct ChipRoomTests {
         UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: proposed, height: 1000)).width
     }
 
-    private var streak: some View { Chip(text: "41", label: "41 day streak") { StreakFlame(days: 41) } }
+    private var streak: some View { Chip(text: "41", label: "41 day flame") { StreakFlame(days: 41) } }
 
     @Test func aChipHasItsPaddingAndGap() {
         let art = width(StreakFlame(days: 41))
@@ -32,6 +32,9 @@ struct ChipRoomTests {
         #expect(some == "Today, 1 of 7 done, 5 friends, Tue, Nov 24")
         let none = DayStrip.todayLabel(date: "Tue, Nov 24", done: 0, total: 0, friends: 0)
         #expect(none == "Today, nothing today, Tue, Nov 24")
+        // Only Nudge's optional bubble for Sam is on it. Break: "0 of 0 done".
+        let optional = DayStrip.todayLabel(date: "Tue, Nov 24", done: 0, total: 0, friends: 1)
+        #expect(optional == "Today, 1 friend, Tue, Nov 24")
     }
 
     // Break: the pill never stopping its growth at the accessibility sizes, going off the right edge of an iPhone 13

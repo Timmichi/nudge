@@ -10,8 +10,9 @@ one tap", the rhythm nudge's day row, Remind me instead, the details sheet, the 
 ## What changes for you
 
 1. Promise on a nudge's sheet, or a drop on Promise, promises it at once for the nudge's day (today, or the day it
-   has). The bubble turns maroon where it sits; the pill under the day strip says "Promised for today · Add a time ·
-   Undo" for 6 s. No second sheet.
+   has). The bubble turns maroon where it sits, or leaves Today for a later day, both at the tap; a save that fails
+   puts the nudge back. The pill under the day strip says "Promised for today · Add a time · Undo" for 6 s. No second
+   sheet.
 2. A rhythm nudge's sheet shows PROMISE FOR: a tile per day up to the due day (the due day's says "due day"), More…
    for the calendar, nothing picked. Tap one and it's promised. Not today is a quiet line.
 3. A promise's sheet is the same glass as a nudge's, as tall as what's on it; day, time and Counts as in one card;
@@ -49,7 +50,7 @@ calling it off the same day counts as missed (`call-off.ts`).
 
 - **I1 One tap.** `TodayStore.promise(_:day:)`: the save path every answer uses (quiet retries, "Couldn't save ·
   Try again"), then Today reads again so the bubble shows as the promise it now is. A new pill kind `.promised`
-  ("Promised for today", "· Add a time"); Add a time opens the promise's sheet with the time wheel open and
+  ("Promised for today", "· Add a time"); Add a time opens the promise's sheet at Time of day and
   takes the pill away, Undo with it (a saved time is a later change Undo would refuse). The nudge
   sheet's Promise and the drop on Promise call it for a today-only or dated nudge; Remind me instead (Soon) moves to
   that sheet as a quiet line.
