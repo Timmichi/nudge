@@ -21,6 +21,8 @@ struct ChatSheet: View {
     let onNote: () -> Void
     /// A friend's page, from "Looked at your notes about Noah": the chat closes first.
     let openFriend: (String) -> Void
+    /// A promise's card, from "Change that one": the chat closes first.
+    let openPromise: (PromiseItem) -> Void
     let close: () -> Void
     /// The box has the keyboard, for your message or, while a card's words or Details are open, for them.
     @FocusState private var typing: Bool
@@ -111,6 +113,23 @@ struct ChatSheet: View {
             if startTyping { typing = true }
         }
         .task { plans = await loadPlans() }
+        .nudgeSheet(
+            isPresented: Binding {
+                store.secondPromise != nil
+            } set: {
+                if !$0 { store.secondPromise = nil }
+            }
+        ) {
+            if let second = store.secondPromise {
+                AlreadyPromisedSheet(asked: second.asked, photos: photos, friends: friends) {
+                    store.secondPromise = nil
+                    openPromise(second.asked.promise)
+                } another: {
+                    store.secondPromise = nil
+                    Task { await store.save(second.cardId, savedWords: second.savedWords, another: true) }
+                }
+            }
+        }
         // Closing, the keyboard goes down as the chat shrinks into the action bar, so the box rides down with it.
         // Opened again while it shrank, it gets the keyboard back as an opening would.
         .onChange(of: closing) { _, closing in

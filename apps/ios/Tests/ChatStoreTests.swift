@@ -481,6 +481,37 @@ import Testing
         #expect(cards(store).map(\.1) == ["Promised", "Promised"])
     }
 
+    /// "You already promised to meet up with Noah on Fri." (specs/008-stars-streak, "A second promise of the same kind"):
+    /// asked before the card is saved; closed, nothing is made; Make another makes it. A resend may find the promise its
+    /// first try made, so it doesn't ask. Break: the second promise made before you answer, none made by Make another, or
+    /// a resend asking about the promise it's making.
+    @Test func aSecondPromiseOfAKindAsksBeforeTheCardIsSaved() async throws {
+        let (store, server) = store([Self.dinner(on: "2099-12-18")])
+        let lunch = PromiseItem(
+            id: "p1", text: "Lunch with Noah", details: "", countsAs: .meetUp, day: "2099-12-18", time: nil, place: nil,
+            keptYourWord: true, state: "open",
+            friends: [.init(id: "n1", shortName: "Noah", contactId: nil, state: "open")])
+        let asked = try #require(
+            AlreadyPromised(.meetUp, with: ["n1"], on: "2099-12-18", among: [lunch], today: "2099-12-15"))
+        store.alreadyPromised = { _ in asked }
+        await store.send("Dinner with Noah Fri 7")
+        let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        // For the save Make another sends. A save sent without asking takes it and fails here at once, instead of trying
+        // again on a clock that never moves.
+        server.then(.json(.badRequest, #"{"error":"bad_request"}"#))
+        await store.save(card.id, savedWords: "Promised")
+        #expect(server.requests.count == 1)
+        #expect(try #require(store.secondPromise).cardId == card.id)
+
+        store.secondPromise = nil
+        await store.save(card.id, savedWords: "Promised", another: true)
+        #expect(store.problems[card.id] == ChatWords.couldntSave)
+        server.then(.json(.created, Self.bubble))
+        await store.save(card.id, savedWords: "Promised")
+        #expect(store.secondPromise == nil)
+        #expect(cards(store).map(\.1) == ["Promised"])
+    }
+
     /// "You already promised this" takes the button's place on the card, so it goes once the card is another promise.
     /// Break: it still showing after the day is changed by hand.
     @Test func changingTheCardTakesAlreadyPromisedOff() async throws {
