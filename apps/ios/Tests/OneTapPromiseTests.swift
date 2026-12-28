@@ -151,7 +151,7 @@ import Testing
         #expect(store.pill?.undo?.changeId == "change-1")
     }
 
-    // Spec: Add a time opens the promise's sheet with the time wheel, and the pill goes, Undo with it. Break: the pill
+    // Spec: Add a time opens the promise's card, with its Time of day question, and the pill goes, Undo with it. Break: the pill
     // staying with an Undo the server would refuse once a time is saved.
     @Test func addTimeOpensThePromiseAndTakesThePillAway() async throws {
         let promised = Self.soup(kind: "promise", type: nil)
@@ -208,7 +208,7 @@ import Testing
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
         store.addTime("n1")
-        guard case .addTime(let promise) = store.sheet else {
+        guard case .card(.edit(let promise)) = store.sheet else {
             Issue.record("Add a time should open the promise")
             return
         }

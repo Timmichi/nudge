@@ -694,14 +694,14 @@ import SwiftUI
         return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    /// Add a time, from the promised pill: the promise's own sheet with the time wheel open. The pill goes, and its
+    /// Add a time, from the promised pill: the promise's own card, with its Time of day question. The pill goes, and its
     /// Undo with it: a saved time is a later change the server's Undo would refuse.
     func addTime(_ bubbleId: String) {
         pill = nil
         // Today's copy once it has read the promise again; until then (or if that read failed), the one just saved.
         let onToday = board?.days.lazy.compactMap { $0.open.first { $0.id == bubbleId }?.promise }.first
         guard let promise = onToday ?? promised.flatMap({ $0.id == bubbleId ? $0 : nil }) else { return }
-        sheet = .addTime(promise)
+        sheet = .card(.edit(promise))
     }
 
     /// Skip a nudge: no, for good, at no cost. Undo puts it back.
@@ -1086,8 +1086,6 @@ enum TodaySheet {
     case welcomeBack(WaitingShowUp)
     /// After a done on a Text, Call or Meet up from Show up now: anything to remember about them?
     case remember(RememberAsk)
-    /// The promise's card with its time wheel open: Add a time on the promised pill.
-    case addTime(PromiseItem)
     /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
     case promiseDay(String)
     /// The reminder card, new: for a friend or nobody (nil), starting on `day` (nil for today). From Remind me instead,
@@ -1109,7 +1107,7 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
+        case .card, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
             .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count, .wasThatIt,
             .alreadyPromised:
             nil
@@ -1131,7 +1129,7 @@ enum TodaySheet {
     /// The bubble whose words, day and details this sheet changes in place.
     var editing: String? {
         switch self {
-        case .card(.edit(let promise)), .addTime(let promise): promise.id
+        case .card(.edit(let promise)): promise.id
         case .nudge(let id): id
         default: nil
         }
@@ -1141,7 +1139,6 @@ enum TodaySheet {
     var id: String {
         switch self {
         case .card(let mode): "card-\(mode.id)"
-        case .addTime(let promise): "card-\(promise.id)"
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
         case .stopRepeating(let promise): "stop-repeating-\(promise.id)"
