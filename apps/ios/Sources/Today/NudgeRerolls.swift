@@ -75,7 +75,8 @@ extension TodayStore {
     /// else the words the sheet shows. A lost answer is sent again with the same action id, so it's never two rolls.
     /// `rolled` runs as the new idea shows, before Today is read again: the sheet drops its draft there, not after.
     func reroll(_ id: String, _ how: NudgeCalls.Reroll, rolled: () -> Void = {}) async -> String? {
-        guard rolling == nil else { return Self.rerollWhy("rolling") }
+        let name = board?.item(id)?.friendName ?? "them"
+        guard rolling == nil else { return Self.rerollWhy("rolling", for: name) }
         rolling = id
         defer { rolling = nil }
         // A roll replaces the words, yours included (spec F5): a save from the sheet still out lands first, and once
@@ -100,14 +101,14 @@ extension TodayStore {
         case .refused("no_consent"): rollWaitingOnConsent = (id, how)
         case .refused: break
         }
-        // Read again either way: the rolls left and "More rerolls at 3 AM" may have changed.
+        // Read again either way: the rolls left and "More ideas at 3 AM" may have changed.
         await load()
         switch answer {
         case .saved: return nil
         // No words for no_consent: the sheet shows the consent sheet instead.
         case .refused("no_consent"): return nil
-        case .refused(let reason): return Self.rerollWhy(reason)
-        case .failed: return Self.rerollWhy("failed")
+        case .refused(let reason): return Self.rerollWhy(reason, for: name)
+        case .failed: return Self.rerollWhy("failed", for: name)
         }
     }
 
@@ -121,7 +122,7 @@ extension TodayStore {
         }
         allowingRoll = false
         rollWaitingOnConsent = nil
-        guard case .saved = answer else { return Self.rerollWhy("failed") }
+        guard case .saved = answer else { return Self.rerollWhy("failed", for: "them") }
         return await reroll(waiting.id, waiting.how)
     }
 
@@ -147,15 +148,15 @@ extension TodayStore {
     }
 
     /// A roll that didn't go through, in the spec's words (specs/006-nudges, "When a call fails"). The roll isn't used.
-    nonisolated static func rerollWhy(_ reason: String) -> String {
+    nonisolated static func rerollWhy(_ reason: String, for name: String) -> String {
         switch reason {
-        case "daily_limit": "More rerolls at 3 AM"
-        case "no_rerolls_left": "No rerolls left on this one"
-        case "not_open": "It was already answered."
-        case "not_rhythm": "Only a rhythm nudge can be rerolled."
+        case "daily_limit": "More ideas at 3 AM"
+        case "no_rerolls_left": "No more ideas for \(name) this time"
+        // not_rhythm: it became a promise, so there's nothing left to roll.
+        case "not_open", "not_rhythm": "It was already answered."
         case "rolling": "Still rolling…"
         // nudge_unavailable (Nudge's AI down or capped), no answer at all, or anything else.
-        default: "Couldn't reroll · Try again"
+        default: "Couldn't get another idea · Try again"
         }
     }
 }

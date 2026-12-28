@@ -28,7 +28,7 @@ import UIKit
             store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find(says, in: view)
-            #expect(pill.accessibilityHint == "Opens your streak and stars")
+            #expect(pill.accessibilityHint == "Opens your flame and stars")
             #expect(pill.accessibilityActivate())
         }
         // One button to VoiceOver, so it opens on the flame, or on the stars while there's no flame.

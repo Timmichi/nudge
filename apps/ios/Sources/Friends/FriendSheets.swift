@@ -93,8 +93,8 @@ struct RhythmSheet: View {
             SettingsGroup {
                 SettingsChoiceRow(
                     "Nudges a day",
-                    subtitle: "At most this many about \(name) on one day. When it's time to catch up with \(name), "
-                        + "that always shows.",
+                    subtitle: "At most this many about \(name) on one day. On \(name)'s due day, "
+                        + "\u{201C}Catch up with \(name)\u{201D} always shows.",
                     options: [(1, "1"), (2, "2"), (3, "3")], selection: $nudgesADay)
             }
             if let line {

@@ -26,7 +26,7 @@ import SwiftUI
             /// A change from a sheet that didn't get through after the sheet closed: "Couldn't save your change" over
             /// its words; tapping it tries again (specs/013-edit-in-place).
             case couldntSaveChange(String)
-            /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
+            /// "Caught up with Noah · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
             case renewed(String)
             /// A nudge promised in one tap: "Promised for today · Add a time" (board "Exploring · one-tap promise",
             /// DECIDED 2026-12-15).
@@ -510,7 +510,7 @@ import SwiftUI
         }
     }
 
-    /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id. Its pings stop with
+    /// Did it: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id. Its pings stop with
     /// it on the server, with nothing asked (Tim, 2026-12-22). `day` is an earlier one, on a late promise ("I did it
     /// earlier"); nil is today. `ticked` is the nudge you ticked off when it was this promise: it goes too.
     func keep(
@@ -599,6 +599,8 @@ import SwiftUI
     @discardableResult
     func callOff(_ promise: PromiseItem, onItsDay: Bool, stillWant: Bool = true) async -> Bool {
         let late = isLate(promise)
+        // Read before it's saved: once it's let go, the flame is already out.
+        let putsOut = (onItsDay || late) && board?.flameAtStake(promise) == true
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         return await save("Call off", hiding: promise.id) { [api] in
@@ -608,13 +610,13 @@ import SwiftUI
         } then: { [weak self] calledOff in
             guard let self else { return }
             self.show(
-                .note("Called off", detail: promise.line),
+                .note(putsOut ? "Let go · your flame is out" : "Called off", detail: promise.line),
                 undo: Self.undo(promise.id, calledOff.changeId, since: started))
             // The second date in a row: "Stop repeating…?", once Undo is gone.
             if calledOff.askToEnd, promise.repeats != nil { return self.askToStop(promise) }
             // Saved, even on a later Try again: "Still want to?". Only if nothing else has opened since: a slow save
             // never replaces a card being edited.
-            if stillWant, self.sheet == nil { self.sheet = .stillWant(promise) }
+            if stillWant, self.sheet == nil { self.sheet = .stillWant(promise, flameOut: putsOut) }
         }
     }
 
@@ -692,8 +694,9 @@ import SwiftUI
     func addTime(_ bubbleId: String) {
         pill = nil
         // Today's copy once it has read the promise again; until then (or if that read failed), the one just saved.
-        let onToday = board?.days.lazy.compactMap { $0.open.first { $0.id == bubbleId }?.promise }.first
-        guard let promise = onToday ?? promised.flatMap({ $0.id == bubbleId ? $0 : nil }) else { return }
+        guard let promise = board?.promise(bubbleId) ?? promised.flatMap({ $0.id == bubbleId ? $0 : nil }) else {
+            return
+        }
         sheet = .card(.edit(promise))
     }
 
@@ -970,7 +973,8 @@ import SwiftUI
             redraw()
             // Said before Today is read: what waited for this answer can have a pill of its own by then.
             if reason != Saving.unreadable, wanted() {
-                show(.note("Couldn't save that", detail: Self.why(reason), sentence: true))
+                let atStake = board.flatMap { board in hiding.flatMap(board.promise).map(board.flameAtStake) } ?? false
+                show(.note("Couldn't save that", detail: Self.why(reason, flameAtStake: atStake), sentence: true))
             }
             await load()
             // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
@@ -1023,15 +1027,16 @@ import SwiftUI
         }
     }
 
-    /// The server's reason, in words.
-    private static func why(_ reason: String) -> String? {
+    /// The server's reason, in words. `flameAtStake`: calling off the promise it's about puts out the flame.
+    private static func why(_ reason: String, flameAtStake: Bool = false) -> String? {
         switch reason {
         case "not_open": "It was already answered."
         case "no_ping": "Every reminder time has passed. Add a later one first."
         case "too_late": "Too late to undo."
         case "nothing_to_undo": "It can't be undone now. You can still change it yourself."
         case "not_its_day": "That's only for its day."
-        case "would_break": "It's its day now, so calling it off would break it."
+        case "would_break":
+            "It's today, so calling it off \(flameAtStake ? "puts out your flame" : "counts as a miss")."
         case "nothing_to_make_up": "There's nothing to make up for."
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
         case "not_skippable", "not_rhythm": "That isn't an answer for this one."
@@ -1047,7 +1052,7 @@ enum TodaySheet {
     /// From its day on, calling it off counts as a miss, so it asks first.
     case cantMakeIt(PromiseItem)
     /// Right after a call-off: Pick a new day, Remind me or Skip.
-    case stillWant(PromiseItem)
+    case stillWant(PromiseItem, flameOut: Bool)
     /// Stop repeating, from its card or after the second date in a row called off.
     case stopRepeating(PromiseItem)
     /// The card of a repeating date closed with changes: for this date, or for every date from today on?
@@ -1059,7 +1064,7 @@ enum TodaySheet {
     /// The pill at the top of Today: the streak and stars page, open on the side that was tapped.
     case streak(StreakStarsSide)
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
-    case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
+    case newDay(PromiseItem, cancelled: PromiseItem.Friend?, flameOut: Bool = false)
     /// Pick a day, on the question after a new reminder.
     case askedDay(PromiseQuestion)
     /// "Also promise it?", after a new reminder that repeats.
@@ -1102,8 +1107,8 @@ enum TodaySheet {
             .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count, .wasThatIt,
             .alreadyPromised:
             nil
-        case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
-            .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
+        case .cantMakeIt(let promise), .stillWant(let promise, _), .stopRepeating(let promise),
+            .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _, _):
             promise.id
         }
     }
@@ -1131,11 +1136,11 @@ enum TodaySheet {
         switch self {
         case .card(let mode): "card-\(mode.id)"
         case .cantMakeIt(let promise): "cant-\(promise.id)"
-        case .stillWant(let promise): "still-\(promise.id)"
+        case .stillWant(let promise, _): "still-\(promise.id)"
         case .stopRepeating(let promise): "stop-repeating-\(promise.id)"
         case .changeRepeat(let promise, _): "change-repeat-\(promise.id)"
         case .dayTaken(let promise, _): "day-taken-\(promise.id)"
-        case .newDay(let promise, _): "new-day-\(promise.id)"
+        case .newDay(let promise, _, _): "new-day-\(promise.id)"
         case .askedDay(let question): "asked-day-\(question.id)"
         case .askedEvery(let asked): "asked-every-\(asked.id)"
         case .count(let asked): "count-\(asked.id)"

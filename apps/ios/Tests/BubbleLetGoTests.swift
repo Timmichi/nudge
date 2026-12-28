@@ -54,7 +54,7 @@ struct BubbleLetGoTests {
 
     /// Breaks if the bubbles push each other on their way back: pressed together, they block each other and stop in
     /// new places, as in Tim's recording, where all four had moved after each hold. Let go anywhere, each bubble is back
-    /// where it was within 3 s, give or take its bob (4 pt up or down, so 8 pt between two moments).
+    /// where it was within 3 s, give or take its float (twice that between two moments).
     @Test(
         arguments: sizes,
         [
@@ -64,26 +64,36 @@ struct BubbleLetGoTests {
     func letGoWithNothingAnsweredEachGoesBackWhereItWas(sizes: [CGFloat], drop: (held: String, at: CGPoint)) {
         var physics = settled(sizes)
         let before = positions(physics)
+        let float = hypot(NudgeMotion.Bubbles.floatHeight, NudgeMotion.Bubbles.floatWidth)
         letGo(drop.held, at: drop.at, in: &physics)
         for _ in 0..<seconds(3) { _ = physics.step(frame) }
         for (id, now) in positions(physics) {
             let was = before[id]!
             #expect(
-                hypot(now.x - was.x, now.y - was.y) <= 2 * NudgeMotion.Bubbles.floatHeight + 0.5,
+                hypot(now.x - was.x, now.y - was.y) <= 2 * float + 0.5,
                 "\(id) moved from \(was) to \(now)")
         }
     }
 
+    /// Breaks if bubbles back home still count as on their way (from /code-review): until they don't, nothing keeps them
+    /// apart, and they float through each other. All are home within 1.5 s, before `homeBy` gives up on them.
+    @Test(arguments: sizes)
+    func letGoTheyAreSoonHome(sizes: [CGFloat]) {
+        var physics = settled(sizes)
+        letGo("run", at: CGPoint(x: 300, y: 420), in: &physics)
+        for _ in 0..<seconds(1.5) { _ = physics.step(frame) }
+        #expect(physics.homes.isEmpty)
+    }
+
     /// Breaks if bubbles can stop pressed into each other, the push and the pull home undoing each other every frame:
     /// they shake instead of resting (Tim's second recording). After a let go and 3 s to settle, for the next 2 s: no
-    /// bubble moves faster than its bob does (4 pt at 0.7 a second, so 2.8 pt a second), no two overlap more than the
-    /// soft touch they rest at (`pushTo`), and every one stays clear of the day strip above the board and the tray below.
+    /// bubble moves faster than its float does (`busySpeed`), no two overlap more than the soft touch they rest at
+    /// (`pushTo`), and every one stays clear of the day strip above the board and the tray below.
     @Test(arguments: sizes)
     func afterALetGoTheyRestStillAndApart(sizes: [CGFloat]) {
         var physics = settled(sizes)
         letGo("run", at: CGPoint(x: 300, y: 420), in: &physics)
         for _ in 0..<seconds(3) { _ = physics.step(frame) }
-        let bobSpeed = NudgeMotion.Bubbles.floatHeight * CGFloat(NudgeMotion.Bubbles.floatSpeed)
         var last = positions(physics)
         var fastest: CGFloat = 0
         for _ in 0..<seconds(2) {
@@ -92,7 +102,7 @@ struct BubbleLetGoTests {
             for (id, p) in now { fastest = max(fastest, hypot(p.x - last[id]!.x, p.y - last[id]!.y) / CGFloat(frame)) }
             last = now
         }
-        #expect(fastest <= bobSpeed + 0.5, "fastest \(fastest) pt a second")
+        #expect(fastest <= NudgeMotion.Bubbles.busySpeed, "fastest \(fastest) pt a second")
         let bodies = physics.bodies
         for (i, a) in bodies.enumerated() {
             #expect(a.position.y - a.radius >= -0.01, "\(a.id) under the day strip")
@@ -102,6 +112,31 @@ struct BubbleLetGoTests {
                 #expect(apart >= (a.radius + b.radius) * NudgeMotion.Bubbles.pushTo - 0.5, "\(a.id) into \(b.id)")
             }
         }
+    }
+
+    /// Breaks if the float can't be seen (Tim, 2026-12-28: "so static and unmoving"), if bubbles bob in step, or if two
+    /// that touch stop and start each other. Four small ones with room all round, then the two boards above, for 14 s.
+    @Test(arguments: [[50, 50, 50, 50]] + sizes)
+    func theyFloatInViewEachInItsOwnTimeAndNeverKick(sizes: [CGFloat]) {
+        var physics = settled(sizes)
+        var last = physics.bodies
+        var paths = last.map { [$0.position] }
+        for _ in 0..<seconds(14) {
+            _ = physics.step(frame)
+            for (i, b) in physics.bodies.enumerated() {
+                let kick = hypot(b.velocity.dx - last[i].velocity.dx, b.velocity.dy - last[i].velocity.dy)
+                #expect(kick < 3, "\(b.id) kicked by \(kick) pt a second")
+                paths[i].append(b.position)
+            }
+            last = physics.bodies
+        }
+        guard sizes == [50, 50, 50, 50] else { return }
+        for path in paths {
+            #expect(path.map(\.y).max()! - path.map(\.y).min()! >= 14)
+            #expect(path.map(\.x).max()! - path.map(\.x).min()! >= 6)
+        }
+        let highest = paths.map { path in path.indices.min { path[$0].y < path[$1].y } }
+        #expect(Set(highest).count == 4)
     }
 
     /// Breaks if a neighbour is back at full strength while the bubble gliding home is still over it, so both bubbles'

@@ -43,9 +43,9 @@ final class TodayDaysJourneyTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 3), "The row should come back once the bubble is home")
     }
 
-    /// Tim, 2026-12-15: a promise on a later day can be held and dropped on Already showed up, and done early it joins
+    /// Tim, 2026-12-15: a promise on a later day can be held and dropped on Did it, and done early it joins
     /// today's count as done (spec F4, F6): the sample's "1 of 5" becomes "2 of 6". Break: another day's bubbles only
-    /// for looking again (no drop off today), or Already showed up missing from a later day's promise.
+    /// for looking again (no drop off today), or Did it missing from a later day's promise.
     @MainActor
     func testAPromiseOnALaterDayCanBeDoneEarly() {
         let app = XCUIApplication()
@@ -70,7 +70,7 @@ final class TodayDaysJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Wednesday, November 25"].exists)
     }
 
-    /// Where Already showed up's pill sits on the hold stage of an iPhone 18 Pro, as a share of the screen.
+    /// Where Did it's pill sits on the hold stage of an iPhone 18 Pro, as a share of the screen.
     private static let alreadyShowedUp = CGVector(dx: 0.75, dy: 0.409)
 
     @MainActor

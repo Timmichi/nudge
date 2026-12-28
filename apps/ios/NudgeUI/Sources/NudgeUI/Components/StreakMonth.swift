@@ -262,7 +262,7 @@ private struct MissedDayCard: View {
     }
 }
 
-/// A row of small numbers under a sheet's main one (the streak sheet's streak, total and next milestone): each a quiet
+/// A row of small numbers under a sheet's main one (the flame page's longest flame and next milestone): each a quiet
 /// label over its value. When they don't fit side by side (large text), they stack, each on as many lines as it needs.
 public struct StatTiles: View {
     public struct Tile: Sendable {
@@ -428,7 +428,7 @@ public struct StreakSheetStates: View {
     }
 
     private var tiles: some View {
-        StatTiles([.init("Longest flame", "41 days"), .init("In all", "212 days"), .init("Next milestone", "50 days")])
+        StatTiles([.init("Longest flame", "41 days"), .init("Next milestone", "50 days")])
     }
 }
 

@@ -48,8 +48,8 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
   with no name, their pips and word under it, "Drag onto an action" then the "Let go: …" pill just under the day
   strip, ghosts, colours by the action rule (#266, #265, #269, #261, #270).
 - A bubble lifted on an action waits 0.3 s silently (`HoldActions.swift`).
-- On a later day (picked in the day strip) a promise can be held too, with only Already showed up and Call it
-  off (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
+- On a later day (picked in the day strip) a promise can be held too, with only Did it and Call it off
+  (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
   hold hint stays on today only.
 - Drop on Promise opened the promise sheet filled in (F4; one tap from `specs/011-one-tap-promise`); Did it, Skip, Not today, Call it off by drop and on the
   sheets (F4, F5 task 12).
@@ -113,7 +113,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   the changes for this text. Tap it to change the words yourself." The draft stays editable by hand throughout.
   Closing Show up now and opening it again, even after closing the app, finds the saved draft (2026-12-15, read
   back with `GET /v1/bubbles/:id/draft`): no new first draft, so none is used up. Hand edits stay while the app runs;
-  only Nudge's words are saved. A nudge's draft goes when the suggestion it was written for changes ("Another nudge",
+  only Nudge's words are saved. A nudge's draft goes when the suggestion it was written for changes ("Try another idea",
   or your own words), and when a catch-up answers "Catch up with Leo": Undo brings the bubble back without it.
 
 ## Changes to `nudge-rebuild-spec.md`

@@ -135,7 +135,7 @@ public struct ReminderRow: View {
     @ScaledMetric(relativeTo: .caption) private var repeatsRoom: CGFloat = 40
 
     /// - Parameters:
-    ///   - due: when it's due, first on the quiet line under it ("Due today", "Was due Mon", "No day yet"); nil when its
+    ///   - due: the day it's for, first on the quiet line under it ("For today", "Was for Mon", "No day yet"); nil when its
     ///     ping says enough (one that repeats, on its day).
     ///   - ping: its ping, after a small bell ("Pings 6 PM", "Pinged Sat 9 AM"); nil for none.
     ///   - who: who it's for, after the time ("Sam", "Just me"); nil while its friend isn't known.
@@ -148,7 +148,7 @@ public struct ReminderRow: View {
     ///     pencil.
     ///   - changing: the words are being changed; the field gets the keyboard as it shows.
     ///   - swiping: how far a swipe to tick it has gone.
-    ///   - lit: its due day and pings are changing in the tray under it: pink with a maroon edge, the due part bold.
+    ///   - lit: its day and pings are changing in the tray under it: pink with a maroon edge, the day part bold.
     public init(
         what: String, due: String?, ping: String? = nil, who: String?, repeats: String? = nil,
         person: Bubble.Person?, late: Late? = nil, done: Bool = false, tick: @escaping () -> Void,
@@ -313,7 +313,7 @@ public struct ReminderRow: View {
                     .accessibilityLabel([due, ping, named ? nil : name].compactMap { $0 }.joined(separator: ", "))
                 }
                 .layoutPriority(1)
-                .accessibilityHint(open == nil ? "" : "Change the due day and pings")
+                .accessibilityHint(open == nil ? "" : "Change the day and pings")
                 .accessibilityIdentifier("reminder-row-time")
                 .accessibilityActions {
                     if !named, name != nil, let open {
@@ -713,16 +713,16 @@ public struct ReminderTrayStates: View {
             rows: {
                 jersey
                 ReminderRow(
-                    what: "Buy a card for Mom", due: "Due Sun", ping: "Pinged 9 AM", who: "Mom", person: .mom,
+                    what: "Buy a card for Mom", due: "For Sun", ping: "Pinged 9 AM", who: "Mom", person: .mom,
                     tick: {}, open: { _ in })
                 // A day and no ping: no bell, just its day.
                 ReminderRow(
-                    what: "Water the plants", due: "Due today", who: "Just me", person: nil, tick: {}, open: { _ in })
+                    what: "Water the plants", due: "For today", who: "Just me", person: nil, tick: {}, open: { _ in })
                 lateRow
-                ReminderRow(lateChoosingDay: "Water Mom's plants", due: "Was due Sat", who: "Mom", person: .mom)
+                ReminderRow(lateChoosingDay: "Water Mom's plants", due: "Was for Sat", who: "Mom", person: .mom)
                 ReminderDoneSection(count: 1, open: .constant(true)) {
                     ReminderRow(
-                        what: "Call the dentist", due: "Due today", who: "Just me", person: nil, done: true, tick: {})
+                        what: "Call the dentist", due: "For today", who: "Just me", person: nil, done: true, tick: {})
                 }
             })
     }
@@ -736,18 +736,18 @@ public struct ReminderTrayStates: View {
             // Long words wrap; the quiet line and its pencil stay under them.
             ReminderRow(
                 what: "Ask Sam which size he wants, and if the shop on Elm St can print his name on the back",
-                due: "Due Sun", ping: "Pings Sat 9 AM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
+                due: "For Sun", ping: "Pings Sat 9 AM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
             // Too long for the line: the name is cut, then the ping, never the due day.
             ReminderRow(
-                what: "Order the cake", due: "Due Dec 28", ping: "Pings Dec 21 11:30 PM", who: "Grandma Rosalind",
+                what: "Order the cake", due: "For Dec 28", ping: "Pings Dec 21 11:30 PM", who: "Grandma Rosalind",
                 person: .mom, tick: {}, peek: {}, open: { _ in })
-            // Its due day and pings changing in the tray under it.
+            // Its day and pings changing in the tray under it.
             ReminderRow(
-                what: "Pick up Sam's jersey", due: "Due Thu", ping: "Pings Wed 6 PM", who: "Sam", person: .sam,
+                what: "Pick up Sam's jersey", due: "For Thu", ping: "Pings Wed 6 PM", who: "Sam", person: .sam,
                 tick: {}, open: { _ in }, lit: true)
             // Swiped right: past the line, and filling with green, its marks white too.
             ReminderRow(
-                what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {}, peek: {},
+                what: "Gym", due: "For today", ping: "Pings 7 PM", who: "Just me", person: nil, tick: {}, peek: {},
                 open: { _ in },
                 swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true))
             ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
@@ -766,33 +766,33 @@ public struct ReminderTrayStates: View {
                 what: "Take vitamins", due: nil, ping: "Pings 9 AM", who: "Just me", repeats: "Every day", person: nil,
                 tick: {}, open: { _ in })
             ReminderRow(
-                what: "Check in on Mom", due: "Due Sun", ping: "Pings 6 PM", who: "Mom", repeats: "Every Sun",
+                what: "Check in on Mom", due: "For Sun", ping: "Pings 6 PM", who: "Mom", repeats: "Every Sun",
                 person: .mom, tick: {}, peek: {}, open: { _ in })
             ReminderRow(
                 what: "Ask Grandma how the physio went, and if she needs a lift there next week", due: nil,
                 ping: "Pings 11:30 AM", who: "Grandma Rosalind", repeats: "Every 2 weeks on Mon, Wed, Fri",
                 person: .mom, tick: {}, peek: {}, open: { _ in })
             ReminderRow(
-                what: "Water the plants", due: "Due today", who: "Just me", repeats: "Mon, Wed, Fri", person: nil,
+                what: "Water the plants", due: "For today", who: "Just me", repeats: "Mon, Wed, Fri", person: nil,
                 tick: {}, open: { _ in })
             ReminderRow(
                 what: "Pay the rent", due: nil, ping: "Pings 9 AM", who: "Just me",
                 repeats: "Every month on the 22nd", person: nil, tick: {}, open: { _ in }, lit: true)
             ReminderRow(
-                what: "Stretch", due: "Due today", who: "Just me", repeats: "Weekdays", person: nil, done: true,
+                what: "Stretch", due: "For today", who: "Just me", repeats: "Weekdays", person: nil, done: true,
                 tick: {})
         }
     }
 
     private var lateRow: ReminderRow {
         ReminderRow(
-            what: "Send Sam the photos", due: "Was due Sat", who: "Sam", person: .sam,
+            what: "Send Sam the photos", due: "Was for Sat", who: "Sam", person: .sam,
             late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
     }
 
     private var jersey: ReminderRow {
         ReminderRow(
-            what: "Pick up Sam's jersey", due: "Due today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {},
+            what: "Pick up Sam's jersey", due: "For today", ping: "Pings 6 PM", who: "Sam", person: .sam, tick: {},
             peek: {}, open: { _ in })
     }
 }
@@ -811,7 +811,7 @@ public struct ReminderTrayStates: View {
 
 #Preview("A row's menu") {
     ReminderRow(
-        what: "See Noah before he leaves", due: "Due today", ping: "Pings 9 AM", who: "Noah", person: .noah, tick: {}
+        what: "See Noah before he leaves", due: "For today", ping: "Pings 9 AM", who: "Noah", person: .noah, tick: {}
     )
     .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, changeDay: {}, delete: {}) }
     .padding(NudgeChrome.side).nudgeSky()

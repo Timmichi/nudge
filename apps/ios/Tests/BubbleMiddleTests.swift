@@ -58,8 +58,8 @@ struct BubbleMiddleTests {
         var moving = BubblePhysics()
         arrange(&moving, Array(ids.prefix(count)), sizes)
         _ = biggestJolt(&moving, seconds: 5)
-        // Each bobs up to 4 pt, out of step with the others.
-        #expect(abs(centre(moving).x - middle.x) <= 2)
+        // Each floats a little, out of step with the others.
+        #expect(abs(centre(moving).x - middle.x) <= NudgeMotion.Bubbles.floatWidth + 1)
         #expect(abs(centre(moving).y - middle.y) <= NudgeMotion.Bubbles.floatHeight + 1)
 
         var still = BubblePhysics()
@@ -81,7 +81,7 @@ struct BubbleMiddleTests {
         for board in boards {
             arrange(&physics, board, sizes)
             #expect(biggestJolt(&physics, seconds: 5) < 2, "\(board) jumped")
-            #expect(abs(centre(physics).x - middle.x) <= 2, "\(board)")
+            #expect(abs(centre(physics).x - middle.x) <= NudgeMotion.Bubbles.floatWidth + 1, "\(board)")
             #expect(abs(centre(physics).y - middle.y) <= NudgeMotion.Bubbles.floatHeight + 1, "\(board)")
         }
     }
@@ -94,8 +94,9 @@ struct BubbleMiddleTests {
         arrange(&physics, ids, sizes)
         let first = physics.bodies.map(\.position)
         _ = biggestJolt(&physics, seconds: 5)
+        let float = hypot(NudgeMotion.Bubbles.floatHeight, NudgeMotion.Bubbles.floatWidth)
         for (from, body) in zip(first, physics.bodies) {
-            #expect(hypot(body.position.x - from.x, body.position.y - from.y) <= 6, "\(body.id) slid")
+            #expect(hypot(body.position.x - from.x, body.position.y - from.y) <= float + 2, "\(body.id) slid")
         }
     }
 
@@ -196,7 +197,8 @@ struct BubbleMiddleTests {
         #expect(biggestJolt(&physics, seconds: 5) < 2)
         #expect(abs(centre(physics).y - middle.y) <= NudgeMotion.Bubbles.floatHeight + 1)
         five(&physics)
-        #expect(biggestJolt(&physics, seconds: 5) < 2)
+        // Two that cross bump by up to 2.9, depending on where their floats are as the fifth comes.
+        #expect(biggestJolt(&physics, seconds: 5) < 3)
         #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius * $0.scale <= 404.5 })
     }
 }
