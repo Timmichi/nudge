@@ -884,12 +884,11 @@ import Observation
     }
 
     /// When a promise card's reminder pings, as its save makes it: its own pings still to come, else the server's usual
-    /// ones, and none with no time of day. nil while the usual ones aren't read, once one of them has passed, or for a
-    /// repeat whose usual ones have passed today: they still come on its later dates.
+    /// ones, and none with no time of day. nil while the usual ones aren't read, or once one of them has passed.
     func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
         if let saved = card.savedPings { return saved }
         // Each date of a repeat has its own, so one passed today still pings on the next.
-        if card.repeats?.pick != nil, !card.pings.isEmpty { return card.pings }
+        if card.repeats?.pick != nil { return pingsOfEachDate(card) }
         let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
         if !ahead.isEmpty { return ahead }
         guard let day = card.day, let when = card.time ?? card.partOfDay?.rawValue else { return [] }
@@ -897,7 +896,18 @@ import Observation
         guard let usual = usualPings["\(day) \(when)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
             return nil
         }
-        return usual.isEmpty && card.repeats?.pick != nil ? nil : usual
+        return usual
+    }
+
+    /// The pings each date of a repeating promise gets, said from the card's day: its own, else the usual ones for its
+    /// time of day.
+    func pingsOfEachDate(_ card: ProposedCard) -> [ProposedCard.Ping] {
+        guard card.pings.isEmpty, card.when != nil, let day = card.day else { return card.pings }
+        return TimeOfDay.usual(
+            .init(
+                text: "", details: "", countsAs: .meetUp, day: day, time: card.time, partOfDay: card.partOfDay,
+                place: "", friendIds: [])
+        ).map { .init(day: $0.day, time: $0.time) }
     }
 
     /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
