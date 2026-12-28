@@ -261,13 +261,16 @@ struct FriendsView: View {
     /// No friends yet: the same question as the empty Today.
     private var empty: some View {
         VStack(spacing: NudgeSpace.m) {
-            Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-                .multilineTextAlignment(.center)
-            Text("Add the people who matter most first. Just a name is enough.")
-                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
+            Group {
+                Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                Text("Add the people who matter most first. Just a name is enough.")
+                    .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            }
+            // Not around the button too: at the largest text size that made every tab wider than an iPhone SE.
+            .multilineTextAlignment(.center).padding(.horizontal, NudgeSpace.l)
             NudgeButton("Add a friend", systemImage: "person.badge.plus", kind: .soft) { onAdd("") }.fixedSize()
         }
-        .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl * 2).padding(.horizontal, NudgeSpace.l)
+        .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl * 2)
     }
 
     private var contactIds: [String] { store.all.compactMap(\.contactId) }
