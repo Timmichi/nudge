@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { sameTiming, timingAfter } from "../../rules/part-of-day.js";
 import { promisedKindAfter } from "../../rules/promises.js";
 import { remindsByDefault } from "../../rules/reminders.js";
-import { movedWithTime, nextDate, type Remind } from "../../rules/repeats.js";
+import { movedWithTime, nextDate, pickedPings, type Remind } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { placeAfter, setFriends, writeBubble } from "../promises/change.js";
@@ -37,9 +37,10 @@ export async function changePromises(
   const timing = timingAfter(before, sent);
   // Its switch follows the time of day unless you switched it or picked its pings: on with one, off without, as on a
   // one-time promise.
-  const untouched = before.remind.pings === null && before.remind.on === remindsByDefault(before);
+  const picked = pickedPings(before.remind, before);
+  const untouched = picked === null && before.remind.on === remindsByDefault(before);
   const on = untouched ? remindsByDefault(timing) : before.remind.on;
-  const remind: Remind = { on, pings: movedWithTime(before.remind, timing.time), ...sent.remind, time: timing.time };
+  const remind: Remind = { on, pings: movedWithTime({ ...before.remind, pings: picked }, timing.time), ...sent.remind, time: timing.time };
   const remade = sent.repeat !== undefined && !isDeepStrictEqual(sent.repeat, before.repeat);
   const repeat = sent.repeat ?? before.repeat;
   let madeThrough = before.madeThrough;
