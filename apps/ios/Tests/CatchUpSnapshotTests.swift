@@ -5,7 +5,8 @@ import Testing
 /// The parts of a due friend's sheet, the last day's card, and the flame's own milestone (spec 008; board "Flame
 /// rules, every step": Tap the due bubble, I did it earlier, The last day, Next morning).
 extension NudgeUISnapshotTests {
-    /// Break: a kind missing or worth its old stars, Another idea, Text or Call gone, or a day without its date.
+    /// Break: a kind missing or worth its old stars, the alien, Try another idea, Text or Call gone, or a day without
+    /// its date.
     @Test(arguments: [ColorScheme.light, .dark])
     func catchUpDue(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -46,6 +47,18 @@ extension NudgeUISnapshotTests {
             } reach: {
                 TextOrCall(name: "Christopher-James", text: {}, call: {})
             }, named: "catch-up-suggestion-large-text", .light, typeSize: .accessibility2)
+    }
+
+    /// Break: the alien beside words Nudge didn't say, or a gap left where it stood.
+    @Test func suggestionYourOwnWords() async throws {
+        try await assertSnapshot(
+            SuggestedWords(fromNudge: false) {
+                Text("Bring back the blue bowl")
+            } another: {
+                AnotherIdeaLabel()
+            } reach: {
+                TextOrCall(name: "Priya", text: {}, call: {})
+            }, named: "catch-up-your-own-words", .light)
     }
 
     /// Break: "Text Leo" cut to "Text L…" because the two buttons fit the row together, but one needs more than its half.

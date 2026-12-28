@@ -74,9 +74,10 @@ struct DueSheet: View {
         .onKeyboard { edits?.typing = $0 }
     }
 
-    /// The suggestion with Another nudge; a tap on its words types over them.
+    /// The suggestion with Try another idea; a tap on its words types over them.
     private var suggestion: some View {
-        SuggestedWords {
+        let shown = words.wrappedValue
+        return SuggestedWords(fromNudge: item.nudgeSays && !shown.isEmpty && shown == item.title) {
             if typing {
                 TextField("Suggestion", text: words, prompt: Text("Your own words"), axis: .vertical)
                     .submitLabel(.done)
