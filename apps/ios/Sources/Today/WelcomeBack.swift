@@ -40,7 +40,9 @@ enum NudgeDay {
 
     /// A moment on the calendar date Nudge's day has: 1:30 AM Tuesday gives one on Monday.
     static func date(at now: Date, calendar: Calendar = .current) -> Date {
-        calendar.date(byAdding: .hour, value: -BottomLine.dayStartsAtHour, to: now) ?? now
+        // By the clock, not three hours back: on the day clocks go forward, 3 AM is only two hours after midnight.
+        guard isPastMidnight(now, calendar: calendar) else { return now }
+        return calendar.date(byAdding: .day, value: -1, to: now) ?? now
     }
 
     /// Midnight to 3 AM: the date has changed and Nudge's day hasn't ended yet.
@@ -95,7 +97,7 @@ struct WelcomeBackHost: View {
     let friends: FriendsStore
 
     var body: some View {
-        if let found = store.board?.showUp(waiting.bubbleId) {
+        if let found = store.sheetBoard?.showUp(waiting.bubbleId) {
             let showUp = ShowUp(item: found.item, answering: found.answering)
             let words = WelcomeBackWords(
                 showUp: showUp, today: store.board?.days.first?.date, friendIds: waiting.friendIds)
