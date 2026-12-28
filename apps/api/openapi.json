@@ -87,6 +87,21 @@
           "on": {
             "type": "boolean"
           },
+          "byHand": {
+            "type": "object",
+            "properties": {
+              "times": {
+                "type": "boolean"
+              },
+              "switch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "times",
+              "switch"
+            ]
+          },
           "done": {
             "type": "boolean"
           },
@@ -544,6 +559,21 @@
           },
           "on": {
             "type": "boolean"
+          },
+          "byHand": {
+            "type": "object",
+            "properties": {
+              "times": {
+                "type": "boolean"
+              },
+              "switch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "times",
+              "switch"
+            ]
           },
           "done": {
             "type": "boolean"
@@ -1168,6 +1198,21 @@
           "on": {
             "type": "boolean"
           },
+          "byHand": {
+            "type": "object",
+            "properties": {
+              "times": {
+                "type": "boolean"
+              },
+              "switch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "times",
+              "switch"
+            ]
+          },
           "done": {
             "type": "boolean"
           },
@@ -1625,6 +1670,21 @@
           },
           "on": {
             "type": "boolean"
+          },
+          "byHand": {
+            "type": "object",
+            "properties": {
+              "times": {
+                "type": "boolean"
+              },
+              "switch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "times",
+              "switch"
+            ]
           },
           "done": {
             "type": "boolean"
@@ -15229,6 +15289,21 @@
                           },
                           "on": {
                             "type": "boolean"
+                          },
+                          "byHand": {
+                            "type": "object",
+                            "properties": {
+                              "times": {
+                                "type": "boolean"
+                              },
+                              "switch": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "times",
+                              "switch"
+                            ]
                           },
                           "done": {
                             "type": "boolean"

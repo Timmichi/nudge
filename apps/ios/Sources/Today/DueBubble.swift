@@ -35,16 +35,6 @@ extension TodayBoard.Item {
             .compactMap(\.self).joined(separator: " ")
     }
 
-    /// Under the days to promise, each after the due day: a promise doesn't move it (specs/008-stars-streak). nil when
-    /// nothing is due, as after you let go of a promise: then no day is late.
-    func promiseIsLate(on today: String, pastMidnight: Bool = false) -> String? {
-        guard kind == .rhythm, dueLabel(on: today) != nil, let friend = friends.first.map({ plainName($0.shortName) })
-        else { return nil }
-        return daysLate == nil
-            ? "\(friend) is due \(pastMidnight ? "tonight" : "today") and would be late until then."
-            : "\(friend) stays late until then."
-    }
-
     /// "1 day late", "3 days late".
     static func late(_ days: Int) -> String { days == 1 ? "1 day late" : "\(days) days late" }
 

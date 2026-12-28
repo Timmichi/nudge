@@ -242,14 +242,14 @@ public struct SheetTitleReturn {
 
 extension EnvironmentValues {
     @Entry var sheetTitleReturn: SheetTitleReturn?
-    @Entry var sheetTitleLines = 1
+    @Entry var slidesUnderSheetTitle = false
 }
 
 extension View {
-    /// The sheet's title keeps room for `lines` lines and its "9 left", typed in or not, so nothing under it moves as
-    /// its words wrap or near the limit: a new promise's title, typed in as it opens (text-field sweep, 2026-12-22).
+    /// What's under the sheet's title slides down as its words wrap or "9 left" shows, and back up as they go, instead
+    /// of jumping: a new promise's title, typed in as it opens (Tim, 2026-12-27: no empty line kept under a short name).
     /// Put it on the `NudgeSheet` itself.
-    public func sheetTitleLines(_ lines: Int) -> some View { environment(\.sheetTitleLines, lines) }
+    public func slidesUnderSheetTitle(_ on: Bool) -> some View { environment(\.slidesUnderSheetTitle, on) }
 
     /// Return in this sheet's title says `label` and runs `action`, with the keyboard kept up; `typing` gives the title
     /// the keyboard and says when it has it; `findsNames` while the title finds a person by name, so it isn't
