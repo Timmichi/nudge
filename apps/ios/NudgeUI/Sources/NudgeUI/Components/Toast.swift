@@ -432,10 +432,9 @@ struct ToastStates: View {
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
             // One tap on Promise (2026-12-15): a next step in words, then Undo.
             Toast("Promised for today", systemImage: "calendar.badge.checkmark", next: .init("Add a time") {}) {}
-            Toast("Promised for Wed · renews rhythm", systemImage: "arrow.triangle.2.circlepath") {}
             // The top while a held bubble is over an action: a done, or setting aside.
             Toast("Let go: did it", systemImage: "checkmark", style: .maroon)
-            Toast("Let go: call it off · counts as broken", systemImage: "xmark")
+            Toast("Let go: call it off · counts as a miss", systemImage: "xmark")
             Toast("Done", detail: ToastOwnWordsStates.long, ownWords: true) {}
             ToastOwnWordsStates()
         }

@@ -43,7 +43,7 @@ public struct PromiseSheetSample: View {
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
         } footer: {
-            NudgeButton("Already showed up", systemImage: "checkmark") {}
+            NudgeButton("Did it", systemImage: "checkmark") {}
             NudgeButton("I can't make it", systemImage: "xmark", kind: .setAside) {}
         }
     }

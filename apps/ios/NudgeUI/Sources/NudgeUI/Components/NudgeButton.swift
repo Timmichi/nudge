@@ -3,7 +3,7 @@ import SwiftUI
 /// The buttons from the final screens' sheets: one main action, outlined actions beside it, and quiet links.
 public struct NudgeButton: View {
     public enum Kind: Sendable {
-        /// The one main action on a sheet ("Already showed up"): maroon, filled.
+        /// The one main action on a sheet ("Did it"): maroon, filled.
         case main
         /// Other actions that do something for the friend ("Promise", "Show up now"): white with a maroon edge (decided
         /// 2026-12-13).
@@ -34,8 +34,8 @@ public struct NudgeButton: View {
     @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
 
     /// - Parameters:
-    ///   - detail: a small second line under the title, saying what the choice costs ("Counts as broken", "No
-    ///     penalty"). The button grows to fit it.
+    ///   - detail: a small second line under the title, saying what the choice costs ("Puts out your flame",
+    ///     "Costs nothing"). The button grows to fit it.
     public init(
         _ title: String, detail: String? = nil, systemImage: String? = nil, kind: Kind = .main,
         isLoading: Bool = false, action: @escaping () -> Void
@@ -190,7 +190,7 @@ struct NudgeSheetActions: View {
 
 #Preview("Buttons") {
     VStack(spacing: NudgeSpace.m) {
-        NudgeButton("Already showed up", systemImage: "checkmark") {}
+        NudgeButton("Did it", systemImage: "checkmark") {}
         NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
         HStack(spacing: NudgeSpace.s) {
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
@@ -199,8 +199,8 @@ struct NudgeSheetActions: View {
         NudgeButton("Keep it as it was", kind: .soft) {}
         NudgeButton("Make it a reminder instead", kind: .quiet) {}
         NudgeSheetActions()
-        NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
-        NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
+        NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
+        NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
         NudgeButton("Just Tue Nov 24", detail: "Dec 1 and later stay at 6 PM", kind: .choice) {}
         NudgeButton("Stop repeating", kind: .stop) {}
         NudgeButton("Saving", kind: .main, isLoading: true) {}
