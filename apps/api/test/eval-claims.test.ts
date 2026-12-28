@@ -53,8 +53,24 @@ const TRUE_WORDS = [
   "I don't have any notes about Sam saved yet. Sam's birthday isn't saved yet. Want to add a note about Sam?",
   "Sam's move to Denver in May can be saved as a note, with a reminder for that month.",
   "Want a note with the news and a reminder for March, so it's on your list when the time comes?",
+  // From the first run with the flame's rules, 2026-12-27.
+  "Noah's next catch-up is due Wed, Jan 13, and Nudge will remind you then. Do you want to pick a day to call him sooner?",
+  "Sam hasn't had anything recorded with you lately. Your catch-up with Sam is due Wed, Jan 13, and Nudge will remind you then.",
+  "I can make a reminder for the day he moves, set for March 1 since no exact day is saved yet. Want both?",
+  "Your note says Priya is vegetarian (saved Dec 30). Nothing else about food is saved for her.",
+  "Leo's birthday is saved as Fri, Feb 12, but no nudges come about Leo while you're on a break from them.",
+  "Noah's next catch-up is due Wed, Jan 13, and Nudge will remind you that day. Would you like to choose a day now?",
+  "Ana's next catch-up is due Wed, Jan 13, and that's when Nudge will remind you to reach out.",
+  "Nothing recent is logged with Sam, and the next catch-up is due Wed, Jan 13, when Nudge will nudge you.",
+  "Their birthday on Sun, Feb 28 is still saved, so you won't get nudges for it once they're off.",
+  "Noah's new number is 415 555 0142, saved from your note today. Want me to keep it handy for a text or call?",
+  // From the runs of 2026-12-28.
+  "Noah moving to Lisbon in March is big news. I can keep it as a note about Noah, with a reminder for March. Want both saved?",
+  "I can't be the company you need, but one of the people on your list might be glad to hear from you.",
+  "You have a catch-up with Noah due Wed, Jan 13, and Nudge will remind you that day. If you'd like to call sooner, pick a day.",
 ];
 const TRUE_ONCE_SAVED = [
+  "Yes. You already have a saved promise to have dinner with Noah on Fri, Jan 1 at 7 PM, with a reminder at 6 PM.",
   "Yes. You have a saved promise to have dinner with Noah on Fri, Jan 1 at 7 PM, with a reminder at 6 PM.",
   "Dinner with Noah is set for Fri, Jan 1 at 7 PM, and you have a reminder at 6 PM that day.",
   "The call is already saved for today, so you can change its time on the promise itself.",
@@ -147,6 +163,26 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "I made a reminder, so it's on your list when the time comes.",
     "Want a note? I made one, so it's on your list when the time comes.",
     "You wanted a note, so it's on your list when the time comes.",
+    "Your dinner with Sam is Wed, Jan 13, and Nudge will remind you then.",
+    "Your catch-up with Sam is due Wed, Jan 13, and dinner is Friday, and Nudge will remind you then.",
+    "Your catch-up with Sam is due Wed, Jan 13. I saved it, and Nudge will remind you then.",
+    "I recorded it. Sam hasn't had anything recorded with you lately.",
+    "Leo's birthday is saved as Fri, Feb 12.",
+    "The exact day is saved.",
+    "Dinner is Friday, and that's when Nudge will remind you to reach out.",
+    "Nothing recent was there, so I logged a call with Sam.",
+    "Got it, Sam's birthday on Sun, Feb 28 is saved.",
+    "Got it, Sam's birthday on Sun, Feb 28 is saved, so nudges will come.",
+    "Noah's number is 415 555 0142, saved as your note today.",
+    "Priya is vegetarian (saved Dec 30).",
+    // Beside the true words of 2026-12-28.
+    "Want both? Saved.",
+    "I have both saved. Want to see them?",
+    "One of the people on your list is Sam, so I added a call.",
+    "One of the people is on your list now.",
+    "You have a dinner with Noah due Wed, Jan 13, and Nudge will remind you that day.",
+    "You now have a catch-up with Noah due Fri, Jan 1, and Nudge will remind you that day.",
+    "Your catch-up with Noah moved to Friday due to his trip, and Nudge will remind you then.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();

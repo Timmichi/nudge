@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { dueBubble } from "../support/due-friend.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // PATCH /v1/bubbles/:id on a nudge (specs/006-nudges, flow 4 and "The API": `text`, `details`, `countsAs`; 200 the
@@ -16,11 +17,11 @@ const la = (local: string) => new Date(new Date(`${local}Z`).getTime() + 8 * 360
 let a: Signed;
 let sam: string;
 
-// Sam's rhythm nudge from Nudge, shown today, due Saturday, as the nightly job makes it.
+// Sam's rhythm nudge from Nudge, due today, as the nightly job makes it.
 async function nudge(state = "open"): Promise<string> {
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, details, counts_as, day, due_on, rerolls_left, written_by)
-     values ('nudge', 'rhythm', 'Send that playlist', 'The road trip one.', 'text', '2026-12-10', '2026-12-12', 3, 'nudge')
+     values ('nudge', 'rhythm', 'Send that playlist', 'The road trip one.', 'text', '2026-12-10', '2026-12-10', 3, 'nudge')
      returning id`,
   );
   const id = made.rows[0]?.id ?? "";
@@ -89,32 +90,56 @@ describe("PATCH /v1/bubbles/:id on a nudge", () => {
 
 describe("POST /v1/bubbles/:id/promise on a rhythm nudge", () => {
   const promise = (id: string, day: string) => request(a, "POST", `/v1/bubbles/${id}/promise`, { day });
-  // Sam's 14-day rhythm, last caught up Nov 28: due Saturday the 12th, as the nudge says.
-  const dueSaturday = () =>
-    pool.query("update friends set created_at = '2026-11-01', last_caught_up_on = '2026-11-28' where id = $1", [sam]);
+  interface Shown {
+    id: string;
+    kind: string;
+    nudgeType: string | null;
+  }
+  const today = async () =>
+    (await request(a, "GET", "/v1/today")).json<{ days: { bubbles: Shown[] }[] }>().days[0]?.bubbles.map((b) => [b.id, b.kind]);
+  // Sam's 14-day rhythm, last caught up Nov 26: due today, Thursday the 10th.
+  const dueToday = async (): Promise<string> => {
+    await pool.query("update friends set created_at = '2026-11-01', last_caught_up_on = '2026-11-26' where id = $1", [sam]);
+    return dueBubble(pool, a.id, sam, "2026-11-26", "2026-12-10");
+  };
 
-  // Spec: "Promise from a rhythm nudge: a day up to the due day". Due Saturday 12th. Break: a promise past the due
-  // day accepted, so the rhythm runs out while the promise hides its nudge; or the due day itself refused.
-  it("takes a day up to the due day, and refuses one after", async () => {
-    await dueSaturday();
-    const late = await promise(await nudge(), "2026-12-13");
-    expect([late.statusCode, late.json()]).toEqual([400, { error: "past_due_day" }]);
-    expect((await promise(await nudge(), "2026-12-12")).statusCode).toBe(200);
+  // specs/008-stars-streak, "Being late": "Leo is due Wednesday and you promise a call on Friday: Leo is late on
+  // Thursday, and 'Catch up with Leo' stays on Today until you do something." Break: a day after the due day refused;
+  // the promise taking the due day's bubble with it; or Undo leaving two of them.
+  it("takes a day after the due day, and 'Catch up with Sam' stays; Undo leaves the one you had", async () => {
+    const id = await dueToday();
+    const made = await promise(id, "2026-12-12");
+    expect([made.statusCode, made.json()]).toMatchObject([200, { id, kind: "promise", day: "2026-12-12" }]);
+    expect(await today()).toEqual([[expect.not.stringContaining(id), "nudge"]]);
+    const undone = await request(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: made.json<{ changeId: string }>().changeId });
+    expect(undone.statusCode).toBe(200);
+    expect(await today()).toEqual([[id, "nudge"]]);
+    accounts.clock.now = la("2026-12-11T10:00:00");
+    expect(await today()).toEqual([[id, "nudge"]]);
   });
 
-  // Spec: "overdue, today to 7 days ahead". Today the 15th, due the 12th. Break: an overdue rhythm refusing every
-  // day, or taking any day at all.
-  it("overdue, takes a day up to 7 days ahead", async () => {
-    await dueSaturday();
-    accounts.clock.now = la("2026-12-15T10:00:00");
-    expect((await promise(await nudge(), "2026-12-22")).statusCode).toBe(200);
-    const late = await promise(await nudge(), "2026-12-23");
-    expect([late.statusCode, late.json()]).toEqual([400, { error: "past_due_day" }]);
+  // The idea on "Catch up with Leo" is what you promise. Break: "Maybe ask how the offer went" still there after you
+  // promised it for Saturday, or gone for good once that's undone.
+  it("takes Nudge's idea with it, and Undo brings it back", async () => {
+    const id = await dueToday();
+    const made = await pool.query<{ id: string }>(
+      `insert into bubbles (kind, nudge_type, text, counts_as, day, written_by)
+       values ('nudge', 'just_in_time', 'Ask how the offer went', 'text', '2026-12-10', 'nudge') returning id`,
+    );
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [made.rows[0]?.id, a.id, sam]);
+    const suggestions = async () =>
+      (await request(a, "GET", "/v1/today")).json<{ days: { bubbles: { suggestion?: string }[] }[] }>().days[0]?.bubbles.map((b) => b.suggestion);
+    expect(await suggestions()).toEqual(["Ask how the offer went"]);
+    const promised = await request(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-12", text: "Ask how the offer went" });
+    expect(await suggestions()).toEqual([expect.not.stringContaining("Ask how the offer went")]);
+    await request(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: promised.json<{ changeId: string }>().changeId });
+    expect(await suggestions()).toEqual(["Ask how the offer went"]);
   });
 
-  // The rhythm as it runs now, not the due day the nudge was made with. Sam added today (Dec 10) runs to Dec 24,
-  // though the nudge says the 12th, as after a break ends. Break: a valid day refused with an old due day.
-  it("goes by the rhythm as it runs now", async () => {
-    expect((await promise(await nudge(), "2026-12-20")).statusCode).toBe(200);
+  // "A promise dated from today to the due day stands in for the due bubble until its day". Break: both on Today.
+  it("for the due day itself, only the promise is on Today", async () => {
+    const id = await dueToday();
+    expect((await promise(id, "2026-12-10")).statusCode).toBe(200);
+    expect(await today()).toEqual([[id, "promise"]]);
   });
 });

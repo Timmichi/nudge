@@ -9,6 +9,7 @@ import Testing
     private struct Screen: View {
         let friends: FriendsStore
         let notes: NotePages
+        let today: TodayStore
         @State private var open = true
 
         var body: some View {
@@ -21,7 +22,9 @@ import Testing
                         Drawer(name: "You", initials: nil, streak: 0, stars: 0, onSettings: {})
                     }
                     .navigationDestination(isPresented: $open) {
-                        FriendPage(id: "f1", store: friends, photos: ContactPhotos(), repeating: [])
+                        FriendPage(
+                            id: "f1", store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow(),
+                            today: today)
                     }
             }
             .environment(\.notePages, notes)
@@ -47,7 +50,7 @@ import Testing
         let list = NoteListStore(api: api, account: UUID().uuidString, friends: { [] }, clock: ManualClock())
         let notes = NotePages(list: list, speaking: nil, chrome: chrome, keyboard: EarlyKeyboard())
 
-        try await VoiceOver.onScreen(Screen(friends: friends, notes: notes)) { view in
+        try await VoiceOver.onScreen(Screen(friends: friends, notes: notes, today: TodayStore(api: api))) { view in
             let tell = try await VoiceOver.find("Tell Nudge something about Noah", in: view)
             let root = try #require(view.window?.rootViewController)
             let pages = try #require(Self.pages(under: root))

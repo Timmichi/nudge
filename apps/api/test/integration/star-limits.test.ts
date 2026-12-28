@@ -6,8 +6,8 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // The star limits in the done and "We caught up" answers (specs/008-stars-streak "The rules" and "The API"; spec F7).
-// Expected values are the spec's: a Text 10, a Call 40, a Meet up 80; once per friend a day (the biggest counts, a
-// bigger thing pays the difference); 800 a week, Monday to Sunday.
+// Expected values are the spec's: a Text 10, a Call 20, a Meet up 40; once per friend a day (the biggest counts, a
+// bigger thing pays the difference); 400 a week, Monday to Sunday.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -48,13 +48,13 @@ afterAll(async () => {
 });
 
 describe("once per friend a day", () => {
-  // "Text Sam and his meet-up drops from ★80 to ★70, and its pill says 'Met up with Sam ★ +70'." Break: the meet-up
+  // "Text Leo, then see Leo: 40 in all." Break: the meet-up
   // paid in full, or the text's 10 counted toward Priya.
   it("pays a bigger thing for Sam the difference, and Priya hers in full", async () => {
     await keep(a, await today(a, "text", [sam]));
     const meetUp = await keep(a, await today(a, "meet_up", [sam, priya]));
-    expect(starsOf(meetUp)).toEqual({ kind: 70 + 80, keptYourWord: 0, noneBecause: null, weekFull: false });
-    expect(meetUp.json()).toMatchObject({ starTotal: 160 });
+    expect(starsOf(meetUp)).toEqual({ kind: 30 + 40, keptYourWord: 0, noneBecause: null, weekFull: false });
+    expect(meetUp.json()).toMatchObject({ starTotal: 100 + 80 });
   });
 
   // "Already got stars for Noah today." Break: a smaller thing paid, the pill given no reason, or a resend saying
@@ -77,17 +77,17 @@ describe("once per friend a day", () => {
   });
 });
 
-describe("800 a week", () => {
+describe("400 a week", () => {
   // "Met up with Sam ★ +30 · week's stars full", then "Full week of stars". Break: the week's limit missing, weekFull
   // missing on the one that reaches it, or set again after.
-  it("pays what's left on the one that reaches 800, then nothing, and starts again on Monday", async () => {
-    await earlierThisWeek(a, 770);
+  it("pays what's left on the one that reaches 400, then nothing, and starts again on Monday", async () => {
+    await earlierThisWeek(a, 370);
     expect(starsOf(await keep(a, await today(a, "meet_up", [sam])))).toEqual({ kind: 30, keptYourWord: 0, noneBecause: null, weekFull: true });
     expect(starsOf(await keep(a, await today(a, "call", [priya])))).toEqual({ kind: 0, keptYourWord: 0, noneBecause: "week_full", weekFull: false });
     // Monday the 14th, 3 AM in Paris: a new week.
     accounts.clock.now = new Date("2026-12-14T02:00:00Z");
     const monday = await make(a, { text: "Call", countsAs: "call", day: "2026-12-14", friendIds: [priya] }).then(idOf);
-    expect(starsOf(await keep(a, monday))).toMatchObject({ kind: 40, noneBecause: null });
+    expect(starsOf(await keep(a, monday))).toMatchObject({ kind: 20, noneBecause: null });
   });
 });
 
@@ -101,7 +101,7 @@ describe("done order", () => {
     await keep(a, lunch);
     const order = await pool.query(
       `select count(distinct created_at)::int as places,
-              bool_and(created_at > (select created_at from star_events where user_id = $1 and bubble_id is null)) as after
+              bool_and(created_at > (select created_at from star_events where user_id = $1 and source = 'bubble' and bubble_id is null)) as after
        from star_events where bubble_id = $2`,
       [a.id, lunch],
     );
@@ -110,7 +110,7 @@ describe("done order", () => {
 });
 
 describe("a wiped bubble", () => {
-  // Break: Delete now splitting Sam's kept part in two, so his day reads 80, not 120, and Dinner pays 40 again.
+  // Break: Delete now taking Sam's kept part out of his day, so Dinner pays 40 again.
   it("still counts what it paid for Sam that day", async () => {
     const lunch = idOf(await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] }));
     await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
@@ -134,22 +134,22 @@ describe("Undo", () => {
     return row.rows[0];
   };
 
-  // "Undo the text and the meet-up's row goes back to 80." Break: Undo working out only the undone row, so the
-  // meet-up keeps paying 70 for a day with nothing else for Sam.
-  it("gives the meet-up its 80 back when the text before it is undone", async () => {
+  // "Undo the text and the meet-up's row goes back to 40." Break: Undo working out only the undone row, so the
+  // meet-up keeps paying 30 for a day with nothing else for Sam.
+  it("gives the meet-up its 40 back when the text before it is undone", async () => {
     const text = await today(a, "text", [sam]);
     const kept = await keep(a, text);
     const meetUp = await today(a, "meet_up", [sam]);
     await keep(a, meetUp);
-    expect(await paidFor(meetUp, sam)).toEqual({ ledger: 70, earned: 70 });
+    expect(await paidFor(meetUp, sam)).toEqual({ ledger: 30, earned: 30 });
     await undo(text, kept);
-    expect(await paidFor(meetUp, sam)).toEqual({ ledger: 80, earned: 80 });
+    expect(await paidFor(meetUp, sam)).toEqual({ ledger: 40, earned: 40 });
   });
 
-  // "At 790 for the week, undo Sam's text and Priya's call that paid 0 pays its 10." Break: Undo working out only
+  // "At 390 for the week, undo Sam's text and Priya's call that paid 0 pays its 10." Break: Undo working out only
   // Sam's day, not the week's later rows.
   it("pays a call the week's limit stopped, once the text before it is undone", async () => {
-    await earlierThisWeek(a, 790);
+    await earlierThisWeek(a, 390);
     const text = await today(a, "text", [sam]);
     const kept = await keep(a, text);
     const priyaCall = await today(a, "call", [priya]);
@@ -159,10 +159,10 @@ describe("Undo", () => {
   });
 
   // A wiped bubble's part can't be paid again, so the 10 Undo frees go to the next one. Break: the wiped call worked
-  // out again in Undo's sums and taking the 10, so Leo's call stays at 0 and the week at 790.
+  // out again in Undo's sums and taking the 10, so Leo's call stays at 0 and the week at 390.
   it("passes over a wiped call and pays the next one", async () => {
     const leo = await friend(a, "Leo");
-    await earlierThisWeek(a, 790);
+    await earlierThisWeek(a, 390);
     const text = await today(a, "text", [sam]);
     const kept = await keep(a, text);
     const priyaCall = await today(a, "call", [priya]);
@@ -176,12 +176,12 @@ describe("Undo", () => {
   });
 
   // A friend deleted for good whose group bubble lives on: their part has no stars_earned left. Break: Undo paying
-  // Priya's part the 10 it frees, in the ledger only, so a rollback (stars_earned) shows 790 and the ledger 800.
+  // Priya's part the 10 it frees, in the ledger only, so a rollback (stars_earned) shows 390 and the ledger 400.
   it("passes over a deleted friend's part of a group call", async () => {
     const leo = await friend(a, "Leo");
-    await earlierThisWeek(a, 790);
+    await earlierThisWeek(a, 390);
     // Earned for a friend since wiped: in the rollback's total too.
-    await pool.query("update users set stars_from_wiped = 790 where id = $1", [a.id]);
+    await pool.query("update users set stars_from_wiped = 390 where id = $1", [a.id]);
     const text = await today(a, "text", [sam]);
     const kept = await keep(a, text);
     await keep(a, await today(a, "call", [priya, leo]));
@@ -189,11 +189,11 @@ describe("Undo", () => {
     await call(a, "DELETE", `/v1/recently-deleted/friends/${priya}`);
     await undo(text, kept);
     const totals = await pool.query(
-      `select (select sum(amount)::int from star_events where user_id = $1) as ledger,
+      `select (select sum(amount)::int from star_events where user_id = $1 and source = 'bubble') as ledger,
               (select stars_from_wiped + (select coalesce(sum(stars_earned), 0)::int from bubble_members where user_id = $1)
                from users where id = $1) as earned`,
       [a.id],
     );
-    expect(totals.rows[0]).toEqual({ ledger: 800, earned: 800 });
+    expect(totals.rows[0]).toEqual({ ledger: 400, earned: 400 });
   });
 });

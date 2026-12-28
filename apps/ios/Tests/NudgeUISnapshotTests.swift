@@ -64,6 +64,22 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A friend's page shows 2 of the things Nudge knows, then "See all 5". Break: everything showing at once, or "See
+    /// all" when there's nothing more to see.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsFirst(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsFirstStates(), named: "nudge-knows-first-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// What to do for a friend: four side by side, two by two at the largest text. Break: a word cut or its icon gone.
+    @Test func friendActions() async throws {
+        try await assertSnapshot(FriendActionsStates(), named: "friend-actions-light", .light)
+        try await assertSnapshot(FriendActionsStates(), named: "friend-actions-dark", .dark)
+        try await assertSnapshot(
+            FriendActionsStates(), named: "friend-actions-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// The rows of that card with a one-line and a five-line fact and a pattern, then at the largest text. Break: words
     /// touching a line between rows or the card's edge, or ↗ alone on a line.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -798,6 +814,17 @@ struct NudgeUISnapshotTests {
             named: "streak-milestone-\(days)-\(step)", .light)
     }
 
+    /// The all-clear moment's last picture, small (spec F3), as Reduce Motion shows it. Break: Nudge or the words
+    /// missing or running into each other, or the light picture in dark mode.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func allClearFilm(_ scheme: ColorScheme) async throws {
+        let small = 0.2
+        try await assertSnapshot(
+            AllClearFilm(still: true).frame(width: 402, height: 874)
+                .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
+            named: "all-clear-film-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A pill over someone's own long words, and over a line of the app's own (Tim, 2026-12-24). Break: their words
     /// wrapping again, which makes the pill taller and moves its Undo down, or the app's own line cut, so it no longer
     /// says what to do.
@@ -922,12 +949,26 @@ struct NudgeUISnapshotTests {
     }
 
     /// The share of pixels that differ by more than a hair (edge smoothing), or nil when the sizes differ.
+    /// Rows and pixels with the same bytes are skipped: tests are built without optimisation, and working out the
+    /// difference for every pixel took most of these tests' time.
     private static func difference(_ one: Data, _ other: Data) -> Double? {
         guard let a = pixels(one), let b = pixels(other), a.width == b.width, a.height == b.height else { return nil }
+        let row = a.width * 4
         var differing = 0
-        for start in stride(from: 0, to: a.bytes.count, by: 4)
-        where (0..<4).contains(where: { abs(Int(a.bytes[start + $0]) - Int(b.bytes[start + $0])) > 8 }) {
-            differing += 1
+        a.bytes.withUnsafeBytes { one in
+            b.bytes.withUnsafeBytes { other in
+                func same(_ start: Int, _ count: Int) -> Bool {
+                    memcmp(one.baseAddress! + start, other.baseAddress! + start, count) == 0
+                }
+                for start in stride(from: 0, to: one.count, by: row) where !same(start, row) {
+                    for pixel in stride(from: start, to: start + row, by: 4)
+                    where !same(pixel, 4)
+                        && (0..<4).contains(where: { abs(Int(one[pixel + $0]) - Int(other[pixel + $0])) > 8 })
+                    {
+                        differing += 1
+                    }
+                }
+            }
         }
         return Double(differing) / Double(a.width * a.height)
     }

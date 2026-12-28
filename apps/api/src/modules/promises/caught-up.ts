@@ -60,9 +60,9 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
         } else {
           if (c.day > today || c.day < addDays(today, -6)) return { status: "bad_day" };
           const inserted = await db.query(
-            `insert into bubbles (id, kind, text, details, counts_as, day) values ($1, 'caught_up', $2, $3, $4, $5)
+            `insert into bubbles (id, kind, text, details, counts_as, day, created_at) values ($1, 'caught_up', $2, $3, $4, $5, $6)
              on conflict (id) do nothing`,
-            [c.id, c.text, c.details, c.countsAs, c.day],
+            [c.id, c.text, c.details, c.countsAs, c.day, now],
           );
           if (inserted.rowCount === 0) return { status: "id_taken" };
           // It renews their rhythm (an open rhythm nudge floats off), read before last_caught_up_on moves.

@@ -12,9 +12,11 @@ export interface PromiseFacts {
   // It's off its first day, or it's a make-up: a move sets moved_at, moving back to its first day clears it (Tim,
   // 2026-12-16), and Pick a new day sets it when it makes the promise, so a make-up always counts as moved.
   moved: boolean;
-  // What it counted as when promised, and what it counts as now (or when done).
-  promisedCountsAs: CountsAs | null;
+  // What it counts as now (or when done).
   countsAs: CountsAs;
+  // What it counted as when promised (promisedKindAfter): another kind now is no longer what you promised. null with
+  // firstDay.
+  promisedCountsAs: CountsAs | null;
 }
 
 // One of your rows on it: the day that friend was promised, and the day it was done (or "I went anyway").
@@ -27,30 +29,27 @@ export interface Row {
 export const memberStates = ["open", "done", "cancelled", "skipped", "missed", "friend_cancelled", "expired"] as const;
 export type MemberState = (typeof memberStates)[number];
 
-// The bonus: half the stars of the smaller of the promised kind and what it counts as (promised Meet up, did a Text:
-// 10 + 5). The doubled star values make it always whole.
-export function bonusStars(p: PromiseFacts): number {
-  return Math.min(starsFor(p.promisedCountsAs ?? p.countsAs), starsFor(p.countsAs)) / 2;
-}
+// The Kept your word bonus, the same for every kind (specs/008-stars-streak "Stars").
+export const BONUS_STARS = 10;
 
-// Promised before its day as first set and on it (never moved, or moved back): the bonus is there to earn, or was.
-const madeAhead = (p: PromiseFacts, row: Row): boolean =>
-  p.firstDay !== null && !p.moved && row.promisedOn !== null && row.promisedOn < p.firstDay;
+// Promised before its day as first set, on it (never moved, or moved back), and still the kind promised (Tim,
+// 2026-12-26: a call changed to a text on its day loses it, until it's changed back): the bonus is there to earn, or was.
+const asPromised = (p: PromiseFacts, row: Row): boolean =>
+  p.firstDay !== null && !p.moved && p.countsAs === p.promisedCountsAs && row.promisedOn !== null && row.promisedOn < p.firstDay;
 
-// Kept your word, for one row: made ahead, on its first day (never moved, or moved back), and done on that day. Done
-// early it earns its normal stars only (Tim, 2026-12-16). A friend added on its day was promised that day, so their
-// part earns no bonus.
+// Kept your word, for one row: as promised, and done on its first day. Done early it earns its normal
+// stars only (Tim, 2026-12-16). A friend added on its day was promised that day, so their part earns no bonus.
 export const keptYourWord = (p: PromiseFacts, row: Row): boolean =>
-  madeAhead(p, row) && row.doneOn !== null && row.doneOn === p.firstDay;
+  asPromised(p, row) && row.doneOn !== null && row.doneOn === p.firstDay;
 
 // Whether keeping it on its day would still earn the bonus, for the card, the move sheet and the early-keep line.
 export const bonusOnOffer = (p: PromiseFacts, row: Row, today: string): boolean =>
-  madeAhead(p, row) && row.doneOn === null && p.firstDay !== null && today <= p.firstDay;
+  asPromised(p, row) && row.doneOn === null && p.firstDay !== null && today <= p.firstDay;
 
 // What one done row earns: its kind's stars, and the bonus.
 export const starsOf = (p: PromiseFacts, row: Row): Stars => ({
   kind: starsFor(p.countsAs),
-  keptYourWord: keptYourWord(p, row) ? bonusStars(p) : 0,
+  keptYourWord: keptYourWord(p, row) ? BONUS_STARS : 0,
 });
 
 // What a change asks for, as the on-its-day lock needs it.
@@ -59,12 +58,14 @@ export interface Change {
   day?: string;
   // A friend taken off it.
   removesFriend?: boolean;
+  addsFriend?: boolean;
 }
 
-// On its day (or later) the day is locked and nobody can be taken off; adding a person and changing the words, details,
-// time, place or kind is fine. Before its day, anything. To change the day on its day: call it off, then Pick a new day.
+// On its day (or later) the day is locked and nobody can be taken off; adding a person (only on the day: once it has
+// passed they'd be late for a day nobody promised them) and changing the words, details, time, place or kind is fine. Before its day, anything. To change the day on its day: call it off, then Pick a new day.
 export const lockedOnItsDay = (day: string, today: string, change: Change): boolean =>
-  today >= day && ((change.day !== undefined && change.day !== day) || change.removesFriend === true);
+  (today >= day && ((change.day !== undefined && change.day !== day) || change.removesFriend === true)) ||
+  (today > day && change.addsFriend === true);
 
 // What it counts as when promised follows every change before its day, and stays put from its day on.
 export const promisedKindAfter = (p: { day: string; promisedCountsAs: CountsAs }, newCountsAs: CountsAs, today: string): CountsAs =>

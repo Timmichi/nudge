@@ -20,6 +20,8 @@ enum PromiseCalls {
         var renewed: [Renewed] = []
         /// A rhythm nudge in your own words that floated off, for "Still want to do this?".
         var stillWant: StillWant? = nil
+        /// What the flame went up to, from an earlier day logged now; nil when it didn't move.
+        var flame: Int? = nil
     }
 
     /// "Rhythm with Noah renewed · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
@@ -44,11 +46,14 @@ enum PromiseCalls {
         let askToEnd: Bool
     }
 
-    /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's).
-    static func keep(_ api: Client, id: String, actionId: String, friendIds: [String]?) async -> Saving.Answer<Kept> {
+    /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's). `day` is an
+    /// earlier one ("I did it earlier", on a late promise); nil is today.
+    static func keep(
+        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil
+    ) async -> Saving.Answer<Kept> {
         do {
             switch try await api.keepBubble(
-                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds)))
+                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds, day: day)))
             {
             case .ok(let ok):
                 let body = try ok.body.json
@@ -63,7 +68,7 @@ enum PromiseCalls {
                         },
                         stillWant: body.stillWant.map {
                             StillWant(bubbleId: $0.bubbleId, friendId: $0.friendId, text: $0.text)
-                        }))
+                        }, flame: day == nil ? nil : body.streak?.wentUp?.to))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -84,6 +89,38 @@ enum PromiseCalls {
             case .ok(let ok):
                 let body = try ok.body.json
                 return .saved(CalledOff(changeId: body.changeId, askToEnd: body.askToEnd == true))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /bubbles/:id/let-go: calling off a promise once its day has passed.
+    static func letGo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<CalledOff> {
+        do {
+            switch try await api.letGoPromise(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok): return .saved(CalledOff(changeId: try ok.body.json.changeId, askToEnd: false))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// "Sam cancelled" once its day has passed is the check-in's answer (POST /check-in/answers), for 6 days.
+    static func cancelledLate(
+        _ api: Client, id: String, day: String, friendId: String, actionId: String
+    ) async -> Saving.Answer<Saving.Saved> {
+        do {
+            let body = Operations.answerCheckIn.Input.Body.jsonPayload(
+                actionId: actionId, bubbleId: id, friendId: friendId, day: day, answer: .cancelled)
+            switch try await api.answerCheckIn(body: .json(body)) {
+            case .ok: return .saved(.init())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -137,6 +174,13 @@ enum PromiseCalls {
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
         } catch { return Saving.thrown(error) }
+    }
+
+    /// The change, then the nudge it answered too. Undone already is answered as it is, so Try again can send both.
+    static func undo(_ api: Client, id: String, _ change: TodayStore.Undo) async -> Saving.Answer<Saving.Saved> {
+        let undone = await undo(api, id: id, changeId: change.changeId)
+        guard case .saved = undone, let nudge = change.nudge else { return undone }
+        return await undo(api, id: nudge.id, changeId: nudge.changeId)
     }
 
     /// POST /bubbles/:id/take-back: a promise just made goes, and the reminder it replaced comes back, together.

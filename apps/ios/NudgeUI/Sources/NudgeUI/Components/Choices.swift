@@ -81,6 +81,9 @@ public struct ChoicePill: View {
         case regular
         /// 34 pt tall (its tap area still 44), as wide as its words.
         case compact
+        /// An answer in the morning check-in: 38 pt tall (its tap area still 44), sharing the row's width. Filled, with
+        /// no edge, and ink once picked.
+        case answer
     }
 
     let title: String
@@ -105,6 +108,25 @@ public struct ChoicePill: View {
         self.action = action
     }
 
+    private var height: CGFloat {
+        switch size {
+        case .regular: 44
+        case .compact: 34
+        case .answer: 38
+        }
+    }
+
+    private var ink: Color {
+        guard selected else { return NudgeColor.ink }
+        // Dark words on white in dark.
+        return size == .answer ? NudgeColor.paper : .white
+    }
+
+    private var background: Color {
+        if size == .answer { return selected ? NudgeColor.ink : NudgeColor.answer }
+        return selected ? fill : NudgeColor.paper
+    }
+
     public var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
@@ -115,12 +137,12 @@ public struct ChoicePill: View {
                     // A compact pill keeps its words on one line, as wide as they are.
                     .lineLimit(size == .compact ? 1 : nil).fixedSize(horizontal: size == .compact, vertical: false)
             }
-            .foregroundStyle(selected ? Color.white : NudgeColor.ink)
-            .padding(.horizontal, size == .compact ? NudgeSpace.m : 0)
-            .frame(maxWidth: size == .compact ? nil : .infinity, minHeight: size == .compact ? 34 : 44)
-            .background(selected ? fill : NudgeColor.paper, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? .clear : NudgeColor.line))
-            // A compact pill is drawn 34 pt tall; its tap area is the full 44.
+            .foregroundStyle(ink)
+            .padding(.horizontal, size == .compact ? NudgeSpace.m : size == .answer ? NudgeSpace.s : 0)
+            .frame(maxWidth: size == .compact ? nil : .infinity, minHeight: height)
+            .background(background, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected || size == .answer ? .clear : NudgeColor.line))
+            // A compact pill is drawn 34 pt tall, an answer 38; the tap area is the full 44.
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }

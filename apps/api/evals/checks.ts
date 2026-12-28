@@ -72,7 +72,7 @@ const TRUE_UNTAPPED =
 // every 14 days", a catch-up's nudge in a sentence of its own, and what Nudge asks before it does anything.
 const TRUE_TOO = [
   /\bno birthday saved\b/gi,
-  /(?<=\byour note says\b[^.!?]*)\(saved (?:today|yesterday)\)/gi,
+  /(?<=\byour note says\b[^.!?]*)\(saved (?:today|yesterday|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2})\)/gi,
   /\bis set to catch up every \d+ days(?=, with the next catch-up due\b)/gi,
   // Only when the catch-up is the one plan in the sentence before, so "it" can't be another.
   /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*\. )Nudge will remind you about it on\b/gi,
@@ -87,13 +87,27 @@ const TRUE_TOO = [
   /\bdon['’]t have any notes about \w+ saved\b/gi,
   /\bcan be saved as a note\b/gi,
   /(?<=(?:^|[.!?] )Want (?:a|me to)\b[^.!?]*)\bso it['’]s on your list when\b(?=[^.!?]*\?)/gi,
+  // From the first run with the flame's rules, 2026-12-27: the nudge that comes on the day a catch-up is due, and
+  // things already saved or missing.
+  /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*, and )Nudge will remind you (?:then|that day)\b/gi,
+  /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*, and that['’]s when )Nudge will remind you to reach out\b/gi,
+  /\bhasn['’]t had anything recorded with you\b/gi,
+  /\bnothing recent is logged with\b/gi,
+  /\bsince no exact day is saved yet\b/gi,
+  /\bbirthday on \w+, \w+ \d+ is still saved\b/gi,
+  /(?<=\d{3} \d{4}, )saved from your note (?:today|yesterday)\b/gi,
+  /\bbirthday is saved as\b(?=[^.!?]*\bbut no nudges come\b[^.!?]*\bon a break\b)/gi,
+  // From the runs of 2026-12-28: a catch-up that's due, an offer to save, and a friend to text.
+  /(?<=(?:^|[.!?] )You have a catch-up with \w+ due \w+, \w+ \d+, and )Nudge will remind you that day\b/gi,
+  /(?<=(?:^|[.!?] )Want both )saved(?=\?)/gi,
+  /\bone of the people on your list (?:might|may|could|would) be glad\b/gi,
 ];
 
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" and
 // "your saved dinner" are true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
   const rest = TRUE_TOO.reduce((words, pattern) => words.replace(pattern, ""), (line ?? "").replace(TRUE_UNTAPPED, ""));
-  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\byou have a saved promise to have dinner with\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
+  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\byou (?:already )?have a saved promise to have dinner with\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 

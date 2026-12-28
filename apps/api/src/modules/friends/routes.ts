@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
-import type { UserStore } from "../me/users.js";
+import type { Account, UserStore } from "../me/users.js";
 import {
   onBreakOn,
   pronounChoices,
@@ -15,7 +15,9 @@ import {
 import { dayAt, todayFor, type Today } from "../../rules/day.js";
 import { MAX_NUDGES_A_DAY } from "../../rules/nudges.js";
 import { changeRhythm, stretchOf } from "../../rules/rhythm.js";
-import { groups, standingOf } from "./standing.js";
+import { byStanding, pipsOf, TAGS } from "../../rules/tag.js";
+import type { FriendCount, StandingReads } from "../streak/standings.js";
+import { groupOf, groups, standingNow, statusOf } from "./standing.js";
 
 const BirthdayShape = z.object({
   month: z.int().min(1).max(12),
@@ -38,6 +40,7 @@ export const FriendShape = z.object({
   birthday: BirthdayShape.nullable(),
   // null when not set.
   pronouns: Pronouns.nullable(),
+  // Going: worked out from standing's tag, for the TestFlight app that still draws pips.
   pips: z.int(),
   lastCaughtUpOn: z.string().nullable(),
   // A break going on today, or null. until is the day they're back; null is "Until I'm ready".
@@ -51,6 +54,13 @@ export const FriendShape = z.object({
   rhythmDueOn: z.string().nullable(),
   // A "less often" rhythm waiting for the next catch-up ("Weekly · monthly after your next catch-up"), or null.
   nextRhythm: z.int().nullable(),
+  // How they stand today (specs/008-stars-streak "The tag"): the days you're late (0 while nobody waits), and the due
+  // day, null with no rhythm or on a break. It and the two below are left out for a friend in Recently deleted, and
+  // optional so the app's fixtures keep building.
+  standing: z.object({ tag: z.enum(TAGS), daysLate: z.int(), dueOn: z.string().nullable() }).optional(),
+  // For their page: "13 of 16" over the last 90 days, and every star they've brought you.
+  onTime: z.object({ good: z.int(), of: z.int() }).optional(),
+  stars: z.int().optional(),
 }).meta({ id: "Friend" });
 // What Save on the rhythm sheet would do for each choice, worked out here so the app never computes a due day (7c):
 // every rhythm from 1 to 365 days, then null for No rhythm.
@@ -58,7 +68,7 @@ const RhythmChoices = z.object({
   choices: z.array(z.object({ rhythm: z.int().nullable(), dueOn: z.string().nullable(), waitsForCatchUp: z.boolean() })),
 });
 const FriendList = z.object({
-  // Always the three groups, in this order, each in its own order (nudge-rebuild-spec F2 "Who needs you").
+  // Always every group, in this order; read one after another they're the order of Friends (specs/008-stars-streak).
   groups: z.array(z.object({ group: z.enum(groups), friends: z.array(FriendShape) })),
 });
 // A birthday as the app sends it: no year is left out, never null (the generated Swift client can't send null).
@@ -146,38 +156,51 @@ function rhythmChoices(friend: StoredFriend, today: string): z.infer<typeof Rhyt
   });
 }
 
-// What the app sees of a friend: everything but the date added, plus the status line for today.
-export function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
-  const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pronouns, pips } = friend;
+// What the app sees of a friend: everything but the date added, plus the status line for today and, once counted, how
+// they stand. A friend in Recently deleted isn't counted.
+export function present(friend: StoredFriend, today: Today, count?: FriendCount): z.infer<typeof FriendShape> {
+  const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pronouns } = friend;
   const { lastCaughtUpOn, breakStartedOn, breakUntil, nudgesADay, birthdayNudges } = friend;
   const onBreak =
     breakStartedOn !== null && onBreakOn(friend, today.date) ? { since: breakStartedOn, until: breakUntil } : null;
-  const status = standingOf(friend, today).status;
+  const counted =
+    count === undefined ? {} : { standing: standingNow(friend, count, today.date), onTime: count.onTime, stars: count.stars };
   return {
     id, firstName, middleName, lastName, shortName, contactId,
-    rhythmDays, birthday, pronouns, pips, lastCaughtUpOn, onBreak, status, nudgesADay, birthdayNudges,
+    rhythmDays, birthday, pronouns, pips: counted.standing === undefined ? friend.pips : pipsOf(counted.standing.tag),
+    lastCaughtUpOn, onBreak, status: statusOf(friend, today), nudgesADay, birthdayNudges,
     rhythmDueOn: stretchOf(friend, today.date)?.dueOn ?? null,
     nextRhythm: friend.nextRhythmDays,
+    ...counted,
   };
 }
 
 // Your friends (spec F2, specs/003-friends "The API"). Someone else's friend id is 404, never 403. Every route needs
 // your account (PUT /v1/me), for your time zone: without it, 404. `readSoon` asks for Notes' job after a restore: lines
-// about a friend in Recently deleted get no numbers for Notes search until then.
-export function friendsRoutes(friends: FriendStore, users: UserStore, now: () => Date, readSoon: (userId: string) => void) {
+// about a friend in Recently deleted get no numbers for Notes search until then. `counts` counts the flame first, so how
+// a friend stands is never behind what you did.
+export function friendsRoutes(
+  friends: FriendStore,
+  users: UserStore,
+  now: () => Date,
+  readSoon: (userId: string) => void,
+  counts: StandingReads,
+) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
+    const shown = async (friend: StoredFriend, account: Account, moment: Date): Promise<z.infer<typeof FriendShape>> =>
+      present(friend, todayFor(account, moment), (await counts.standings(account, moment)).get(friend.id));
 
     routes.get(
       "/v1/friends",
       {
         schema: {
           operationId: "listFriends",
-          summary: "Your friends, in \"Who needs you\" order",
+          summary: "Your friends: far away first, then drifting, then whoever is due soonest",
           description:
-            "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest " +
-            "first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, " +
-            "shown folded. Ties go by first name, then last name.",
+            "needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. " +
+            "everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown " +
+            "folded. Ties go by first name, then last name.",
           security: [{ bearerAuth: [] }],
           response: { 200: FriendList, 401: Unauthorized, 404: NotFound },
         },
@@ -185,18 +208,21 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const today = todayFor(account, now());
-        const standings = (await friends.list(request.userId, account.timeZone)).map((friend) => ({
-          friend,
-          standing: standingOf(friend, today),
-        }));
+        const moment = now();
+        const today = todayFor(account, moment);
+        const counted = await counts.standings(account, moment);
+        const list = (await friends.list(request.userId, account.timeZone)).flatMap((friend) => {
+          const count = counted.get(friend.id);
+          // Added while this was reading: they're in the next read.
+          return count === undefined ? [] : [{ friend, count, standing: standingNow(friend, count, today.date) }];
+        });
         return {
           groups: groups.map((group) => ({
             group,
-            friends: standings
-              .filter(({ standing }) => standing.group === group)
-              .sort((a, b) => a.standing.rank - b.standing.rank || byName(a.friend, b.friend))
-              .map(({ friend }) => present(friend, today)),
+            friends: list
+              .filter(({ standing }) => groupOf(standing, today.date) === group)
+              .sort((a, b) => byStanding(a.standing, b.standing) || byName(a.friend, b.friend))
+              .map(({ friend, count }) => present(friend, today, count)),
           })),
         };
       },
@@ -209,7 +235,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
           operationId: "addFriend",
           summary: "Add a friend",
           description:
-            "Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for " +
+            "Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for " +
             "the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 " +
             "when you have no account yet (PUT /v1/me first).",
           security: [{ bearerAuth: [] }],
@@ -242,7 +268,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         }
         const friend = await friends.add(request.userId, account.timeZone, today.date, added);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return reply.code(201).send(present(friend, today));
+        return reply.code(201).send(await shown(friend, account, moment));
       },
     );
 
@@ -261,9 +287,10 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = now();
         const friend = await friends.find(request.userId, account.timeZone, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return present(friend, todayFor(account, now()));
+        return shown(friend, account, moment);
       },
     );
 
@@ -337,10 +364,11 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         }
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const today = todayFor(account, now());
-        const friend = await friends.change(request.userId, account.timeZone, today.date, request.params.id, changes);
+        const moment = now();
+        const today = todayFor(account, moment).date;
+        const friend = await friends.change(request.userId, account.timeZone, today, request.params.id, changes);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return present(friend, todayFor(account, now()));
+        return shown(friend, account, moment);
       },
     );
 
@@ -353,10 +381,11 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
     ): Promise<{ status: 200; friend: z.infer<typeof FriendShape> } | { status: 400 | 404 }> => {
       const account = await users.find(userId);
       if (account === null) return { status: 404 };
-      const today = todayFor(account, now());
-      if (onBreak !== null && onBreak.until !== null && onBreak.until <= today.date) return { status: 400 };
-      const friend = await friends.change(userId, account.timeZone, today.date, id, { onBreak });
-      return friend === null ? { status: 404 } : { status: 200, friend: present(friend, today) };
+      const moment = now();
+      const today = todayFor(account, moment).date;
+      if (onBreak !== null && onBreak.until !== null && onBreak.until <= today) return { status: 400 };
+      const friend = await friends.change(userId, account.timeZone, today, id, { onBreak });
+      return friend === null ? { status: 404 } : { status: 200, friend: await shown(friend, account, moment) };
     };
 
     routes.put(
@@ -421,7 +450,10 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         },
       },
       async (request, reply) => {
-        const result = await friends.remove(request.userId, now(), request.params.id);
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = now();
+        const result = await friends.remove(request.userId, todayFor(account, moment).date, moment, request.params.id);
         if (result === "not_found") return reply.code(404).send({ error: "not_found" });
         return reply.code(204).send(null);
       },
@@ -452,7 +484,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const friend = await friends.restore(request.userId, account.timeZone, today.date, real, moment, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         readSoon(account.id);
-        return present(friend, today);
+        return shown(friend, account, moment);
       },
     );
   };

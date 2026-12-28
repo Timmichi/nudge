@@ -9,6 +9,12 @@ public struct StreakDay: Identifiable, Sendable {
         case quiet
         /// Not cleared: the date alone, and a tap says why.
         case missed
+        /// Nobody was late, so the flame grew: a flame (spec 008, as are the next two).
+        case grew
+        /// Someone was 1 or 2 days late: a pause mark.
+        case paused
+        /// Someone was 3 days late or more: a ringed ×.
+        case out
         /// Not settled: today, a day still waiting in the check-in, a day still to come, or before you joined.
         case notSettled
     }
@@ -56,6 +62,7 @@ public struct StreakDay: Identifiable, Sendable {
 public struct StreakMonth: View {
     let name: String
     let missed: String?
+    let legend: Bool
     let weekdays: [String]
     let leading: Int
     let days: [StreakDay]
@@ -65,15 +72,18 @@ public struct StreakMonth: View {
     /// - Parameters:
     ///   - name: "November".
     ///   - missed: "1 missed day"; nil for none.
+    ///   - legend: what the flame and the pause mark mean, and the × in a month that has one, beside the month's name.
     ///   - weekdays: the seven column heads, in the phone's order ("S", "M", …).
     ///   - leading: empty places before the 1st, so it sits under its weekday.
     ///   - days: every day of the month, in order.
     ///   - showing: a missed day whose card shows from the start (for previews).
     public init(
-        name: String, missed: String?, weekdays: [String], leading: Int, days: [StreakDay], showing: String? = nil
+        name: String, missed: String? = nil, legend: Bool = false, weekdays: [String], leading: Int,
+        days: [StreakDay], showing: String? = nil
     ) {
         self.name = name
         self.missed = missed
+        self.legend = legend
         self.weekdays = weekdays
         self.leading = max(0, min(leading, 6))
         self.days = days
@@ -114,8 +124,22 @@ public struct StreakMonth: View {
     private var grid: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             HStack {
-                Text(name).eyebrow(.section).foregroundStyle(NudgeColor.inkSoft).accessibilityAddTraits(.isHeader)
+                if legend {
+                    Text(name).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                } else {
+                    Text(name).eyebrow(.section).foregroundStyle(NudgeColor.inkSoft).accessibilityAddTraits(.isHeader)
+                }
                 Spacer(minLength: NudgeSpace.s)
+                if legend {
+                    HStack(spacing: NudgeSpace.m) {
+                        key("flame", NudgeColor.coral, "grew")
+                        key("pause", NudgeColor.inkSoft, "paused")
+                        if days.contains(where: { $0.result == .out }) { key("xmark", NudgeColor.inkSoft, "out") }
+                    }
+                    // Each day says its own.
+                    .accessibilityHidden(true)
+                }
                 if let missed { Text(missed).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft) }
             }
             HStack(spacing: NudgeSpace.xs) {
@@ -139,19 +163,46 @@ public struct StreakMonth: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
+    /// A mark and what it means ("grew").
+    private func key(_ systemImage: String, _ color: Color, _ word: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: systemImage).font(NudgeFont.pillDetail.weight(.bold)).foregroundStyle(color)
+            Text(word).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
+        }
+    }
+
+    /// A day as VoiceOver reads it, today said last whatever the day's mark: "26, flame grew, today".
+    private static func said(_ day: StreakDay, _ how: String? = nil) -> String {
+        [String(day.number), how, day.isToday ? "today" : nil].compactMap(\.self).joined(separator: ", ")
+    }
+
+    /// A day's mark on its circle, ringed today.
+    private func mark(
+        _ day: StreakDay, _ systemImage: String, _ color: Color, on fill: Color, spoken: String
+    ) -> some View {
+        Image(systemName: systemImage).font(NudgeFont.body(12, .bold, relativeTo: .caption))
+            .foregroundStyle(color)
+            .frame(width: 26, height: 26)
+            .background(fill, in: Circle())
+            .overlay { if day.isToday { Circle().strokeBorder(color, lineWidth: 1.5) } }
+            .accessibilityElement().accessibilityLabel(Self.said(day, spoken))
+    }
+
     @ViewBuilder private func cell(_ day: StreakDay) -> some View {
         switch day.result {
         case .showedUp:
-            Image(systemName: "flame").font(NudgeFont.body(12, .bold, relativeTo: .caption))
-                .foregroundStyle(NudgeColor.coral)
-                .frame(width: 26, height: 26)
-                .background(NudgeColor.coral.opacity(0.16), in: Circle())
-                .overlay { if day.isToday { Circle().strokeBorder(NudgeColor.coral, lineWidth: 1.5) } }
-                .accessibilityElement().accessibilityLabel("\(day.number), showed up")
+            mark(day, "flame", NudgeColor.coral, on: NudgeColor.coral.opacity(0.16), spoken: "showed up")
+        case .grew:
+            mark(day, "flame", NudgeColor.coral, on: NudgeColor.coral.opacity(0.16), spoken: "flame grew")
+        case .paused:
+            mark(day, "pause", NudgeColor.inkSoft, on: NudgeColor.field, spoken: "flame paused")
+        case .out:
+            mark(day, "xmark", NudgeColor.inkSoft, on: .clear, spoken: "flame out")
+                .overlay { if !day.isToday { Circle().strokeBorder(NudgeColor.quiet.opacity(0.5)).padding(2) } }
         case .quiet:
             Circle().fill(NudgeColor.quiet).frame(width: 6, height: 6)
                 .frame(width: 26, height: 26)
-                .accessibilityElement().accessibilityLabel("\(day.number), quiet day")
+                .accessibilityElement().accessibilityLabel(Self.said(day, "quiet day"))
         case .missed:
             let open = picked == day.id
             Button {
@@ -165,7 +216,7 @@ public struct StreakMonth: View {
                     .frame(width: 30, height: 30).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(day.number), missed")
+            .accessibilityLabel(Self.said(day, "missed"))
             .accessibilityHint(day.left.map { "\($0.title). \($0.what)." }.joined(separator: " "))
             .accessibilityAddTraits(open ? .isSelected : [])
         case .notSettled:
@@ -174,7 +225,7 @@ public struct StreakMonth: View {
                 .foregroundStyle(day.isToday ? NudgeColor.coral : NudgeColor.quiet)
                 .frame(width: 26, height: 26)
                 .overlay { if day.isToday { Circle().strokeBorder(NudgeColor.coral, lineWidth: 1.5) } }
-                .accessibilityLabel(day.isToday ? "\(day.number), today" : "\(day.number)")
+                .accessibilityLabel(Self.said(day))
         }
     }
 }
@@ -258,18 +309,36 @@ public struct StatTiles: View {
 public struct RuleCard: View {
     let title: String
     let words: String
-    let systemImage: String
+    /// Nil shows the maroon handshake, a promise's mark.
+    let systemImage: String?
+    let tint: Color
 
-    public init(_ title: String, words: String, systemImage: String) {
+    /// - Parameter tint: the icon's colour: quiet, or maroon when the card is about a friend ("Leo is 1 day late").
+    public init(_ title: String, words: String, systemImage: String, tint: Color = NudgeColor.quiet) {
         self.title = title
         self.words = words
         self.systemImage = systemImage
+        self.tint = tint
+    }
+
+    /// A rule about promises, with their maroon handshake ("Keep a promise: 10 more").
+    public init(promise title: String, words: String) {
+        self.title = title
+        self.words = words
+        systemImage = nil
+        tint = NudgeColor.maroon
     }
 
     public var body: some View {
         HStack(alignment: .top, spacing: NudgeSpace.m) {
-            Image(systemName: systemImage).font(NudgeFont.label).foregroundStyle(NudgeColor.quiet)
-                .accessibilityHidden(true)
+            Group {
+                if let systemImage {
+                    Image(systemName: systemImage).font(NudgeFont.label)
+                } else {
+                    Image("stamp-handshake", bundle: .module).resizable().scaledToFit().frame(width: 18, height: 18)
+                }
+            }
+            .foregroundStyle(tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 Text(words).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)

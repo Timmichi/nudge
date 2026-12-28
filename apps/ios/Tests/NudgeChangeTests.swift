@@ -20,7 +20,7 @@ import Testing
         + #""countsAs":"call","stars":40,"day":"2026-12-13","time":null,"state":"open","label":"Rhythm · due Fri","#
         + #""line":"This, or any catch-up by Fri","place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
         + #""makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","doneOn":null}],"#
-        + #""writtenBy":"nudge","rerollsLeft":3,"notToday":"allowed"}"#
+        + #""writtenBy":"nudge","rerollsLeft":3}"#
 
     private static let rolled = FakeServer.Answer.json(.ok, #"{"bubble":\#(bubble),"rerollsLeft":2}"#)
 
