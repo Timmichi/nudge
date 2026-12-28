@@ -133,7 +133,7 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
   `first_day`, `day` isn't after `first_day`, it isn't a make-up, `counts_as` is still `promised_counts_as`, and `done_on` is
-  after `promised_on` and no later than `first_day` (Tim, 2026-12-27: done early keeps the bonus, but not on the day you made it). The bonus is 10 whatever the kind (F7, 2026-12-26), on top of
+  after `promised_on` and no later than `first_day`, or than the earlier day it's on now (Tim, 2026-12-27: done early keeps the bonus, but not on the day you made it). The bonus is 10 whatever the kind (F7, 2026-12-26), on top of
   the stars for what you did. Promised Meet up and changed it to a Text on its day or later: 10, no bonus; changed back to Meet
   up, 40 + 10 (Tim, 2026-12-26). A person added on its day earns no bonus for their part.
 - **Stars** are per friend: each of your rows earns its kind's stars (Text and think of them 10, call and play 20, give, help and meet up 40; F7). They show on the bubble, in the done pill and

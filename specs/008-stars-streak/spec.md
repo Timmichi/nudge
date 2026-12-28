@@ -76,7 +76,7 @@ included (`specs/003-friends/spec.md`, "Friend history").
 | Give, Help, Meet up | 40 | 50 |
 
 - **Kept your word is always 10,** once a day per friend, for a promise made for any day but the day you made it and kept by
-  its day. Early counts too, but not on the day you made it (Tim, 2026-12-27). A promise moved past its first day, or made up after a miss, doesn't earn it.
+  its day. Early counts too, but not on the day you made it (Tim, 2026-12-27). A promise moved past its first day, missed on an earlier day it was moved to, or made up after a miss, doesn't earn it.
   Nor does one whose kind you changed on its day or later (you promised a call and made it a text); change it back and the
   10 is on offer again. Before its day the kind changes for free (Tim, 2026-12-26).
 - **The biggest thing per friend per day earns.** Text Leo, then see Leo: 40 in all. Both show in Leo's history.
