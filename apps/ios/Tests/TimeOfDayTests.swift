@@ -116,7 +116,7 @@ struct TimeOfDayTests {
                 pings: [.init(day: "2026-12-30", time: ping)], on: on)
         }
         let (morning, evening) = (leo(on: "2026-12-30", .morning), leo(on: "2026-12-30", .evening))
-        let after = { TimeOfDay.expected($0, from: morning, to: $1, today: "2026-12-26", now: at(10)) }
+        let after = { TimeOfDay.expected($0, from: morning, to: $1, now: at(10)) }
         #expect(after(reminder("09:00", true), evening).pings.map(\.time) == ["17:00"])
         #expect(after(reminder("08:15", true), evening).pings.map(\.time) == ["08:15"])
         #expect(after(reminder("09:00", false), evening).on == false)

@@ -71,6 +71,20 @@ import Testing
         #expect(off == [#"PATCH /v1/reminders/rem1 {"on":false}"#])
     }
 
+    // 3:30 PM picked, then its 6 PM taken off, which turns the usual reminder off: yours stays on. Break: 3:30 PM saved
+    // and switched off, so it never comes.
+    @Test func whatYouPickedStaysOnWithoutATime() async throws {
+        let half3 = #"{"pings":[{"day":"2036-12-28","time":"15:30"}]}"#
+        let sent = try await edit(
+            pings: [.init(day: Self.day, time: "15:30")], time: nil, everyDate: false,
+            [Self.dateSaved, Self.board, Self.saved(on: false), Self.reminderSaved, Self.board, Self.board])
+        #expect(
+            sent == [
+                #"PATCH /v1/bubbles/p1 {"remove":["time"]}"#, "PATCH /v1/reminders/rem1 \(half3)",
+                #"PATCH /v1/reminders/rem1 {"on":true}"#,
+            ])
+    }
+
     // The time you picked went by before the card closed. The server refuses to switch on a reminder with none to come
     // (`no_ping`). Break: "Couldn't save your change" once it was saved.
     @Test func aPickGoneByIsntSwitchedOn() async throws {

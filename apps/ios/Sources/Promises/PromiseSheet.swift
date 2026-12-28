@@ -438,7 +438,7 @@ struct PromiseSheet: View {
                         reminder: reminder, promise: promise, store: store, pick: openPingPage,
                         day: promise.repeats == nil ? promise.day : draft.day,
                         hold: promise.repeats == nil
-                            ? nil : { holdRemindMe(on: $0, toCome: PromiseRemindMe.toCome(reminder)) })
+                            ? nil : { holdRemindMe(on: $0) })
                 }
                 if let from = movedFrom,
                     let moved = PromiseRemindMe.moved(from: from.pings, to: reminder, today: today, now: .now)
@@ -945,9 +945,15 @@ struct PromiseSheet: View {
             ? InPlaceEdits.why("pings_out_of_reach") : nil
     }
 
-    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]) {
+    /// Its switch, with `toCome` once a ping was changed, added or taken off.
+    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]? = nil) {
         guard let savedReminder else { return }
-        draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: edits?.saved ?? original, to: draft)
+        let before = edits?.saved ?? original
+        if let toCome {
+            draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: before, to: draft)
+        } else {
+            draft.remind.turn(on: on, savedReminder, from: before, to: draft)
+        }
     }
 
     /// What a new promise's Remind me row sends, and its switch as shown.

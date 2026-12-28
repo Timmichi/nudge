@@ -74,7 +74,8 @@ import Testing
         #expect(try read(StopRepeatingTests.gym("p1", "2036-12-12")).when == "6 PM")
     }
 
-    /// A repeating date's reminder as its card shows it once its time of day goes from `before` to `after`.
+    /// A repeating date's reminder as its card shows it once its time of day goes from `before` to `after`. The date
+    /// isn't made yet, so it goes by the repeat's own id.
     private func shown(
         _ time: String, on: Bool, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields,
         _ change: RemindChange = RemindChange()
@@ -82,7 +83,7 @@ import Testing
         change.shown(
             on: .init(
                 id: "rem1", friendId: "sam", what: "Basketball", details: "", happensOn: before.day, day: before.day,
-                pings: [.init(day: before.day, time: time)], on: on), from: before, to: after)
+                pings: [.init(day: before.day, time: time)], on: on, regularId: "rem1"), from: before, to: after)
     }
 
     // The card waits to save, so it works out the reminder the server will make. Break: Evening picked with the line
