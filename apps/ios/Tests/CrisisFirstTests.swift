@@ -83,55 +83,158 @@ import Testing
     // Break: a tapped notification closing the chat, and the crisis screen over it.
     @Test func aTappedNotificationLeavesItUp() async throws {
         let push = PushNotifications()
-        try await atHome(push: push, answer: .json(.ok, #"{"outcome":"crisis"}"#)) { window, _ in
-            #expect(await soon { Self.open(in: window) })
+        try await atHome(push: push, answer: .json(.ok, #"{"outcome":"crisis"}"#)) { _, _ in
+            #expect(await soon { Self.crisis != nil })
             push.opened = .today
             #expect(await soon { push.opened == nil })
             try await Task.sleep(for: .seconds(2))
-            #expect(Self.open(in: window))
+            #expect(Self.crisis != nil)
+            try await Self.close()
         }
     }
 
-    // Break: Add a friend back over the chat as soon as the crisis screen closes.
-    @Test func addAFriendWaitsForTheChatToo() async throws {
+    // Break: the crisis screen waiting behind a sheet you're in, or closing it with what you typed, or opening the chat
+    // you had closed.
+    @Test func aSheetStaysUnderItWithWhatYouTyped() async throws {
         let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
         try await atHome(answer: .held(answer)) { window, _ in
             #expect(try await VoiceOver.find("Add a friend", in: window).accessibilityActivate())
-            #expect(await soon { Self.open(in: window) })
+            #expect(await soon { Self.field(in: window) != nil })
+            let name = try #require(Self.field(in: window))
+            name.insertText("Leo")
             answer.release()
-            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
-            #expect(await soon { !Self.open(in: window) })
-            try await Task.sleep(for: .seconds(2))
-            #expect(!Self.open(in: window), "Not over the chat")
-            #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
-            #expect(await soon { Self.open(in: window) })
-        }
-    }
-
-    // Break: Add a friend, which waited behind the chat, over the promise you asked for there.
-    @Test func whatYouOpenFromTheChatComesInstead() async throws {
-        let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
-        try await atHome(answer: .held(answer)) { window, _ in
-            #expect(try await VoiceOver.find("Add a friend", in: window).accessibilityActivate())
-            #expect(await soon { Self.open(in: window) })
-            answer.release()
-            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
-            #expect(await soon { !Self.open(in: window) })
-            #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
-            _ = try await VoiceOver.find("Promise it", in: window)
+            #expect(await soon { Self.crisis != nil })
+            #expect(window.accessibilityElementsHidden, "VoiceOver stays on the crisis screen")
+            try await Self.close()
+            #expect(!window.accessibilityElementsHidden)
+            #expect(name.window != nil && name.text == "Leo")
             #expect(try await VoiceOver.find("Cancel", in: window).accessibilityActivate())
             #expect(await soon { !Self.open(in: window) })
             try await Task.sleep(for: .seconds(2))
             #expect(!Self.open(in: window))
+            #expect(!VoiceOver.read(in: window).contains("More"), "The chat's menu")
         }
+    }
+
+    enum Over: CaseIterable { case sheet, sheetOnASheet, question, alert, contacts }
+
+    @MainActor @Observable final class Due { var crisis = false }
+
+    private struct Page: View {
+        let over: Over
+        @Bindable var due: Due
+        @State private var shown = true
+
+        var body: some View {
+            Color.white
+                .nudgeSheet(isPresented: .constant(over == .sheet || over == .sheetOnASheet)) {
+                    Text("Sheet").nudgeSheet(isPresented: .constant(over == .sheetOnASheet)) { Text("Second") }
+                }
+                .confirmationDialog("Sure?", isPresented: over == .question ? $shown : .constant(false)) {
+                    Button("Yes") {}
+                }
+                .alert("Mail isn't set up", isPresented: over == .alert ? $shown : .constant(false)) {}
+                .crisisScreen(isPresented: $due.crisis)
+        }
+    }
+
+    // Break: something open anywhere in the app keeping the crisis screen behind it, or closing for it.
+    @Test(arguments: Over.allCases) func itShowsOver(over: Over) async throws {
+        let due = Due()
+        try await onScreen(Page(over: over, due: due)) { window in
+            // iOS's own, opened as `ContactPicker` does.
+            if over == .contacts { window.rootViewController?.present(UINavigationController(), animated: false) }
+            #expect(await soon { Self.open(in: window) })
+            let top = window.rootViewController?.presentedViewController
+            if over == .sheetOnASheet { #expect(await soon { top?.presentedViewController != nil }) }
+            due.crisis = true
+            #expect(await soon(within: 10) { Self.crisis != nil })
+            try await Self.close()
+            #expect(!due.crisis)
+            #expect(top != nil && window.rootViewController?.presentedViewController === top)
+        }
+    }
+
+    // Break: the check-in closing for the crisis screen, or for a chat that opens with it.
+    @Test func theCheckInStaysUnderItToo() async throws {
+        let push = PushNotifications()
+        let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        try await atHome(push: push, answer: .held(answer)) { window, server in
+            await answer.sent()
+            server.then(
+                .json(
+                    .ok,
+                    #"{"days":[],"questions":[{"bubbleId":"call","friendId":"mom","shortName":"Mom","kind":"promise","#
+                        + #""day":"2027-03-02","title":"Call Mom","sentence":"Call Mom","shortSentence":"Call Mom","#
+                        + #""countsAs":"call","answers":["yes","not_yet"],"answer":null,"doneOn":null,"changeId":null}]}"#
+                ),
+                for: "/v1/check-in")
+            push.opened = .checkIn
+            #expect(await soon { Self.open(in: window) })
+            try await staysUnderIt(in: window, answer)
+        }
+    }
+
+    private struct Typing: View {
+        @Bindable var due: Due
+        let speaking: Speaking
+        @FocusState private var typing: Bool
+
+        var body: some View {
+            TextField("Words", text: .constant("")).focused($typing)
+                .crisisScreen(isPresented: $due.crisis, speaking: speaking)
+                // As the chat and a note do once you stop talking.
+                .onChange(of: speaking.listening) { typing = !speaking.listening }
+        }
+    }
+
+    // Break: the microphone still on behind the crisis screen, or the keyboard coming up over its Close.
+    @Test func nothingListensOrTypesBehindIt() async throws {
+        let due = Due()
+        let listener = SpeakingTests.FakeListener()
+        let speaking = Speaking(api: api(FakeServer([])), listener: listener)
+        try await onScreen(Typing(due: due, speaking: speaking)) { _ in
+            await speaking.start(in: .chat, into: SpeakingTests.FakeBox().box)
+            #expect(speaking.listening)
+            due.crisis = true
+            #expect(await soon { Self.crisis != nil && !speaking.listening })
+            #expect(listener.cancelled)
+            try await Task.sleep(for: .seconds(1))
+            #expect(Self.crisis?.isKeyWindow == true)
+            try await Self.close()
+        }
+    }
+
+    // Break: the crisis screen never showing again, once iOS took the app's scene away with it up.
+    @Test func itShowsAgainAfterItsSceneIsGone() async throws {
+        let due = Due()
+        try await onScreen(Page(over: .sheet, due: due)) { _ in
+            due.crisis = true
+            #expect(await soon { Self.crisis != nil })
+            Self.crisis?.windowScene = nil
+            #expect(!CrisisWindow.isShown)
+            due.crisis = false
+            try await Task.sleep(for: .milliseconds(200))
+            due.crisis = true
+            #expect(await soon { Self.crisis != nil })
+            try await Self.close()
+        }
+    }
+
+    // Break: a friend's page closing, with the sheet you're in, for a note left from it.
+    @Test func aFriendsPageStaysUnderItToo() {
+        let api = api(FakeServer([]))
+        let list = NoteListStore(api: api, account: "crisis-first", friends: { [] })
+        list.crisisShown = true
+        let pages = NotePages(list: list, speaking: nil, chrome: ChromeState(), keyboard: EarlyKeyboard())
+        #expect(!pages.speaks(of: "a"))
     }
 
     // Break: no sheet opening any more, once a notification closed the chat while Today was away.
     @Test func sheetsOpenAgainAfterTryAgain() async throws {
         let push = PushNotifications()
         try await atHome(push: push, answer: .json(.ok, #"{"outcome":"crisis"}"#)) { window, server in
-            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
-            #expect(await soon { !Self.open(in: window) })
+            try await Self.close()
             server.then(.json(.unauthorized, #"{"error":"unauthorized"}"#), for: "/v1/me")
             NotificationCenter.default.post(name: .NSSystemTimeZoneDidChange, object: nil)
             _ = try await VoiceOver.find("Try again", in: window)
@@ -164,8 +267,8 @@ import Testing
         }
     }
 
-    // Break: the new promise you had open gone for good, or still in the way, once the crisis screen closes.
-    @Test func aSheetComesBackAfterTheCrisisScreen() async throws {
+    // Break: a new promise you have open closing for the crisis screen, or for a chat that opens with it.
+    @Test func aNewPromiseStaysUnderItToo() async throws {
         let answer = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
         try await atHome(answer: .offline) { window, server in
             #expect(await soon { server.requests.contains { $0.path == Self.messages } })
@@ -176,10 +279,7 @@ import Testing
             await answer.sent()
             #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
             _ = try await VoiceOver.find("Promise it", in: window)
-            answer.release()
-            #expect(try await VoiceOver.find("Close", in: window).accessibilityActivate())
-            #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
-            _ = try await VoiceOver.find("Promise it", in: window)
+            try await staysUnderIt(in: window, answer)
         }
     }
 
@@ -187,6 +287,38 @@ import Testing
     private static let messages = "/v1/agent/messages"
 
     private static func open(in window: UIWindow) -> Bool { window.rootViewController?.presentedViewController != nil }
+
+    /// The crisis screen's own window, over everything else.
+    private static var crisis: UIWindow? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            .first { !$0.isHidden && $0.windowLevel > .alert && open(in: $0) }
+    }
+
+    /// The first text field in `view`.
+    private static func field(in view: UIView) -> UITextField? {
+        view as? UITextField ?? view.subviews.lazy.compactMap(field).first
+    }
+
+    /// The crisis screen comes up with `answer` and is closed again; the sheet open in `window` never moves.
+    private func staysUnderIt(in window: UIWindow, _ answer: FakeServer.Held) async throws {
+        let sheet = try #require(window.rootViewController?.presentedViewController)
+        answer.release()
+        #expect(await soon { Self.crisis != nil })
+        // A closing sheet takes about a second.
+        try await Task.sleep(for: .seconds(2))
+        #expect(window.rootViewController?.presentedViewController === sheet, "Under the crisis screen")
+        try await Self.close()
+        try await Task.sleep(for: .seconds(2))
+        #expect(window.rootViewController?.presentedViewController === sheet, "After Close")
+    }
+
+    /// Taps Close, once the crisis screen is up.
+    private static func close() async throws {
+        for _ in 0..<80 where crisis == nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(try await VoiceOver.find("Close", in: try #require(crisis)).accessibilityActivate())
+        for _ in 0..<50 where crisis != nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(crisis == nil)
+    }
 
     /// The whole home screen of someone with no friends yet, whose last words had no answer when the app closed.
     /// `answer` is what they get now.
@@ -209,9 +341,13 @@ import Testing
         let server = FakeServer(Array(repeating: rest, count: 200))
         server.then(answer, for: Self.messages)
         let home = HomeView(api: api(server), account: account, isTestUser: false, signOut: {})
-        try await VoiceOver.onScreen(home.environment(push)) { view in
+        try await onScreen(home.environment(push)) { try await check($0, server) }
+    }
+
+    private func onScreen(_ screen: some View, _ check: (UIWindow) async throws -> Void) async throws {
+        try await VoiceOver.onScreen(screen) { view in
             let window = try #require(view.window)
-            try await check(window, server)
+            try await check(window)
             // A sheet left open keeps its keyboard, and the next test's page then stops short of its last line.
             window.rootViewController?.dismiss(animated: false)
             #expect(await soon { !Self.open(in: window) })

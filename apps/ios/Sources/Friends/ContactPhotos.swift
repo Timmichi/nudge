@@ -213,8 +213,10 @@ struct PickedContact: Equatable {
 
 extension UIApplication {
     /// The screen on top, to show iOS's Contacts screens over it. The scene may still be inactive just after iOS's
-    /// Contacts question closes, so an inactive one in front counts too.
+    /// Contacts question closes, so an inactive one in front counts too. None while the crisis screen is up: nothing
+    /// opens over it.
     @MainActor static var topViewController: UIViewController? {
+        guard !CrisisWindow.isShown else { return nil }
         let scenes = shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene =
             scenes.first { $0.activationState == .foregroundActive }

@@ -120,7 +120,7 @@ struct TodayScreen: View {
         }
         // One left open overnight is about yesterday.
         .onChange(of: store.board?.days.first?.date) { flameScreens.close() }
-        // Any full screen here would hide the crisis screen (spec 010). `TodayView` closes All clear.
+        // The flame's screens don't wait under the crisis screen (spec 010). `TodayView` closes All clear.
         .onChange(of: crisisShown, initial: true) {
             guard crisisShown else { return }
             flameScreens.close()
