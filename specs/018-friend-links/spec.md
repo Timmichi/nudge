@@ -1,10 +1,9 @@
 # 018 Friend links: spec
 
 Status: APPROVED by Tim on 2026-12-27 for the first public launch, answering a link without the app and counting the
-steps included. Not built yet. The web address is still open ("Needs Tim"). The endpoint for answering before sign-in
-and the 90 days invite rows are kept weren't on the list Tim approved; they were worked out while writing this. This is
-F13 and F14 from the main spec, whose "Linking rules" and "Social rules" still hold and aren't repeated in full. The
-avatar itself is `specs/017-photo-avatars`.
+steps included. Tim also approved the endpoint for answering before sign-in, keeping invite rows 90 days, and
+`link.trynudge.so` as the address for links. Not built yet. This is F13 and F14 from the main spec, whose "Linking
+rules" and "Social rules" still hold and aren't repeated in full. The avatar itself is `specs/017-photo-avatars`.
 
 ## What you can do when it's done
 
@@ -53,7 +52,8 @@ A link opens the app only when it's installed, and the App Store doesn't pass th
 - **Previews:** Messages and other apps open links to draw a preview. The preview says "Someone sent you a Nudge link"
   with the alien. It never shows a name, avatar or question, never uses the link up and doesn't count as opening it.
 
-This is one page, served by the API at the link's own web address. There is no web version of Nudge behind it.
+This is one page, served by the API at `link.trynudge.so`. The app opens links from the same address. It's hard to
+change once links are out. There is no web version of Nudge behind it.
 
 ## When Nudge suggests a link
 
@@ -137,14 +137,10 @@ Links made, opened, answered, accepted and confirmed (from `invites`), and how m
 weeks later, next to people who never linked. People who link are often keener to begin with, so a gap doesn't prove
 the link did it.
 
-## Needs Tim
-
-**The web address for links.** The app and the page both need one, and it's hard to change once links are out.
-
 ## Order of work
 
 1. The tables and endpoints for links, the answer included, with no screens.
-2. The web address and the page with its question, tried on a real iPhone with and without Nudge installed, and on
+2. `link.trynudge.so` and the page with its question, tried on a real iPhone with and without Nudge installed, and on
    Android.
 3. Send, open, answer, wait and confirm in the app, then Paste on the first screen.
 4. Remove, block and the list in Settings.
