@@ -946,7 +946,12 @@ is reported to Sentry by name.
   a message with two different days ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
   note, whenever the dates differ; and a "Friday" that follows a "before" or "after" in the user's own messages ("Call
   Noah the day after the party", then "Friday"). This goes for a card's day and a ping's, and pings counted from the
-  card's day follow the server's date. Nudge's own words that name the model's wrong day are dropped for the server's
+  card's day follow the server's date. The model also writes the year that is ending for a day in the next one: a date
+  already past that comes around again within a month counts as that one before the two are compared ("Saturday" on Wed,
+  Dec 30, 2026 written as Jan 2, 2026 is Jan 2, 2027). Any other date gone by stays as it is ("Noah had surgery March 5"),
+  and so does one whose words say its year or that it has been ("Jan 5, 2026", "last January"). "Just" and "only" beside a
+  day change nothing: "just this Tuesday" is this Tuesday.
+  Nudge's own words that name the model's wrong day are dropped for the server's
   line. A time the words can't mean is left off the same way. A promise's day is today or later; a
   ping or a reminder's day already past is left off, and a reminder left with no day, or with a time the user gave lost this way, asks "When do you want the
   reminder?", so one past ping never costs the whole answer (a reminder with a day and no time has no ping and
