@@ -10,13 +10,16 @@ struct FriendHistory: View {
     /// The friend's, as the page's sentences say it.
     let name: String
     let history: FriendHistoryStore
-    @State private var showsAll = false
+    /// How many times "13 of 16" brought you here. Once it has, the list is open and VoiceOver reads from its title.
+    var visits = 0
+    @State private var opened = false
+    @AccessibilityFocusState private var readsTitle: Bool
 
     var body: some View {
         if !history.items.isEmpty {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
                 Text("With \(name)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityAddTraits(.isHeader).accessibilityFocused($readsTitle)
                 // One child, so the group draws no lines between them (the board has none).
                 SettingsGroup {
                     VStack(alignment: .leading, spacing: NudgeSpace.s) {
@@ -31,14 +34,16 @@ struct FriendHistory: View {
                     Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
                 }
             }
+            .onChange(of: visits) { readsTitle = true }
         }
     }
 
+    private var showsAll: Bool { opened || visits > 0 }
     private var hasMore: Bool { history.next != nil || (!showsAll && history.items.count > Self.latest) }
 
     private var showMore: some View {
         Button {
-            if showsAll { Task { await history.more() } } else { showsAll = true }
+            if showsAll { Task { await history.more() } } else { opened = true }
         } label: {
             Text("Show more").font(NudgeFont.buttonQuiet).foregroundStyle(NudgeColor.inkSoft)
                 .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())

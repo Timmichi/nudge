@@ -115,8 +115,6 @@ struct LetGoBanner: View {
     let over: HoldAction?
     /// The day showing is a later one: Call it off there is before its day.
     var laterDay = false
-    /// The held promise's bonus is on offer, so doing it now ends it.
-    var endsBonus = false
     /// There's a flame, and calling the held promise off on its day puts it out.
     var flameAtStake = false
 
@@ -126,8 +124,7 @@ struct LetGoBanner: View {
                 let maroon = over.letGoStyle == .maroon
                 HStack(spacing: NudgeSpace.xs) {
                     Image(systemName: over.systemImage).font(NudgeFont.pill)
-                    Text(over.letGo(laterDay: laterDay, endsBonus: endsBonus, flameAtStake: flameAtStake)).font(
-                        NudgeFont.textStrong)
+                    Text(over.letGo(laterDay: laterDay, flameAtStake: flameAtStake)).font(NudgeFont.textStrong)
                 }
                 .foregroundStyle(NudgeColor.onFill)
                 // Its words never cut short: "· puts out your flame" has to show, so a long line wraps, as many lines

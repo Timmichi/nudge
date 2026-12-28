@@ -36,16 +36,16 @@ struct HomeView: View {
     @State private var notificationsWaitForSettings = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
+    /// The flame's full screens, and which have shown on this phone.
+    @State private var flameScreens: FlameScreens
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
     /// The chat opened from the action bar, or sent from the box on the keyboard: its box gets the keyboard. Opened by
-    /// itself (the consent card, the crisis screen), it doesn't.
+    /// itself (the consent card), it doesn't.
     @State private var chatTyping = false
     /// Talking to Nudge (spec 010, "Speaking"): one microphone, for the chat's box and Today's.
     @State private var speaking: Speaking
-    /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
-    @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// Nudge went to the background since it was last at the front; true at launch, so the first time counts.
@@ -74,7 +74,12 @@ struct HomeView: View {
         let today = TodayStore(api: api)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
+        _checkIn = State(
+            initialValue:
+                CheckInStore(source: CheckInCalls(api: api), account: account) {
+                    CheckInStore.today(shown: today.board?.days.first?.date)
+                })
+        _flameScreens = State(initialValue: FlameScreens(account: account))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
@@ -98,8 +103,9 @@ struct HomeView: View {
                     ZStack {
                         tabPage(.today) {
                             TodayTab(
-                                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos,
-                                refresh: refresh, reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
+                                today: today, friends: friends, checkIn: checkIn, flameScreens: flameScreens,
+                                chrome: chrome, photos: photos, refresh: refresh, reduceMotion: reduceMotion,
+                                onMenu: openDrawer, addFriend: addFriend
                             )
                             .equatable()
                         }
@@ -153,13 +159,18 @@ struct HomeView: View {
                         }
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
-                            // Under Today's strip, or under a list's filters.
-                            let top = pill.tab == .today ? underStrip : NudgeChrome.underHeader
+                            // Under Today's strip, or under a list's filters and Friends' "Met up with ...".
+                            let underDone = pill.tab == .friends && friends.done != nil
+                            let top =
+                                pill.tab == .today
+                                ? underStrip
+                                : chrome.listHeaderHeight + chrome.pillTop(on: pill.tab, underDone: underDone)
                             TodayPill(pill: pill, store: today)
                                 .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.
                                 .id(pill.tab)
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
+                                .animation(NudgeMotion.settle, value: top)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                                 .nudgeFadesUnderGlass()
@@ -170,8 +181,9 @@ struct HomeView: View {
                     .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
-                        of: chatShown || settingsShown || addFriendShown || checkIn.shown || notePage != nil
-                            || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen
+                        of: crisisShown || chatShown || settingsShown || addFriendShown || checkIn.shown
+                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
+                        initial: true
                     ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -203,6 +215,7 @@ struct HomeView: View {
                     ) {
                         Drawer(
                             name: "You", initials: nil, streak: today.board?.streak ?? 0, stars: today.starTotal ?? 0,
+                            flame: today.board?.flame?.state, daysLate: today.board?.flame?.daysLate ?? 0,
                             onSettings: {
                                 chrome.drawerOpen = false
                                 settingsShown = true
@@ -212,7 +225,7 @@ struct HomeView: View {
                     // Back from Settings (samples may have been added there), or a change made on Friends: load Today
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
-                    .onChange(of: friends.changes) { refresh += 1 }
+                    .onChange(of: friends.changes) { changedElsewhere() }
                     // Known before a card opens, so its Repeats row never grows.
                     .onChange(of: comingUp.repeats) { _, now in today.repeats = now }
                     .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
@@ -234,8 +247,8 @@ struct HomeView: View {
                         }
                     ) { id in
                         FriendPage(
-                            id: id, store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow
-                        )
+                            id: id, store: friends, photos: photos, repeating: comingUp.repeating,
+                            flame: today.flameNow, ahead: comingUp.with(id), today: today, opens: .init(over: today))
                     }
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(
@@ -266,43 +279,48 @@ struct HomeView: View {
                     \.notePages,
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
-                .nudgeSheet(
+                .environment(\.crisisShown, crisisShown)
+                .crisisScreen(
                     isPresented: Binding {
-                        today.sheet != nil
-                    } set: {
-                        if !$0 { today.sheet = nil }
-                    },
-                    height: today.sheet?.height ?? sheetHeight, id: today.sheet?.id
-                ) {
-                    if let sheet = today.sheet {
-                        TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)
-                    }
-                }
+                        crisisShown
+                    } set: { _ in
+                        chat.crisisShown = false
+                        notes.crisisShown = false
+                    }, speaking: speaking
+                )
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
+                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil)
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
+                    checkIn.sentLater = { changedElsewhere() }
+                    today.comingUpPromises = { [comingUp] in comingUp.promises }
+                    today.promisedAhead = { [comingUp] in comingUp.promisedAhead }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
-                        await checkIn.read()
-                        await comingUp.load()
-                        await friends.load()
+                        // Side by side: a new promise opened right after a catch-up says who is late, from Friends.
+                        async let checkInRead: Void = checkIn.read()
+                        async let comingUpRead: Void = comingUp.load()
+                        async let friendsRead: Void = friends.load()
+                        _ = await (checkInRead, comingUpRead, friendsRead)
                     }
                 }
-                .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }
                 // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
+                            && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
-                    }, height: .fit
+                    }, height: .fit, swipesAway: false
                 ) {
                     CheckInSheet(
-                        store: checkIn, today: today.board?.days.first?.date ?? phoneToday,
-                        flameDays: today.board?.flameToLose ?? 0, photos: photos, close: { checkIn.shown = false })
+                        store: checkIn, flame: today.board.map { $0.flame ?? Flame(state: .going) },
+                        flameDays: today.board?.streak ?? 0, photos: photos,
+                        friendName: { id in friends.all.first { $0.id == id }?.name })
                 }
                 // The chat grows out of the box it was sent from, or the action bar's pill or orb, and shrinks back into
                 // the pill or orb (spec 010, "Opening and closing").
@@ -333,11 +351,12 @@ struct HomeView: View {
                             chatShown = false
                             today.friendPage = id
                         },
+                        openPromise: { promise in
+                            chatShown = false
+                            today.sheet = .card(.edit(promise))
+                        },
                         close: { chatShown = false })
                 }
-                // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
-                // answered (from /code-review).
-                .onChange(of: chat.crisisShown, initial: true) { _, shown in if shown { chatShown = true } }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
                 .onChange(of: chatShown) { _, shown in
@@ -369,7 +388,10 @@ struct HomeView: View {
                         return friends.all.contains { $0.id == id }
                     }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
-                    chat.afterSave = { refresh += 1 }
+                    chat.afterSave = { changedElsewhere() }
+                    chat.alreadyPromised = { [today] card in
+                        card.day.flatMap { today.alreadyPromised(card.kindOfPromise, with: card.friendIds, on: $0) }
+                    }
                     #if DEBUG
                         if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
                     #endif
@@ -464,6 +486,9 @@ struct HomeView: View {
         }
     }
 
+    /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
+    private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
+
     /// Opens a blank page, or one that starts with an example's words.
     private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
 
@@ -489,10 +514,11 @@ struct HomeView: View {
         }
     }
 
-    /// The notes not saved and the chat go from this phone, so the next account never sees them.
+    /// The notes and check-in answers not saved, and the chat, go from this phone, so the next account never sees them.
     private func signOutClearing() async {
         chat.forget()
         notes.forget()
+        checkIn.forget()
         await signOut()
     }
 
@@ -521,16 +547,17 @@ struct HomeView: View {
         } else {
             sends.seal()
         }
-        if outcome == .deleted { notes.forget() }
+        if outcome == .deleted {
+            notes.forget()
+            flameScreens.forget()
+            checkIn.forget()
+        }
         return outcome
     }
 
-    /// Today by the phone's clock, before the board has loaded: a Nudge day starts at 3 AM, so at 1:30 AM it's still
-    /// yesterday (/code-review).
-    private var phoneToday: String { NudgeDay.of(.now) }
-
-    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; "still
-    /// open" opens Today; the check-in warning, the check-in. The link in iOS Settings opens Settings › Notifications.
+    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; who is
+    /// due and the flame's open Today; a check-in warning from before, the check-in. The link in iOS Settings opens
+    /// Settings › Notifications.
     private func open(_ opened: PushNotifications.Open) {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         let onSettings = settingsShown
@@ -539,7 +566,7 @@ struct HomeView: View {
         notificationsWaitForSettings = false
         chatShown = false
         addFriendShown = false
-        checkIn.shown = false
+        flameScreens.close()
         today.sheet = nil
         today.friendPage = nil
         chrome.select(.today)
@@ -572,11 +599,20 @@ struct HomeView: View {
         }
     }
 
-    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again: an answer can move the
-    /// flame, the stars and the bubbles. A tapped notification closes the sheet even while it saves.
+    /// A change Today didn't make itself: what it shows may be from before it, until it's read again.
+    private func changedElsewhere() {
+        today.outdated()
+        refresh += 1
+    }
+
+    /// Once the check-in closes and its answers are in, Today reads again: they can move the flame, the stars and the
+    /// bubbles.
     private func leftCheckIn() {
+        today.outdated()
         Task {
-            await checkIn.finishSaving()
+            await checkIn.sendUnsent()
+            // Nor a read from before the last answer was saved.
+            today.outdated()
             refresh += 1
         }
     }

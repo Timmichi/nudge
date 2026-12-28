@@ -1,37 +1,43 @@
+import NudgeUI
 import Testing
 
 @testable import Nudge
 
-/// The all-clear moment's haptic follows the moment (spec F3): taps while the faces bloom, a swell while they collapse,
-/// one hard hit at the blink.
+/// The all-clear moment's haptic follows its film (spec F3): a hum growing with the bubble, a light tap at the pop, one
+/// firm hit as Nudge lands, a tick for each letter. The times are the spec's, to the tenth of a second.
 struct DoneHapticsTests {
-    private let pattern = HapticPattern.allClear
-    private var taps: [HapticPattern.Event] { pattern.events.filter { $0.duration == nil } }
-
-    /// Breaks if the bloom's taps drift out of the bloom (0 to 1.2 s), stop rising, or lose their ~90 ms spacing.
-    @Test func fourRisingTapsDuringTheBloom() {
-        let bloom = taps.filter { $0.time < 1.2 }
-        #expect(bloom.count == 4)
-        for (a, b) in zip(bloom, bloom.dropFirst()) {
-            #expect(abs((b.time - a.time) - 0.09) < 0.001)
-            #expect(b.intensity > a.intensity)
-        }
+    /// Breaks if a film's pop or landing moves without its haptic, or another tap becomes as strong as the landing.
+    @Test(arguments: [(false, 1.3, 2.4), (true, 1.7, 2.3)])
+    func aTapAtThePopAndOneHardHitAtTheLanding(dark: Bool, pop: Double, landing: Double) throws {
+        let taps = HapticPattern.allClear(dark: dark).events.filter { $0.duration == nil }
+        #expect(abs(try #require(taps.first).time - pop) < 0.06)
+        let strongest = try #require(taps.max { $0.intensity < $1.intensity })
+        #expect(strongest.intensity == 1)
+        #expect(abs(strongest.time - landing) < 0.06)
+        #expect(taps.filter { $0.intensity >= 0.6 }.count == 1)
+        // "All clear" has eight letters, one tick each, after the landing.
+        let ticks = taps.filter { $0.time > strongest.time }
+        #expect(ticks.count == 8)
     }
 
-    /// Breaks if the swell no longer covers the collapse (1.6 to 1.95 s) or stops building toward the blink.
-    @Test func aSwellThroughTheCollapse() {
-        let swell = pattern.events.first { $0.duration != nil && abs($0.time - 1.6) < 0.001 }
-        #expect(swell.map { abs($0.time + $0.duration! - 1.95) < 0.001 } == true)
-        let ramp = pattern.ramps.first { $0.control == .intensity && abs($0.time - 1.6) < 0.001 }
-        #expect(ramp.map { $0.points.last!.value > $0.points.first!.value } == true)
+    /// Breaks if the hum stops growing, runs into the pop, or leaves what follows quieter than it should be.
+    @Test(arguments: [false, true]) func aHumThatGrowsWithTheBubble(dark: Bool) throws {
+        let pattern = HapticPattern.allClear(dark: dark)
+        let hum = try #require(pattern.events.first { $0.duration != nil })
+        let pop = try #require(pattern.events.first { $0.duration == nil })
+        #expect(hum.time == 0)
+        #expect(hum.duration == 1)
+        let grows = try #require(pattern.ramps.first { $0.time == 0 })
+        #expect(grows.points.last!.value > grows.points.first!.value)
+        let after = try #require(pattern.ramps.last)
+        #expect(after.time > 1 && after.time <= pop.time)
+        #expect(after.points.map(\.value) == [1])
     }
 
-    /// Breaks if the blink's hit moves off 1.95 s or softens: it's the moment's one full-strength, sharp tap.
-    @Test func oneHardHitAtTheBlink() {
-        let blink = taps.filter { abs($0.time - 1.95) < 0.001 }
-        #expect(blink.count == 1)
-        #expect(blink.first?.intensity == 1)
-        #expect(blink.first?.sharpness == 0.8)
-        #expect(taps.allSatisfy { $0.time == 1.95 || $0.intensity < 1 })
+    /// Breaks if Reduce Motion, which has no film, gets the film's beats: only the landing plays, at once.
+    @Test func onlyTheLandingWithReduceMotion() {
+        let taps = HapticPattern.allClearStill.events.filter { $0.duration == nil }
+        #expect(taps.map(\.time) == [0])
+        #expect(taps.map(\.intensity) == [1])
     }
 }

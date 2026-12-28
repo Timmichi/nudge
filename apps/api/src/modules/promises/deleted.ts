@@ -6,6 +6,7 @@ import { lockWithFriends, lockYours } from "./change.js";
 import { isBubbleId, readBubble, readBubbles, type Db, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { NO_DRAFT } from "../show-up/no-draft.js";
 
 // A promise in Recently deleted, with the local day it was deleted.
 export interface DeletedPromise {
@@ -35,8 +36,7 @@ export interface DeletedStore {
 // Its Text draft goes too (specs/007-hold-drop): restoring it brings no old words back.
 export async function hide(db: Db, bubbleId: string, now: Date): Promise<void> {
   await db.query(
-    `update bubbles set deleted_at = $2, makes_up_for_bubble_id = null, draft_text = null, draft_friend_id = null,
-                        draft_action_id = null, draft_before = null
+    `update bubbles set deleted_at = $2, makes_up_for_bubble_id = null, ${NO_DRAFT}
      where id = $1`,
     [bubbleId, now],
   );

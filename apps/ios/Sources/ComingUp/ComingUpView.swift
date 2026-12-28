@@ -61,7 +61,7 @@ struct ComingUpView: View {
 
     var body: some View {
         ListPage(tab: .comingUp) {
-            HStack(spacing: NudgeSpace.s) {
+            ListFilters(tab: .comingUp) {
                 ForEach(Filter.allCases, id: \.self) { option in
                     FilterChip(option.title, selected: filter == option) { filter = option }
                 }

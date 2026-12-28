@@ -1,8 +1,10 @@
 // The dates a repeat names, and its words (specs/016-repeats, "Dates, time zones and daylight saving"). A repeat is a
 // rule that makes one promise or reminder for each date. Pure: days are Nudge days (YYYY-MM-DD, rules/day.ts), so a
 // clock change or a flight never moves a date; only the caller's "today" knows the time zone.
+import { isDeepStrictEqual } from "node:util";
 import { weekdayOf } from "./day-words.js";
-import { allToCome, promiseMoment, shiftPings, type Ping } from "./reminders.js";
+import type { Timing } from "./part-of-day.js";
+import { allToCome, defaultPromisePings, promiseMoment, remindsByDefault, shiftPings, type Ping } from "./reminders.js";
 import { addDays, dayNumber } from "./today.js";
 import { clockWord, onDay } from "./words.js";
 
@@ -94,6 +96,16 @@ export function pingsOn(day: string, { time, on, pings }: Remind): Ping[] {
   if (!on) return [];
   const own = pings ?? (time === null ? [] : [{ daysBefore: 0, time }]);
   return own.map((ping) => promiseMoment(addDays(day, -ping.daysBefore), ping.time));
+}
+
+// A repeating promise's own pings, or null when they are what its time or part of the day gives anyway: put back to the
+// usual one, a reminder is the usual one again and moves with the next change (Tim, 2026-12-27). With neither, one you
+// switched on at 9 AM is yours.
+export function pickedPings(remind: Remind, timing: Timing): RulePing[] | null {
+  if (remind.on && !remindsByDefault(timing)) return remind.pings;
+  const day = "2000-01-01";
+  const usual = defaultPromisePings("UTC", new Date("1999-12-31T12:00:00Z"), { day, ...timing });
+  return isDeepStrictEqual(pingsOn(day, { ...remind, on: true }), usual) ? null : remind.pings;
 }
 
 // A repeating promise's own pings when its time changes: they move by as much, as a one-time promise's do. Each stays

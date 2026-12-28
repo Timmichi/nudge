@@ -84,6 +84,18 @@ struct TodayBoardTests {
         #expect(board.contactIds == ["sam-contact"])
     }
 
+    // What Friends says to do next comes from here (specs/003-friends, "The list"). On this board only p1 is a promise
+    // that's open today, for Sam; Leo cancelled on it, and Wednesday's isn't for today. Break: a nudge read as a promise,
+    // one named for Leo, or a later day's.
+    @Test func todaysOpenPromisesByFriend() async {
+        guard case .loaded(let board) = await load(StubTransport(json: answer)) else {
+            Issue.record("expected a board")
+            return
+        }
+        #expect(board.openPromises == ["sam": .init(countsAs: .text, daysLate: 0)])
+        #expect(board.hiding(["p1"]).openPromises.isEmpty)
+    }
+
     /// Breaks if a friend's photo in the strip lights up (in colour, with a check) from the server's count of their
     /// bubbles rather than from what's still open for them (Tim, 2026-12-14: a photo stays grey until their thing is
     /// done). On this board Sam has 4 bubbles today, one done and 3 open, one of them Nudge's optional one, which his
@@ -104,6 +116,11 @@ struct TodayBoardTests {
             pill: nil
         ).todayFaces
         #expect(faces.map(\.cleared) == [true, false])
+        // Today's card and the bubble both hear that it's past midnight.
+        let night = TodayView(
+            board: board, photos: ContactPhotos(), stars: 0, onMenu: {}, pill: nil, pastMidnight: true)
+        #expect(night.date == "Tonight")
+        #expect(night.bubbles.first?.label == "Due tonight")
     }
 
     // Spec 004, step 4: Nudge's optional bubble isn't part of the day's count, so today's card shows only who the day
@@ -156,16 +173,33 @@ struct TodayBoardTests {
         #expect(TodayView.headerDate("2026-12-08") == "Tue, Dec 8")
     }
 
-    // Spec F3: the words change at 6 pm, so Today loads again then. Break: reloading at the wrong hour, or never after
-    // 6 pm has passed today.
-    @Test func reloadsAtTheNextSixPM() {
+    // The day ends at 3 AM (specs/004-today). Break: the new day coming in at midnight, or "Tonight" said all morning.
+    @Test func theDayEndsAtThreeAM() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
         let at = { (day: Int, hour: Int) in
             calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
         }
-        #expect(TodayScreen.nextSixPM(after: at(8, 10), calendar: calendar) == at(8, 18))
-        #expect(TodayScreen.nextSixPM(after: at(8, 19), calendar: calendar) == at(9, 18))
+        #expect(NudgeDay.end(after: at(8, 23), calendar: calendar) == at(9, 3))
+        #expect(NudgeDay.end(after: at(9, 1), calendar: calendar) == at(9, 3))
+        #expect(NudgeDay.end(after: at(9, 3), calendar: calendar) == at(10, 3))
+        #expect(
+            [23, 0, 2, 3].map { NudgeDay.isPastMidnight(at(9, $0), calendar: calendar) } == [false, true, true, false])
+        #expect(calendar.component(.day, from: NudgeDay.date(at: at(9, 1), calendar: calendar)) == 8)
+    }
+
+    // Clocks go forward in New York on Sun, Mar 14, 2027: 3 AM comes two hours after midnight. Break: the empty Today
+    // still saying Saturday at 3 AM that day.
+    @Test func theNewDayStartsAtThreeWhenClocksGoForward() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let day = { (hour: Int) throws in
+            let now = try #require(
+                calendar.date(from: DateComponents(year: 2027, month: 3, day: 14, hour: hour)))
+            return calendar.component(.day, from: NudgeDay.date(at: now, calendar: calendar))
+        }
+        #expect(try day(1) == 13)
+        #expect(try day(3) == 14)
     }
 
     // With your last friend gone, Today asks who you want to keep up with (specs/004-today). Break: it asking while you

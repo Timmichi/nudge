@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addDays, boardOrder, isOnBoard, daysLateOf, type BoardBubble, type NudgeType } from "./today.js";
+import { addDays, boardOrder, isOnBoard, daysLateOf, nextMonth, type BoardBubble, type NudgeType } from "./today.js";
 
 // Spec F3: "Given the same data, the order is identical on every load (rule test with 20 fixtures)." Each fixture is
 // a board written out by hand, with the order the spec's rule gives (Q22 d: promises, then birthdays, then rhythm
@@ -248,6 +248,19 @@ describe("the order on a day's board", () => {
     ].map(bubble);
     expect(board(all, today)).toEqual(["early-run", "night-call", "late-drive", "last-train"]);
   });
+
+  // specs/012-reminders, "Smaller rules": a part of the day goes where its reminder comes, 9 AM, 1 PM and 5 PM. Break:
+  // an evening promise listed with the ones that have no time, under a call at 6 PM.
+  it("puts a part of the day among the times", () => {
+    const all = [
+      bubble({ promise: "any-time", at: 1 }),
+      { ...bubble({ promise: "evening", at: 2 }), partOfDay: "evening" as const },
+      bubble({ promise: "at-6", time: "18:00", at: 3 }),
+      { ...bubble({ promise: "morning", at: 4 }), partOfDay: "morning" as const },
+      bubble({ promise: "at-noon", time: "12:00", at: 5 }),
+    ];
+    expect(board(all, today)).toEqual(["morning", "at-noon", "evening", "at-6", "any-time"]);
+  });
 });
 
 // specs/003-friends, "Taking a break": no nudges for that friend; promises you made stay. Break: the break ignored.
@@ -343,4 +356,9 @@ describe("a bubble from an earlier day", () => {
     expect(daysLateOf(promise, "2026-12-07")).toBeNull();
     expect(daysLateOf({ ...birthday, dueOn: null }, today)).toBeNull();
   });
+});
+
+// Break: a short month skipped, or December staying in its year.
+it("the 1st of next month", () => {
+  expect(["2027-01-31", "2027-02-01", "2026-12-31"].map(nextMonth)).toEqual(["2027-02-01", "2027-03-01", "2027-01-01"]);
 });

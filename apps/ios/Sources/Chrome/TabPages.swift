@@ -12,6 +12,7 @@ struct TodayTab: View, Equatable {
     let today: TodayStore
     let friends: FriendsStore
     let checkIn: CheckInStore
+    let flameScreens: FlameScreens
     let chrome: ChromeState
     let photos: ContactPhotos
     /// Bumped by HomeView to load Today again.
@@ -27,14 +28,15 @@ struct TodayTab: View, Equatable {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
                 addFriend("")
             },
-            toAnswer: (count: checkIn.left, open: { checkIn.shown = true }),
-            checkInOpen: checkIn.shown
+            checkInOpen: checkIn.shown, checkInFirst: checkIn.goesFirst, flameScreens: flameScreens,
+            friendName: { id in friends.all.first { $0.id == id }?.firstName }
         )
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.today === b.today && a.friends === b.friends && a.checkIn === b.checkIn && a.chrome === b.chrome
-            && a.photos === b.photos && a.refresh == b.refresh && a.reduceMotion == b.reduceMotion
+        a.today === b.today && a.friends === b.friends && a.checkIn === b.checkIn
+            && a.flameScreens === b.flameScreens && a.chrome === b.chrome && a.photos === b.photos
+            && a.refresh == b.refresh && a.reduceMotion == b.reduceMotion
     }
 }
 
@@ -82,13 +84,11 @@ struct FriendsTab: View, Equatable {
     let addFriend: (String) -> Void
 
     var body: some View {
-        FriendsView(
+        let opens = FriendPage.Opens(over: today)
+        return FriendsView(
             store: friends, photos: photos, repeating: comingUp.repeating, flame: today.flameNow, onAdd: addFriend,
-            onPromise: { friend in
-                today.sheet = .card(
-                    .new([.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open")]))
-            },
-            onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
+            onPromise: opens.newPromise, onReminder: opens.newReminder, ahead: comingUp.with,
+            onOpenPromise: opens.promise, onOpenReminder: opens.reminder, today: today)
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {

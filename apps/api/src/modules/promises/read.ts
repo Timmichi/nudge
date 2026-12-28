@@ -2,6 +2,7 @@ import type pg from "pg";
 import { daySql } from "../../rules/day.js";
 import { bubbleState, type MemberState, type PromiseFacts } from "../../rules/promises.js";
 import type { Birthday } from "../../rules/nudges.js";
+import type { PartOfDay } from "../../rules/part-of-day.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { BoardBubble } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
@@ -34,6 +35,7 @@ export interface YourRow {
 
 // A bubble as you see it, with your rows on it in the order the friends were put on (by name when put on together).
 export interface YourBubble extends BoardBubble {
+  partOfDay: PartOfDay | null;
   text: string;
   details: string;
   countsAs: CountsAs;
@@ -92,7 +94,7 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
   const result = await db.query<Row>(
     `select b.id, b.kind, b.nudge_type as "nudgeType", b.text, b.details, b.counts_as as "countsAs", b.day::text as day,
             b.due_on::text as "dueOn",
-            to_char(b.time, 'HH24:MI') as time, b.created_at as "createdAt", b.place,
+            to_char(b.time, 'HH24:MI') as time, b.part_of_day as "partOfDay", b.created_at as "createdAt", b.place,
             ${promise("b.first_day", "b.day")}::text as "firstDay",
             b.moved_at as "movedAt", ${promise("b.promised_counts_as", "b.counts_as")} as "promisedCountsAs",
             b.makes_up_for_bubble_id as "makesUpForBubbleId", b.deleted_at as "deletedAt",
@@ -158,11 +160,20 @@ export const fingerprint = (b: YourBubble): string =>
   JSON.stringify([
     b.text, b.details, b.countsAs, b.promisedCountsAs, b.day, b.time, b.place, b.movedAt?.toISOString() ?? null,
     b.deletedAt !== null, b.rows.map((r) => [r.friend?.id ?? null, r.state, r.doneOn]),
+    // Only when it has one, so a change kept before parts of the day were saved still matches.
+    ...(b.partOfDay === null ? [] : [b.partOfDay]),
   ]);
+
+// Made by Pick a new day: told by its link to the broken promise, or, once that's emptied, by moved_at set the moment it
+// was made.
+export const isMakeUp = (b: YourBubble): boolean =>
+  b.makesUpForBubbleId !== null || (b.movedAt !== null && b.movedAt.getTime() === b.createdAt.getTime());
 
 // What the promise rules need to know about a bubble (rules/promises.ts).
 export const factsOf = (bubble: YourBubble): PromiseFacts => ({
-  firstDay: bubble.firstDay,
-  moved: bubble.movedAt !== null,
+  // Moved to an earlier day, it's kept by that day: missed there, its first day no longer counts.
+  keepBy: bubble.firstDay !== null && bubble.day !== null && bubble.day < bubble.firstDay ? bubble.day : bubble.firstDay,
+  moved: isMakeUp(bubble) || (bubble.firstDay !== null && bubble.day !== null && bubble.day > bubble.firstDay),
   countsAs: bubble.countsAs,
+  promisedCountsAs: bubble.promisedCountsAs,
 });
