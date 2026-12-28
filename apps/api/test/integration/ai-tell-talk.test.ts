@@ -120,6 +120,40 @@ describe("a talk answer", () => {
     expect(told).toMatchObject({ outcome: "answered", line: words, answer: { kind: "talk", cards: [offered] } });
   });
 
+  // Spec, "What you can do when F9 is done", item 3: news with a time gets a sentence or two, with a note and a reminder offered under them. The AI
+  // calls that "news", and the app gets it as talk. Break: "news" sent to a phone that doesn't know it, or the
+  // words swapped for the server's line.
+  it("answers news with a time as talk, with its note and reminder", async () => {
+    const user = await newUser();
+    const words = "Big move! Want me to save that as a note, with a reminder for the day Priya leaves?";
+    const priya = { name: "Priya", friend: "f1", between: [] };
+    const note = { kind: "note", line: "Priya is moving to Lisbon in July", friend: priya };
+    const leaves = {
+      kind: "reminder",
+      ref: "",
+      what: "Priya moves to Lisbon",
+      details: "",
+      friend: priya,
+      happensOn: "in July",
+      happensOnAsDate: "2032-07-01",
+      dayFromNote: 0,
+      pings: [],
+      needed: [],
+    };
+    const { ai } = answering({ kind: "news", talk: words, cards: [note, leaves] });
+    expect(await tell(ai, pool, user, ask("Priya's moving to Lisbon in July"), randomUUID(), NOW)).toMatchObject({
+      outcome: "answered",
+      line: words,
+      answer: {
+        kind: "talk",
+        cards: [
+          { kind: "note", line: "Priya is moving to Lisbon in July", friendId: PRIYA },
+          { kind: "reminder", what: "Priya moves to Lisbon", friendId: PRIYA, happensOn: "2032-07-01", pings: [] },
+        ],
+      },
+    });
+  });
+
   // Spec: "Code drops any reply that claims something was saved … with cards offered it shows them under the server's
   // line; with none it shows the fixed can't-help line". Break: "I've added…" shown while nothing is saved.
   it("drops words that claim a save: the offer stays under Nudge's own line, or can't help with none", async () => {
