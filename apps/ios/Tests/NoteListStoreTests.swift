@@ -119,6 +119,28 @@ import Testing
         #expect(notes.unsaved.isEmpty)
     }
 
+    // Spec 003, "A friend's page": Note opens a note that starts with their name. Break: one opened and left again saved as
+    // a note that says only "Leo", or one with more words after the name dropped as if it were empty.
+    @Test func aNoteWithOnlyTheFriendsNameItOpenedWithLeavesNothing() async {
+        let server = FakeServer([Self.list([Self.note("a")])])
+        let notes = store(server)
+        await notes.load()
+        let page = notes.newPage(starter: "Leo ")
+        #expect(page.text == "Leo ")
+        await page.flush()
+        await notes.left(page)
+        #expect(sent(server).count == 1)
+        #expect(ids(notes) == ["a"])
+        #expect(notes.message == nil)
+
+        let written = notes.newPage(starter: "Leo ")
+        written.type("Leo starts a new job")
+        server.then(.json(.ok, Self.answer(written)))
+        await notes.left(written)
+        #expect(sent(server).contains("PUT /v1/notes/one/\(written.id)"))
+        #expect(ids(notes) == [written.id, "a"])
+    }
+
     // Break: words typed on a new page and cleared again before it's left staying in the list and on the server.
     @Test func aNewNoteClearedAfterItSavedIsDeletedWithUndo() async {
         let server = FakeServer([Self.list([Self.note("a")])])

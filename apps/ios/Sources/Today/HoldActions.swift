@@ -47,10 +47,9 @@ enum HoldAction: Equatable, CaseIterable {
 
     /// The top while over it. A bubble on Today is on its day, so calling it off puts out the flame, or counts as a
     /// miss when there's none to lose (`flameAtStake`), and the words say so; on a later day it's before its day, so
-    /// they don't. Done before its day while the bonus is on offer, they say it ends (Tim, 2026-12-16).
-    func letGo(laterDay: Bool = false, endsBonus: Bool = false, flameAtStake: Bool = false) -> String {
+    /// they don't.
+    func letGo(laterDay: Bool = false, flameAtStake: Bool = false) -> String {
         switch self {
-        case .showedUp where laterDay && endsBonus: "Let go: did it · ends the Kept your word bonus"
         case .callOff where !laterDay:
             "Let go: call it off · \(flameAtStake ? "puts out your flame" : "counts as a miss")"
         default: "Let go: \(title.lowercased())"
@@ -72,7 +71,8 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The pills for a bubble: a nudge Did it, Promise and Skip, but "Catch up with Leo" has no no (specs/008-stars-streak);
+    /// The pills for a bubble: a nudge Did it, Promise and Skip, but "Catch up with Leo" only Did it, as what's due today
+    /// can't be put off (specs/008-stars-streak, "Bubbles and what leaving one does");
     /// a promise Did it, Show up now and Call it off. On a later day a promise has only Did it and Call it off
     /// (Show up now is about today), and a nudge none: it's only to look at (Tim, 2026-12-15).
     static func actions(for bubble: Bubble, laterDay: Bool = false) -> [HoldAction] {
@@ -83,7 +83,7 @@ enum HoldAction: Equatable, CaseIterable {
     static func actions(for kind: Bubble.Kind) -> [HoldAction] {
         switch kind {
         case .promise: [.showedUp, .showUpNow, .callOff]
-        case .rhythm: [.didIt, .promise]
+        case .rhythm: [.didIt]
         case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }
     }

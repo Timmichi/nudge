@@ -2,9 +2,9 @@ import NudgeUI
 import SwiftUI
 
 /// "Catch up with Leo", from a tap on the due friend's bubble or a drop on Did it (specs/008-stars-streak, "Bubbles";
-/// board "Tap the due bubble"): Nudge's suggestion, what you did, a day to promise, and a break. A tap on what you did
-/// saves it, whatever the suggestion was. Once late it has I did it earlier. It has no Skip. It reads the bubble from Today's board by its id, so it closes
-/// by itself once you've caught up elsewhere.
+/// board "Tap the due bubble"): Nudge's suggestion, what you did, and a break. A tap on what you did saves it, whatever the
+/// suggestion was. Once late it has I did it earlier. It has no Promise and no Skip. It reads the bubble from Today's
+/// board by its id, so it closes by itself once you've caught up elsewhere.
 struct DueSheet: View {
     let item: TodayBoard.Item
     let nudge: TodayBoard.Nudge
@@ -28,7 +28,7 @@ struct DueSheet: View {
     }
 
     /// The suggestion's changes, saved in place; nil until the first one, and again once a roll replaces them.
-    private var edits: InPlaceEdits? { store.inPlace[item.id] }
+    private var edits: InPlaceEdits? { store.sheetEdits(item.id) }
     /// A roll on its way: the words stay locked until it answers.
     private var rolling: Bool { store.rolling != nil }
 
@@ -36,7 +36,8 @@ struct DueSheet: View {
         if takingABreak, let friend {
             BreakSheet(
                 friend: friend, store: friends, flame: store.flameNow, taken: { store.sheet = nil },
-                close: { takingABreak = false })
+                // Not once the break is taken: the sheet slides away as it is.
+                close: { if store.sheet != nil { takingABreak = false } })
         } else if pickingADay {
             EarlierDaySheet(item: item, today: today, store: store, photos: photos, friend: friend)
         } else {
@@ -47,7 +48,7 @@ struct DueSheet: View {
     private var sheet: some View {
         NudgeSheet {
             FriendSheetTop(
-                item.sheetTitle, detail: item.dueDetail(on: today),
+                item.sheetTitle, detail: item.dueDetail(on: today, pastMidnight: NudgeDay.isPastMidnight(.now)),
                 name: friend?.initialsName ?? item.friends.first?.shortName ?? "",
                 photo: photos.photo(for: item.friends.first?.contactId), saveLine: edits?.saveLine)
             VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -58,11 +59,9 @@ struct DueSheet: View {
             }
             SheetGroup("What did you do?") {
                 WhatYouDid(stars: CountsAs.worth) { kind in
-                    store.sheet = nil
-                    Task { await store.caughtUp(item, by: kind) }
+                    store.logOrAsk(item, as: kind) { await store.caughtUp(item, by: kind) }
                 }
             }
-            PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
         } footer: {
             if item.daysLate != nil {
                 NudgeButton("I did it earlier", kind: .outlined) { pickingADay = true }
@@ -76,9 +75,10 @@ struct DueSheet: View {
 
     /// The suggestion with Try another idea; a tap on its words types over them.
     private var suggestion: some View {
-        SuggestedWords(typing: typing) {
+        let shown = words.wrappedValue
+        return SuggestedWords(fromNudge: item.nudgeSays && !shown.isEmpty && shown == item.title) {
             if typing {
-                TextField("Suggestion", text: words, prompt: Text("Your own idea"), axis: .vertical)
+                TextField("Suggestion", text: words, prompt: Text("Your own words"), axis: .vertical)
                     .submitLabel(.done)
                     .focused($focused)
                     .onAppear { focused = true }
@@ -87,11 +87,11 @@ struct DueSheet: View {
                 Button {
                     typing = true
                 } label: {
-                    Text(words.wrappedValue.isEmpty ? "Your own idea" : words.wrappedValue)
+                    Text(words.wrappedValue.isEmpty ? "Your own words" : words.wrappedValue)
                         .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Type your own idea")
+                .accessibilityHint("Type your own words")
             }
         } another: {
             if let left = nudge.rerollsLeft {
@@ -107,6 +107,12 @@ struct DueSheet: View {
                     await store.stillPaused()
                 }
             }
+        } reach: {
+            TextOrCall(name: item.friends.first.map { plainName($0.shortName) } ?? "them") {
+                store.sheet = .showUp(item.id, as: .text)
+            } call: {
+                store.sheet = .showUp(item.id, as: .call)
+            }
         }
         .disabled(rolling)
     }
@@ -118,7 +124,7 @@ struct DueSheet: View {
         return Binding {
             draft.text
         } set: { typed in
-            guard !rolling else { return }
+            guard !rolling, store.sheet != nil else { return }
             if typed.contains("\n") { focused = false }
             var next = draft
             next.text = WhatField.fitted(typed.replacingOccurrences(of: "\n", with: ""))

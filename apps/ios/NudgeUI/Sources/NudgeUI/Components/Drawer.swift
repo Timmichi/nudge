@@ -7,21 +7,26 @@ public struct Drawer: View {
     let initials: String?
     let streak: Int
     let stars: Int
+    let flame: FlameState?
+    let daysLate: Int
     let onHelp: (() -> Void)?
     let onSettings: () -> Void
 
     /// - Parameters:
     ///   - name: your name, or "You" while Nudge doesn't know it (spec 009, open B).
     ///   - initials: from your name; `nil` draws a person symbol instead.
+    ///   - flame, daysLate: how the flame is doing, as in `StreakPill`: it looks the same here as on Today.
     ///   - onHelp: `nil` until Help and feedback has somewhere to go: the row says "Soon".
     public init(
-        name: String, initials: String?, streak: Int, stars: Int, onHelp: (() -> Void)? = nil,
-        onSettings: @escaping () -> Void
+        name: String, initials: String?, streak: Int, stars: Int, flame: FlameState? = nil, daysLate: Int = 1,
+        onHelp: (() -> Void)? = nil, onSettings: @escaping () -> Void
     ) {
         self.name = name
         self.initials = initials
         self.streak = streak
         self.stars = stars
+        self.flame = flame
+        self.daysLate = daysLate
         self.onHelp = onHelp
         self.onSettings = onSettings
     }
@@ -44,10 +49,7 @@ public struct Drawer: View {
                     .padding(.top, 14)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: NudgeSpace.s) {
-                    // With no streak there's no chip, as on Today (Tim, 2026-12-23).
-                    if streak > 0 {
-                        Chip(text: "\(streak)", label: "\(streak) day flame") { StreakFlame(days: streak) }
-                    }
+                    FlameChip(streak: streak, flame: flame, daysLate: daysLate)
                     Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar() }
                 }
                 .padding(.top, NudgeSpace.l)
@@ -93,6 +95,26 @@ public struct Drawer: View {
         .buttonStyle(.plain)
         .disabled(action == nil)
         .accessibilityLabel(action == nil ? "\(title), coming soon" : title)
+    }
+}
+
+/// The flame in the drawer, as it looks on Today: lower and paler while someone is late, grey over a 0 once it's out.
+/// With no streak and nothing gone out there's no chip (Tim, 2026-12-23).
+struct FlameChip: View {
+    let streak: Int
+    var flame: FlameState?
+    var daysLate = 1
+
+    var body: some View {
+        if streak > 0 || flame == .out {
+            let late = flame == .paused ? daysLate : 0
+            Chip(
+                text: "\(streak)", label: (flame ?? .going).spoken(days: streak),
+                fade: flame == .out ? 0.6 : LateFlame(daysLate: Double(late)).number
+            ) {
+                StreakFlame(days: streak, daysLate: late, grey: flame == .out)
+            }
+        }
     }
 }
 

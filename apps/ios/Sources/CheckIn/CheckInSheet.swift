@@ -1,113 +1,125 @@
 import NudgeUI
 import SwiftUI
 
-/// The check-in (specs/008-stars-streak, "The check-in"; boards b3 and b4): one card per promise nobody ticked off and
-/// per friend whose due day passed. A tap picks an answer and Save sends what's picked. Finish later closes it and the
-/// "2 to answer" pill brings it back; once every question is answered the footer is Back to Today.
+/// The morning check-in (specs/008-stars-streak, "The morning check-in"; board "How did yesterday go?"): what you
+/// promised and who was due, each answered in one row, and what the answers do to the flame. It opens before Today, and
+/// only Open Today closes it.
 struct CheckInSheet: View {
     let store: CheckInStore
-    /// Today's Nudge day ("2026-12-31").
-    let today: String
-    /// The flame's days while it burns or is paused, which letting go would put out; else 0.
+    /// The flame and its days; nil until Today has loaded.
+    let flame: Flame?
     let flameDays: Int
     let photos: ContactPhotos
-    let close: () -> Void
+    /// A friend's name, for those who are late and not asked about here.
+    let friendName: (String) -> String?
+
+    private var words: CheckInWords {
+        CheckInWords(questions: store.questions, picks: store.picks, today: store.today)
+    }
 
     var body: some View {
-        NudgeSheet(
-            title: CheckInStore.greeting(hour: Calendar.current.component(.hour, from: .now)),
-            message: store.intro(today: today)
-        ) {
-            ForEach(store.questions) { question in
-                CheckInQuestionCard(
-                    question: question, store: store, today: today, flameDays: flameDays, photos: photos)
+        NudgeSheet {
+            VStack(spacing: 10) {
+                CheckInTop(words.title, line: words.line)
+                    // In the place of a sheet's own title, which this sheet doesn't have.
+                    .padding(.top, -NudgeSheetSpace.between)
+                ForEach(store.questions) { CheckInRowView(question: $0, store: store, photos: photos) }
             }
         } footer: {
-            if store.done {
-                NudgeButton("Back to Today", action: close)
-                // Finish later's room stays, so the sheet doesn't shrink and move the cards as it saves.
-                NudgeButton("Finish later", kind: .quiet, action: close).hidden()
-            } else {
-                NudgeButton("Save", isLoading: store.isSaving, action: store.save)
-                    .disabled(!store.canSave && !store.isSaving)
-                NudgeButton("Finish later", kind: .quiet, action: close).disabled(store.isSaving)
+            VStack(spacing: 10) {
+                flameLine
+                VStack(spacing: 0) {
+                    NudgeButton("Open Today", isLoading: store.isSending) { Task { await store.openToday() } }
+                        .disabled(!store.isAnswered)
+                    NudgeButton(words.link, kind: .quiet) {
+                        if store.questions.allSatisfy({ store.picks[$0.id] != nil }) {
+                            store.clearAll()
+                        } else {
+                            store.didNotDoTheRest()
+                        }
+                    }
+                }
             }
         }
-        .nudgeSheetStaysOpen(store.isSaving)
+    }
+
+    @ViewBuilder private var flameLine: some View {
+        if let flame {
+            let line = words.flame(flame, days: flameDays, name: friendName)
+            CheckInFlame(
+                line.words, days: flameDays, isOut: flame.state == .out, warns: line.warns,
+                room: words.flameRoom(flame, days: flameDays, name: friendName))
+        } else {
+            CheckInFlame("", days: 0).hidden()
+        }
     }
 }
 
-private struct CheckInQuestionCard: View {
+/// One question's row. A second question ("Which day?", what you did, what now) takes the first one's place.
+private struct CheckInRowView: View {
+    /// What people do most comes first; the rest scrolls into view.
+    private static let kinds: [CountsAs] = {
+        let first: [CountsAs] = [.text, .call, .meetUp, .play]
+        return first + CountsAs.allCases.filter { !first.contains($0) }
+    }()
+
     let question: CheckInQuestion
     let store: CheckInStore
-    let today: String
-    let flameDays: Int
     let photos: ContactPhotos
-    /// The kinds behind More show.
-    @State private var more = false
 
-    private static let first: [CountsAs] = [.text, .call, .meetUp]
-    private static let rest: [[CountsAs]] = [[.play, .give, .help], [.thinkOfThem]]
-
-    private var picked: CheckInPick? { store.shownPick(question) }
-    private var quiet: String? { store.quiet(question) }
+    private var pick: CheckInPick? { store.picks[question.id] }
+    private var days: [String] { question.daysToPick(today: store.today) }
 
     var body: some View {
-        CheckInCard(
-            question.words(today: today), detail: detail, name: question.rows[0].name,
-            photo: photos.photo(for: question.rows[0].contactId), answers: answers, warning: warning,
-            tryAgain: tryAgain
-        )
-        .disabled(quiet != nil)
-        .opacity(quiet == nil ? 1 : 0.55)
+        let friend = question.friends[0]
+        CheckInAsk(
+            question.title, line: question.line(pick, today: store.today),
+            change: asksMore ? { store.clear(question) } : nil,
+            name: friend.name, photo: photos.photo(for: friend.contactId), answers: answers)
     }
 
-    /// Once it's saved it has happened, so there's nothing left to warn about.
-    private var warning: String? {
-        store.picks[question.id]?.answer == .letGo ? question.letGoWarning(flame: flameDays) : nil
+    /// Whether a second question took the first one's place, so Change goes back.
+    private var asksMore: Bool {
+        guard let pick, question.dates.isEmpty else { return false }
+        if question.kind == .dueDay { return pick.answer == .yes }
+        return pick.answer != .yes || !days.isEmpty
     }
 
-    private var tryAgain: (() -> Void)? {
-        store.couldntSave.contains(question.id) ? { store.save() } : nil
-    }
-
-    private var detail: String {
-        if let quiet { return quiet }
-        if store.pickAgain.contains(question.id) { return "Couldn’t save. Pick again." }
-        return question.detail(picked)
-    }
-
-    private var answers: [[CheckInCard.Answer]] {
-        guard question.kind == .promise else {
-            return [[answer(.yes), answer(.notYet)]] + (picked?.answer == .yes ? whatYouDid : [])
+    private var answers: CheckInAsk.Answers {
+        if !question.dates.isEmpty { return .even(dates) }
+        guard asksMore, let pick else {
+            return .even([answer("Did it", .yes), answer("Didn’t", .notYet)])
         }
-        return [[answer(.yes), answer(.notYet)]] + (picked?.answer == .yes ? dates : [])
-            + [[answer(.cancelled), answer(.letGo)]]
-    }
-
-    private func answer(_ answer: CheckInAnswer) -> CheckInCard.Answer {
-        .init(question.words(answer), picked: picked?.answer == answer) { store.pick(answer, for: question) }
-    }
-
-    private var whatYouDid: [[CheckInCard.Answer]] {
-        let open = more || picked?.countsAs.map { !Self.first.contains($0) } == true
-        // More stays where it is, so the three beside it don't move when it opens.
-        let more = CheckInCard.Answer("More", picked: false) { self.more.toggle() }
-        return [Self.first.map(kind) + [more]] + (open ? Self.rest.map { $0.map(kind) } : [])
-    }
-
-    private func kind(_ kind: CountsAs) -> CheckInCard.Answer {
-        .init(kind.did, picked: picked?.countsAs == kind) { store.pick(kind, for: question) }
-    }
-
-    /// The missed dates to tick, three across.
-    private var dates: [[CheckInCard.Answer]] {
-        let all = question.dates.map { date in
-            CheckInCard.Answer(
-                LocalDay.words(date, .dateTime.weekday(.abbreviated).day()),
-                picked: picked?.dates.contains(date) == true
-            ) { store.tick(date, for: question) }
+        guard pick.answer == .yes else {
+            return .scrolling([
+                answer("Do it today", .notYet), answer(question.cancelled, .cancelled), answer("Let it go", .letGo),
+            ])
         }
-        return stride(from: 0, to: all.count, by: 3).map { Array(all[$0..<min($0 + 3, all.count)]) }
+        guard question.kind == .promise || (pick.countsAs != nil && !days.isEmpty) else { return .scrolling(kinds) }
+        return .even(
+            days.map { day in
+                .init(CheckInQuestion.short(day), picked: pick.doneOn == day) { store.pick(day: day, for: question) }
+            })
+    }
+
+    private func answer(_ title: String, _ answer: CheckInAnswer) -> CheckInAsk.Answer {
+        .init(title, picked: pick?.answer == answer) { store.pick(answer, for: question) }
+    }
+
+    private var kinds: [CheckInAsk.Answer] {
+        Self.kinds.map { kind in
+            .init(kind.did, systemImage: kind.systemImage, stars: kind.stars, picked: pick?.countsAs == kind) {
+                store.pick(kind, for: question)
+            }
+        }
+    }
+
+    /// A repeating promise's missed dates, each ticked on its own, or None.
+    private var dates: [CheckInAsk.Answer] {
+        question.dates.map { date in
+            .init(CheckInQuestion.short(date), picked: pick?.dates.contains(date) == true) {
+                store.tick(date, for: question)
+            }
+        } + [answer("None", .notYet)]
     }
 }

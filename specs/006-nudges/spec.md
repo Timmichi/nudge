@@ -4,8 +4,8 @@ Status: DRAFT; the founder answered every question, A to I and sections 1 to 8, 
 `nudge-rebuild-spec.md` F5 and F5b (and F2, F4, F7 where they touch rhythm); this file only adds what building
 needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises`). Decisions: "Decided" near the end.
 
-**Changed 2026-12-26** (`specs/008-stars-streak/spec.md` wins where this file differs): a rhythm nudge shows only on the due day, and
-only when that friend has no other bubble; it has no Not today; "Covering" is gone, because a promise never moves a due
+**Changed 2026-12-26** (`specs/008-stars-streak/spec.md` wins where this file differs): a rhythm nudge shows from the due day on,
+unless a promise stands in for it; it has no Not today and no Promise (2026-12-27); "Covering" is gone, because a promise never moves a due
 day (one dated from today to the due day stands in for the bubble until its day), and so is the move-past-due-day
 warning below; overdue is now "late", with no pips; an idea for a friend who is due is a suggestion on the
 rhythm nudge; and a just-in-time nudge expires at the end of its day with nothing to answer.
@@ -29,8 +29,9 @@ rhythm nudge; and a just-in-time nudge expires at the end of its day with nothin
    nudge comes back.
 6. **Overdue:** "RHYTHM · 9 DAYS OVERDUE", the same bubble every day until you catch up; it then closes as
    "Caught up with Priya · 9 days late" and the clock restarts.
-7. **Per friend:** "Nudges about Noah a day": 1 (default), 2 or 3 (no Any: more is too much), and birthday nudges on or off, in the "Nudges about Noah"
-   section of the friend's page (About tab), beside Take a break; a nudge's last row opens it.
+7. **Per friend:** "Nudges about Noah a day": 1 (default), 2 or 3 (no Any: more is too much), and birthday nudges on or off. Nudges a
+   day is in the rhythm sheet, the birthday switch on the friend's page; a nudge's last row opens that page
+   (`specs/003-friends/spec.md`, "A friend's page").
 8. **Test day by day** (Staging builds only): "Next day →" moves your Nudge a day ahead and runs that night's job, so
    a week of nudges takes a minute. "+7 days" beside it does exactly what seven Next days in a row would, one night
    at a time (Tim, 2026-12-15). There's no going back a day: "Start over" clears your test data instead (below).
@@ -280,11 +281,10 @@ apart from its new live line (5 below).
 Need designing first (one board in `nudge-explore-social.pen`, options for each):
 1. **The birthday nudge: DECIDED 2026-12-12.** The week before: the blue nudge with a blue cake stamp. On the day: a soap
    bubble's rainbow film and a rainbow cake on a white stamp (the usual size; the cake a little bigger, 17 pt not 13), no label. Words above (each fact once).
-2. **Nudges about Noah: DECIDED 2026-12-12.** No sheet of its own: a section on the friend's page (About tab), opened
-   from a nudge's last row. "A nudge is an idea for keeping up with Noah, like 'Ask how the new job is going'.
-   Each one shows up on Today as a bubble." Then Rhythm ("Rhythm · Every 2 weeks ›", opens the rhythm sheet; added
-   2026-12-13), Nudges a day (1 2 3), Birthday nudges ("Noah's birthday is Mar 4…";
-   "Add Noah's birthday" when none) and Take a break from Noah (opens F2's sheet), each with one plain sentence.
+2. **Nudges about Noah: changed 2026-12-26.** No sheet or section of its own. A nudge's last row opens the friend's page
+   (`specs/003-friends/spec.md`, "A friend's page"): Rhythm opens the rhythm sheet, which has Nudges a day (1 2 3);
+   Birthday nudges ("Noah's birthday is Mar 4…"; "Add Noah's birthday" when none) and Take a break from Noah are
+   further down, each with one plain sentence.
 3. **After a done: DECIDED 2026-12-12.** Never more than two pills: "Met up with Noah ★ +80" with Undo, and the gold
    "Kept your word ★ +40" if earned. When Undo runs out (6 s) they leave, then "Rhythm with Noah renewed · next due
    Dec 16" slides in: the same dark pill, rhythm icon, no button, 3 s, then fades. Gold is the only other colour.
@@ -332,7 +332,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
   if nothing renews the rhythm any more.
 - **E.** An unanswered nudge stays on Today until F7's check-in; Next day and Start over make that testable now.
 - **G.** AI log rows stay, with no owner, when an account is deleted.
-- **H.** The birthday nudges switch is in the friend's "Nudges about Noah" section (screen 2, decided 2026-12-12).
+- **H.** The birthday nudges switch is on the friend's page (screen 2, decided 2026-12-12; its place there: spec 003, "A friend's page").
 - **I.** F7 takes the pip, together with the check-in.
 - **F, 8a** (2026-12-11). A catch-up **renews** a rhythm (a new full stretch, nothing lost), and the date says
   "next due", not "till": chip "↻ Renews rhythm", after a done "Rhythm with Noah renewed · next due Dec 16", the

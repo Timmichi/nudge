@@ -1,11 +1,10 @@
 import NudgeUI
 import SwiftUI
 
-/// A friend's page (spec "Screens" 2; board "Flame rules, every step · Leo's page"): their face, name and tag, how often
-/// and how late, what's on time and the stars with them, their Rhythm, what happened with them, and at the end Take a
-/// break. Between them, what repeats with them and "Nudges about Noah" (board "Exploring · F5 nudges about a friend",
-/// DECIDED 2026-12-12): what a nudge is, then Nudges a day and Birthday nudges. Under it all, What Nudge knows about
-/// them (spec 015; board "Friend/about · What Nudge knows").
+/// A friend's page (specs/003-friends, "A friend's page"; Tim, 2026-12-26: "The friends page looks good."): their face in
+/// a sky, and a sheet over it that swipes up. On the sheet, in order: how it stands with them, four things to do, their
+/// Rhythm, the numbers, what Nudge knows, your notes, what's coming up, what happened with them, their birthday, and Take
+/// a break.
 struct FriendPage: View {
     let id: String
     let store: FriendsStore
@@ -14,6 +13,12 @@ struct FriendPage: View {
     /// moves when their own is read.
     let repeating: [RepeatItem]
     let flame: FlameNow
+    /// What's ahead with them, as Coming up last read it.
+    var ahead: [ComingUpDay] = []
+    /// Whose pills show here: Today's store, where what's opened from the page is saved.
+    let today: TodayStore
+    /// What a tap on the page opens over it.
+    var opens = Opens()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     /// What repeats with this friend, once their own is read.
@@ -22,86 +27,89 @@ struct FriendPage: View {
     /// A change that didn't go through, said under the section.
     @State private var problem: String?
     /// A choice tapped and still saving, shown at once, with the number of the tap that set it.
-    @State private var nudgesADay: Pending<Int>?
     @State private var birthdayNudges: Pending<Bool>?
     /// Counts taps, so a save clears its choice only when no later tap has changed it.
     @State private var taps = 0
     /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
     @State private var saving: Task<Void, Never>?
     @State private var knows: FriendKnowsStore
+    @State private var notes: FriendNotesStore
     @State private var history: FriendHistoryStore
-    /// What's under their history has waited long enough for it.
-    @State private var waitedForHistory = false
+    /// Taps on "13 of 16", each of which goes to the history.
+    @State private var historyVisits = 0
+    /// The page has waited long enough for what's still being read.
+    @State private var waited = false
     /// The note a fact came from.
     @State private var opened: NotePageStore?
     /// The last note opened from here, once it's been left.
     @State private var left: String?
     /// Finding the note of the fact tapped last.
     @State private var finding: Task<Void, Never>?
+    @State private var goingBack: Task<Void, Never>?
     @Environment(\.notePages) private var notePages
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(id: String, store: FriendsStore, photos: ContactPhotos, repeating: [RepeatItem], flame: FlameNow) {
+    init(
+        id: String, store: FriendsStore, photos: ContactPhotos, repeating: [RepeatItem], flame: FlameNow,
+        ahead: [ComingUpDay] = [], today: TodayStore, opens: Opens = .init()
+    ) {
         self.id = id
         self.store = store
         self.photos = photos
         self.repeating = repeating
         self.flame = flame
+        self.ahead = ahead
+        self.today = today
+        self.opens = opens
         _knows = State(initialValue: store.knows(id))
+        _notes = State(initialValue: store.notes(id))
         _history = State(initialValue: store.history(id))
     }
 
     var body: some View {
-        ScrollView {
+        // Not a Group: what's below has to outlive the friend, to go back to Friends when they're gone.
+        ZStack {
             if let friend = store.all.first(where: { $0.id == id }) {
-                VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    // Read again when Nudge comes back to the front: "Next: today" is only true for a day.
-                    header(friend).task(id: scenePhase) {
-                        if scenePhase == .active, let read = await store.repeats(with: id) { theirs = read }
+                FriendSkyPage(
+                    first: friend.firstName, last: friend.lastName, initialsName: friend.initialsName,
+                    photo: photos.photo(for: friend.contactId), back: { dismiss() }
+                ) {
+                    more(friend)
+                } sheet: {
+                    ScrollViewReader { page in
+                        VStack(alignment: .leading, spacing: NudgeSpace.m) { parts(friend, page) }
+                            .padding(.horizontal, NudgeSpace.l).padding(.bottom, NudgeSpace.xxl)
                     }
-                    if friend.onTime != nil || friend.stars != nil {
-                        FriendNumbers(
-                            name: plainName(friend.name), onTime: friend.onTime.map { ($0.good, $0.of) },
-                            stars: friend.stars)
-                    }
-                    SettingsGroup {
-                        SettingsRow(
-                            NudgesAbout.rhythmTitle(friend),
-                            subtitle: NudgesAbout.rhythmLine(friend, today: flame.today)
-                        ) { sheet = .rhythm(friend) }
-                    }
-                    .task {
-                        try? await Task.sleep(for: .seconds(2))
-                        waitedForHistory = true
-                    }
-                    // Read again when Nudge comes back to the front, and when anything about them changed.
-                    .task(id: HistoryRead(isActive: scenePhase == .active, friend: friend)) {
-                        if scenePhase == .active { await history.load() }
-                    }
-                    FriendHistory(name: plainName(friend.name), history: history)
-                    // Not before their history is in, or it would push these down under your finger.
-                    if history.isAnswered || waitedForHistory { underHistory(friend) }
                 }
-                .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
         }
-        // Too tall for the bar with larger text, so there it covers the top of the page.
-        .wontUsePill(knows.wontUse, inPlace: false, shown: !WontUse.fitsBar(typeSize))
-        .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
-            if let friend = store.all.first(where: { $0.id == id }) {
-                Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
-                HStack {
-                    Spacer()
-                    Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
+        // One under the other, below the two buttons, so none covers another or the way back.
+        .overlay(alignment: .top) {
+            VStack(spacing: NudgeSpace.s) {
+                // "Caught up" from here or from Friends, with Undo: the store keeps it, so leaving the page doesn't.
+                if let pill = store.pill {
+                    pill.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                .wontUsePill(knows.wontUse, inPlace: true, shown: WontUse.fitsBar(typeSize))
+                WontUsePill(store: knows.wontUse).padding(.horizontal, NudgeSpace.l)
+                // What a promise or reminder opened from here did: the tabs draw theirs under this page.
+                if let pill = today.pill {
+                    TodayPill(pill: pill, store: today).padding(.horizontal, NudgeSpace.l)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
+            .padding(.top, NudgeSpace.xxl + NudgeSpace.l)
+            .animation(NudgeMotion.settle, value: store.done)
+            .animation(NudgeMotion.settle, value: knows.wontUse.pill)
+            .animation(NudgeMotion.settle, value: today.pill?.id)
         }
-        .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
         // Read again whenever your notes change: back from one, its last words are saved a moment later.
-        .task(id: opened == nil ? notePages?.list.state : nil) { if opened == nil { await knows.load() } }
+        .task(id: opened == nil ? notePages?.list.state : nil) {
+            guard opened == nil else { return }
+            await knows.load()
+            await notes.load()
+        }
         .onChange(of: opened) { old, now in left = now == nil ? old?.id : nil }
         .onChange(of: left.map { notePages?.speaks(of: $0) ?? false } ?? false) { _, speaks in
             guard speaks else { return }
@@ -110,6 +118,7 @@ struct FriendPage: View {
         }
         .onDisappear {
             finding?.cancel()
+            goingBack?.cancel()
             notePages?.chrome.boxWaits = false
         }
         .navigationDestination(item: $opened) { note in
@@ -128,76 +137,126 @@ struct FriendPage: View {
         }
     }
 
-    @ViewBuilder private func underHistory(_ friend: FriendItem) -> some View {
-        // With Coming up not read yet, this comes in late, with no animation: fading in over what it pushes down, the
-        // words of both showed on top of each other.
-        RepeatingWithFriend(
-            friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
-            store: store, photos: photos)
-        nudgesAbout(friend)
-        takeABreak(friend)
-        if let problem {
-            Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
-        }
-        // Last, so it never pushes the settings down when it comes in after them.
-        whatNudgeKnows(friend)
+    /// "Caught up" was saved from this page.
+    func caughtUp(_ made: FriendsStore.CaughtUp, with name: String) {
+        problem = nil
+        withAnimation(NudgeMotion.settle) { store.show(made, with: name) }
     }
 
-    private func header(_ friend: FriendItem) -> some View {
-        HStack(spacing: NudgeSpace.m) {
-            FriendFace(name: friend.initialsName, photo: photos.photo(for: friend.contactId), size: 64)
-            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-                // The tag beside the name, or under it when the name needs the room.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: NudgeSpace.m) { nameAndTag(friend).lineLimit(1) }
-                    VStack(alignment: .leading, spacing: NudgeSpace.xs) { nameAndTag(friend) }
-                }
-                Text(friend.pageLine).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+    @ViewBuilder private func parts(_ friend: FriendItem, _ page: ScrollViewProxy) -> some View {
+        let name = plainName(friend.name)
+        // Each part waits for the ones above it, or they'd push it down under your finger as they come in.
+        let showsNotes = knows.isAnswered && notes.isAnswered || waited
+        let showsHistory = showsNotes && (history.isAnswered || waited)
+        standing(friend)
+            // Read again when Nudge comes back to the front: "Next: today" is only true for a day.
+            .task(id: scenePhase) {
+                if scenePhase == .active, let read = await store.repeats(with: id) { theirs = read }
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(2))
+                waited = true
+            }
+            // Read again when Nudge comes back to the front, and when anything about them changed.
+            .task(id: HistoryRead(isActive: scenePhase == .active, friend: friend)) {
+                if scenePhase == .active { await history.load() }
+            }
+        actions(friend)
+        // Said here, beside what was tapped: the end of the page is far below.
+        // An Undo that didn't go through is said by the store.
+        if let problem = problem ?? store.problem {
+            Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+        }
+        SettingsGroup {
+            SettingsRow(
+                "Rhythm", subtitle: friend.nextRhythm.map { "\(RhythmLine.often($0)) after your next catch-up" },
+                value: friend.rhythmDays.map(Rhythm.words) ?? "None"
+            ) { sheet = .rhythm(friend) }
+        }
+        if friend.onTime != nil || friend.stars != nil {
+            FriendNumbers(
+                name: name, onTime: friend.onTime.map { ($0.good, $0.of) }, stars: friend.stars,
+                showsHistory: showsHistory && !history.items.isEmpty ? { goToHistory(page) } : nil)
+        }
+        whatNudgeKnows(friend)
+        if showsNotes {
+            FriendNotes(notes: notes, chips: NoteChips(friends: store, photos: photos)) {
+                opened = notePages?.list.page($0)
+            }
+            FriendAhead(name: name, days: ahead, photos: photos, friend: friend, opens: opens)
+            RepeatingWithFriend(
+                friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
+                store: store, photos: photos)
+            if showsHistory {
+                FriendHistory(name: name, history: history, visits: historyVisits)
+                    .friendPageStop(Self.historyStop)
+                birthday(friend)
+                takeABreak(friend)
             }
         }
     }
 
-    @ViewBuilder private func nameAndTag(_ friend: FriendItem) -> some View {
-        Text(friend.name).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink).accessibilityAddTraits(.isHeader)
-        if let tag = friend.standing?.tag { FriendTag(tag) }
+    private static let historyStop = "With them"
+
+    /// From "13 of 16" to everything it counts, late and missed ones too.
+    private func goToHistory(_ page: ScrollViewProxy) {
+        historyVisits += 1
+        // "Last 90 days", today included.
+        goingBack?.cancel()
+        goingBack = Task { await history.readBack(to: LocalDay.adding(-89, to: NudgeDay.of(.now))) }
+        withAnimation(reduceMotion ? nil : NudgeMotion.settle) { page.scrollTo(Self.historyStop, anchor: .top) }
     }
 
-    private func nudgesAbout(_ friend: FriendItem) -> some View {
+    private func standing(_ friend: FriendItem) -> some View {
+        HStack(spacing: NudgeSpace.s) {
+            if let tag = friend.standing?.tag { FriendTag(tag) }
+            if let line = friend.pageLine {
+                Text(line).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.bottom, NudgeSpace.xs).accessibilityElement(children: .combine)
+    }
+
+    private func actions(_ friend: FriendItem) -> some View {
+        FriendActions([
+            .init("Caught up", systemImage: "checkmark", label: "Caught up with them") { sheet = .caughtUp(friend) },
+            .init("Promise", systemImage: "calendar.badge.plus", label: "New promise") { opens.newPromise(friend) },
+            .init("Reminder", systemImage: "bell", label: "New reminder") { opens.newReminder(friend) },
+            .init("Note", systemImage: "square.and.pencil", label: "New note") {
+                opened = notePages?.list.newPage(starter: "\(plainName(friend.name)) ")
+            },
+        ])
+    }
+
+    private func more(_ friend: FriendItem) -> some View {
         let name = plainName(friend.name)
-        return VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            Text("Nudges about \(name)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                .accessibilityAddTraits(.isHeader)
-            Text(
-                "A nudge is an idea for keeping up with \(name), like \u{201C}Ask how the new job is going\u{201D}. "
-                    + "Each one shows up on Today as a bubble."
-            )
-            .font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)
-            SettingsGroup {
-                SettingsChoiceRow(
-                    "Nudges a day",
-                    subtitle: "At most this many about \(name) on one day. On \(name)'s due day, "
-                        + "\u{201C}Catch up with \(name)\u{201D} always shows.",
-                    options: [(1, "1"), (2, "2"), (3, "3")],
-                    selection: setting($nudgesADay, \.nudgesADay, of: friend) { .init(nudgesADay: $0) })
-                if let line = NudgesAbout.birthdayLine(friend) {
-                    // The board's switch. NudgeUI has no switch row yet, so this is the system switch in the chosen colour (flagged
-                    // for Tim in the PR).
-                    VStack(alignment: .leading, spacing: 2) {
-                        Toggle(
-                            "Birthday nudges",
-                            isOn: setting($birthdayNudges, \.birthdayNudges, of: friend) { .init(birthdayNudges: $0) }
-                        )
-                        .font(NudgeFont.settingsTitle).foregroundStyle(NudgeColor.ink).tint(NudgeColor.night)
-                        Text(line).font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)
-                    }
-                    .padding(.vertical, NudgeSpace.m)
-                } else {
-                    SettingsRow(
-                        "Add \(name)'s birthday",
-                        subtitle:
-                            "Nudge suggests planning something a week before, and saying happy birthday on the day."
-                    ) { sheet = .edit(friend) }
-                }
+        return Menu {
+            Button("Edit \(name)", systemImage: "pencil") { sheet = .edit(friend) }
+            if let contactId = friend.contactId, photos.hasPhoto(contactId) {
+                let initials = photos.showsInitials.contains(contactId)
+                Button(
+                    initials ? "Show photo" : "Show initials",
+                    systemImage: initials ? "person.crop.circle" : "textformat"
+                ) { photos.show(initials: !initials, for: contactId) }
+            }
+            Button("Remove \(name)", systemImage: "trash", role: .destructive) { sheet = .remove(friend) }
+        } label: {
+            Chip(systemImage: "ellipsis", label: "More about \(name)")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func birthday(_ friend: FriendItem) -> some View {
+        SettingsGroup {
+            if let line = NudgesAbout.birthdayLine(friend) {
+                SettingsSwitchRow(
+                    "Birthday nudges", subtitle: line,
+                    isOn: setting($birthdayNudges, \.birthdayNudges, of: friend) { .init(birthdayNudges: $0) })
+            } else {
+                SettingsRow(
+                    "Add \(plainName(friend.name))'s birthday",
+                    subtitle: "Nudge suggests planning something a week before, and saying happy birthday on the day."
+                ) { sheet = .edit(friend) }
             }
         }
     }
@@ -222,9 +281,17 @@ struct FriendPage: View {
     /// Nothing shows until it's read.
     private func whatNudgeKnows(_ friend: FriendItem) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            if knows.hasLoaded {
-                // The lines about them get their row once there's a page to open.
-                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: 0) { act($0, on: friend) }
+            if knows.hasLoaded && knows.items.isEmpty {
+                SettingsGroup {
+                    SettingsRow(
+                        "Tell Nudge something about \(plainName(friend.name))",
+                        subtitle: "A job, a birthday, a food they can't eat"
+                    ) { act(.tellMore, on: friend) }
+                }
+            } else if knows.hasLoaded {
+                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: 0, first: 2) {
+                    act($0, on: friend)
+                }
             }
             if let problem = knows.problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
@@ -234,7 +301,6 @@ struct FriendPage: View {
                 }
             }
         }
-        .padding(.top, NudgeSpace.s)
         .animation(NudgeMotion.settle, value: knows.items.map(\.id))
     }
 
@@ -298,60 +364,11 @@ struct FriendPage: View {
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         case .takeBreak(let friend): BreakSheet(friend: friend, store: store, flame: flame, close: close)
-        case .caughtUp, .remove: EmptyView()
+        case .caughtUp(let friend):
+            CaughtUpSheet(
+                friend: friend, store: store, board: today, photos: photos,
+                saved: { caughtUp($0, with: plainName(friend.name)) }, close: close)
+        case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, flame: flame, close: close)
         }
     }
-}
-
-/// The words in "Nudges about Noah" that depend on the friend. The server works out every date.
-enum NudgesAbout {
-    /// "Rhythm · Every 2 weeks", or "Rhythm · None".
-    static func rhythmTitle(_ friend: FriendItem) -> String {
-        "Rhythm · \(friend.rhythmDays.map(Rhythm.words) ?? "None")"
-    }
-
-    /// "Leo was due Wed, Dec 30. Anything you do for Leo starts a new 2 weeks." A rhythm waiting for the next catch-up
-    /// says that instead: "Monthly after your next catch-up." For a daily rhythm the next one is always tomorrow, so it
-    /// says only that, or that they're due or late. On a break nothing is due, so it says what a rhythm is.
-    /// Never "he" or "she": the app doesn't know.
-    /// - Parameter today: the server's, to tell a due day that passed from one to come.
-    static func rhythmLine(_ friend: FriendItem, today: String?) -> String {
-        let name = plainName(friend.name)
-        guard let rhythm = friend.rhythmDays else { return "No due days for \(name)." }
-        let then =
-            friend.nextRhythm.map { " \(RhythmLine.often($0)) after your next catch-up." }
-            ?? (rhythm == 1 ? "" : " Anything you do for \(name) starts \(Rhythm.stretch(rhythm)).")
-        guard let due = friend.rhythmDueOn else {
-            return "The longest you want to go without catching up with \(name).\(then)"
-        }
-        guard let today, due <= today else {
-            let again = rhythm == 1 && today.map { due == LocalDay.adding(1, to: $0) } == true
-            return "\(name) is due \(again ? "again tomorrow" : FriendItem.day(due)).\(then)"
-        }
-        return due == today ? "\(name) is due today.\(then)" : "\(name) was due \(FriendItem.day(due)).\(then)"
-    }
-
-    /// "Noah's birthday is Mar 4. Nudge suggests planning something a week before, and saying happy birthday on the
-    /// day." nil without a birthday.
-    static func birthdayLine(_ friend: FriendItem) -> String? {
-        guard let birthday = friend.birthday else { return nil }
-        // A leap year, so Feb 29 has a day to name; only the month and day are shown.
-        let day = String(format: "2000-%02d-%02d", birthday.month, birthday.day)
-        let words = LocalDay.words(day, .dateTime.month(.abbreviated).day())
-        return
-            "\(plainName(friend.name))'s birthday is \(words). Nudge suggests planning something a week before, and saying "
-            + "happy birthday on the day."
-    }
-}
-
-/// What makes the page read what happened with them again.
-private struct HistoryRead: Equatable {
-    let isActive: Bool
-    let friend: FriendItem
-}
-
-/// A choice on the friend's page still saving.
-struct Pending<Value> {
-    let value: Value
-    let tap: Int
 }

@@ -93,6 +93,7 @@ extension TodayStore {
         switch answer {
         case .saved(let words):
             dropEdits(of: id)
+            dropDrafts(of: id)
             show(id, words: words)
             rolled()
         case .failed, .refused(Saving.unreadable):

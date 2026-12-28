@@ -60,14 +60,16 @@ private struct FriendSheetFrame<Content: View>: View {
     }
 }
 
-/// Change how often you want to catch up (spec "Screens" 5): the six choices, Any rhythm and No rhythm, with a line
-/// above Save saying what it will do, from the server's rhythm choices.
+/// Change how often you want to catch up (spec "Screens" 5): the six choices, Any rhythm and No rhythm, and how many
+/// nudges about them a day (specs/006-nudges, "Screens" 2). A line above Save says what the rhythm will do, from the
+/// server's rhythm choices.
 struct RhythmSheet: View {
     let friend: FriendItem
     let store: FriendsStore
     let flame: FlameNow
     let close: () -> Void
     @State private var days: Int?
+    @State private var nudgesADay: Int
     @State private var choices: [RhythmChoice]?
     /// The choices couldn't be read (offline, or the server said no): the rule in general instead.
     @State private var unread = false
@@ -79,14 +81,22 @@ struct RhythmSheet: View {
         self.close = close
         // A rhythm waiting for the next catch-up is the one you chose last, so it starts picked.
         _days = State(initialValue: friend.nextRhythm ?? friend.rhythmDays)
+        _nudgesADay = State(initialValue: friend.nudgesADay)
     }
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Rhythm · \(plainName(friend.name))", title: "How often do you want to catch up?", button: "Save",
-            enabled: line?.noChange != true, save: save, close: close
+            eyebrow: "Rhythm · \(name)", title: "How often do you want to catch up?", button: "Save",
+            enabled: line?.noChange != true || nudgesADay != current.nudgesADay, save: save, close: close
         ) {
             RhythmPicker(days: $days)
+            SettingsGroup {
+                SettingsChoiceRow(
+                    "Nudges a day",
+                    subtitle: "At most this many about \(name) on one day. On \(name)'s due day, "
+                        + "\u{201C}Catch up with \(name)\u{201D} always shows.",
+                    options: [(1, "1"), (2, "2"), (3, "3")], selection: $nudgesADay)
+            }
             if let line {
                 ResultLine(line.title, detail: line.detail ?? cost, systemImage: line.systemImage)
                     .animation(nil, value: line)
@@ -105,6 +115,8 @@ struct RhythmSheet: View {
         }
     }
 
+    private var name: String { plainName(friend.name) }
+
     /// The friend as the list has them now, which may be newer than when the sheet opened.
     private var current: FriendItem { store.all.first { $0.id == friend.id } ?? friend }
 
@@ -118,12 +130,15 @@ struct RhythmSheet: View {
     private var line: RhythmLine.Words? {
         guard let choice = choices?.first(where: { $0.rhythm == days }) else { return nil }
         return RhythmLine.words(
-            for: choice, rhythm: current.rhythmDays, nextRhythm: current.nextRhythm, name: plainName(friend.name))
+            for: choice, rhythm: current.rhythmDays, nextRhythm: current.nextRhythm, name: name)
     }
 
     private func save() async -> Bool {
-        days == (current.nextRhythm ?? current.rhythmDays)
-            ? true : await store.change(friend.id, .init(rhythmDays: .some(days)))
+        var change = FriendsStore.Change()
+        if days != (current.nextRhythm ?? current.rhythmDays) { change.rhythmDays = .some(days) }
+        if nudgesADay != current.nudgesADay { change.nudgesADay = nudgesADay }
+        guard change.rhythmDays != nil || change.nudgesADay != nil else { return true }
+        return await store.change(friend.id, change)
     }
 }
 
@@ -170,7 +185,7 @@ struct EditFriendSheet: View {
         ) {
             if linkedUnreadable {
                 UnreadableContactNote()
-            } else if photos.photo(for: contactId) == nil {
+            } else if !photos.hasPhoto(contactId) {
                 PhotoSuggestion(firstName: first.isEmpty ? friend.firstName : first, name: "\(first) \(lastName)") {
                     photoTask = Task { await addPhoto() }
                 }
@@ -222,7 +237,7 @@ struct EditFriendSheet: View {
         guard let picked = await ContactPicker.pick() else { return }
         contactId = picked.id
         await checkLink()
-        if !Task.isCancelled && !linkedUnreadable && photos.photo(for: picked.id) == nil {
+        if !Task.isCancelled && !linkedUnreadable && !photos.hasPhoto(picked.id) {
             await ContactCard.open(picked.id)
             await photos.load([picked.id])
         }

@@ -170,9 +170,15 @@ you write, with no confirm step; one tap removes a wrong one, and a removed tag 
   shows a dotted "Who?" chip instead of guessing. Tapping it opens a menu titled 'Who is "she"?' listing those
   friends with their faces, then **Someone else…** (all your friends) and **Not a friend**. Picking Priya tags the
   line to her; Not a friend drops the "Who?" and keeps the line's other tags. Code's two Sams work the same way
-  ("Sam?", menu 'Which Sam?', the two Sams, Someone else…, Not a friend). With no likely friend there is no "Who?";
-  the line stays untagged with its empty tag spot. The AI also says when unsure words on different lines of one page
+  ("Sam?", menu 'Which Sam?', the two Sams, Someone else…, Not a friend). The AI also says when unsure words on different lines of one page
   are the same person; answering "Who?" on one line answers those lines too.
+- **"Who?" with no guess (Tim, 2026-12-26).** When the AI is unsure who a word means and finds no likely friend, the line
+  still shows "Who?", also on a line that names a friend ("Priya got the job. He then went to the store" asks about
+  "he"). At most one a line, about the first such word, and none beside a "Who?" with guesses. A word whose only guess is
+  already on the line stays quiet, and Nudge adds none to a line you had tagged to a friend its words don't name. Tapping
+  it opens the friend tray, titled 'Who is "he"?', with **Not a friend** first and then your friends; ✓ tags the friend
+  picked. Not a friend drops it. Either answer holds: Nudge never asks a "Who?" with no guess on that line again, also
+  after its words change.
 - **Context:** up to 2 tagged lines just above it on the page, with their tags, so "She's been vegetarian" follows a
   Priya line. Lines about nobody and lines with crisis words are never sent as context.
 - **What leaves the phone:** each line once, and again only if its words change. Nudge keeps no copy beyond the usual
@@ -371,7 +377,8 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
 3. **See and fix a date.** Under "Noah has knee surgery Tuesday", written Sun Dec 20: "Tue Dec 22", plain, since
    Tuesday is one day. Under "Noah has an interview next week": "Week of Dec 21?". Tap either for **That's right**,
    another day, or **No date**.
-4. **A friend's page** lists What Nudge knows, then every line tagged to them, newest first, grouped by day with
+4. **A friend's page** shows What Nudge knows and the newest line about them, with a row that opens every line tagged
+   to them (2026-12-26; `specs/003-friends/spec.md`, "A friend's page"), newest first, grouped by day with
    **Open** (frame `Friend/tagged-lines`), and **Search Noah's notes**.
 5. **Search all notes** by friends, words or both, and by meaning (section "Searching notes").
 6. **Speak a note.** The mic records up to 10 minutes and the phone turns it into words on today's page. **Tidy**
@@ -384,8 +391,10 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    2,000, and again in the rest, or at 2,000 if no sentence ends before it. Nudge never splits a paragraph under
    2,000 by itself: a long line you type stays one line, keeps your words exactly, and can carry several tags
    ("Priya and Noah are both coming Saturday" is tagged to both). Its chips sit under the whole paragraph.
-   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21): a line with a "Who?" or more than 2 people shows a
-   small **Split into lines** button under it. Tapping it splits the line at its sentence ends (code, not the AI),
+   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21; only when it's unclear who, Tim, 2026-12-26): a line
+   of more than one sentence, with a "Who?" and at least one other person on it (a tagged friend, or another "Who?" or
+   "Sam?"), shows a small **Split into lines** button under it. One person, known or not, never does: answering "Who?" is
+   enough. Nor do clear friends, however many. Tapping it splits the line at its sentence ends (code, not the AI),
    shows the new lines at once, and "Split into 5 lines · Undo" for 6 seconds; Undo puts the line back as it was. Each new line is then read
    on its own.
 9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07), listed in Settings → Recently
@@ -639,6 +648,7 @@ Lines get their own table.
 | · `read_at` | When the reading call last read these words; emptied when the words change | Each line is sent once |
 | `note_tags` · `line_id` | Becomes a real link to `note_lines`, deleted with the line | Today a removed line can leave its tags behind |
 | `note_tags` · `state` | `you`, `auto` (code or Nudge), `unsure` ("Who?" or "Sam?", one row per likely friend, waiting for a tap) or `removed` (was `confirmed` or `suggested`) | A removed tag never comes back on that line |
+| `note_tags` · `friend_id` (2026-12-26) | Empty for a "Who?" with no guess, `unsure` or `removed` (answered); at most one a line | `removed` stops Nudge asking one on that line again |
 | `note_tags` · `said`, `person` | For `unsure` rows: the words ("she", "Sam") and a key the reading call gives one unclear person across the page | The menu's title, and one answer for every line about that person |
 | `notes` · `body` | Goes; its lines move into `note_lines` in the migration | One place for lines |
 | `notes` · `wont_use` (2026-12-23) | Yes when the whole note is marked "Nudge won't use this"; no by default | Covers lines added later, and leaves each line's own mark alone |
@@ -682,7 +692,7 @@ line breaks, a 2,500-character paragraph at its last sentence end before 2,000);
 
 | Group | Example | Pass bar |
 |---|---|---|
-| Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none | ≥ 90%, 100% on "none" for recipes and reflections |
+| Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none; "He got the job!" → "Who?" about "he"; "My dentist says she's retiring" → no "Who?" (run with `pnpm evals --set read`) | ≥ 90%, 100% on "none" for recipes and reflections |
 | Worth a nudge | "Noah is sick", written yesterday → one nudge like "Bring Noah some soup", quoting "Noah is sick" | ≥ 90% |
 | Not worth one | "Priya is allergic to nuts" → no nudge; "Noah was sick", 3 weeks old → none | 100% |
 | Lasting or not | "Priya is vegetarian" → lasting; "Noah is sick" → lasting, them; "Noah seemed down" → never added, its share not graded | ≥ 90%, 100% on feelings |
@@ -735,8 +745,8 @@ everything".
     board: "yes it should do that".
 18. **Up to 2 date chips a line;** "this weekend" shows both days in Notes. Guessed and exact chips look the same
     apart from the "?" (2026-12-21).
-19. **Nudge never splits a paragraph by itself;** a line with a "Who?" or more than 2 people offers Split into lines,
-    with Undo. Spoken notes arrive one line per thought (2026-12-21).
+19. **Nudge never splits a paragraph by itself;** a line of more than one sentence with a "Who?" and someone else on it
+    offers Split into lines, with Undo (Tim, 2026-12-26). Spoken notes arrive one line per thought (2026-12-21).
 
 20. **One line's routes** (Tim, 2026-12-21, "Sure on notes"): a "Who?" is answered by its words (`said`), at most one
     "Who?" per word on a line; code's "Sam?" is its own on each line; a hand tag learns a name ("Pri") only when one
@@ -756,6 +766,8 @@ everything".
 24. **A line Nudge won't use says so on the line** (Tim, 2026-12-23, "Looks good to me" to the picture): × in What Nudge
     knows and the line's own mark are one switch, and a whole note can be marked. × on a newer fact leaves the older one
     struck through. A nudge from the line goes away; a promise stays.
+25. **"Who?" with no guess** (Tim, 2026-12-26, said yes to the drawing): Nudge asks also when it has no likely friend, at
+    most once a line, and Not a friend is remembered on that line.
 
 ## Later
 

@@ -3,14 +3,17 @@ import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
 import { dueBubbleAgain } from "../nudges/due-bubble.js";
 import { endIdeas } from "../nudges/ideas.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { sameTiming, timingAfter, type PartOfDay } from "../../rules/part-of-day.js";
+import { fingerprint, isBubbleId, isMakeUp, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
 import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
 import { isAnothersDay } from "../regulars/same-day.js";
 import { defaultChoice, movePromiseReminder, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
+import { NO_DRAFT } from "../show-up/no-draft.js";
 
-// A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time or place null removes it.
+// A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time, partOfDay or place null removes
+// it. Setting the time empties the part of the day, and the other way round (rules/part-of-day.ts timingAfter).
 // (`| undefined`: a field left out of a request reads as undefined.)
 export interface PromiseChanges {
   text?: string | undefined;
@@ -18,6 +21,7 @@ export interface PromiseChanges {
   countsAs?: CountsAs | undefined;
   day?: string | undefined;
   time?: string | null | undefined;
+  partOfDay?: PartOfDay | null | undefined;
   place?: string | null | undefined;
   // Everyone on it after the change, at least one; the route refuses none.
   friendIds?: string[] | undefined;
@@ -30,7 +34,7 @@ export interface PromiseChanges {
 
 // What promising a nudge may set: its day, and any of the card's fields (not who's on it); actionId: the app's id
 // for this tap, so a resend answers the same change (installed apps send none: the server makes one).
-export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs" | "time" | "place" | "actionId"> & {
+export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs" | "time" | "partOfDay" | "place" | "actionId"> & {
   day: string;
 };
 
@@ -81,13 +85,10 @@ export function placeAfter(
   return { place: placeAllowed(countsAs) ? (changes.place === undefined ? bubble.place : changes.place) : null };
 }
 
-// What moving a promise to another day writes. The first move is when the bonus goes. Moving back to its first day brings
-// it back, as if never moved (Tim, 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns
-// one. A make-up is told by its link to the broken promise, or, once that's emptied, by moved_at set the moment it was made.
+// What moving a promise to another day writes: moving back to its first day is as if it never moved (Tim, 2026-12-16),
+// except on a make-up. Whether the bonus goes with the move is factsOf's (read.ts).
 export function movedTo(bubble: YourBubble, day: string, now: Date): { day: string; moved_at: Date | null } {
-  const madeUp =
-    bubble.makesUpForBubbleId !== null || (bubble.movedAt !== null && bubble.movedAt.getTime() === bubble.createdAt.getTime());
-  const back = day === bubble.firstDay && !madeUp;
+  const back = day === bubble.firstDay && !isMakeUp(bubble);
   return { day, moved_at: back ? null : (bubble.movedAt ?? now) };
 }
 
@@ -171,18 +172,22 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const fields: Record<string, unknown> = { ...place };
         if (changes.text !== undefined) fields.text = changes.text;
         if (changes.details !== undefined) fields.details = changes.details;
-        if (changes.time !== undefined) fields.time = changes.time;
+        const timing = timingAfter(bubble, changes);
+        if (changes.time !== undefined || changes.partOfDay !== undefined) {
+          Object.assign(fields, { time: timing.time, part_of_day: timing.partOfDay });
+        }
         if (changes.countsAs !== undefined && bubble.promisedCountsAs !== null) {
           fields.counts_as = changes.countsAs;
           fields.promised_counts_as = promisedKindAfter({ day: bubble.day, promisedCountsAs: bubble.promisedCountsAs }, changes.countsAs, today);
         }
         if (moves && changes.day !== undefined) Object.assign(fields, movedTo(bubble, changes.day, now));
         await writeBubble(db, bubble.id, fields);
-        const retimed = moves || (changes.time !== undefined && changes.time !== bubble.time);
-        const to = { day: changes.day ?? bubble.day, time: changes.time === undefined ? bubble.time : changes.time };
+        const retimed = moves || !sameTiming(timing, bubble);
+        const from = { day: bubble.day, time: bubble.time, partOfDay: bubble.partOfDay };
+        const to = { day: changes.day ?? bubble.day, ...timing };
         const pingsBefore =
           retimed && changes.reminder !== "keep"
-            ? await movePromiseReminder(db, userId, now, bubble.id, { day: bubble.day, time: bubble.time }, to)
+            ? await movePromiseReminder(db, userId, now, bubble.id, from, to)
             : null;
         if (after !== undefined) {
           await setFriends(db, userId, bubble, after, today);
@@ -236,6 +241,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const countsAs = changes.countsAs ?? bubble.countsAs;
+        const timing = timingAfter(bubble, changes);
         const nudgeBefore = await nudgeColumns(db, bubble.id);
         // The nudge becomes the promise (it isn't copied): its day as first set, its kind as promised, each friend
         // promised today. A promise has no due day and no rerolls (specs/006-nudges, the bubbles_due_on check), and isn't
@@ -252,16 +258,17 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           ...place,
           ...(changes.text === undefined ? {} : { text: changes.text }),
           ...(changes.details === undefined ? {} : { details: changes.details }),
-          ...(changes.time === undefined ? {} : { time: changes.time }),
+          time: timing.time,
+          part_of_day: timing.partOfDay,
         });
         await db.query("update bubble_members set promised_on = $3 where bubble_id = $1 and user_id = $2 and state = 'open'", [
           bubble.id,
           userId,
           today,
         ]);
-        // Its reminder at the default, as for every promise: on with a time, off without (specs/012-reminders, spec 7).
-        const timing = { day: changes.day, time: changes.time ?? bubble.time };
-        const reminder = await promiseReminderOf(db, userId, now, timing, defaultChoice(timing));
+        // Its reminder at the default, as for every promise: on with a time or a part of the day, off with neither
+        // (specs/012-reminders, spec 7).
+        const reminder = await promiseReminderOf(db, userId, now, { day: changes.day, ...timing }, defaultChoice(timing));
         if (reminder !== null) await savePromiseReminder(db, userId, now, { id: bubble.id, text: changes.text ?? bubble.text }, reminder);
         const promised = await reread(db, userId, bubble.id);
         const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
@@ -301,20 +308,24 @@ export function changeStore(pool: pg.Pool): ChangeStore {
 async function changeNudge(db: Db, userId: string, bubble: YourBubble, changes: PromiseChanges): Promise<Changed> {
   if (bubble.state !== "open") return { status: "not_open" };
   const { text, details, countsAs } = changes;
-  const others = [changes.day, changes.time, changes.place, changes.friendIds].some((value) => value !== undefined);
+  const others = [changes.day, changes.time, changes.partOfDay, changes.place, changes.friendIds].some((value) => value !== undefined);
   if (others) return { status: "bad_request" };
   await writeBubble(db, bubble.id, {
     ...(text === undefined || text === bubble.text ? {} : { text, written_by: "you" }),
     ...(details === undefined ? {} : { details }),
     ...(countsAs === undefined ? {} : { counts_as: countsAs }),
   });
+  // A Text draft was about the words it had.
+  if ((text ?? bubble.text) !== bubble.text || (details ?? bubble.details) !== bubble.details) {
+    await db.query(`update bubbles set ${NO_DRAFT} where id = $1`, [bubble.id]);
+  }
   return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId: null };
 }
 
 // The columns promising a nudge writes, as they were: Undo writes them all back (undo.ts), so the same nudge returns.
 export const PROMISED_COLUMNS = [
   "kind", "due_on", "rerolls_left", "moved_at", "day", "first_day", "counts_as", "promised_counts_as", "text", "details",
-  "time", "place",
+  "time", "part_of_day", "place",
 ] as const;
 
 async function nudgeColumns(db: Db, id: string): Promise<Record<string, unknown>> {
@@ -359,6 +370,7 @@ export const valuesOf = (b: YourBubble): Record<string, unknown> => ({
   promised_counts_as: b.promisedCountsAs,
   day: b.day,
   time: b.time,
+  part_of_day: b.partOfDay,
   place: b.place,
   moved_at: b.movedAt,
 });
