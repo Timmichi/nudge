@@ -757,20 +757,16 @@ struct ChatSheet: View {
     private func reminderLine(_ card: ProposedCard) -> ReminderLine {
         let today = store.today()
         let day = card.day ?? LocalDay.adding(2, to: today)
-        let fields = { (part: DayPart?) in
-            PromiseCalls.Fields(
-                text: "", details: "", countsAs: .meetUp, day: day, time: part == nil ? card.time : nil,
-                partOfDay: part, place: "", friendIds: [])
+        let usual = { (part: DayPart?, now: Date) in
+            TimeOfDay.expected(
+                .init(
+                    text: "", details: "", countsAs: .meetUp, day: day, time: part == nil ? card.time : nil,
+                    partOfDay: part, place: "", friendIds: []), today: today, now: now)
         }
-        let usual = { (part: DayPart?, now: Date) in TimeOfDay.expected(fields(part), today: today, now: now) }
         let known = card.day == nil && card.pings.isEmpty ? nil : store.remindMe(card)
-        var pings =
+        let pings =
             known.map { $0.map { ReminderItem.Ping(day: $0.day, time: $0.time) } }
             ?? (card.when == nil ? [] : usual(card.partOfDay, .now))
-        // A repeat whose ping has passed today still gets one on its later dates, as on a new promise.
-        if pings.isEmpty, card.when != nil, card.repeats?.pick != nil {
-            pings = TimeOfDay.usual(fields(card.partOfDay))
-        }
         return ReminderLine(
             TimeOfDay.reminds(pings, day: day, today: today), isOn: !pings.isEmpty, canChange: false,
             longest: TimeOfDay.reminds(usual(.evening, .distantPast), day: day, today: today))
