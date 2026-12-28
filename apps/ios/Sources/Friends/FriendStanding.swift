@@ -34,27 +34,32 @@ struct FriendStanding: Equatable {
 }
 
 extension FriendItem {
-    /// The one line on their row (board "Friends · Who needs you"): "4 days late", "Every week, due today", "Due Tue, Jan
-    /// 5", "Back Mon, Jan 11". With no day to name, the server's own line ("No rhythm"), as from a server that doesn't
-    /// send how it stands yet.
-    var rowLine: String {
+    /// The one line on their row (board "Friends · Who needs you"), saying what to do next: "Call today, you promised",
+    /// "Catch up, 1 day late", "Catch up today", "Catch up by Jan 5", "Back Mon, Jan 11". `promise` is what you promised
+    /// them that's still open on Today. With no day to name, the server's own line ("No rhythm"), as from a server that
+    /// doesn't send how it stands yet.
+    func rowLine(_ promise: TodayBoard.OpenPromise? = nil) -> String {
         guard let standing else { return status }
-        // Someone on a break can still be waiting on a promise you missed, and that pauses the flame.
-        if let late = standing.late { return late }
+        if let late = standing.late {
+            // Catching up doesn't answer a promise you missed, so the line names what you promised.
+            if let promise, promise.daysLate == standing.daysLate { return "\(promise.countsAs.title), \(late)" }
+            // On a break only a missed promise makes you late. Until Today has loaded, the line can't say which.
+            return standing.tag == .onBreak ? late : "Catch up, \(late)"
+        }
+        if let promise, promise.daysLate == 0 { return "\(promise.countsAs.title) today, you promised" }
         if standing.tag == .onBreak { return breakLine }
-        if standing.tag == .due { return "\(Rhythm.words(rhythmDays)), due today" }
-        return standing.dueOn.map { "Due \(Self.day($0))" } ?? status
+        if standing.tag == .due { return "Catch up today" }
+        return standing.dueOn.map { "Catch up by \(LocalDay.words($0, .dateTime.month(.abbreviated).day()))" } ?? status
     }
 
-    /// The line under their name on their page (board "Leo's page"): "Every 2 weeks · 1 day late", "Every week · due
-    /// Tue, Jan 5".
-    var pageLine: String {
+    /// The line beside their tag on their page (spec "A friend's page"): "1 day late", "Due Tue, Jan 5", "Back Mon, Jan
+    /// 11". nil when the tag says it all.
+    var pageLine: String? {
         guard let standing else { return status }
-        let rhythm = Rhythm.words(rhythmDays)
-        if let late = standing.late { return "\(rhythm) · \(late)" }
+        if let late = standing.late { return late }
         if standing.tag == .onBreak { return breakLine }
-        if standing.tag == .due { return "\(rhythm) · due today" }
-        return standing.dueOn.map { "\(rhythm) · due \(Self.day($0))" } ?? rhythm
+        if standing.tag == .due { return "Today" }
+        return standing.dueOn.map { "Due \(Self.day($0))" }
     }
 
     /// When their break ends, also while they're waiting on you: "Back Mon, Jan 11".

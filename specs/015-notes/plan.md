@@ -26,6 +26,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   from `note_lines` (written by the release before during 0025's deploy). No tag needs turning: 0025's state check
   already refuses `confirmed` and `suggested`.
 - **0039** drops one note per day (unique `user_id`, `day`) for a plain index on the same two, once no code leans on it.
+- **0044** `note_tags.friend_id` may be empty, on `unsure` and `removed` rows only: a "Who?" with no guess, and Not a
+  friend remembered. A unique index on (`line_id`, `user_id`) where it's empty keeps it to one a line.
 - **0041** `notes.wont_use` (yes or no, no by default), so the server before it can still save notes while it deploys.
   It also deletes the search numbers left from lines already `removed`.
 - **Later PRs**: `friends.hidden_patterns` (with What Nudge knows), `bubbles.from_line` and the
@@ -77,8 +79,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 - **Pasting** (Tim, 2026-12-21): the save path splits any line with line breaks into lines there, and a line over
   2,000 characters at its last sentence end (". ", "! ", "? ") before 2,000, or at 2,000 with none; the first piece
   keeps the id, the rest get new ones. Code only, never the AI. A line under 2,000 is never split by the server; Split
-  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line with a "Who?" or more
-  than 2 people.
+  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line of more than one
+  sentence with a "Who?" and someone else on it.
 - **Removed dates** stay removed: S4 and S5 never write a date over a `removed` one with the same words.
 - **Dates** (`lineDate` and `datesIn` in `rules/line-dates.ts`, beside `dayFor` in `day-words.ts`): `guessed` for
   "next week", "this weekend", a month alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed`
@@ -102,9 +104,10 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   plus up to 2 tagged lines above it as context; friends as `f1`, `f2` labels, `me`, `none`, `unsure`. Back per line:
   `who`, `dateWords` (up to 2), `lasting`, `fact` (up to 80), and for `unsure`: `said`, `likely` (labels) and
   `person` (the same key on lines about the same unclear person). Code checks each label is on the list, turns
-  `dateWords` into dates with `lineDate` (only words the line says), and stores "Who?" as `unsure` tags only when at
-  least one likely friend is on the list: one a word on a line (two "she"s merged), none beside code's "Sam?" for the
-  same word or when one of its friends is already on the line. Its `person` keys are `r:<call>:<key>`, so lines join
+  `dateWords` into dates with `lineDate` (only words the line says), and stores "Who?" as `unsure` tags, one a likely
+  friend on the list: one a word on a line (two "she"s merged), none beside code's "Sam?" for the
+  same word or when one of its friends is already on the line. With none of these on the line, the first word it says
+  that has no likely friend is one `unsure` row with no friend, unless that line's was answered. Its `person` keys are `r:<call>:<key>`, so lines join
   only within one call and never look like code's `<line id>:Sam`. Back per line also `share`
   (`open`, `them`, `private`; decision 22), stored as `note_lines.share` (0031) for every line read; `PUT` empties it
   and Nudge's wording with `read_at` when the words change, and the next read rewords Nudge's fact or drops it when

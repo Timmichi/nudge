@@ -89,8 +89,8 @@ import Testing
     // Remind me goes off for all of them.
     @Test func pingsPassedTodayStillComeOnLaterDates() {
         #expect(NewReminder.shownOn(on: true, picked: nil, defaults: [], repeats: true))
-        #expect(NewReminder.from(on: true, picked: nil, defaults: [], repeats: true) == .on)
-        #expect(NewReminder.from(on: false, picked: nil, defaults: [], repeats: true) == .off)
+        #expect(NewReminder.from(on: true, picked: nil) == .on)
+        #expect(NewReminder.from(on: false, picked: nil) == .off)
     }
 
     // A repeat reminds you from 7 days before to its day. Break: a ping dropped without a word.

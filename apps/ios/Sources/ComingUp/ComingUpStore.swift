@@ -131,8 +131,35 @@ struct ComingUpMonth: Identifiable, Equatable {
     /// Every promise ahead that is made.
     var promises: [PromiseItem] { items.compactMap(\.promise) }
 
+    /// Who has a promise on each day ahead, by friend id: a repeat's date not made yet counts too.
+    var promisedAhead: [(day: String, friendIds: [String])] {
+        daysAhead.flatMap { day in
+            day.rows.compactMap { row in
+                switch row {
+                case .promise(let item): (day.date, item.promise?.openFriends.map(\.id) ?? [])
+                case .notMade(let item): item.isPromise ? (day.date, item.friendIds) : nil
+                case .reminder: nil
+                }
+            }
+        }
+    }
+
     /// Every reminder ahead that is made.
     var reminders: [ReminderItem] { daysAhead.flatMap(\.reminders) }
+
+    /// What's ahead with one friend, for their page. What repeats has its own part there, so it isn't here too.
+    func with(_ friendId: String) -> [ComingUpDay] {
+        daysAhead.compactMap { day in
+            day.only { row in
+                switch row {
+                case .promise(let item):
+                    item.repeats == nil && item.promise?.friends.contains { $0.id == friendId } == true
+                case .reminder(let reminder): reminder.repeats == nil && reminder.friendId == friendId
+                case .notMade: false
+                }
+            }
+        }
+    }
 
     /// Every contact on it, to read their photos.
     var contactIds: [String] {

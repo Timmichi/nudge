@@ -73,14 +73,15 @@ reminders tray and Nudge's own notifications.
 6. **See what's ahead.** Coming up's list mixes reminders with promises by day (each on its day); the Reminders chip
    shows only reminders; reminders with no day are in "No day yet"; search finds any of them by friend or words.
    Tapping a row opens its card to change it.
-7. **A promise with a time reminds you.** Every promise gets a Remind me row, however it was made, the chat's cards
-   too. With a time it's on by itself, an hour before (7 days before and that morning for a promise more than 7 days
-   ahead). With no time it starts off; turning it on suggests 9 AM that day, or an hour from now once 9 AM has passed.
-   Adding a time turns it on, removing the time turns it back off, and a choice you made yourself (a ping picked by
-   hand, or Remind me switched on or off) is never changed by code (Tim, 2026-12-21; this replaces Q33's "always
-   switched on"). Example: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM,
-   and its bubble shows "7 PM" and a small bell; "Gym, Fri" pings only if you turn it on. Moving it (its day or its time) moves its
-   pings by as much, and a quiet line under Remind me says so with a way back: "Reminder moved to Sat 6 PM · Keep
+7. **A promise's time of day sets its reminder.** Under the day, every promise asks one optional question, "Time of day":
+   Morning, Afternoon, Evening or Pick a time (Tim, 2026-12-26). Morning reminds you at 9 AM, Afternoon at 1 PM, Evening
+   at 5 PM, and an exact time an hour before. More than 7 days ahead, it also reminds you 7 days before. The line under
+   the choices says when: "Reminds you at 5 PM", with Change, which moves the reminder, adds another or turns it off. With nothing
+   picked the promise is only for that day, and the line says "No reminder". A choice you made yourself (a reminder you
+   moved, added or turned off) is never changed by code (Tim, 2026-12-21). Examples: "Dinner with Noah, Fri 7 PM"
+   reminds you Fri at 6 PM, and its bubble shows "7 PM" and a small bell; "Call Mom, Fri evening" reminds you Fri at 5
+   PM. A promise card in the chat asks it too. Moving it (its day or its time) moves its
+   pings by as much, and a quiet line under the card says so with a way back: "Reminder moved to Sat 6 PM · Keep
    the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). A promise's pings are notifications on the promise (Tim,
    2026-12-22): keeping it or calling it off stops them quietly, with nothing asked, even with one still to come;
    Undo brings them back.
@@ -89,13 +90,15 @@ reminders tray and Nudge's own notifications.
    day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16); Remind me in the
    check-in, after a call-off and after a rhythm renewal makes one for today. Their "Soon" tags go. A reminder's menu
    in the tray offers "Make it a promise".
-9. **Nudge's own three notifications.** The evening before (8 PM), one lists tomorrow's promises, while moving or
-   calling one off still won't count against you. At 6 PM, one if something on Today is still open. About an hour
-   before a check-in closes, "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam and 2 more from
-   Monday"). After 3 days without opening Nudge, the first two go quiet until the next open; your reminders keep
-   pinging.
-10. **Choose them in Settings › Notifications.** Each of the three has its own switch, and the first two their own
-    time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings. A time
+9. **Nudge's own notifications** (Tim, 2026-12-26). At 8 PM, tomorrow's promises, and who is due tomorrow. At 6 PM, who
+   is due today, if you haven't caught up, but nobody already late: a call may not be enough for them. Two are about the
+   flame (`specs/008-stars-streak`): at 6 PM on the second day someone is late, naming everyone late by two days or more,
+   and at 10 AM on the third while this month's save is unused, naming those on their third. Several friends share one.
+   A friend you have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
+   opening Nudge, the first two go quiet until the next open. The flame's still come, since those 3 days are when it
+   goes out, and your reminders keep pinging. The check-in never closes, so it has none.
+10. **Choose them in Settings › Notifications.** Three switches: Evening review, Due today, and Last day for your flame,
+    which is for both of the flame's. The first two have their own time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings. A time
     switched off stays in place, greyed, so nothing on the page moves; while iOS Settings blocks Nudge, a card on top
     says so with "Turn on in iOS Settings", and the rows stay as chosen, dimmed, and can still be changed (Tim
     approved the board, 2026-12-20).
@@ -127,15 +130,17 @@ DECIDED (Tim, 2026-12-23); how it looks still needs Tim's OK. The ★10 for fini
 - The tray and the reminders button agree on the count; a reminder never appears on Today's board or in its count.
 - "Still need it?" shows on the 3rd day after a reminder's day, not before; New day, Done and Delete each act at once
   and Undo puts the reminder back as it was; ignoring it changes nothing anywhere else.
-- A promise with a time starts with Remind me on, one with none starts off, and gaining or losing a time switches it,
-  unless a ping was picked by hand or Remind me was switched by hand (switched off for "Dinner, Fri 7 PM", it stays
-  off when its time is removed and added back).
-- A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise on Monday at
+- A promise with a time of day starts with its reminder on, one with none starts with it off, and picking or clearing
+  one switches it, unless a ping was picked by hand or the reminder was switched by hand (turned off for "Dinner, Fri
+  7 PM", it stays off when its time is removed and added back).
+- Changing Morning to Evening, or Evening to 7 PM, moves a reminder nobody changed by hand to the new choice's time.
+- A promise's default pings match the cases above, across time zones, the 3 AM day end (a promise on Monday at
   12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
 - Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
   they were.
-- The evening review lists tomorrow's promises at the time set, once; the 6 PM one comes only with something open;
-  neither comes after 3 days without an open, and both come back on the next open.
+- The evening review lists tomorrow's promises and due friends at the time set, once; the 6 PM one comes only while
+  someone due today is waiting; neither comes after 3 days without an open, and both come back on the next open. The
+  flame's come all the same, each once.
 - Two accounts: B can't read, change, tick, move, delete or restore A's reminders (404, per route), and a device
   token sends only its owner's pings.
 - Retrying any call makes nothing twice: one reminder, one set of pings, one notification per ping.
@@ -223,7 +228,8 @@ reminder, and asks once per reminder.
 ## Does it count? (Tim, 2026-12-26)
 
 Ticking off a reminder with a friend on it asks "Count this as catching up with Mom?", with the kind already picked from the words.
-Yes is a catch-up: that kind's stars, Mom's next due day, and never Kept your word. No only finishes the reminder. A
+Yes is a catch-up: that kind's stars, Mom's next due day, and never Kept your word. If you promised Mom the same kind for
+today or it's late, Yes asks "Was this that call?" first (`specs/008-stars-streak`). No only finishes the reminder. A
 repeating reminder asks each time, because each Sunday is its own catch-up. The tick is saved before the question, so
 closing it without an answer is a No.
 
@@ -252,12 +258,11 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   sent late. The same goes for New day and the tray's Change the day.
 - **No ping is added by itself** for a reminder, ever, and never a week before: a week before is one tap, "A week
   before". Giving a day-only reminder a time (a ping) is what makes it ping.
-- A promise's pings don't change: with a time, an hour before (7 days before and that morning when more than 7 days
-  ahead); with no time, Remind me starts off.
+- A promise's pings follow its time of day (point 7); with none, it has no reminder.
 
 ## Decided with the spec (the recommended answers, 2026-12-16)
 
-2. **A promise's pings show only as the bell** on the bubble and the Remind me row on its card, never as a row in
+2. **A promise's pings show only as the bell** on the bubble and the reminder line on its card, never as a row in
    the tray or Coming up, before or after the promise is kept (Tim, 2026-12-22: they're there only to alert you; the
    app stores them as a reminder linked to the promise, which never lists). *Why:* the tray and Coming up would list
    every promise twice.
@@ -267,8 +272,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 6. **Repeats on the reminder card ("Gym, every Tue") comes with regular promises (F12)**, next after this; the card
    leaves out Repeats until then. *Why:* the same repeat rules and code as a regular promise, built once.
 7. **iOS asks to send notifications right after the first save that will ping** (a reminder with a ping, or a promise
-   with Remind me on). If they're off, the tray (when a reminder in it has a ping to come) and the Remind me row
-   show one quiet line, "Notifications are off · Turn on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
+   with its reminder on). If they're off, the tray (when a reminder in it has a ping to come) and a promise's reminder
+   line show one quiet line, "Notifications are off · Turn on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
 8. **The friend's face on a notification comes later;** for now the title's line names them ("Read bible with Rachel";
    Tim, 2026-12-21, was "Rachel · Read bible"). *Why:* the face needs an extra iOS extension and Apple's
    messaging-notification setup; the name already says who.
@@ -283,19 +288,31 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - In Coming up a day lists its promises first, then its reminders by their next ping; a reminder's row is lighter than
   a promise's, with its next ping on the right ("9 AM", or "Fri 9 AM" on another day). The header says "3 promises ·
   2 reminders ahead", counting No day yet with the reminders and leaving out a part that's 0 (2026-12-21).
-- A promise more than 7 days ahead pings 7 days before at 9 AM and that morning: 9 AM, or an hour before its time if
-  that is earlier (2026-12-16).
-- A promise whose default ping has already passed: with no time, an hour from now (F11's rule); with a time, at the
-  promise's time; if that has passed too, the row starts off.
-- A reminder pings only when it has a time; a promise's row starts off with no time (Tim, 2026-12-22, replacing
+- A promise more than 7 days ahead pings 7 days before at 9 AM, and again on the day: at 9 AM or an hour before its
+  time if that is earlier (2026-12-16), or at its part's own time (Evening: 5 PM).
+- A promise whose default ping has already passed: with a part of the day, an hour from now, as long as that is before
+  the day ends at 3 AM; with a time, at the promise's time; if that has passed too, the reminder starts off.
+- On a promise for today, a part of the day that has passed can't be picked: Morning from noon, Afternoon from 5 PM.
+  Evening can be picked until the day ends at 3 AM. A part already saved still shows as picked.
+- Tapping the picked part again clears it, back to "No reminder". Tapping an exact time opens its wheel, to change or
+  remove it. A reminder you changed by hand stays through both.
+- A promise with no time of day that already has a reminder keeps it, and the line shows it with Change.
+- The line names every ping still to come, soonest first: "Reminds you Wed, Dec 30 at 9 AM, and at 5 PM on the day". Turned off, it says "No
+  reminder" and keeps Change, to turn it on again.
+- An Evening promise moved to another day reminds you at 5 PM on the new day (and 7 days before, when it's that far), as long
+  as nobody changed the reminder by hand. One changed by hand moves by as many days, as with "Move it too".
+- A part of the day never makes a promise late or broken by itself: the promise is open until its day ends.
+- A reminder pings only when it has a time; a promise's starts off with no time of day (Tim, 2026-12-22, replacing
   "Reminders keep pinging by default" of 2026-12-21). On a made
   promise, the server counts a ping as picked by hand when it is neither the default the promise got when it was made
-  nor an hour before its time, its time, or 9 AM on a day with no time; gaining or losing a time leaves such a row as
-  it is. Remind me counts as switched by hand once the user flips it on the promise's card, or when the New promise
-  card saves it the other way from how it starts (off with a time, on without); from then on the switch stays as the
+  nor an hour before its time, its time, its part's time, or 9 AM on a day with no time; changing the time of day leaves such a reminder as
+  it is. A time you change and then put back to the usual one counts as the usual one again, so the next change moves it
+  (Tim, 2026-12-27): "Call Mom, Fri evening" moved to 6 PM and back to 5 PM reminds you at 9 AM once you pick Morning.
+  A reminder counts as switched by hand once the user flips it on the promise's card, or when the New promise
+  card saves it the other way from how it starts (off with a time of day, on without); from then on the switch stays as the
   user left it.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
-- "Make it a reminder instead" keeps the promise's pings still to come. With none (Remind me off, or no time), it has
+- "Make it a reminder instead" keeps the promise's pings still to come. With none (its reminder off, or no time of day), it has
   no ping: it waits in the tray on its day. No ping is added by itself. The promise is called off before its day, which never counts against you.
 - One-tap Remind me (after a call-off, after a rhythm renewal) saves at once for today at the default time (9 AM, or an
   hour from now once that has passed; it has a time, so it pings) and shows
@@ -308,12 +325,20 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   pings, sent ones too (Tim, 2026-12-22: spec 2's "Send Sam the photos" is in the tray after Friday's ping and can
   still get Sunday). No reminder needs a ping still to come.
 - A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
-- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow; the check-in warning
-  opens the check-in. The evening review is not sent when nothing is on tomorrow.
+- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow, or on today when it only
+  says who is due, since a later day shows its promises alone; the others open Today. The evening review is not sent with
+  nothing on tomorrow and nobody due.
 - A ping more than an hour late (the server was down) isn't sent: it's already in the tray.
 - Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
-- Starting copy, to tune: the evening review "Tomorrow: Dinner with Noah, and 2 more plans" / "Moving or calling one off
-  tonight won't count against you."; the 6 PM one "Basketball with Sam is still open" / "and 1 more · answer by 3 AM".
+- The words (Tim, 2026-12-26):
+  - 8 PM: "Tomorrow: Basketball with Sam, and Leo is due" / "Moving or calling off a promise tonight won't count against
+    you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts."
+  - 6 PM: "Leo is due today" / "A call or a text is enough."
+  - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "A call or a text to Leo is enough."
+  - 10 AM, third day late: "Your flame is going out" / "Catch up with Leo today and it stays at 22."
+  - Both of the flame's, for a friend with a missed promise still to answer, which a call doesn't end (Tim, 2026-12-26),
+    also when their due day was missed first:
+    "Do what you promised Mom to save it." and "Do what you promised Mom today and it stays at 22."
 
 ## Not in F11
 
@@ -329,6 +354,7 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - A master switch in Settings for all of Nudge's own notifications at once.
 - A mark on each ping picked by hand. Until then the server guesses from the times (Smaller rules), so a ping picked at
   the promise's own time counts as the default, and a default a move shifted counts as picked.
+- Nudge's own look-ups in the chat don't know a promise's part of the day: to them, "Call Mom, Fri evening" is on Friday.
 - A line on the New promise card when a time picked by hand ends up after the promise (its day moved earlier).
 - A paste that ends in a line break, in a new reminder's title, counts as Return and moves on (seen 2026-12-23). In the
   chat it's a space (`specs/010-nudge-agent`, "Changing a card by hand"); the title should do the same.

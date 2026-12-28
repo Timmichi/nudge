@@ -25,7 +25,7 @@ struct NudgeDetailsSheet: View {
                 allowing: store.allowingRoll, allow: { Task { problem = await store.allowRoll() } },
                 notNow: { Task { await store.notNowRoll() } }
             )
-        } else if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
+        } else if let today = store.sheetBoard?.days.first, let item = today.open.first(where: { $0.id == id }),
             let nudge = item.nudge
         {
             if item.kind == .rhythm {
@@ -43,7 +43,7 @@ struct NudgeDetailsSheet: View {
     }
 
     /// The nudge's changes, saved in place; nil until the first one, and again once a roll replaces them.
-    private var edits: InPlaceEdits? { store.inPlace[id] }
+    private var edits: InPlaceEdits? { store.sheetEdits(id) }
 
     private func sheet(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
@@ -51,8 +51,8 @@ struct NudgeDetailsSheet: View {
         // What you changed while it's saving, else the nudge as Today has it.
         let draft = edits?.shown ?? original
         let change = { (next: PromiseCalls.Fields) in
-            // A roll on its way replaces the words: nothing changes until it answers.
-            guard !rolling else { return }
+            // A roll on its way replaces the words: nothing changes until it answers, nor once the sheet is closing.
+            guard !rolling, store.sheet != nil else { return }
             let edits = store.editing(id, promise: false, from: original)
             edits.typing = typing
             edits.change(next)
@@ -82,7 +82,7 @@ struct NudgeDetailsSheet: View {
                 trailing: words.fixed ? .link("Fixed") : .none)
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
-                    Button(kind.title, systemImage: kind.systemImage) {
+                    Button(kind.choice, systemImage: kind.systemImage) {
                         var next = draft
                         next.countsAs = kind
                         change(next)
@@ -131,8 +131,8 @@ struct NudgeDetailsSheet: View {
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             NudgeButton("Did it", systemImage: "checkmark") {
                 guard let answering else { return }
-                store.sheet = nil
-                Task { await store.keep(answering) }
+                // The kind as the sheet shows it, saved or not.
+                store.logOrAsk(item, as: edits?.shown.countsAs ?? answering.countsAs) { await store.keep(answering) }
             }
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {
                 store.sheet = .showUp(item.id)
@@ -141,8 +141,10 @@ struct NudgeDetailsSheet: View {
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             // One tap, for its own day (specs/011-one-tap-promise).
             NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                store.sheet = nil
-                Task { await store.promise(item, on: nudge.day ?? today, today: today) }
+                let day = nudge.day ?? today
+                store.promiseOrAsk(store.alreadyPromised(item, on: day)) { [store] in
+                    await store.promise(item, on: day, today: today)
+                }
             }
             NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
                 guard let answering else { return }

@@ -31,6 +31,7 @@ public struct NudgeButton: View {
     let kind: Kind
     let isLoading: Bool
     let action: () -> Void
+    @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
 
     /// - Parameters:
     ///   - detail: a small second line under the title, saying what the choice costs ("Counts as broken", "No
@@ -71,7 +72,7 @@ public struct NudgeButton: View {
         // VoiceOver says a danger button can't be undone, not only its colour. A VoiceOver double-tap still reaches a
         // loading button, so the action itself waits too.
         Button(role: kind == .danger ? .destructive : nil) {
-            if !isLoading { action() }
+            if !isLoading, sheetIsOpen() { action() }
         } label: {
             HStack(spacing: detail == nil ? 6 : NudgeSpace.s) {
                 if isLoading {
@@ -89,7 +90,8 @@ public struct NudgeButton: View {
                     }
                     .multilineTextAlignment(kind == .choice ? .center : .leading)
                 } else {
-                    Text(title).font(font)
+                    // Clear of the button's edges when a long name wraps.
+                    Text(title).font(font).padding(.vertical, kind == .quiet ? 0 : NudgeSpace.xs)
                 }
             }
             .frame(maxWidth: kind == .quiet ? nil : .infinity)
