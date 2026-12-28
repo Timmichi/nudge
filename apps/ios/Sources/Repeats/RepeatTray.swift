@@ -109,13 +109,14 @@ struct RepeatEdit: Equatable {
 struct RepeatTray: View {
     @Binding var edit: RepeatEdit
     let api: Client
+    var height = PickerTray<EmptyView>.keyboardHeight
     let cancel: () -> Void
     let keep: () -> Void
 
     var body: some View {
         PickerTray(
             title: edit.page.title, detail: edit.detail, systemImage: "repeat",
-            height: PickerTray<EmptyView>.keyboardHeight, cancel: cancel, keep: keep
+            height: height, cancel: cancel, keep: keep
         ) {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 RepeatPicker(

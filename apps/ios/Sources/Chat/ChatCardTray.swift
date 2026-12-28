@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// The tray that picks a chat card's day, time or who, in the keyboard's place (spec 010, "Changing a card by hand"):
-/// the bar says what's changing and what it was; × puts it back, ✓ keeps it. The card shows each pick at once.
+/// The tray that picks a chat card's day, time, repeat or who, in the keyboard's place (spec 010, "Changing a card by
+/// hand"): the bar says what's changing and what it was; × puts it back, ✓ keeps it. The card shows each pick at once.
 struct ChatCardTray: View {
     let store: ChatStore
     let edit: ChatStore.Edit
@@ -17,13 +17,24 @@ struct ChatCardTray: View {
     let keep: () -> Void
 
     var body: some View {
-        PickerTray(
-            title: title, detail: detail, height: height, cancel: cancel, keep: keep
-        ) {
-            switch edit.part {
-            case .day: day
-            case .time: time
-            default: who
+        if let repeats = edit.repeats {
+            // Read as it is now, not as it was drawn, since the server's words arrive late. It's gone from the store as
+            // the tray slides away.
+            let live = Binding {
+                store.edit?.repeats ?? repeats
+            } set: {
+                store.pick(repeats: $0)
+            }
+            RepeatTray(edit: live, api: store.api, height: height, cancel: cancel, keep: keep)
+                // Another card's tray reads its own words, even when both repeat the same way.
+                .id(edit.cardId)
+        } else {
+            PickerTray(title: title, detail: detail, height: height, cancel: cancel, keep: keep) {
+                switch edit.part {
+                case .day: day
+                case .time: time
+                default: who
+                }
             }
         }
     }
