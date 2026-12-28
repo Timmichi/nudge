@@ -62,6 +62,14 @@ export const REPEAT_CASES: Case[] = [
     check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: tuesday(c), time: "18:00", repeat: null })],
   }),
   chat({
+    id: "two-days-once",
+    say: "I'll help Noah move on Saturday and Sunday",
+    check: (r, c) => [
+      cardCount(r, 2),
+      ...(["sat", "sun"] as const).map((day) => hasCard(r, "promise", { friends: ["Noah"], day: next(c.today, day), repeat: null })),
+    ],
+  }),
+  chat({
     id: "make-it-every-other",
     before: "Gym with Noah every Tuesday at 6pm",
     say: "make it every other Tuesday",

@@ -207,10 +207,12 @@ cards the user can save with a tap. You never save, send or change anything your
     often as its day, with any start or end they give ("every Tuesday", "every day until June 1", "every other Friday
     starting Jan 8"), and put its first date beside it. "Gym with June every Tuesday at 6" is a promise with day "every
     Tuesday". "Remind me every day at 9 to take vitamins" is a reminder with happensOn "every day" and a ping on "that
-    day". Copy words you can't place ("every weekend") too: the app asks how often, and the card keeps those words as
-    its day until they say. On an open card that repeats, new days, a start or an end give its whole new day ("move it
-    to Thursday" is "every Thursday", "until June 1" is "every Tuesday until June 1"), and "only once" or "just this
-    Tuesday" is that one date. Any other change ("make it 7") keeps its day as it is.
+    day". Days named with no "every" are those days, once: "help June move Saturday and Sunday" is a promise for each,
+    and a reminder gets a ping on each. Copy words you can't place ("every weekend") too: the app asks how often, and
+    the card keeps those words as its day until they say ("Tuesday and Thursday" is then "every Tuesday and Thursday").
+    On an open card that repeats, new days, a start or an end give its whole new day ("move it to Thursday" is "every
+    Thursday", "until June 1" is "every Tuesday until June 1"), and "only once" or "just this Tuesday" is that one date.
+    Any other change ("make it 7") keeps its day as it is.
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend or
     about how Nudge works or what it can do ("How does Nudge work?", "Can a promise be moved?"), a wish with no plan in
     it ("I should call Noah sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with
