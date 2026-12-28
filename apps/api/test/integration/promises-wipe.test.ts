@@ -55,7 +55,7 @@ describe("the wipe of Recently deleted", () => {
     await call(who, "DELETE", `/v1/bubbles/${lunch}`);
     await wipeRecentlyDeleted(pool, new Date("2027-01-11T09:00:00Z"));
     // Coffee with Priya, not Sam: Sam's stars for today are already earned (F7, once per friend a day). Sam's Lunch,
-    // kept early: 40, no bonus (Tim, 2026-12-16).
+    // kept the day it was made: 40, no bonus.
     const coffee = (await make(who, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [priya] })).json<{ id: string }>().id;
     expect((await call(who, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 100 + 40 + 10 });
   });
