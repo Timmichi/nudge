@@ -38,16 +38,16 @@ struct TodaySheetView: View {
             PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
         case .cantMakeIt(let promise):
             CantMakeItSheet(promise: promise, store: store, photos: photos)
-        case .stillWant(let promise):
-            StillWantSheet(promise: promise, store: store)
+        case .stillWant(let promise, let flameOut):
+            StillWantSheet(promise: promise, flameOut: flameOut, store: store)
         case .stopRepeating(let promise):
             StopRepeatingSheet(promise: promise, store: store)
         case .changeRepeat(let promise, let question):
             ChangeRepeatSheet(promise: promise, question: question, store: store)
         case .dayTaken(let promise, let day):
             DayTakenSheet(promise: promise, day: day, store: store)
-        case .newDay(let promise, let cancelled):
-            NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
+        case .newDay(let promise, let cancelled, let flameOut):
+            NewDaySheet(promise: promise, cancelled: cancelled, flameOut: flameOut, store: store, photos: photos)
         case .askedDay(let question):
             AskedDaySheet(question: question, store: store)
         case .askedEvery(let asked):
@@ -106,7 +106,7 @@ struct TodaySheetView: View {
 
 /// "I can't make it", from its day on (specs/008-stars-streak, "The streak"): calling it off then is letting go, so it
 /// says what that costs first, with Keep the promise as the main button. "Sam cancelled" (one for each friend still on
-/// it, with their face and "No penalty") costs nothing. Both are bordered options, never maroon (Tim, 2026-12-14).
+/// it, with their face and "Costs nothing") is free. Both are bordered options, never maroon (Tim, 2026-12-14).
 struct CantMakeItSheet: View {
     let promise: PromiseItem
     let store: TodayStore
@@ -126,7 +126,7 @@ struct CantMakeItSheet: View {
             NudgeButton("Keep the promise") { store.sheet = nil }
             ForEach(canCancel ? promise.openFriends : [], id: \.id) { friend in
                 NudgeButton(
-                    "\(plainName(friend.shortName)) cancelled", detail: "No penalty",
+                    "\(plainName(friend.shortName)) cancelled", detail: "Costs nothing",
                     person: Bubble.Person(name: friend.shortName, photo: photos.photo(for: friend.contactId)),
                     kind: .setAside
                 ) {
@@ -171,15 +171,19 @@ struct CantMakeItSheet: View {
 /// reminder for today, saved at once) or Skip. Swiping it away skips it.
 struct StillWantSheet: View {
     let promise: PromiseItem
+    /// Calling it off put the flame out.
+    let flameOut: Bool
     let store: TodayStore
     @Environment(PushNotifications.self) private var push: PushNotifications?
 
     var body: some View {
         NudgeSheet(
-            eyebrow: promise.line, eyebrowEnd: "· Called off", title: "Still want to?",
-            message: "Not today, but maybe another day this week?"
+            eyebrow: promise.line, eyebrowEnd: flameOut ? "· Let go" : "· Called off", title: "Still want to?",
+            message: flameOut
+                ? "A new day won't bring the flame back, but you can still do it."
+                : "Not today, but maybe another day this week?"
         ) {
-            NudgeButton("Pick a new day") { store.sheet = .newDay(promise, cancelled: nil) }
+            NudgeButton("Pick a new day") { store.sheet = .newDay(promise, cancelled: nil, flameOut: flameOut) }
             HStack(spacing: NudgeSpace.xl) {
                 NudgeButton("Remind me", kind: .quiet) {
                     store.sheet = nil
@@ -204,6 +208,8 @@ struct StillWantSheet: View {
 struct NewDaySheet: View {
     let promise: PromiseItem
     let cancelled: PromiseItem.Friend?
+    /// Calling it off put the flame out.
+    let flameOut: Bool
     let store: TodayStore
     let photos: ContactPhotos
     @State private var day: String?
@@ -213,7 +219,8 @@ struct NewDaySheet: View {
     var body: some View {
         NudgeSheet(
             eyebrow: promise.line,
-            eyebrowEnd: "· " + (cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? "Called off"),
+            eyebrowEnd: "· "
+                + (cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? (flameOut ? "Let go" : "Called off")),
             title: cancelled.map { "\(plainName($0.shortName)) can't make it. Another day?" } ?? "Pick a new day",
             message: cancelled == nil ? nil : "Plans change. Pick one that works for you both."
         ) {
@@ -276,12 +283,12 @@ struct DayChoice: View {
 /// What "Still want to do this?" asks about: your words on a rhythm nudge another catch-up renewed.
 struct StillWantNudge: Equatable {
     let bubbleId: String
-    /// "Rhythm with Noah renewed · next due Dec 16", the sheet's top line.
+    /// "Caught up with Noah · next due Dec 16", the sheet's top line.
     let renewed: String
     let text: String
     let friend: PromiseItem.Friend
 
-    /// The top line in two parts, so the due day always shows whole after a long name: "Rhythm with Noah renewed"
+    /// The top line in two parts, so the due day always shows whole after a long name: "Caught up with Noah"
     /// and "· next due Dec 16".
     var eyebrow: (words: String, end: String?) {
         guard let cut = renewed.range(of: " · ", options: .backwards) else { return (renewed, nil) }
@@ -300,9 +307,9 @@ struct StillWantNudgeSheet: View {
     var body: some View {
         NudgeSheet(
             eyebrow: asked.eyebrow.words, eyebrowEnd: asked.eyebrow.end,
-            title: "That counted as your catch-up. Still want to do this?"
+            title: "You're caught up with \(plainName(asked.friend.shortName)). Still want to do this?"
         ) {
-            NudgeField("You wrote this on \(plainName(asked.friend.shortName))'s rhythm bubble") {
+            NudgeField("You wrote") {
                 Text(asked.text).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
             }
         } footer: {

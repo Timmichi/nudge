@@ -970,7 +970,7 @@ struct ChatCardWords {
     let eyebrow: String
     let who: String
     let day: String?
-    /// A reminder's day as on its card: "Due today, Tue Dec 22", "Due Thu, Dec 24"; with none, its last ping's day,
+    /// A reminder's day as on its card: "For today, Tue Dec 22", "For Thu, Dec 24"; with none, its last ping's day,
     /// as once it's saved; nil for No day yet.
     let reminderDay: String?
     /// A reminder's pings as on its card: "Pings you that day at 6 PM", "Pings you the day before · Sat, Mar 27 at 6

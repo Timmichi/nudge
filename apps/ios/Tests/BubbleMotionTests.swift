@@ -1,4 +1,5 @@
 import CoreGraphics
+import NudgeUI
 import Testing
 
 @testable import Nudge
@@ -86,11 +87,12 @@ struct BubbleMotionTests {
     /// Breaks if the strip stops on a bubble instead of at its end: the last one's words would stay cut off at the edge.
     @Test func theLastOneComesWhollyIntoView() throws {
         for radii: [CGFloat] in [[123, 123, 128], [103, 99, 95, 123]] {
-            let end = scroll(try #require(board(radii).strip), by: 9)
+            let start = try #require(board(radii).strip)
+            let end = scroll(start, by: 9)
             let last = end.target(radii.count - 1)
             #expect(last.spot.x - radii.last! >= 0 && last.spot.x + radii.last! <= 402)
             #expect(end.atLast && !end.moving)
-            #expect(end.more == 1)
+            #expect(end.more == start.more)
         }
     }
 
@@ -158,5 +160,121 @@ struct BubbleMotionTests {
         let before = try #require(long.strip).target(1).spot
         long.layOut(["a", "b", "c"], in: hinted, fresh: false, teasing: false, inPlace: false)
         #expect(try #require(long.strip).target(1).spot == before)
+    }
+
+    // MARK: Big ones, loosely scattered
+
+    private func heights(_ motion: BubbleMotion) throws -> [CGFloat] {
+        let strip = try #require(motion.strip)
+        return strip.order.indices.map { strip.target($0).spot.y.rounded() }
+    }
+
+    /// Breaks if big bubbles stand in two rows again (Tim, 2026-12-28: "weirdly oriented"). Six friends due, six "Catch
+    /// up" bubbles of a usual size: at most two share a height, and each is clearly above or below the one before.
+    @Test func sixCatchUpBubblesDontStandInTwoRowsAndAreTheSameOnEveryLoad() throws {
+        let ids = ["Leo", "Mom", "Sam", "Priya", "Noah", "June"].map { "due-\($0)" }
+        func load() -> BubbleMotion {
+            let motion = BubbleMotion()
+            motion.layOut(ids, in: room, fresh: true, teasing: false, inPlace: false)
+            for id in ids { motion.setRadius(108, for: id) }
+            return motion
+        }
+        let motion = load()
+        let first = try heights(motion)
+        #expect(motion.strip?.wide == true)
+        #expect(Set(first).count >= 5, "\(first)")
+        for (a, b) in zip(first, first.dropFirst()) { #expect(abs(a - b) >= 30, "\(first)") }
+        #expect(try heights(load()) == first)
+        motion.layOut(ids, in: room, fresh: false, teasing: false, inPlace: false)
+        #expect(try heights(motion) == first)
+    }
+
+    /// Breaks if the "N more" pill's number flickers while nothing moves (seen on film, 2026-12-28): the second bubble
+    /// ends right at the edge, and a floating bubble measures a hair wider or narrower from one frame to the next.
+    @Test func theMorePillKeepsItsNumberWhileTheyFloat() {
+        let motion = BubbleMotion()
+        let ids = ["Leo", "Mom", "Sam", "Priya", "Noah", "June"]
+        let sizes = zip(ids, [121, 103, 122, 103, 111, 99] as [CGFloat])
+        for height in stride(from: CGFloat(380), through: 400, by: 1) {
+            let room = BubbleMotion.Room(
+                spots: room.spots, entry: room.entry, width: 402, floor: 464, fullFloor: 464, inset: 0,
+                strip: CGSize(width: 402, height: height))
+            motion.layOut(ids, in: room, fresh: true, teasing: false, inPlace: false)
+            for (id, radius) in sizes { motion.setRadius(radius, for: id) }
+            let more = motion.strip?.more
+            for (id, radius) in sizes { motion.setRadius(radius + 0.17, for: id) }
+            #expect(motion.strip?.more == more)
+        }
+    }
+
+    /// Breaks if a bubble measuring a hair wider or narrower as it floats swaps the layout or the pill's number: the pill
+    /// flickers, and a swipe is dropped and starts over (Tim, 2026-12-28: "the bubbles are glitchy and won't move").
+    /// Seven bubbles through every size around where the first four stop fitting, with a finger scrolling them.
+    @Test func aSwipeHoldsWhileTheBubblesMeasureAHairWider() throws {
+        let sizes: [CGFloat] = [96, 107.7, 107.7, 104.5, 104.5, 103.7, 104.5]
+        let ids = sizes.indices.map { "\($0)" }
+        var layouts: Set<Bool> = []
+        for bigger in stride(from: CGFloat(-3), through: 3, by: 0.1) {
+            let motion = BubbleMotion()
+            motion.layOut(ids, in: room, fresh: true, teasing: false, inPlace: false)
+            for (id, size) in zip(ids, sizes) { motion.setRadius(size + bigger, for: id) }
+            let start = try #require(motion.strip)
+            layouts.insert(start.wide)
+            motion.scrollBegan()
+            for travel in stride(from: CGFloat(-10), through: -80, by: -10) {
+                _ = motion.scroll(travel: travel)
+                // What a floating bubble measured in the app: a sixth of a point either way.
+                let hair: CGFloat = travel.remainder(dividingBy: 20) == 0 ? 0 : 1.0 / 6
+                for (id, size) in zip(ids, sizes) { motion.setRadius(size + bigger + hair, for: id) }
+                #expect(motion.strip?.more == start.more)
+            }
+            let now = try #require(motion.strip)
+            #expect(now.wide == start.wide && now.dragging)
+            #expect(abs(now.scroll - start.scroll - 80 / start.travelPerBubble) < 0.001)
+        }
+        #expect(layouts == [true, false])
+    }
+
+    /// Breaks if the hint nudges a bubble that's already in view, its edge only trimmed, and the one peeking in stays
+    /// still (from /code-review). The one that nudges is the first the pill counts.
+    @Test func theHintNudgesTheOnePeekingIn() {
+        for height in stride(from: CGFloat(380), through: 400, by: 1) {
+            var strip = BubbleStrip(zone: CGSize(width: 402, height: height), wide: true)
+            let ids = ["Leo", "Mom", "Sam", "Priya", "Noah", "June"]
+            strip.radii = Dictionary(uniqueKeysWithValues: zip(ids, [121, 103, 122, 103, 111, 99]))
+            strip.set(ids, glideToStart: false)
+            strip.teasing = true
+            for _ in 0..<48 { strip.step(1.0 / 120) }
+            let nudged = ids.indices.filter { strip.target($0).spot.x < strip.spot($0, at: 0).x - 10 }
+            #expect(nudged == [ids.count - strip.more])
+        }
+    }
+
+    /// Breaks if scattering puts a bubble over another, under the day strip or over the pill, leaves the first one cut
+    /// off at the edge, or leaves nothing cut by the edge to say there's more. Short, usual and longest words, one bubble to
+    /// ten. A smaller phone draws this same board smaller, so its width is this one.
+    @Test(arguments: [[86, 95, 90], [108, 99, 121], [123, 128, 126]] as [[CGFloat]], [1, 2, 3, 4, 5, 6, 10])
+    func scatteredTheyStayApartAndOnTheBoard(sizes: [CGFloat], count: Int) {
+        for day in 0..<40 {
+            var strip = BubbleStrip(zone: CGSize(width: 402, height: 400), wide: true)
+            let ids = (0..<count).map { "\(day)-\($0)" }
+            let radii = ids.indices.map { sizes[$0 % 3] }
+            strip.radii = Dictionary(uniqueKeysWithValues: zip(ids, radii))
+            strip.set(ids, glideToStart: false)
+            let spots = ids.indices.map { strip.target($0).spot }
+            for i in ids.indices {
+                #expect(spots[i].y - radii[i] >= NudgeMotion.Bubbles.floatHeight - 0.01)
+                #expect(spots[i].y + radii[i] <= 400 - NudgeMotion.Bubbles.floatHeight + 0.01)
+                for j in ids.indices where j > i {
+                    let apart = hypot(spots[i].x - spots[j].x, spots[i].y - spots[j].y)
+                    #expect(apart >= radii[i] + radii[j] - 0.01)
+                }
+            }
+            #expect(spots[0].x - radii[0] >= BubbleStrip.margin && spots[0].x + radii[0] <= 402)
+            let isCut = ids.indices.contains { spots[$0].x - radii[$0] <= 402 - 20 && spots[$0].x + radii[$0] > 402 }
+            #expect(isCut || spots.indices.allSatisfy { spots[$0].x + radii[$0] <= 402 })
+            let end = scroll(strip, by: 9).target(count - 1).spot.x
+            #expect(end - radii[count - 1] >= 0 && end + radii[count - 1] <= 402)
+        }
     }
 }

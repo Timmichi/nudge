@@ -29,13 +29,13 @@ enum ReminderCardPings {
         return ReminderPingLine(sentence: "Pings you \(words)", when: "\(dayWords(ping, today: today)) at \(clock)")
     }
 
-    /// The card's day row: "Due today, Tue Dec 22", "Due tomorrow, Wed Dec 23", or "Due Thu, Dec 24"; "Was
-    /// due Sat, Dec 19" for one not ticked whose day has gone by, as its row in the tray says.
+    /// The card's day row: "For today, Tue Dec 22", "For tomorrow, Wed Dec 23", or "For Thu, Dec 24"; "Was
+    /// for Sat, Dec 19" for one not ticked whose day has gone by, as its row in the tray says.
     static func dayRow(_ day: String, today: String, done: Bool) -> String {
         let date = ReminderWords.happens(day)
         let plain = date.replacingOccurrences(of: ",", with: "")
-        if day == today { return "Due today, \(plain)" }
-        if day == LocalDay.adding(1, to: today) { return "Due tomorrow, \(plain)" }
+        if day == today { return "For today, \(plain)" }
+        if day == LocalDay.adding(1, to: today) { return "For tomorrow, \(plain)" }
         return "\(ReminderWords.dueWord(day, today: today, done: done)) \(date)"
     }
 

@@ -21,7 +21,7 @@ struct FloatingBubbles: View {
     var onOpen: ((String) -> Void)?
     /// Dropping a bubble on an action, by its id; nil when there's nothing to do, and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
-    /// A later day's board: a promise there has only Already showed up and Call it off, and a nudge nothing to drop on,
+    /// A later day's board: a promise there has only Did it and Call it off, and a nudge nothing to drop on,
     /// so it doesn't lift (`HoldAction.actions(for:laterDay:)`).
     var laterDay = false
     /// Promises still being saved (`TodayView.stillPromising`).
@@ -31,7 +31,7 @@ struct FloatingBubbles: View {
     var moment: TodayStore.Moment?
     var onMoment: ((TodayStore.Moment, CGPoint) -> Void)?
     /// The live action the held bubble is over, or nil, and which bubble: Today shows its words at the top of the screen.
-    var onOver: ((_ action: HoldAction?) -> Void)?
+    var onOver: ((_ action: HoldAction?, _ held: String?) -> Void)?
     /// A bubble was picked up (true) or let go (false): Today hides the tray and dims the strip while one is held.
     var onHolding: ((Bool) -> Void)?
     /// The hint, while it holds the line under the bubbles; Today picks its words and times it.
@@ -238,7 +238,7 @@ struct FloatingBubbles: View {
                 hold = Hold(ended: .now)
                 // The next hold measures the pills again: the layout may change before it.
                 pills = [:]
-                onOver?(nil)
+                onOver?(nil, nil)
                 onHolding?(false)
             }
         }
@@ -421,7 +421,7 @@ struct FloatingBubbles: View {
     private func show(over action: HoldAction?) {
         if action == nil { HoldHaptics.off() } else { HoldHaptics.over() }
         withAnimation(NudgeMotion.Hold.hoverSpring) { hold.over = action }
-        onOver?(action)
+        onOver?(action, hold.id)
     }
 
     /// Let go: on a live action that action happens; anywhere else the bubble springs back to its spot.
@@ -434,7 +434,7 @@ struct FloatingBubbles: View {
             hold = Hold(ended: .now)
             motion.hold(nil)
         }
-        onOver?(nil)
+        onOver?(nil, nil)
         onHolding?(false)
         // Home again (let go anywhere, or on Promise or Call it off, which open a sheet): it squashes as it lands.
         let kind = bubbles.first { $0.id == id }?.kind
@@ -809,6 +809,8 @@ private struct Holdable: ViewModifier {
     }
 
     func setRadius(_ radius: CGFloat, for id: String) {
+        // Drawn part way between two pixels as it floats, the same bubble measures a hair wider or narrower.
+        if let known = physics.radii[id], abs(known - radius) < 1 { return }
         physics.setRadius(radius, for: id)
         strip?.radii = physics.radii
         if let laidOut, theyFit(laidOut.ids, in: laidOut.room) != fits {
