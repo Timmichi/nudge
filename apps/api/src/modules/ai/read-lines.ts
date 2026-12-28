@@ -42,13 +42,12 @@ with a ref and who it's about. For each line in "lines", answer with its ref:
   the writer ("I'm away Jan 3 to 10", "I'm vegetarian", "free on Tuesdays"); "none" when it is about nobody on the list
   (a recipe, a thought about the day, someone who isn't a friend); "unsure" when it points at someone you can't place
   ("she", "her sister", a name two friends could be). "above" holds the lines just above it, with who they are
-  about. To place "he", "she" or "they", look in the line itself, and use "above" when the line has nobody for it:
-  - someone the line mentions who's no friend: it's them, with no unsure entry ("the landlord said he'd call back").
-  - one friend it names: it's that friend, however many sentences it runs, with no unsure entry. A name that men and
-    women both have, such as Alex, fits "he" and "she" alike.
-  - two friends it names: "they" is both of them, with no unsure entry.
-  - a friend it names who can't be the "he" or "she": it's someone else. Tag the friend and always give the word its
-    own unsure entry ("Mom called. He was at the door" is about Mom, with "He" unsure).
+  about: use them to work out who "she" or "he" is. When a line names one friend and goes on with "he", "she" or
+  "they", that's the same friend, however many sentences it runs, with no unsure entry. A name that men and women both
+  have, such as Alex, fits "he" and "she" alike. But when the word can't be that friend, it's someone else: tag the
+  friend and always give the word its own unsure entry ("Mom called. He was at the door" is about Mom, with "He"
+  unsure). After two friends, "they" is both of them, with no unsure entry. Nor is there one for "he" or "she" when the
+  line itself says who that is and it's no friend ("the landlord said he'd call back").
 - unsure: for each person you couldn't place, the words that point at them as written ("she"), the refs of the
   friends it most likely is (leave it empty if you have no idea), and a short key such as "p1", the same on every line
   about that same person.
