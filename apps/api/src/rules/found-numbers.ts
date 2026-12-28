@@ -97,6 +97,16 @@ function withoutDayCounts(text: string, given: Set<string>, today: string): { te
   return { text: checked.join(""), wrong };
 }
 
+// "late April 2027" is a date, from this month on. One gone by says what happened ("You last saw Noah in March 2019"), so
+// its year must be one the model read.
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const MONTH_AND_YEAR = new RegExp(`\\b(${MONTH})\\.?\\s+(20\\d{2})\\b(?!\\s+(?:times|promises|friends|notes|stars|reminders|nudges|pips|catch-?ups)\\b)`, "gi");
+const withoutMonthsAhead = (text: string, today: string): string =>
+  text.replace(MONTH_AND_YEAR, (said, month: string, year: string) => {
+    const at = `${year}-${String(MONTHS.indexOf(month.slice(0, 3).toLowerCase()) + 1).padStart(2, "0")}`;
+    return at >= today.slice(0, 7) ? " " : said;
+  });
+
 // What the model read has numbers that are no answer: a note's own number, and the day and month of a date or a month
 // (its year stays, "since 2025").
 const IN_DATA: [RegExp, string][] = [
@@ -122,7 +132,7 @@ export function numbersNotGiven(
 ): number[] {
   const daysRead = new Set(given.flatMap((text) => text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []));
   const { text, wrong } = withoutDayCounts(withoutQuestions(inDigits(withoutNames(words.replaceAll("’", "'"), names), COUNTED)), daysRead, today);
-  const said = withoutOthers(withoutAdvice(text));
+  const said = withoutOthers(withoutMonthsAhead(withoutAdvice(text), today));
   const known = new Set(given.flatMap((read) => numbersIn(IN_DATA.reduce((data, [pattern, to]) => data.replace(pattern, to), inDigits(withoutNames(read, names), ANY_WORD)))));
   const made = sentences(said).flatMap((sentence, i, all) => {
     const soFar = all.slice(0, i + 1).join("");

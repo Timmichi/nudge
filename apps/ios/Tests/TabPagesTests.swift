@@ -36,21 +36,22 @@ struct TabPagesTests {
         let checkIn: CheckInStore
         let comingUp: ComingUpStore
         let notes: NoteListStore
+        let flameScreens = FlameScreens(account: "ana")
         let chrome = ChromeState()
         let photos = ContactPhotos()
 
         init(api: Client) {
             today = TodayStore(api: api)
             friends = FriendsStore(api: api)
-            checkIn = CheckInStore(source: CheckInCalls(api: api))
+            checkIn = CheckInStore(source: CheckInCalls(api: api), account: "ana", today: { "2026-12-31" })
             comingUp = ComingUpStore(api: api)
             notes = NoteListStore(api: api, account: "ana", friends: { [] })
         }
 
         func todayPage(refresh: Int, addFriend: @escaping (String) -> Void) -> TodayTab {
             TodayTab(
-                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos, refresh: refresh,
-                reduceMotion: false, onMenu: {}, addFriend: addFriend)
+                today: today, friends: friends, checkIn: checkIn, flameScreens: flameScreens, chrome: chrome,
+                photos: photos, refresh: refresh, reduceMotion: false, onMenu: {}, addFriend: addFriend)
         }
 
         func comingUpPage() -> ComingUpTab {

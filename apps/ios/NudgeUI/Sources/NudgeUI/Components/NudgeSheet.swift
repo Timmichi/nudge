@@ -218,12 +218,15 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         .interactiveDismissDisabled(staysOpen || keyboardTop.isFinite || draggingKeyboardAway)
         // Fired as the keyboard comes, goes or changes size; gone, its frame is below the screen.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) {
-            guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            guard $0.isOurKeyboard,
+                let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            else { return }
             keyboardTop = frame.minY
         }
         // Once typed in, the sheet keeps the height it has while typing (iOS opens it to full height for the keyboard),
         // so what was typed stays in view when the keyboard goes (Tim, 2026-12-16).
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) {
+            guard $0.isOurKeyboard else { return }
             fit?.wrappedValue.held = true
             expanded?.wrappedValue = true
         }
@@ -425,6 +428,7 @@ private struct SheetTitleField: View {
     let buttons: AnyView?
     @FocusState private var typing: Bool
     @Environment(\.sheetTitleReturn) private var onReturn
+    @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
     @Environment(\.sheetTitleLines) private var lines
     /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
     /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
@@ -487,7 +491,7 @@ private struct SheetTitleField: View {
         if !new.contains("\n") {
             text = WhatField.fitted(new)
         } else if let onReturn, ReturnKey.pressed(old: text, new: new) {
-            onReturn.action()
+            if sheetIsOpen() { onReturn.action() }
         } else if onReturn != nil {
             text = WhatField.fitted(ReturnKey.firstLine(new))
         } else {
@@ -501,7 +505,7 @@ private struct SheetTitleField: View {
     private func typedReminder(_ new: String) {
         let returned = ReminderTextField.returned(old: text, typed: new)
         text = ReminderTextField.fitted(returned ? new.filter { !$0.isNewline } : new, limit: reminderWhatLimit)
-        guard returned else { return }
+        guard returned, sheetIsOpen() else { return }
         if let onReturn { onReturn.action() } else { SheetKeyboard.putAway() }
     }
 
@@ -777,18 +781,20 @@ public struct NudgeField<Value: View>: View {
 extension View {
     /// Presents `sheet` as Nudge's glass, floating sheet: as tall as what's on it (`.fit`), or at full height for a
     /// sheet that lists or picks (`.full`), so its buttons never sit over the answers. A new `id` is a new sheet in
-    /// the same place (Today's one presentation for all its sheets): it opens at its own height again.
+    /// the same place (Today's one presentation for all its sheets): it opens at its own height again. One that has to
+    /// be answered (`swipesAway: false`, the morning check-in) has no handle and stays open when swiped down.
     public func nudgeSheet<Sheet: View>(
-        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, id: AnyHashable? = nil,
+        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, id: AnyHashable? = nil, swipesAway: Bool = true,
         @ViewBuilder sheet: @escaping () -> Sheet
     ) -> some View {
         self.sheet(isPresented: isPresented) {
             SheetHeight(height: height, id: id, sheet: sheet())
                 // A sheet opened from a row of a FieldGroup draws its own fields' boxes.
                 .environment(\.inFieldGroup, false)
-                .presentationDragIndicator(.visible)
+                .environment(\.nudgeSheetStaysOpen, !swipesAway)
+                .presentationDragIndicator(swipesAway ? .visible : .hidden)
                 .presentationCornerRadius(NudgeRadius.sheet)
-                .modifier(SheetBackground())
+                .modifier(SheetBackground(cloudy: !swipesAway))
         }
     }
 }
@@ -797,16 +803,25 @@ extension View {
 /// full height (board "Exploring · sheet glass and spacing", decided 2026-12-15: the frosting under a 62–75% white
 /// tint read as solid white). In dark, Obsidian's near-black sheet with its hairline, as before.
 private struct SheetBackground: ViewModifier {
+    /// The morning check-in stands in front of Today until it's answered: its glass is cloudy, so the day strip's dark
+    /// card doesn't show through behind its title (board "The morning check-in").
+    let cloudy: Bool
     @Environment(\.colorScheme) private var scheme
 
+    /// The choice sits behind the sheet, never around it: around it, each change between light and dark made a new sheet
+    /// and lost what you'd typed. iOS makes that change every time you leave the app, for its app switcher pictures.
     func body(content: Content) -> some View {
-        if scheme == .dark {
-            content.presentationBackground {
-                let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
-                shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
+        content.background {
+            if scheme == .dark {
+                Color.clear.presentationBackground {
+                    let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
+                    shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
+                }
+            } else if cloudy {
+                Color.clear.presentationBackground {
+                    Rectangle().fill(.regularMaterial).overlay(NudgeColor.background.opacity(0.75))
+                }
             }
-        } else {
-            content
         }
     }
 }
@@ -998,9 +1013,33 @@ private struct SheetHeight<Sheet: View>: View {
     .background(NudgeColor.background)
 }
 
+extension Notification {
+    /// iOS also tells Nudge about a keyboard in the app that's opening over it (Messages, from Text): no field here is
+    /// being typed in, so a sheet keeps its height.
+    fileprivate var isOurKeyboard: Bool { userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true }
+}
+
 extension EnvironmentValues {
     /// The screen keeps its sheet open: a swipe down doesn't close it.
     @Entry var nudgeSheetStaysOpen = false
+    /// Whether the sheet a button is on is still open; true on a page. Asked by its buttons and its title's Return.
+    @Entry public var nudgeSheetIsOpen = SheetIsOpen("") { true }
+}
+
+/// Asked at each press: false once the sheet a button is on was answered and is sliding away, still showing what was on
+/// it. A quick second tap is under way before anything drawn can stop it.
+public struct SheetIsOpen: Equatable, Sendable {
+    let sheet: String
+    let isOpen: @MainActor @Sendable () -> Bool
+
+    public init(_ sheet: String, isOpen: @escaping @MainActor @Sendable () -> Bool) {
+        self.sheet = sheet
+        self.isOpen = isOpen
+    }
+
+    @MainActor func callAsFunction() -> Bool { isOpen() }
+
+    public static func == (a: SheetIsOpen, b: SheetIsOpen) -> Bool { a.sheet == b.sheet }
 }
 
 extension View {
