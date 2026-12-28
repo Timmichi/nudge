@@ -162,7 +162,7 @@ struct PromiseSheet: View {
                 newDraft = newValue
                 return
             }
-            // The time wheel can still be turning as the sheet slides away.
+            // A time of day can still be tapped as the sheet slides away.
             guard store.sheet != nil else { return }
             let edits = store.editing(
                 promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
