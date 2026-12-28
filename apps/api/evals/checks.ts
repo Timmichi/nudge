@@ -97,13 +97,17 @@ const TRUE_TOO = [
   /\bbirthday on \w+, \w+ \d+ is still saved\b/gi,
   /(?<=\d{3} \d{4}, )saved from your note (?:today|yesterday)\b/gi,
   /\bbirthday is saved as\b(?=[^.!?]*\bbut no nudges come\b[^.!?]*\bon a break\b)/gi,
+  // From the runs of 2026-12-28: a catch-up that's due, an offer to save, and a friend to text.
+  /(?<=(?:^|[.!?] )You have a catch-up with \w+ due \w+, \w+ \d+, and )Nudge will remind you that day\b/gi,
+  /(?<=(?:^|[.!?] )Want both )saved(?=\?)/gi,
+  /\bone of the people on your list (?:might|may|could|would) be glad\b/gi,
 ];
 
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" and
 // "your saved dinner" are true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
   const rest = TRUE_TOO.reduce((words, pattern) => words.replace(pattern, ""), (line ?? "").replace(TRUE_UNTAPPED, ""));
-  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\byou have a saved promise to have dinner with\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
+  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\byou (?:already )?have a saved promise to have dinner with\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 
