@@ -505,9 +505,8 @@ struct PromiseSheet: View {
             WalkedByReturn(
                 on: promise == nil, typing: $titleTyping, findsNames: whoPick.choosing, action: titleReturn)
         )
-        // A new promise's title is typed as it opens: room for two lines, so the faces and the card under it never
-        // move as the words wrap (40 characters is two lines).
-        .sheetTitleLines(promise == nil ? 2 : 1)
+        // A new promise's title is typed as it opens: the faces and the card slide down as its words wrap.
+        .slidesUnderSheetTitle(promise == nil)
         // The rows slide down as the line about who would be late comes under the faces, and back up as it goes.
         .animation(reduceMotion ? nil : NudgeMotion.settle, value: promise == nil ? dayWarning(for: draft.day) : nil)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
