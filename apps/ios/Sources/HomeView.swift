@@ -298,11 +298,14 @@ struct HomeView: View {
                     recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
                     checkIn.sentLater = { changedElsewhere() }
                     today.comingUpPromises = { [comingUp] in comingUp.promises }
+                    today.promisedAhead = { [comingUp] in comingUp.promisedAhead }
                     // And the check-in: a catch-up or a promise answered on Today may answer a question there.
                     today.afterSave = { [comingUp, friends, checkIn] in
-                        await checkIn.read()
-                        await comingUp.load()
-                        await friends.load()
+                        // Side by side: a new promise opened right after a catch-up says who is late, from Friends.
+                        async let checkInRead: Void = checkIn.read()
+                        async let comingUpRead: Void = comingUp.load()
+                        async let friendsRead: Void = friends.load()
+                        _ = await (checkInRead, comingUpRead, friendsRead)
                     }
                 }
                 // Waits for any other sheet, and the chat, to close first.
@@ -348,6 +351,10 @@ struct HomeView: View {
                             chatShown = false
                             today.friendPage = id
                         },
+                        openPromise: { promise in
+                            chatShown = false
+                            today.sheet = .card(.edit(promise))
+                        },
                         close: { chatShown = false })
                 }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
@@ -382,6 +389,9 @@ struct HomeView: View {
                     }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
                     chat.afterSave = { changedElsewhere() }
+                    chat.alreadyPromised = { [today] card in
+                        card.day.flatMap { today.alreadyPromised(card.kindOfPromise, with: card.friendIds, on: $0) }
+                    }
                     #if DEBUG
                         if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
                     #endif

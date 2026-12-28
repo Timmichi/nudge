@@ -9,7 +9,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 
 1. **Hold and drop** any bubble on its actions (built, below).
 2. **Show up now** on a promise (drop it on Show up now, or the button on its sheet) or on a nudge (the button on its
-   sheet; the promise-from-drop sheet with "Show up now instead" was retired 2026-12-15, `specs/011-one-tap-promise`). With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
+   sheet; the promise-from-drop sheet with "Show up now instead" was retired 2026-12-15, `specs/011-one-tap-promise`). On
+   "Catch up with Leo" the two buttons on top of its sheet, **Text Leo** and **Call Leo**, open the Text and the Call sheet,
+   whatever kind Nudge's suggestion is (Tim, 2026-12-26, `specs/008-stars-streak`). With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
    sheet per kind (frames `Show up · Text`,
    `· Call`, `· Think of them`, `· Play`, `· Give`, `· Help`, `· Meet up`):
    - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit by hand (tap it) or
@@ -28,7 +30,7 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    "him": the app never says he or she) keeps it open for later today; "Not yet" just closes. The line under them: "No answer? The promise stays open today" on a call (the frame's
    "A missed call doesn't count; …" in docs/copy.md's words), "Not yet? …" on the others. Asked once, on the first
    return after leaving Nudge from the open Show up now sheet; swiping it away is Not yet. On a nudge, done is Did it, and Not yet leaves it a nudge with nothing at
-   stake. The phone remembers which Show up now is waiting and for which friends (nothing on the server), and done
+   stake. On "Catch up with Leo", done catches you up by what you opened, a text or a call, and Not yet leaves it on Today. The phone remembers which Show up now is waiting and for which friends (nothing on the server), and done
    covers only those friends. It is only asked the same Nudge
    day: started at 1 AM and back at 4 AM, nothing is asked or saved, and the bubble is answered like any other from
    an earlier day (a nudge stays on Today, F5 E; a promise waits for F7's check-in, as in F4).
@@ -46,8 +48,8 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
   with no name, their pips and word under it, "Drag onto an action" then the "Let go: …" pill just under the day
   strip, ghosts, colours by the action rule (#266, #265, #269, #261, #270).
 - A bubble lifted on an action waits 0.3 s silently (`HoldActions.swift`).
-- On a later day (picked in the day strip) a promise can be held too, with only Already showed up and Call it
-  off (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
+- On a later day (picked in the day strip) a promise can be held too, with only Did it and Call it off
+  (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
   hold hint stays on today only.
 - Drop on Promise opened the promise sheet filled in (F4; one tap from `specs/011-one-tap-promise`); Did it, Skip, Not today, Call it off by drop and on the
   sheets (F4, F5 task 12).
@@ -85,7 +87,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 |---|---|---|
 | `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked); for a change (E, approved 2026-12-15; it replaces `tell?`): `change` (`warmer`, `shorter`, `casual`, or your own words, 1 to 140 characters) and `current` (the words in the bubble now, hand edits included, 1 to 500: with an empty bubble the chips and the field wait) | `{ text, draftsLeft }`; a change rewrites `current` as asked, for the friend picked (picking another friend asks a fresh first draft, with no change, which clears `draft_before`). Your words in `change` and `current` go to the AI as your request, as data, and every change gets F9's safety screen once it's built (`current` is always your words). Phone numbers and emails in everything sent, on a first draft too (the bubble's what and details, the friend's name, the notes), are swapped for markers ("[email 1]") before the call (`specs/010-nudge-agent`, decision 11). The ones in `current` and the bubble's what and details are put back after, letter for letter; if one from `current` comes back missing, it answers `current` unchanged, with the change still used. A marker from `change`, the friend's name or a note is never put back, so "don't mention ana@x.com" never adds the address, even when the bubble has it too, typed another way: an answer holding one is `nudge_unavailable` on a first draft, and `current` unchanged on a change. A change's answer has the first draft's limit, 500. A change that fails (`nudge_unavailable`) keeps your words in the bubble and uses no change; only a failed first draft shows an empty bubble. With E, a resend answers its own words only while they are the bubble's draft (`draft_action_id`); after a newer draft, or once Undo gave that change back, it is 409 `draft_replaced`. A resend of a request made before S4 keeps today's rule and answers the saved draft; a change is never one, so a resent change whose save never landed (a first draft's too, after S4) is tried again, even at the limit, and counts as one change (both calls count toward the 40), unless a newer draft was saved since (`draft_action_id` is a request whose call came later): then it's `draft_replaced`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; on a first draft the app shows an empty bubble to type in). Text kind only. A resent `actionId` that already got a draft (an `ok` call in `ai_calls` for this bubble) answers the saved draft, with no AI call and no draft used, even at the limit; if that draft is now for another friend, or was cleared (the bubble deleted and restored), 409 `draft_replaced`. A resent `actionId` whose call failed is tried again like a new one. After the bubble is done or deleted, 409 `not_open`, as F4's calls answer. |
 | `POST /v1/bubbles/:id/draft/undo` (E, approved 2026-12-15) | `actionId` (the change's own) | `{ text, draftsLeft }`: the words from before that change, and the change given back. No AI call, and not one of the 40 (the change's call still is). One step back only, when the bubble's `draft_action_id` is that change: not given back yet, the draft becomes `draft_before` and the change is given back (`draft_action_id` stays); already given back, it's this Undo resent, and it answers the same words without giving anything back twice. Anything else is 409 `nothing_to_undo` (a first draft, a newer draft since, an older change's late resend, a change whose save never landed). `not_open` as above. |
-| `GET /v1/bubbles/:id/draft` (approved 2026-12-15, so a draft survives closing the app) | none | `{ text, friendId, draftsLeft, undo }`: the bubble's saved draft and whom it's for (both empty when there is none), the drafts left, and `undo`, the `actionId` Undo can give back now (the saved draft is a change, not given back yet; else empty). A draft that no longer fits the bubble (not a Text now, or its friend taken off it) reads as none, as a resend of it is `draft_replaced`. No AI call, nothing used. Show up now reads it when it opens: a draft for the friend picked shows with its changes left and "Changed it · Undo" when `undo` is set (which change it was isn't kept); for another friend, or none, the app asks a first draft as before. 404 for anyone else's bubble; 409 `not_open` once it's done or deleted. |
+| `GET /v1/bubbles/:id/draft` (approved 2026-12-15, so a draft survives closing the app) | none | `{ text, friendId, draftsLeft, undo }`: the bubble's saved draft and whom it's for (both empty when there is none), the drafts left, and `undo`, the `actionId` Undo can give back now (the saved draft is a change, not given back yet; else empty). A draft that no longer fits the bubble (not a Text now, unless it's "Catch up with Leo", or its friend taken off it) reads as none, as a resend of it is `draft_replaced`. No AI call, nothing used. Show up now reads it when it opens: a draft for the friend picked shows with its changes left and "Changed it · Undo" when `undo` is set (which change it was isn't kept); for another friend, or none, the app asks a first draft as before. 404 for anyone else's bubble; 409 `not_open` once it's done or deleted. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/notes/today/lines` | `actionId`, `friendIds`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
 
@@ -111,7 +113,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   the changes for this text. Tap it to change the words yourself." The draft stays editable by hand throughout.
   Closing Show up now and opening it again, even after closing the app, finds the saved draft (2026-12-15, read
   back with `GET /v1/bubbles/:id/draft`): no new first draft, so none is used up. Hand edits stay while the app runs;
-  only Nudge's words are saved.
+  only Nudge's words are saved. A nudge's draft goes when the suggestion it was written for changes ("Try another idea",
+  or your own words), and when a catch-up answers "Catch up with Leo": Undo brings the bubble back without it.
 
 ## Changes to `nudge-rebuild-spec.md`
 

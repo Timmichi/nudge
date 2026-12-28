@@ -20,11 +20,12 @@ extension TodayBoard.Item {
         return "Due \(label[due.upperBound...])"
     }
 
-    /// The small line when there's no `bubbleLabel`: "Promise · Today, 7 PM" on a promise for today. A catch-up still
+    /// The small line when there's no `bubbleLabel`: "Promise · Today, 7 PM" or "Promise · This evening" on a promise for today. A catch-up still
     /// open after you let go of a promise isn't due, so it has none.
     func bubbleEyebrow(on today: String) -> String {
         if kind == .rhythm { return "" }
         guard let promise, promise.day == today else { return label }
+        if let part = promise.partOfDay { return "Promise · This \(part.rawValue)" }
         return promise.time.map { "Promise · Today, \(PromiseItem.clock($0))" } ?? "Promise · Today"
     }
 
@@ -32,16 +33,6 @@ extension TodayBoard.Item {
     func dueDetail(on today: String, pastMidnight: Bool = false) -> String {
         [dueLabel(on: today, pastMidnight: pastMidnight).map { "\($0)." }, "Anything you do counts."]
             .compactMap(\.self).joined(separator: " ")
-    }
-
-    /// Under the days to promise, each after the due day: a promise doesn't move it (specs/008-stars-streak). nil when
-    /// nothing is due, as after you let go of a promise: then no day is late.
-    func promiseIsLate(on today: String, pastMidnight: Bool = false) -> String? {
-        guard kind == .rhythm, dueLabel(on: today) != nil, let friend = friends.first.map({ plainName($0.shortName) })
-        else { return nil }
-        return daysLate == nil
-            ? "\(friend) is due \(pastMidnight ? "tonight" : "today"), so \(friend) would be late first."
-            : "\(friend) stays late until then."
     }
 
     /// "1 day late", "3 days late".
@@ -52,6 +43,9 @@ extension TodayBoard.Item {
         guard kind == .rhythm, let friend = friends.first else { return title }
         return "Catch up with \(plainName(friend.shortName))"
     }
+
+    /// "Leo", for sentences about whoever this is for; "them" when nobody's on it.
+    var friendName: String { friends.first.map { plainName($0.shortName) } ?? "them" }
 
     /// "Catch up" for a friend who's due: their chip is right above it. Anything else says what to do.
     var bubbleTitle: String { kind == .rhythm ? "Catch up" : title }

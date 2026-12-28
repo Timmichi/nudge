@@ -18,6 +18,7 @@ import { rhythmFriends } from "./renew.js";
 import { todayFor } from "../../rules/day.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import { NO_NOTES } from "../notes/for-ai.js";
+import { NO_DRAFT } from "../show-up/no-draft.js";
 
 // How to roll: `kind` comes with make_it, `words` (what you typed) with tell. `actionId` is the app's id for this
 // reroll: a resend with it answers the same.
@@ -38,7 +39,7 @@ export interface RerollStore {
   // Rerolls one of your rhythm nudges. `user` is your account as it really is (the caps count real days), `now` the
   // moment, `today` the day your Today shows (a pretend one on staging).
   reroll(user: AiUser, now: Date, today: string, id: string, request: RerollRequest): Promise<RerollAnswer>;
-  // Whether you're at the daily limit, so the dice say "More rerolls at 3 AM" before you tap (7b).
+  // Whether you're at the daily limit, so the dice say "More ideas at 3 AM" before you tap (7b).
   rerollsPaused(user: AiUser, now: Date): Promise<boolean>;
 }
 
@@ -139,7 +140,8 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         }
         if ((await friendOf(db, user.id, bubble, today)) === null) return { status: "not_rhythm" };
         await db.query(
-          `update bubbles set text = $2, details = $3, counts_as = $4, written_by = 'nudge', rerolls_left = rerolls_left - 1
+          `update bubbles set text = $2, details = $3, counts_as = $4, written_by = 'nudge', rerolls_left = rerolls_left - 1,
+                              ${NO_DRAFT}
            where id = $1`,
           [bubble.id, rolled.nudge.text, rolled.nudge.details, rolled.nudge.countsAs],
         );

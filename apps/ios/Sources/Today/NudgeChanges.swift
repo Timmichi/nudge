@@ -22,13 +22,16 @@ extension TodayStore {
                     yours: bubble.text != before.text || serverBoard?.item(id)?.nudge?.yours == true))
         }
         await load()
-        switch answer {
-        case .saved: return .saved(changeId: nil)
-        // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
-        case .refused(Saving.unreadable): return shows(id, before, after) ? .saved(changeId: nil) : .failed
-        case .refused(let reason): return .refused(reason)
-        case .failed: return .failed
-        }
+        let outcome: InPlaceEdits.Outcome =
+            switch answer {
+            case .saved: .saved(changeId: nil)
+            // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
+            case .refused(Saving.unreadable): shows(id, before, after) ? .saved(changeId: nil) : .failed
+            case .refused(let reason): .refused(reason)
+            case .failed: .failed
+            }
+        if case .saved = outcome, (before.text, before.details) != (after.text, after.details) { dropDrafts(of: id) }
+        return outcome
     }
 
     /// Saves a change to a promise from its sheet in place; Today and Coming up read again once it's saved.
@@ -212,7 +215,7 @@ extension TodayStore {
         renewing?.cancel()
     }
 
-    /// "Rhythm with Noah renewed · next due Dec 16"; for two or more, "Rhythms with Noah & Sam renewed".
+    /// "Caught up with Noah · next due Dec 16"; for two or more, "Caught up with Noah & Sam".
     /// After an earlier day that moved the flame, "Your flame is at 23 · Leo is due Jan 13".
     nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed], flame: Int? = nil) -> String? {
         if let flame {
@@ -225,10 +228,10 @@ extension TodayStore {
         }
         guard let first = renewed.first else { return nil }
         if renewed.count > 1 {
-            return "Rhythms with \(PromiseItem.joined(renewed.map { plainName($0.name) })) renewed"
+            return "Caught up with \(PromiseItem.joined(renewed.map { plainName($0.name) }))"
         }
-        guard let next = first.nextDueOn else { return "Rhythm with \(plainName(first.name)) renewed" }
+        guard let next = first.nextDueOn else { return "Caught up with \(plainName(first.name))" }
         return
-            "Rhythm with \(plainName(first.name)) renewed · next due \(LocalDay.words(next, .dateTime.month(.abbreviated).day()))"
+            "Caught up with \(plainName(first.name)) · next due \(LocalDay.words(next, .dateTime.month(.abbreviated).day()))"
     }
 }

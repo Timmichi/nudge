@@ -72,7 +72,7 @@ public struct TokensGallery: View {
                         Text("8 PM · 6 PM").font(NudgeFont.settingsValue)
                         Text("Pick up Sam's jersey · Gym at 6 PM").font(NudgeFont.caption).foregroundStyle(
                             NudgeColor.inkSoft)
-                        Text("Already showed up").font(NudgeFont.button)
+                        Text("Did it").font(NudgeFont.button)
                         Text("Friends").font(NudgeFont.tab)
                     }
                     .foregroundStyle(NudgeColor.ink)

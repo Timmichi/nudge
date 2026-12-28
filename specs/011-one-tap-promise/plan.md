@@ -7,6 +7,9 @@ and the promise sheet (DECIDED)" in `nudge-explore-social.pen`; final frames `Sh
 one tap", the rhythm nudge's day row, Remind me instead, the details sheet, the sheet frame); why: `docs/history.md`,
 2026-12-15.
 
+**Changed 2026-12-27:** a rhythm nudge can't be promised (`specs/008-stars-streak/spec.md`, "Bubbles"), so its day row
+(point 2 and I2 below) is gone.
+
 ## What changes for you
 
 1. Promise on a nudge's sheet, or a drop on Promise, promises it at once for the nudge's day (today, or the day it
@@ -50,7 +53,7 @@ calling it off the same day counts as missed (`call-off.ts`).
 
 - **I1 One tap.** `TodayStore.promise(_:day:)`: the save path every answer uses (quiet retries, "Couldn't save ·
   Try again"), then Today reads again so the bubble shows as the promise it now is. A new pill kind `.promised`
-  ("Promised for today", "· Add a time"); Add a time opens the promise's sheet with the time wheel open and
+  ("Promised for today", "· Add a time"); Add a time opens the promise's sheet at Time of day and
   takes the pill away, Undo with it (a saved time is a later change Undo would refuse). The nudge
   sheet's Promise and the drop on Promise call it for a today-only or dated nudge; Remind me instead (Soon) moves to
   that sheet as a quiet line.

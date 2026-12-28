@@ -121,7 +121,7 @@ describe("'Catch up with Sam' on Today", () => {
     expect((await today()).bubbles).toMatchObject([{ id: bubble, suggestion: "Send that playlist" }]);
   });
 
-  // "... with Another idea (the reroll) and your own words." Break: Nudge's idea over the words you typed.
+  // "... with Try another idea (the reroll) and your own words." Break: Nudge's idea over the words you typed.
   it("keeps the words you typed over Nudge's idea", async () => {
     const bubble = await rhythmNudge("2026-12-11", "2026-12-11");
     await idea("Ask how the offer went", "2026-12-11");

@@ -343,12 +343,14 @@ struct NudgeUISnapshotTests {
     func chatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatCardsStates([.promises]), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatCardsStates([.long]), named: "chat-cards-long-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
-    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "No reminder" row (the card would
-    /// change size when pings come), or the note losing "Goes in today's note".
+    /// waiting day losing "Needed" or its pink, a card with nothing picked losing its quiet "No reminder" line (the card would
+    /// change size when one is), or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -362,7 +364,8 @@ struct NudgeUISnapshotTests {
         let card = ChatCard(eyebrow: "New promise · Noah") {
             ChatPromiseFields(
                 what: "Dinner with Noah at Lucia's", details: "Bring the Lisbon photos", who: "Noah", day: nil,
-                time: "7:00 PM", countsAs: .meetUp, reminder: "Fri 6:00 PM", guessed: [.time]
+                time: .time("7 PM"), countsAs: .meetUp,
+                reminder: ReminderLine("Reminds you at 6 PM", isOn: true, canChange: false), guessed: [.time]
             ) { _ in }
         } footer: {
             NudgeButton("Promise it", systemImage: "checkmark") {}
@@ -394,6 +397,8 @@ struct NudgeUISnapshotTests {
     func chatTalkGuess(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatTalkStates([.guess]), named: "chat-talk-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatTalkStates([.guessOpen]), named: "chat-talk-guess-open-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A card whose save didn't go through: why in the buttons' place, with Not now and Promise it as links beside it,
@@ -402,6 +407,9 @@ struct NudgeUISnapshotTests {
     func chatTalkProblem(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatTalkStates([.problem]), named: "chat-talk-problem-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatTalkStates([.problemShort]), named: "chat-talk-problem-short-\(scheme == .dark ? "dark" : "light")",
+            scheme)
     }
 
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
@@ -580,7 +588,7 @@ struct NudgeUISnapshotTests {
             EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
     }
 
-    /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
+    /// The tray's "Day and pings" (spec 012, "The due day tray"; board "Day and pings"): its days as tiles with
     /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
     /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings. On one date of a
     /// repeat (specs/016-repeats), a day another of its dates is on is faded, and there is no No day yet.
@@ -630,7 +638,7 @@ struct NudgeUISnapshotTests {
     /// its time ("Pinged Nov 13…"), or a gap over "Still need it?".
     @Test func reminderRowLateLargeText() async throws {
         let row = ReminderRow(
-            what: "Send Sam the photos", due: "Was due Nov 13", ping: "Pinged Nov 13 5 PM", who: "Sam", person: .sam,
+            what: "Send Sam the photos", due: "Was for Nov 13", ping: "Pinged Nov 13 5 PM", who: "Sam", person: .sam,
             late: ReminderRow.Late(days: 41, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
         try await assertSnapshot(
             row.frame(width: 338), named: "reminder-row-late-large-text", .light, typeSize: .accessibility2)
@@ -709,6 +717,24 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(
             RemindMeStates(.rows).toggleStyle(DrawnSwitch()), named: "remind-me-\(scheme == .dark ? "dark" : "light")",
             scheme)
+    }
+
+    /// A promise's Time of day (specs/012-reminders, point 7; Tim's drawing, 2026-12-26), then at the largest text.
+    /// Break: the picked choice losing its maroon edge, Change showing with nothing picked, a passed part looking like
+    /// the others, "Notifications are off" going, or a choice's words cut at large text.
+    @Test(arguments: [ColorScheme.light, .dark], TimeOfDayStates.Part.allCases)
+    func timeOfDay(_ scheme: ColorScheme, _ part: TimeOfDayStates.Part) async throws {
+        try await assertSnapshot(
+            TimeOfDayStates([part]), named: "time-of-day-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func timeOfDayLargestText() async throws {
+        try await assertSnapshot(
+            TimeOfDayRow(
+                picked: .part(.evening), passed: [.morning],
+                reminder: ReminderLine("Reminds you Wed, Dec 30 at 9 AM, and at 5 PM on the day", isOn: true),
+                pick: { _ in }, pickTime: {}, change: {}), named: "time-of-day-largest-text", .light,
+            typeSize: .accessibility3)
     }
 
     /// Nudge's mark (spec 010, "How it looks and sounds"), stopped at set moments: at rest at 18, 28 and 64; cooking as a
@@ -861,7 +887,7 @@ struct NudgeUISnapshotTests {
     /// small for the tray's own picture to notice), which is a different grey in each.
     @Test func everythingOnASwipedRowTurnsWhite() async throws {
         let row = ReminderRow(
-            what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Sam", person: nil, tick: {}, peek: {},
+            what: "Gym", due: "For today", ping: "Pings 7 PM", who: "Sam", person: nil, tick: {}, peek: {},
             open: { _ in }, swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
         )
         .frame(width: 354).environment(\.dynamicTypeSize, .large)

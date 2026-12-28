@@ -179,7 +179,7 @@ struct TodayScreen: View {
     }
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes. On a later day only a promise
-    /// lifts, with Already showed up and Call it off (`HoldAction.actions(for:laterDay:)`).
+    /// lifts, with Did it and Call it off (`HoldAction.actions(for:laterDay:)`).
     private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
         guard let today = board.days.first,
             let day = board.days.first(where: { $0.open.contains { $0.id == id } }),
@@ -197,16 +197,13 @@ struct TodayScreen: View {
             } else {
                 Task { await store.keep(item) }
             }
-        // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
-        // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
+        // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day.
         case .promise:
             let day = bubble.nudge?.day ?? today.date
             let promise: @MainActor () async -> Void = { [store] in
                 await store.promise(bubble, on: day, today: today.date)
             }
-            if bubble.kind == .rhythm {
-                openAfterDrop(id, .promiseDay(id))
-            } else if let asked = store.alreadyPromised(bubble, on: day) {
+            if let asked = store.alreadyPromised(bubble, on: day) {
                 openAfterDrop(id, .alreadyPromised(asked, make: promise))
             } else {
                 Task { await promise() }
@@ -357,10 +354,10 @@ extension TodayView {
             moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered,
             onClearPlaying: onClearPlaying, undos: undos)
-        self.bonusOnOffer = Set(
-            board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.stillPromising = Set(
             board.days.flatMap(\.open).filter { $0.kind == .promise && $0.promise == nil }.map(\.id))
+        self.flameAtStake = Set(
+            (today?.open ?? []).filter { $0.promise.map(board.flameAtStake) == true }.map(\.id))
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state
@@ -406,12 +403,7 @@ struct TodayPill: View {
             return only(Toast(title, detail: detail, ownWords: !sentence, undo: undo))
         case .renewed(let words):
             return only(Toast(words, systemImage: "arrow.triangle.2.circlepath"))
-        case .promised(let day, let id, let renewsRhythm):
-            if renewsRhythm {
-                return only(
-                    Toast(
-                        "Promised for \(day) · renews rhythm", systemImage: "arrow.triangle.2.circlepath", undo: undo))
-            }
+        case .promised(let day, let id):
             return only(
                 Toast(
                     "Promised for \(day)", systemImage: "calendar.badge.checkmark",

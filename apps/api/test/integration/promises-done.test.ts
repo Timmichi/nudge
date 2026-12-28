@@ -72,17 +72,24 @@ describe("POST /v1/bubbles/:id/done", () => {
     expect(await caughtUp(a, priya)).toBeNull();
   });
 
-  // Spec F4: done early counts on the day it was done, with no Kept your word bonus: that's only for its day (Tim,
-  // 2026-12-16). Break: the bonus paid for a day before its first day.
-  it("keeps it early, counted that day, without the bonus", async () => {
+  // Done early counts on the day it was done, and keeps the Kept your word bonus (Tim, 2026-12-27). Break: the bonus only
+  // paid on its first day.
+  it("keeps it early, counted that day, with the bonus", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-11");
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 }, bubble: { friends: [{ doneOn: "2026-12-11" }] } });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 }, bubble: { friends: [{ doneOn: "2026-12-11" }] } });
     expect(await caughtUp(a, sam)).toBe("2026-12-11");
   });
 
+  // Break: a promise for tomorrow ticked off a minute after making it paying 10 more (Tim, 2026-12-26: "if you do it on a
+  // day that's not today").
+  it("pays no bonus when it's kept the day it was made", async () => {
+    const basketball = await madeThursday({ friendIds: [sam] });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 } });
+  });
+
   // Tim, 2026-12-16: the bonus is still on offer the day before, for keeping it on its day. Break: the card losing
-  // the bonus as soon as it can't be earned today.
+  // the bonus before its day.
   it("still offers the bonus before its day, for keeping it on its day", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-11");

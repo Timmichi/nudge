@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import OpenAPIRuntime
 
 /// A reminder as the server has it (specs/012-reminders): one title, for a friend or Just me, and any number of pings.
@@ -9,6 +10,11 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
         let time: String
         /// Already sent: a change keeps it, and it can't be changed.
         var sent = false
+    }
+    /// A new time of day leaves these as they are.
+    struct ByHand: Equatable, Sendable {
+        let times: Bool
+        let switched: Bool
     }
 
     let id: String
@@ -26,6 +32,8 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     var daysLate: Int?
     /// A promise's reminder with its Remind me row switched off keeps its pings but sends none.
     var on = true
+    /// Which of a promise's own you changed yourself; nil on one made by hand, and from a server before this field.
+    var byHand: ByHand?
     /// Ticked today: under Done in the tray until the day ends (spec 012, point 4).
     var done = false
     /// How often it comes back, in the server's words ("Every day"); nil when it doesn't.
@@ -84,10 +92,15 @@ struct ReminderDraft: Equatable, Sendable {
 /// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
 /// one safe to repeat.
 enum ReminderCalls {
-    /// GET /v1/reminders/default-pings for a new promise's Remind me row: an hour before its time, 9 AM on its day with
-    /// none, and 7 days before too for one more than a week ahead. nil when it can't be read.
-    static func promiseDefaults(_ api: Client, day: String, time: String?) async -> [ReminderItem.Ping]? {
-        guard let output = try? await api.defaultPings(query: .init(_for: .promise, day: day, time: time)),
+    /// GET /v1/reminders/default-pings for a new promise's Remind me row: an hour before its time, its part of
+    /// the day's own time, 9 AM on its day with neither, and 7 days before too for one more than a week ahead. nil when it
+    /// can't be read.
+    static func promiseDefaults(_ api: Client, day: String, time: String?, partOfDay: DayPart? = nil) async
+        -> [ReminderItem.Ping]?
+    {
+        let query = Operations.defaultPings.Input.Query(
+            _for: .promise, day: day, time: time, partOfDay: partOfDay.flatMap { .init(rawValue: $0.rawValue) })
+        guard let output = try? await api.defaultPings(query: query),
             case .ok(let ok) = output, case .json(let body) = ok.body
         else { return nil }
         return body.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
@@ -288,7 +301,8 @@ enum ReminderCalls {
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
             pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
-            on: reminder.on, done: reminder.done, repeats: reminder._repeat?.value1.words,
+            on: reminder.on, byHand: reminder.byHand.map { .init(times: $0.times, switched: $0._switch) },
+            done: reminder.done, repeats: reminder._repeat?.value1.words,
             regularId: reminder._repeat?.value1.regularId, next: reminder.next)
     }
 
@@ -298,7 +312,7 @@ enum ReminderCalls {
         case "past_ping": "That time has passed. Pick a later one."
         case "no_ping": "Pick when to remind you."
         case "not_found": "That friend isn't on your list anymore. Tap × by their name, then save."
-        case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
+        case "not_open", "not_skippable": "This idea isn't on Today anymore. Save again to keep it as a reminder."
         case "past_day", "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: "Couldn't save · Try again"
         }

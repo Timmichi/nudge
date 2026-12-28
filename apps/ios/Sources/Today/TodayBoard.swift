@@ -123,7 +123,7 @@ struct TodayBoard: Equatable, Sendable {
     var asksForAFriend: Bool { !hasFriends }
     /// Today first, then the next 6 days.
     var days: [Day]
-    /// You're at today's limit of calls to Nudge's AI: the dice say "More rerolls at 3 AM" before you tap.
+    /// You're at today's limit of calls to Nudge's AI: the dice say "More ideas at 3 AM" before you tap.
     var rerollsPaused = false
     /// All your stars, and this week's (Monday 3 AM to Monday 3 AM), for the stars chip; nil from a server that doesn't
     /// send them yet.
@@ -134,6 +134,14 @@ struct TodayBoard: Equatable, Sendable {
     var flame: Flame? = nil
     /// The days letting go of a promise would put out: none once the flame is out.
     var flameToLose: Int { flame?.state == .out ? 0 : streak }
+
+    /// Calling this promise off on its day, or late, puts out the flame: there is one, and a friend it makes late.
+    func flameAtStake(_ promise: PromiseItem) -> Bool { flameToLose > 0 && !promise.openFriends.isEmpty }
+    /// The open promise with this id, on any of its days.
+    func promise(_ id: String) -> PromiseItem? {
+        days.lazy.compactMap { $0.open.first { $0.id == id }?.promise }.first
+    }
+
     /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
     /// server that doesn't send it yet.
     var reminders: [ReminderItem] = []
@@ -189,8 +197,7 @@ struct TodayBoard: Equatable, Sendable {
                                         friends: bubble.friends.map {
                                             PromiseItem.Friend(
                                                 id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
-                                                state: $0.state.rawValue, rhythmDueOn: $0.rhythmDueOn,
-                                                rhythmOverdue: $0.rhythmOverdue == true)
+                                                state: $0.state.rawValue, rhythmDueOn: $0.rhythmDueOn)
                                         }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars,
                                         shortSentence: bubble.shortSentence), bubble),
                                 nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
@@ -244,6 +251,7 @@ struct TodayBoard: Equatable, Sendable {
         promise.reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
         promise.sentence = bubble.sentence
         promise.repeats = bubble._repeat.map { PromiseItem.Repeats($0.value1) }
+        promise.partOfDay = bubble.partOfDay.flatMap { DayPart(rawValue: $0.rawValue) }
         return promise
     }
 

@@ -21,7 +21,7 @@ struct FloatingBubbles: View {
     var onOpen: ((String) -> Void)?
     /// Dropping a bubble on an action, by its id; nil when there's nothing to do, and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
-    /// A later day's board: a promise there has only Already showed up and Call it off, and a nudge nothing to drop on,
+    /// A later day's board: a promise there has only Did it and Call it off, and a nudge nothing to drop on,
     /// so it doesn't lift (`HoldAction.actions(for:laterDay:)`).
     var laterDay = false
     /// Promises still being saved (`TodayView.stillPromising`).

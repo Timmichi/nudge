@@ -6,10 +6,10 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 
 ## What changes for you
 
-1. **No Save, Cancel or Done** on a promise's sheet or a nudge's sheet. The sheet's own buttons (Already showed up, Did
-   it, Show up now, Promise, Skip…) stay the whole time.
+1. **No Save, Cancel or Done** on a promise's sheet or a nudge's sheet. The sheet's own buttons (Did it, Show up
+   now, Promise, Skip…) stay the whole time.
 2. **The words are a big title with a round glass pencil** after the last word. Tap either to change them in place. On
-   a rhythm nudge the dice ("New idea · 3") sit after the pencil; while the words are typed, the pencil and the dice
+   a rhythm nudge the dice ("Try another idea · 3") sit after the pencil; while the words are typed, the pencil and the dice
    wait. The nudge sheet's WHAT box goes, so both sheets match.
 3. **Changes save by themselves, in the background.** Words when the keyboard goes; a choice (day, time, Counts as,
    place, who) half a second after the last pick; anything left when the sheet closes. Nothing greys out or waits.
@@ -27,7 +27,7 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
    pencil and keyboard handling. Since 2026-12-16 it opens on "Who's it for?" with the keyboard up
    (`specs/014-quick-promise`).
-8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm:
+8. **A nudge's sheet says "↻ Catches you up with Noah"** under its title when doing it renews that friend's rhythm:
    a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself. A promise's sheet says
    nothing about rhythm (2026-12-25).
 
@@ -50,14 +50,13 @@ was gone before you knew. And the calendar jumped open.
    to look moves nothing; the button names the day ("Move to Sat"), with what the move costs above it, if anything.
    Then the page slides back and the move saves like any change, with "Saved · Undo". Tapping the promise's own day
    again takes the button away.
-   - The bonus is still on offer and another day is picked: "Moving it to Sun ends the Kept your word bonus
-     (+40 ★)." and "Move to Sun".
+   - The bonus is still on offer and a day after its first day is picked: "Moving it to Sun ends the Kept your word bonus
+     (+10 ★)." and "Move to Sun".
    - Today is picked: "On its day a promise is locked. You can't move it again: you keep it or say you can't make
-     it." and "Move to today". With the bonus still on offer, one line: "Moving it to today ends the Kept your word
-     bonus (+40 ★) and locks its day: you can't move it again."
+     it." and "Move to today". The bonus stays (Tim, 2026-12-27).
    - A day past a friend's due day: the rhythm warning, as before, and "Move to Sat".
-3. **A day that costs nothing** (the bonus is already gone, and it isn't today) has the button alone: "Move to Sat".
-   Its first day again is one of these: moving back brings the bonus back.
+3. **A day that costs nothing** (the bonus is already gone, or the day is its first day or before it, and it isn't today)
+   has the button alone: "Move to Sat". Moving back brings the bonus back.
 4. **The stars** in the line are the server's own (`bonusStars`, per friend, from Coming up's answer), shown only
    with one person on the promise (you, or one friend); otherwise the line leaves the number out. This is the one
    place a sheet shows stars (spec F7: never while choosing), OK'd by Tim.

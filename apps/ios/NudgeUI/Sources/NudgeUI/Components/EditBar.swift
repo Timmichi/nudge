@@ -57,7 +57,7 @@ public struct EditBar: View {
 
 extension EnvironmentValues {
     /// The bar's lines shrink a little before they're cut, and stop growing at the largest ordinary text size: for a
-    /// long line, as in "Due day and pings".
+    /// long line, as in "Day and pings".
     @Entry public var editBarFits = false
 }
 

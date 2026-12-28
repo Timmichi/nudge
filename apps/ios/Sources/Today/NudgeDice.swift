@@ -1,13 +1,13 @@
 import NudgeUI
 import SwiftUI
 
-/// "Another idea" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
+/// "Try another idea" beside a due friend's suggestion (specs/008-stars-streak; board "Tap the due bubble"): a menu of the
 /// six ways to roll. At the day's limit or with none left it doesn't open; it says why instead.
 struct NudgeDice: View {
     /// The friend's name, for the menu's words.
     let name: String
     let left: Int
-    /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
+    /// At the daily limit (Today's `rerollsPaused`): "More ideas at 3 AM".
     let paused: Bool
     let rolling: Bool
     /// Sends again a roll whose answer was lost (`TodayStore.pendingRoll`); nil when there's none.
@@ -27,9 +27,9 @@ struct NudgeDice: View {
                     // A roll whose answer was lost may have used the last one, or today's last: the server answers
                     // its action id before counting, so it's sent again rather than refused here.
                     if let resend { return resend() }
-                    guard left > 0 else { return refused(TodayStore.rerollWhy("no_rerolls_left")) }
+                    guard left > 0 else { return refused(TodayStore.rerollWhy("no_rerolls_left", for: name)) }
                     // Past 3 AM the board reads unpaused and the menu opens on the next tap.
-                    Task { if await stillPaused() { refused(TodayStore.rerollWhy("daily_limit")) } }
+                    Task { if await stillPaused() { refused(TodayStore.rerollWhy("daily_limit", for: name)) } }
                 } label: {
                     chip
                 }
@@ -66,7 +66,7 @@ struct NudgeDice: View {
         .disabled(rolling)
         .alert("Tell Nudge what you want", isPresented: $telling) {
             TextField("A walk this weekend", text: $told)
-            Button("Reroll") { roll(.tell(told)) }
+            Button("Try another idea") { roll(.tell(told)) }
                 .disabled(told.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -85,10 +85,10 @@ struct NudgeDice: View {
         }
     }
 
-    /// "Another idea" with the dice: tap to roll. VoiceOver also says how many are left.
+    /// "Try another idea" with the dice: tap to roll. VoiceOver also says how many are left.
     private var chip: some View {
         AnotherIdeaLabel(rolling: rolling)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(paused ? "Another idea, more at 3 AM" : "Another idea, \(left) left")
+            .accessibilityLabel(paused ? "Try another idea, more at 3 AM" : "Try another idea, \(left) left")
     }
 }

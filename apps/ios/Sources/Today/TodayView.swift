@@ -18,10 +18,10 @@ struct TodayView: View {
     /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
     /// no other days to move to.
     var nextDays: [(date: String, bubbles: [Bubble])] = []
-    /// Later days' promises whose Kept your word bonus is still on offer: done now, it ends (Tim, 2026-12-16).
-    var bonusOnOffer: Set<String> = []
     /// Promises still being saved, by id: there's no card yet, so they don't lift or open.
     var stillPromising: Set<String> = []
+    /// The promises whose calling off on their day puts out the flame.
+    var flameAtStake: Set<String> = []
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
@@ -300,7 +300,7 @@ struct TodayView: View {
                         if holding {
                             LetGoBanner(
                                 over: holdOver, laterDay: other != nil,
-                                endsBonus: heldOver.map(bonusOnOffer.contains) ?? false
+                                flameAtStake: heldOver.map(flameAtStake.contains) ?? false
                             )
                             .padding(.top, NudgeSpace.s)
                             .animation(

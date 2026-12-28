@@ -141,12 +141,13 @@ final class QuickPromiseJourneyTests: XCTestCase {
             app.descendants(matching: .any)["sheet-title-field"].value as? String, "Gym",
             "Return on an empty What shouldn't leave a line before the words")
         app.buttons["keyboard-strip-hide"].tap()
-        app.buttons["Add a time"].tap()
+        app.buttons["Pick a time"].tap()
         let wheel = app.pickerWheels.firstMatch
-        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Pick a time should open the wheel's page")
         wheel.adjust(toPickerWheelValue: "7")
+        app.buttons["Choose 7 PM"].tap()
         let sevenPM = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch
-        XCTAssertTrue(sevenPM.waitForExistence(timeout: 5), "The wheel should set 7 PM")
+        XCTAssertTrue(sevenPM.waitForExistence(timeout: 5), "The card should say 7 PM")
 
         app.descendants(matching: .any)["title-words"].tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping the title should bring the keyboard up")
@@ -246,11 +247,11 @@ final class QuickPromiseJourneyTests: XCTestCase {
         button?.tap()
     }
 
-    /// Spec 5, Time (Tim, 2026-12-16: "If it's set at 6 pm, it's actually not set at 6 pm"): the wheel's time is the
-    /// promise's time. Opened with none, it sets the time it shows at once; Remove the time takes it off. Break: the row
-    /// still saying "Add a time" while the wheel shows 6 PM.
+    /// Spec 5, Time (Tim, 2026-12-16: "If it's set at 6 pm, it's actually not set at 6 pm"): the button under the wheel
+    /// says the time it sets, and Back sets none. Break: the card saying another time than the one chosen, or Back or
+    /// Remove the time leaving one on.
     @MainActor
-    func testTheWheelSetsTheTimeItShows() throws {
+    func testChoosingATimeSetsTheOneShown() throws {
         let app = try launchWithJeun()
         tab(app, "Today")
         app.buttons["New promise"].tap()
@@ -260,13 +261,24 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
         app.typeText("Gym")
         app.buttons["keyboard-strip-hide"].tap()
-        app.buttons["Add a time"].tap()
-        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
-        let sixPM = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '6 PM'")).firstMatch
-        XCTAssertTrue(sixPM.waitForExistence(timeout: 3), "The wheel shows 6 PM, so the time should be 6 PM")
-        attachScreenshot(named: "wheel-sets-6pm")
+        let pick = app.buttons["Pick a time"]
+        let choose = app.buttons["Choose 6 PM"]
+        pick.tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5), "With no time yet, the wheel starts at 6 PM")
+        app.buttons["sheet-back"].tap()
+        XCTAssertTrue(pick.waitForExistence(timeout: 3), "Back should set no time")
+        pick.tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        let sixPM = app.buttons["6 PM"]
+        XCTAssertTrue(sixPM.waitForExistence(timeout: 3), "The card should say the time chosen")
+        attachScreenshot(named: "chose-6pm")
+        sixPM.tap()
+        // The page slid in first: a tap on its way there misses the button (seen on a busy Mac, 2026-12-27).
+        XCTAssertTrue(app.buttons["Remove the time"].waitForExistence(timeout: 5))
+        sleep(1)
         app.buttons["Remove the time"].tap()
-        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 3), "Remove the time should leave no time")
+        XCTAssertTrue(pick.waitForExistence(timeout: 3), "Remove the time should leave no time")
     }
 
     /// Spec 8 (Tim, 2026-12-16: "Hey, this sounds like X ... Do you want to change it to a give?"): words that sound

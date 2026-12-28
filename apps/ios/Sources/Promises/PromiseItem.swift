@@ -14,8 +14,6 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
         let state: String
         /// While this promise alone keeps their rhythm: the last day it can move to and still renew it (Today only).
         var rhythmDueOn: String? = nil
-        /// They're already past the rhythm's due day, which picks the move warning's words.
-        var rhythmOverdue = false
     }
 
     /// How the promise repeats (specs/016-repeats): in the server's words ("Every Tue"), and the repeat's own id.
@@ -51,6 +49,8 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     var sentence: String? = nil
     /// One date of a promise that repeats; nil when it doesn't.
     var repeats: Repeats? = nil
+    /// The part of its day it's for, when it has one instead of a time (specs/012-reminders, point 7).
+    var partOfDay: DayPart? = nil
 
     /// What a one-line spot shows (a sheet's eyebrow, the Called off pill): the server's line, or the words alone.
     var line: String { shortSentence ?? text }
@@ -68,7 +68,10 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     }
 
     /// "Go for a run · 7 AM": what and when, under the day picker and in "Already on Tue".
-    var titleWithTime: String { time.map { "\(text) · \(Self.clock($0))" } ?? text }
+    var titleWithTime: String { when.map { "\(text) · \($0)" } ?? text }
+
+    /// When on its day: "6 PM", "Evening"; nil for any time.
+    var when: String? { time.map(Self.clock) ?? partOfDay?.title }
 
     /// "18:00" → "6 PM", "18:30" → "6:30 PM", as the server words a bubble's time.
     static func clock(_ time: String) -> String {
@@ -106,6 +109,7 @@ extension PromiseItem {
         reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
         sentence = bubble.sentence
         repeats = bubble._repeat.map { Repeats($0.value1) }
+        partOfDay = bubble.partOfDay.flatMap { DayPart(rawValue: $0.rawValue) }
     }
 }
 

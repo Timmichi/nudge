@@ -640,9 +640,9 @@ proposed in the chat, not saved yet, can be changed right there, and all of it h
 where the keyboard lives. The card never changes size. It behaves like the New promise sheet
 (`specs/014-quick-promise`) wherever it can.
 
-- **The card.** Every part is a row of one height, filled or empty: the words, who, the day, the time, Counts as, the
-  reminder (once `specs/012-reminders` I6 adds it to promises) and Details. Long words end in "…". An empty time reads
-  "Add a time" and empty details "Add details", in quiet ink with "Optional"; a part Nudge must have keeps "Needed",
+- **The card.** Every part is a row of one height, filled or empty: the words, who, the day, Counts as and Details.
+  "Time of day" and its reminder line (`specs/012-reminders`, point 7) sit under the day, as on the sheet, with room
+  for two lines from the start. Long words end in "…". Empty details read "Add details", in quiet ink with "Optional"; a part Nudge must have keeps "Needed",
   and Promise it waits for it.
   - **At the accessibility text sizes no words are cut.** The words, each row and the card's heading ("New promise ·
     Noah") wrap, and the card is as tall as they need. "Change", "Optional" or "Needed" goes under a row's words when
@@ -657,6 +657,9 @@ where the keyboard lives. The card never changes size. It behaves like the New p
     the keyboard's place and at its height (the last keyboard's, or 322 pt before one has shown): the day picker, the
     time wheel with "Remove the time", or the faces with their line. The tray rises over the chat, which doesn't
     reflow.
+  - Time of day: Morning, Afternoon and Evening are picked with one tap, with no tray, and come off with another. Pick a
+    time opens the time tray. The reminder line says when it will remind you; it's changed on the sheet, once saved.
+    Nudge isn't told about a part of the day you picked: its next answer keeps it unless it names a time.
   - Counts as: iOS's menu, as on the sheet. Picking is the change. On a promise for just you its row says "Just for
     you", quietly, and can't be changed, as the sheet has no Counts as for Me (Tim, 2026-12-18).
 - **Keep or put back.** On the words and Details, ✓, Return on the words, or a tap or drag on the chat above keeps the
@@ -677,7 +680,7 @@ where the keyboard lives. The card never changes size. It behaves like the New p
   at the bottom. While a part is open nothing is sent to Nudge, and Promise it waits until it's kept or put back;
   while Nudge is answering, no part opens, so its answer can't change a card under your hands. A tray opened with
   the keyboard down takes the keyboard's place all the same.
-- **Helpful, not wordy.** When a promise card has no time, the app adds "Add a time?" after Nudge's line, a link that
+- **Helpful, not wordy.** When a promise card has no time and no part of the day, the app adds "Add a time?" after Nudge's line, a link that
   opens the time tray. At most one offer, and none when every part is filled; a missing part Nudge must have shows
   Needed (item 6). The offer is the app's, so the AI and the API don't change.
 
@@ -971,7 +974,7 @@ is reported to Sentry by name.
   weekend", "next weekend", "in March", "in 2 weeks", "in 4 months"), the day on a promise card is Nudge's guess: it
   shows in a chip with a "?" ("Sat, Dec 26?"), as the Notes date chip does. Words that name one day ("Saturday", "Dec
   26", "tomorrow", "in 3 days") show it plain. A time is a guess only when it's the model's reading of words code can't
-  read ("after 7"); it gets the same chip ("7:30 PM?"). Words that move the time the card has ("an hour later", "back
+  read ("after 7"); the picked choice shows the "?" ("7:30 PM?"). Words that move the time the card has ("an hour later", "back
   30 minutes") take the model's sum. It shows plain when you typed them in this message, they say which way, and code's
   own sum agrees; otherwise, or when the move passes midnight or 3 AM, with the "?". When the model gives no time for the
   move, the card keeps the one it had, with the "?". Tapping the row opens the day or time tray as for any change,

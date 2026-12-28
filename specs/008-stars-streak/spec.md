@@ -19,8 +19,9 @@ miss twice, cleared and quiet days, a check-in that closes after 12 hours, 800 s
    the reason Today gives: a missed due day needs a catch-up, a missed promise needs its own answer. After 6 days a
    promise can't be answered any more and any catch-up ends it, so Today gives it as a missed due day.
 5. **A promise never moves a due day.** Leo is due Wednesday and you promise a call on Friday: Leo is late on Thursday,
-   and "Catch up with Leo" stays on Today until you do something. A promise dated from today to the due day stands in
-   for the due bubble until its day, and one missed day is never two misses.
+   and "Catch up with Leo" stays on Today until you do something. The due bubble itself can't be promised: what's due
+   today can't be put off (Tim, 2026-12-27). A promise dated from today to the due day stands in for the due bubble until
+   its day, and one missed day is never two misses.
 6. **Coming back.** Any catch-up ends being late, apart from an open missed promise: that needs an answer too (kept,
    cancelled or let go). After you let go of one with Mom, she's Drifting and "Catch up with Mom" is on Today until you
    do something for her. It isn't late, and it's no new miss.
@@ -75,8 +76,8 @@ included (`specs/003-friends/spec.md`, "Friend history").
 | Call, Play | 20 | 30 |
 | Give, Help, Meet up | 40 | 50 |
 
-- **Kept your word is always 10,** once a day per friend, for a promise made for any day but the day you made it and kept on
-  its day. As before, a promise moved to another day, or made up after a miss, doesn't earn it.
+- **Kept your word is always 10,** once a day per friend, for a promise made for any day but the day you made it and kept by
+  its day. Early counts too, but not on the day you made it (Tim, 2026-12-27). A promise moved past its first day, missed on an earlier day it was moved to, or made up after a miss, doesn't earn it.
   Nor does one whose kind you changed on its day or later (you promised a call and made it a text); change it back and the
   10 is on offer again. Before its day the kind changes for free (Tim, 2026-12-26).
 - **The biggest thing per friend per day earns.** Text Leo, then see Leo: 40 in all. Both show in Leo's history.
@@ -100,9 +101,16 @@ included (`specs/003-friends/spec.md`, "Friend history").
 | Next morning | Nudge asks | Gone | Nudge asks; the bubble stays |
 
 - **A nudge for a friend who's due** is a small suggestion on "Catch up with Leo", never its own bubble: "Ask
-  about the new job", with Another nudge (the reroll) and your own words. Popping the bubble with anything counts.
-- **"Catch up with Leo" offers** what you did (the seven kinds), Promise a day, and once late "I did it earlier". It has no
-  Skip and no Not today.
+  about the new job", with Try another idea (the reroll) and your own words. On its sheet the alien stands beside it, never beside
+  words you typed (2026-12-27). Popping the bubble with anything counts.
+- **"Catch up with Leo" offers, from the top:** the suggestion with **Text Leo** and **Call Leo** under it (Text: Nudge writes
+  a text you can change; Call: starts the call; back in Nudge it asks how it went, `specs/007-hold-drop`), then what you did
+  (the seven kinds with their stars), and once late "I did it earlier". It has no Promise, no Skip and no Not today (Tim,
+  2026-12-27), due, late, or after you let go of a promise.
+- **To plan another day,** make a promise with ＋ Promise. While its day is after today and someone on it is due today, it
+  says under the faces "Leo is due today and would be late until then."; someone already late, "Leo stays late until
+  then." From midnight to 3 AM "today" is "tonight". With several friends it's about the one due first, and never about
+  one who already has a promise on a sooner day. It saves as usual, and "Catch up with Leo" stays on Today.
 - **Notifications** (Tim, 2026-12-26), never for a just-in-time nudge: 8 PM the evening before a due day; 6 PM on the due
   day if you haven't caught up and aren't already late with them; 6 PM on the second day late, before the flame goes out; 10 AM on the third day late, if you
   can still save it. Several friends share one. Their words are in `specs/012-reminders`, spec 9.

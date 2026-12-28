@@ -2,9 +2,9 @@ import NudgeUI
 import SwiftUI
 
 /// "Catch up with Leo", from a tap on the due friend's bubble or a drop on Did it (specs/008-stars-streak, "Bubbles";
-/// board "Tap the due bubble"): Nudge's suggestion, what you did, a day to promise, and a break. A tap on what you did
-/// saves it, whatever the suggestion was. Once late it has I did it earlier. It has no Skip. It reads the bubble from Today's board by its id, so it closes
-/// by itself once you've caught up elsewhere.
+/// board "Tap the due bubble"): Nudge's suggestion, what you did, and a break. A tap on what you did saves it, whatever the
+/// suggestion was. Once late it has I did it earlier. It has no Promise and no Skip. It reads the bubble from Today's
+/// board by its id, so it closes by itself once you've caught up elsewhere.
 struct DueSheet: View {
     let item: TodayBoard.Item
     let nudge: TodayBoard.Nudge
@@ -18,7 +18,7 @@ struct DueSheet: View {
     @State private var pickingADay = false
     /// The suggestion has the keyboard.
     @State private var typing = false
-    /// Why a roll didn't go through ("More rerolls at 3 AM"): kept outside, as the consent question takes this place.
+    /// Why a roll didn't go through ("More ideas at 3 AM"): kept outside, as the consent question takes this place.
     @Binding var problem: String?
     @FocusState private var focused: Bool
 
@@ -62,7 +62,6 @@ struct DueSheet: View {
                     store.logOrAsk(item, as: kind) { await store.caughtUp(item, by: kind) }
                 }
             }
-            PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
         } footer: {
             if item.daysLate != nil {
                 NudgeButton("I did it earlier", kind: .outlined) { pickingADay = true }
@@ -74,9 +73,10 @@ struct DueSheet: View {
         .onKeyboard { edits?.typing = $0 }
     }
 
-    /// The suggestion with Another nudge; a tap on its words types over them.
+    /// The suggestion with Try another idea; a tap on its words types over them.
     private var suggestion: some View {
-        SuggestedWords(typing: typing) {
+        let shown = words.wrappedValue
+        return SuggestedWords(fromNudge: item.nudgeSays && !shown.isEmpty && shown == item.title) {
             if typing {
                 TextField("Suggestion", text: words, prompt: Text("Your own words"), axis: .vertical)
                     .submitLabel(.done)
@@ -96,7 +96,7 @@ struct DueSheet: View {
         } another: {
             if let left = nudge.rerollsLeft {
                 NudgeDice(
-                    name: item.friends.first.map { plainName($0.shortName) } ?? "them", left: left,
+                    name: item.friendName, left: left,
                     paused: store.board?.rerollsPaused == true, rolling: rolling,
                     resend: store.pendingRoll.flatMap { lost in lost.id == item.id ? { roll(lost.how) } : nil }
                 ) {
@@ -106,6 +106,12 @@ struct DueSheet: View {
                 } stillPaused: {
                     await store.stillPaused()
                 }
+            }
+        } reach: {
+            TextOrCall(name: item.friends.first.map { plainName($0.shortName) } ?? "them") {
+                store.sheet = .showUp(item.id, as: .text)
+            } call: {
+                store.sheet = .showUp(item.id, as: .call)
             }
         }
         .disabled(rolling)

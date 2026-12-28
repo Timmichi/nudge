@@ -317,7 +317,6 @@ import Observation
         switch reason {
         case "locked_on_its_day": "It's its day now, so the day can't change."
         case "past_day": "That day has passed. Pick another."
-        case "past_due_day": "That's after the due day. Pick an earlier day to keep the rhythm."
         case "not_open": "Couldn't save that. It was already answered."
         case "pings_out_of_reach": "It can only remind you on its day or up to 7 days before. Pick another time."
         case "same_rule_day": "Another date of it is on that day. Pick another."
@@ -341,7 +340,7 @@ extension PromiseCalls.Fields {
         case .details: details == other.details
         case .countsAs: countsAs == other.countsAs
         case .day: day == other.day
-        case .time: time == other.time
+        case .time: time == other.time && partOfDay == other.partOfDay
         case .place: place == other.place
         case .friends: friendIds == other.friendIds
         case .remind: remind == other.remind
@@ -357,7 +356,7 @@ extension PromiseCalls.Fields {
             case .details: fields.details = other.details
             case .countsAs: fields.countsAs = other.countsAs
             case .day: fields.day = other.day
-            case .time: fields.time = other.time
+            case .time: (fields.time, fields.partOfDay) = (other.time, other.partOfDay)
             case .place: fields.place = other.place
             case .friends: fields.friendIds = other.friendIds
             case .remind: fields.remind = other.remind

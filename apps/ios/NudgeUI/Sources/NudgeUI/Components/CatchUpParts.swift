@@ -60,46 +60,49 @@ public struct SheetGroup<Content: View>: View {
     }
 }
 
-/// Nudge's suggestion, with Another idea beside it, or under it when there's no room. A tap on the words changes them.
-public struct SuggestedWords<Words: View, Another: View>: View {
+/// Nudge's suggestion, the little alien beside it, with Try another idea under it, then Text and Call. A tap
+/// on the words changes them, and nothing under them moves while you type.
+public struct SuggestedWords<Words: View, Another: View, Reach: View>: View {
+    let fromNudge: Bool
+    /// The alien's space stays once it has stood there, so the words hold still when you type over its own.
+    @State private var hasRoom: Bool
     let words: Words
     let another: Another
-    let typing: Bool
+    let reach: Reach
 
     /// - Parameters:
+    ///   - fromNudge: Nudge said these words, so the alien stands beside them. Not for your own, as on the bubble.
     ///   - words: the suggestion, or the field while it's being typed over.
-    ///   - another: the dice's menu, drawn as `AnotherIdeaLabel`; nothing to show leaves the row to the words.
-    ///   - typing: the words have the keyboard: they get the whole row, which never changes shape under them.
-    public init(typing: Bool = false, @ViewBuilder words: () -> Words, @ViewBuilder another: () -> Another) {
-        self.typing = typing
+    ///   - another: the dice's menu, drawn as `AnotherIdeaLabel`; nothing to show leaves no gap.
+    ///   - reach: `TextOrCall`.
+    public init(
+        fromNudge: Bool = true, @ViewBuilder words: () -> Words, @ViewBuilder another: () -> Another,
+        @ViewBuilder reach: () -> Reach
+    ) {
+        self.fromNudge = fromNudge
+        _hasRoom = State(initialValue: fromNudge)
         self.words = words()
         self.another = another()
+        self.reach = reach()
     }
 
     public var body: some View {
-        Group {
-            if typing {
-                line.fixedSize(horizontal: false, vertical: true).padding(.trailing, NudgeSpace.s)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: NudgeSpace.s) {
-                        line.lineLimit(1)
-                        Spacer(minLength: 0)
-                        another
-                    }
-                    VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                        line.fixedSize(horizontal: false, vertical: true)
-                        another
-                    }
-                    .padding(.vertical, NudgeSpace.xs)
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            HStack(spacing: NudgeSpace.s) {
+                if fromNudge || hasRoom {
+                    LittleNudge(height: 32).opacity(fromNudge ? 1 : 0).accessibilityHidden(true)
+                        .animation(NudgeMotion.settle, value: fromNudge)
                 }
+                line.fixedSize(horizontal: false, vertical: true)
             }
+            another
+            reach
         }
+        .onChange(of: fromNudge) { if fromNudge { hasRoom = true } }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, NudgeSpace.l).padding(.trailing, 6).padding(.vertical, 6)
-        .frame(minHeight: 50)
-        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+        .padding(NudgeSpace.l)
+        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.line))
         .accessibilityElement(children: .contain)
     }
 
@@ -108,7 +111,51 @@ public struct SuggestedWords<Words: View, Another: View>: View {
     }
 }
 
-/// The dice and "Another idea", on the nudge blue. It's the picture on the button; the screen gives it its menu.
+/// Text Leo and Call Leo, side by side, or one under the other when a long name or large text needs the room.
+public struct TextOrCall: View {
+    let name: String
+    let text: () -> Void
+    let call: () -> Void
+
+    /// - Parameter name: the friend's first name.
+    public init(name: String, text: @escaping () -> Void, call: @escaping () -> Void) {
+        self.name = name
+        self.text = text
+        self.call = call
+    }
+
+    public var body: some View {
+        ViewThatFits(in: .horizontal) {
+            // Each half has the other button hidden behind it, so both have to fit in half the row, not only side by side.
+            HStack(spacing: NudgeSheetSpace.buttonGap) {
+                ZStack {
+                    callButton.hidden()
+                    textButton
+                }
+                ZStack {
+                    textButton.hidden()
+                    callButton
+                }
+            }
+            .lineLimit(1)
+            VStack(spacing: NudgeSheetSpace.buttonGap) {
+                textButton
+                callButton
+            }
+            .multilineTextAlignment(.center)
+        }
+    }
+
+    private var textButton: some View {
+        NudgeButton("Text \(name)", systemImage: "message", action: text)
+    }
+
+    private var callButton: some View {
+        NudgeButton("Call \(name)", systemImage: "phone", kind: .soft, action: call)
+    }
+}
+
+/// The dice and "Try another idea", on the nudge blue. It's the picture on the button; the screen gives it its menu.
 public struct AnotherIdeaLabel: View {
     let rolling: Bool
 
@@ -121,10 +168,11 @@ public struct AnotherIdeaLabel: View {
             } else {
                 Image(systemName: "dice").foregroundStyle(NudgeColor.blueText).accessibilityHidden(true)
             }
-            Text("Another idea").foregroundStyle(NudgeColor.ink)
+            Text("Try another idea").foregroundStyle(NudgeColor.ink)
         }
         .font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
-        .lineLimit(1).fixedSize()
+        // Two lines at the largest text on a narrow phone, where one runs off the row.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, NudgeSpace.m)
         .frame(minHeight: 38)
         .background(NudgeColor.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: NudgeRadius.small + 2))
@@ -294,6 +342,8 @@ public struct CatchUpStates: View {
                     Text("Ask about the new job")
                 } another: {
                     AnotherIdeaLabel()
+                } reach: {
+                    TextOrCall(name: "Leo", text: {}, call: {})
                 }
                 SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars) { _ in } }
                 SheetGroup("Or promise a day") {
@@ -317,6 +367,8 @@ public struct CatchUpStates: View {
                     Text("Ask how the move to the new flat by the river is going")
                 } another: {
                     AnotherIdeaLabel()
+                } reach: {
+                    TextOrCall(name: "Christopher-James", text: {}, call: {})
                 }
                 SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars) { _ in } }
             }

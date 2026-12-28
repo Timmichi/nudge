@@ -292,6 +292,8 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                 } action: {
                     topHeight = $0
                 }
+                // Over the content: a title's new line shows whole while the faces slide out of its way.
+                .zIndex(1)
                 VStack(alignment: .leading, spacing: NudgeSheetSpace.between) { content }.id(contentTop)
             }
             .onGeometryChange(for: CGFloat.self) {
@@ -429,13 +431,16 @@ private struct SheetTitleField: View {
     @FocusState private var typing: Bool
     @Environment(\.sheetTitleReturn) private var onReturn
     @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
-    @Environment(\.sheetTitleLines) private var lines
+    @Environment(\.slidesUnderSheetTitle) private var slides
+    @Environment(\.dynamicTypeSize) private var textSize
     /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
     /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
     @State private var shown = ""
     /// The words as the sheet has them now, for a reset that runs a frame later: `text` inside it would be the binding
     /// as it was, and a Return that picks a face swaps the binding (/code-review on #529).
     @State private var words = ""
+    /// How tall the words are, without a Return.
+    @State private var wordsHeight: CGFloat?
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -444,8 +449,10 @@ private struct SheetTitleField: View {
             // which moves them and closes their menu before it opens.
             ZStack(alignment: .topLeading) {
                 field
+                    .overlay(alignment: .leading) { if asks && !textSize.isAccessibilitySize { question } }
                     .opacity(typing ? 1 : 0)
                     .accessibilityHidden(!typing)
+                if asks && textSize.isAccessibilitySize { question.fixedSize(horizontal: false, vertical: true) }
                 if !typing {
                     TitleWithButtons(text, prompt: prompt, edit: { typing = true }) {
                         PencilButton { typing = true }
@@ -453,19 +460,26 @@ private struct SheetTitleField: View {
                     }
                 }
             }
+            // A Return stays in the field for a moment, as a line of its own: nothing moves for it, "9 left" included.
+            .fixedSize(horizontal: false, vertical: slides)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                if !returning { wordsHeight = $0 }
+            }
+            .frame(height: returning ? wordsHeight : nil, alignment: .top)
             // A promise's "9 left" from 30 characters on, as on What; not while the title finds a friend by name, which
-            // isn't What. A title with room kept for its lines keeps the counter's line too, so it never moves the card.
+            // isn't What.
             if limit == .promise, onReturn?.findsNames != true, let counter = WhatField.counter(for: text) {
                 Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
                     .accessibilityLabel("\(max(0, WhatField.limit - text.count)) characters left")
-            } else if lines > 1 {
-                Text(" ").font(NudgeFont.caption).hidden()
             }
             if WhatField.namesFound(in: text, names: names) {
                 RemoveTheName { text = WhatField.removingNames(names, from: text) }
             }
         }
         .animation(NudgeMotion.settle, value: WhatField.namesFound(in: text, names: names))
+        .modifier(SlidesUnder(on: slides))
         // Kept in step with the sheet's own, when it walks the keyboard: it gives the title the keyboard, and knows when
         // the title has it.
         .onChange(of: onReturn?.typing.wrappedValue, initial: true) { _, wanted in
@@ -481,6 +495,19 @@ private struct SheetTitleField: View {
         .onChange(of: typing) { _, now in
             if let onReturn, onReturn.typing.wrappedValue != now { onReturn.typing.wrappedValue = now }
         }
+    }
+
+    private var returning: Bool { slides && shown.contains(where: \.isNewline) }
+
+    /// Whether the field's prompt is drawn here: the field itself cuts a long one short.
+    private var asks: Bool { slides && typing && shown.isEmpty }
+
+    /// "What will you do for Noah & Priya?" on one line, a little smaller when the names need it, so the faces stay put
+    /// while more are picked. At the accessibility text sizes it wraps instead.
+    private var question: some View {
+        Text(prompt).font(NudgeFont.heading).foregroundStyle(NudgeColor.quiet)
+            .lineLimit(textSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 
     /// The field's words changed: at most What's 40 characters, as the server checks them. Return, or words pasted
@@ -521,10 +548,10 @@ private struct SheetTitleField: View {
                 // 41st character doesn't stay in it.
                 if new != text { Task { await SheetKeyboard.afterAFrame { shown = words } } }
             },
-            prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
+            prompt: Text(prompt).foregroundStyle(slides ? .clear : NudgeColor.quiet), axis: .vertical
         )
-        // Always this tall, typed in or not: the field stays under the words while they show.
-        .lineLimit(lines...)
+        // One line while a new promise's title finds a friend by name: the faces under it stay where they are.
+        .lineLimit(slides && onReturn?.findsNames == true ? 1...1 : 1...100)
         .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
         .submitLabel(onReturn?.label ?? .done)
         // A name typed to find someone isn't corrected: autocorrect would change "Jeun" to "Jean", and the word it
@@ -544,6 +571,27 @@ private struct SheetTitleField: View {
                 shown = now
             }
         }
+    }
+}
+
+/// What's under these words slides to its new place as they grow or shrink a line. The words themselves are never
+/// animated: they're laid out at their own height at once, and only the room they take follows.
+private struct SlidesUnder: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The room they take: their height, a slide behind. nil until they're first laid out.
+    @State private var room: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .fixedSize(horizontal: false, vertical: on)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: { now in
+                guard on else { return }
+                withAnimation(room == nil || reduceMotion ? nil : NudgeMotion.settle) { room = now }
+            }
+            .frame(height: on ? room : nil, alignment: .top)
     }
 }
 
@@ -877,7 +925,7 @@ private struct SheetHeight<Sheet: View>: View {
                 NudgeField("What") { Text("Help Noah move") }
                 NudgeField("Details") { Text("Saturday morning. Bring the car and the big boxes.") }
             } footer: {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSheetSpace.buttonGap) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
                     NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
@@ -899,7 +947,7 @@ private struct SheetHeight<Sheet: View>: View {
             ) {
                 NudgeField("Details") { Text("Bring the ball") }
             } footer: {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
+                NudgeButton("Did it", systemImage: "checkmark") {}
             }
         }
 }
@@ -946,7 +994,7 @@ private struct SheetHeight<Sheet: View>: View {
                             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { onPage = true }
                         }
                     } footer: {
-                        NudgeButton("Already showed up", systemImage: "checkmark") {}
+                        NudgeButton("Did it", systemImage: "checkmark") {}
                     }
                     .transition(.sheetPageUnder(reduceMotion: reduceMotion))
                 }
@@ -961,11 +1009,11 @@ private struct SheetHeight<Sheet: View>: View {
             NudgeSheet(
                 eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
                 title: "Call off this promise?",
-                message: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
+                message: "It's today, so calling it off puts out your flame. If Jeun cancelled, it doesn't."
             ) {
                 NudgeButton("Keep the promise") {}
-                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
-                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
             }
         }
 }

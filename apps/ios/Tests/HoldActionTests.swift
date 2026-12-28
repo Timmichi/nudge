@@ -31,8 +31,8 @@ struct HoldActionTests {
         #expect(HoldAction.didIt.leavesTheBoard(.birthday))
     }
 
-    /// Tim, 2026-12-15: on a later day a promise has only Already showed up and Call it off (Show up now is about
-    /// today), and calling it off there is before its day, so the top doesn't say "counts as a miss"; a nudge there has
+    /// Tim, 2026-12-15: on a later day a promise has only Did it and Call it off (Show up now is about
+    /// today), and calling it off there is before its day, so the top doesn't say what it costs; a nudge there has
     /// nothing to drop on. Breaks if Show up now shows on a later day, a nudge lifts there, or the words go wrong.
     @Test func aLaterDayHasOnlyShowedUpAndCallItOff() {
         let promise = Bubble(
@@ -43,14 +43,12 @@ struct HoldActionTests {
         #expect(HoldAction.actions(for: promise) == [.showedUp, .showUpNow, .callOff])
         #expect(HoldAction.actions(for: rhythm, laterDay: true).isEmpty)
         #expect(HoldAction.callOff.letGo(laterDay: true) == "Let go: call it off")
+        #expect(HoldAction.callOff.letGo(laterDay: true, flameAtStake: true) == "Let go: call it off")
+        #expect(HoldAction.callOff.letGo(flameAtStake: true) == "Let go: call it off · puts out your flame")
+        // No flame, or nobody on it to be late. Break: a flame that's already out said to go out.
         #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as a miss")
-        // Tim, 2026-12-16: done early, the bonus ends, said while it's on offer; on its day it's earned. Break: the
-        // words missing early, or showing on its day.
-        #expect(
-            HoldAction.showedUp.letGo(laterDay: true, endsBonus: true)
-                == "Let go: already showed up · ends the Kept your word bonus")
-        #expect(HoldAction.showedUp.letGo(laterDay: true) == "Let go: already showed up")
-        #expect(HoldAction.showedUp.letGo(endsBonus: true) == "Let go: already showed up")
+        #expect(HoldAction.skip.letGo() == "Let go: skip")
+        #expect(HoldAction.showedUp.letGo(laterDay: true) == "Let go: did it")
     }
 
     /// Breaks if Show up now stays open on what it can't show up for (from CodeRabbit): a nudge moved to tomorrow (Not

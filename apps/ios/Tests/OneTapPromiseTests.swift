@@ -59,7 +59,7 @@ import Testing
         #expect(body["time"] == nil)
         #expect(body["countsAs"] as? String == "help")
         #expect(store.sheet == nil)
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
         #expect(store.board?.days.first?.open.first?.promise?.text == "Bring Noah some soup")
     }
 
@@ -87,8 +87,8 @@ import Testing
         #expect(store.inPlace["n1"] == nil)
     }
 
-    // Spec: only a rhythm nudge's pill says "renews rhythm"; any other nudge's offers Add a time, even one that also
-    // renews a rhythm (here Noah is due, so keeping it would). Seen in the simulator, 2026-12-15: the birthday's pill lost Add a time.
+    // Every promised pill offers Add a time, also for a nudge that renews a rhythm (here Noah is due, so keeping it
+    // would). Seen in the simulator, 2026-12-15: the birthday's pill lost Add a time.
     @Test func aNudgeThatAlsoRenewsARhythmStillOffersAddATime() async throws {
         let promised = Self.soup(kind: "promise", type: nil, renews: true)
         let (store, _) = await store(
@@ -96,7 +96,7 @@ import Testing
         let soup = try #require(store.board?.days.first?.open.first)
         #expect(soup.renewsRhythm)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
     }
 
     // Spec "Undo" (specs/011, I3): the pill's Undo takes back the promise by its change, and Today shows the same
@@ -127,7 +127,7 @@ import Testing
         let (store, _) = await store(then: [.json(.ok, promised), Self.today(promised)])
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
         #expect(store.pill?.undo == nil)
     }
 
@@ -151,7 +151,7 @@ import Testing
         #expect(store.pill?.undo?.changeId == "change-1")
     }
 
-    // Spec: Add a time opens the promise's sheet with the time wheel, and the pill goes, Undo with it. Break: the pill
+    // Spec: Add a time opens the promise's card, with its Time of day question, and the pill goes, Undo with it. Break: the pill
     // staying with an Undo the server would refuse once a time is saved.
     @Test func addTimeOpensThePromiseAndTakesThePillAway() async throws {
         let promised = Self.soup(kind: "promise", type: nil)
@@ -170,7 +170,7 @@ import Testing
         let (store, _) = await store(then: [.json(.ok, thursday), Self.today(thursday)])
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        #expect(store.pill?.kind == .promised("Thu 17", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.pill?.kind == .promised("Thu 17", bubbleId: "n1"))
     }
 
     // Add a time before Today has read the promise again (here that read fails): it opens the promise just saved.
@@ -208,7 +208,7 @@ import Testing
         let soup = try #require(store.board?.days.first?.open.first)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
         store.addTime("n1")
-        guard case .addTime(let promise) = store.sheet else {
+        guard case .card(.edit(let promise)) = store.sheet else {
             Issue.record("Add a time should open the promise")
             return
         }
@@ -243,7 +243,7 @@ import Testing
         held.release()
         await first.value
         #expect(transport.requests.filter { $0.path == "/v1/bubbles/n1/promise" }.count == 1)
-        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
     }
 
     /// Everything on `store` while the promise's answer is still on its way.
@@ -463,25 +463,15 @@ import Testing
         #expect(sentAt >= goes && tap.sentAt == sentAt)
     }
 
-    // A rhythm nudge's day sheet (a drop on Promise) closes once Today, read again, no longer has the nudge (answered
-    // on another phone), as its details sheet does. Break: an empty sheet left over Today (from CodeRabbit).
-    @Test func theDaySheetClosesWhenItsNudgeIsGone() async throws {
-        let promised = Self.soup(kind: "promise", type: nil)
-        let (store, _) = await store(then: [Self.today(promised)])
-        store.sheet = .promiseDay("n1")
-        await store.load()
-        #expect(store.sheet == nil)
-    }
-
-    // A drop on Promise opens the day row once the bubble floats home; if Today, read again meanwhile, has made it a
-    // promise, nothing opens (CodeRabbit on #382). Break: an empty day sheet over Today.
-    @Test func theDayRowOpensOnlyForANudgeStillOnToday() async throws {
-        let (store, _) = await store(then: [Self.today(Self.soup(kind: "promise", type: nil))])
-        store.openAfterDrop(.promiseDay("n1"), for: "n1")
-        #expect(store.sheet?.id == "promise-day-n1")
+    // A sheet a drop opens waits for the bubble to float home; if Today, read again meanwhile, no longer has it, nothing
+    // opens. Break: an empty sheet over Today.
+    @Test func aDropOpensNothingForABubbleThatsGone() async throws {
+        let (store, _) = await store(then: [Self.today("")])
+        store.openAfterDrop(.nudge("n1"), for: "n1")
+        #expect(store.sheet?.id == "nudge-n1")
         store.sheet = nil
         await store.load()
-        store.openAfterDrop(.promiseDay("n1"), for: "n1")
+        store.openAfterDrop(.nudge("n1"), for: "n1")
         #expect(store.sheet == nil)
     }
 
