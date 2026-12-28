@@ -100,6 +100,11 @@ describe("a promise for a part of the day", () => {
     await pickReminder(a, picked, { pings: [{ day: FRI, time: "18:00" }] });
     expect(said((await change(a, picked.id, { partOfDay: "morning" })).bubble)).toBe("morning, on: 18 18:00");
     expect(said((await change(a, picked.id, { remove: ["partOfDay"] })).bubble)).toBe("any time, on: 18 18:00");
+    // Put back to its usual time, it's the usual one again (Tim, 2026-12-27).
+    const back = await dinner(a);
+    await pickReminder(a, back, { pings: [{ day: FRI, time: "18:00" }] });
+    await pickReminder(a, back, { pings: [{ day: FRI, time: "17:00" }] });
+    expect(said((await change(a, back.id, { partOfDay: "morning" })).bubble)).toBe("morning, on: 18 09:00");
     const off = await dinner(a);
     await pickReminder(a, off, { on: false });
     expect((await change(a, off.id, { partOfDay: "afternoon" })).bubble.reminder?.on).toBe(false);
