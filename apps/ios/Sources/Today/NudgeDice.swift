@@ -7,7 +7,7 @@ struct NudgeDice: View {
     /// The friend's name, for the menu's words.
     let name: String
     let left: Int
-    /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
+    /// At the daily limit (Today's `rerollsPaused`): "More nudges at 3 AM".
     let paused: Bool
     let rolling: Bool
     /// Sends again a roll whose answer was lost (`TodayStore.pendingRoll`); nil when there's none.

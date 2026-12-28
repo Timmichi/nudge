@@ -73,7 +73,7 @@ import Testing
     // uses a second roll (and a second AI call) instead of resending the first.
     @Test func theSameRollAfterAnUnknownOutcomeIsAResend() async {
         let (store, transport) = await store(then: [.json(.ok, "{not json"), Self.today, Self.rolled, Self.today])
-        #expect(await store.reroll("n1", .surprise) == "Couldn't reroll · Try again")
+        #expect(await store.reroll("n1", .surprise) == "Couldn't get another nudge · Try again")
         #expect(await store.reroll("n1", .surprise) == nil)
         let rolls = sent(transport, to: "/v1/bubbles/n1/reroll")
         #expect(rolls.count == 2)
@@ -111,11 +111,11 @@ import Testing
     // specs/006-nudges, "When a call fails" and "The API": each no from the server in the spec's words, and the
     // roll isn't used. Break: a reason read wrongly, or a 503 (Nudge's AI down) shown as saved or as a bare error.
     @Test(arguments: [
-        (409, "daily_limit", "More rerolls at 3 AM"),
-        (409, "no_rerolls_left", "No rerolls left on this one"),
+        (409, "daily_limit", "More nudges at 3 AM"),
+        (409, "no_rerolls_left", "No more nudges for this one"),
         (409, "not_open", "It was already answered."),
-        (409, "not_rhythm", "Only a rhythm nudge can be rerolled."),
-        (503, "nudge_unavailable", "Couldn't reroll · Try again"),
+        (409, "not_rhythm", "It was already answered."),
+        (503, "nudge_unavailable", "Couldn't get another nudge · Try again"),
     ])
     func aRefusedRollSaysWhy(status: Int, error: String, words: String) async {
         let no = FakeServer.Answer.json(.init(code: status), #"{"error":"\#(error)"}"#)
@@ -166,7 +166,7 @@ import Testing
         #expect(decomposed.utf16.count == 300 && decomposed.count == 150)
     }
 
-    // Break: the dice still saying "More rerolls at 3 AM" after 3 AM, while the sheet stayed open over the reset.
+    // Break: the dice still saying "More nudges at 3 AM" after 3 AM, while the sheet stayed open over the reset.
     @Test func aPauseIsReadAgainBeforeSayingSo() async {
         let paused = FakeServer.Answer.json(
             .ok, Self.todayJSON.replacingOccurrences(of: #""rerollsPaused":false"#, with: #""rerollsPaused":true"#))
@@ -230,7 +230,7 @@ import Testing
         var mine = Self.before
         mine.text = "Ask about the new job"
         edits.change(mine)
-        #expect(await store.reroll("n1", .surprise) == "No rerolls left on this one")
+        #expect(await store.reroll("n1", .surprise) == "No more nudges for this one")
         #expect(store.inPlace["n1"]?.shown.text == "Ask about the new job")
     }
 

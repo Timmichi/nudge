@@ -100,7 +100,7 @@ extension TodayStore {
         case .refused("no_consent"): rollWaitingOnConsent = (id, how)
         case .refused: break
         }
-        // Read again either way: the rolls left and "More rerolls at 3 AM" may have changed.
+        // Read again either way: the rolls left and "More nudges at 3 AM" may have changed.
         await load()
         switch answer {
         case .saved: return nil
@@ -149,13 +149,13 @@ extension TodayStore {
     /// A roll that didn't go through, in the spec's words (specs/006-nudges, "When a call fails"). The roll isn't used.
     nonisolated static func rerollWhy(_ reason: String) -> String {
         switch reason {
-        case "daily_limit": "More rerolls at 3 AM"
-        case "no_rerolls_left": "No rerolls left on this one"
-        case "not_open": "It was already answered."
-        case "not_rhythm": "Only a rhythm nudge can be rerolled."
+        case "daily_limit": "More nudges at 3 AM"
+        case "no_rerolls_left": "No more nudges for this one"
+        // not_rhythm: it became a promise, so there's nothing left to roll.
+        case "not_open", "not_rhythm": "It was already answered."
         case "rolling": "Still rolling…"
         // nudge_unavailable (Nudge's AI down or capped), no answer at all, or anything else.
-        default: "Couldn't reroll · Try again"
+        default: "Couldn't get another nudge · Try again"
         }
     }
 }
