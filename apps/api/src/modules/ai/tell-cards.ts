@@ -375,15 +375,15 @@ function pingsFrom(
 // the latest day said is its day. A ping asked for beside its day ("the day before", a second day) stays, at 9 AM, and
 // so does a morning ("tomorrow morning"), also when it's only written as the day.
 type ReminderForm = Extract<CardForm, { kind: "reminder" }>;
+const untimed = (ping: PingForm): boolean => given(ping.time) === null && given(ping.timeWords) === null;
 function withoutDayPings(card: ReminderForm, from: string, context: Context): ReminderForm {
   let day = dayRead(given(card.happensOn), card.happensOnAsDate, from, context);
   let { happensOn, happensOnAsDate } = card;
   const morning = happensOn !== null && /morning/i.test(happensOn) ? [{ day: happensOn, dayAsDate: happensOnAsDate ?? null, time: null }] : [];
   const pings: PingForm[] = card.pings.length === 0 ? morning : card.pings;
-  const untimed = pings.filter((p) => given(p.time) === null && given(p.timeWords) === null);
   // A day of its own that can't be read is never swapped for a ping's: the pings stay as they are.
   const own = given(card.happensOnAsDate) ?? given(card.happensOn);
-  if (day === null && untimed.length > 0 && (own === null || (isDay(own) && own < context.today))) {
+  if (day === null && pings.some(untimed) && (own === null || (isDay(own) && own < context.today))) {
     for (const ping of pings) {
       const said = dayRead(ping.day, ping.dayAsDate, from, context);
       if (said !== null && (day === null || said > day)) [day, happensOn, happensOnAsDate] = [said, ping.day, ping.dayAsDate];
@@ -396,7 +396,7 @@ function withoutDayPings(card: ReminderForm, from: string, context: Context): Re
     const toCheck = date === given(happensOnAsDate) ? null : date;
     return !/morning|before/i.test(`${p.day} ${happensOn ?? ""}`) && agreedDay(pingDayFor(p.day, from, day), toCheck, monthFirstIfThisMonth(p.day, from)) === day;
   };
-  return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)) };
+  return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: pings.filter((p) => !untimed(p) || !onlyItsDay(p)) };
 }
 
 // The card with a friend's birthday in its words as the saved date ("Mia's birthday", "two weeks before her birthday").
@@ -455,12 +455,16 @@ function withRepeat(card: Exclude<CardForm, { kind: "note" }>, from: string | nu
   const own = given(card.happensOn);
   const said = own === null ? card.pings.find((p) => saysRepeat(p.day)) : { day: own, dayAsDate: card.happensOnAsDate };
   if (said === undefined || !saysRepeat(said.day)) return none;
-  // "Every morning" pings at 9 AM, as "tomorrow morning" does (withoutDayPings).
-  const asked: PingForm[] = card.pings.length === 0 && /morning/i.test(said.day) ? [{ day: said.day, time: null }] : card.pings;
-  const timed = asked.map((ping) => ({ ...ping, time: timeRead(ping) ?? (/morning/i.test(ping.day) ? MORNING : null) }));
+  // "Every morning" pings at 9 AM, as "tomorrow morning" does (withoutDayPings), also beside a ping on only "that day".
+  const morning = /morning/i.test(said.day);
+  const asked: PingForm[] = card.pings.length === 0 && morning ? [{ day: said.day, time: null }] : card.pings;
+  const timed = asked.map((ping) => ({ ...ping, time: timeRead(ping) ?? (morning || /morning/i.test(ping.day) ? MORNING : null) }));
   // Pings on other days are two repeats: no words, so the card asks.
   const repeats = read(own === null && onOtherDays(card.pings, said.day, from) ? "" : said.day, said.dayAsDate, timed);
-  return { card: { ...card, happensOn: repeats.day, happensOnAsDate: null, dayFromNote: 0, pings: pingsOfRepeat(asked, repeats, from) }, repeats };
+  const pings = pingsOfRepeat(asked, repeats, from).map((ping) =>
+    morning && untimed(ping) && pingDayFor(ping.day, from, repeats.day) === repeats.day ? { ...ping, day: "that morning" } : ping,
+  );
+  return { card: { ...card, happensOn: repeats.day, happensOnAsDate: null, dayFromNote: 0, pings }, repeats };
 }
 
 // Every ping of a repeat is kept for its later dates, also when it has gone by for the first one, so they're read as if
