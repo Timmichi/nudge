@@ -1,10 +1,11 @@
 import Foundation
 import NudgeUI
 
-/// The one question after a new reminder about a friend is saved (Tim, 2026-12-22), worked out on the phone from its
-/// words, with no AI: getting something for them asks "Also promise to give it to Sam?"; calling, texting, visiting or
-/// meeting them asks "Make this a promise instead?"; anything else asks nothing. When unsure it asks nothing too: a missed
-/// question costs little, and a nonsense one looks broken.
+/// The one question after a new reminder about a friend is saved (Tim, 2026-12-22; all seven kinds since 2026-12-26),
+/// worked out on the phone from its words, with no AI: getting something for them asks "Also promise to give it to Sam?";
+/// texting, calling, praying for, playing with, giving to, helping or meeting them asks "Make this a promise instead?";
+/// anything else asks nothing. When unsure it asks nothing too: a missed question costs little, and a nonsense one looks
+/// broken.
 struct PromiseAsk: Equatable {
     /// `also` keeps the reminder; `instead` replaces it.
     enum Kind { case also, instead }
@@ -21,9 +22,7 @@ struct PromiseAsk: Equatable {
         guard NamedFriend(in: reminder.what, friends: [friend]).only == friend.id, let verb = words.verb
         else { return nil }
         let friendName = plainName(friend.name)
-        if let countsAs = Self.instead[words.all[verb].key], reminder.day != nil,
-            words.does(verb, with: friend)
-        {
+        if let countsAs = words.kind(of: verb, with: friend), reminder.day != nil {
             let said = words.from(verb)
             let text = Self.cut(said)
             let details = text == said ? reminder.details : Self.joined(reminder.what, reminder.details)
@@ -42,7 +41,11 @@ struct PromiseAsk: Equatable {
         }
     }
 
-    private static let instead: [String: CountsAs] = ["call": .call, "text": .text, "visit": .meetUp, "meet": .meetUp]
+    /// What doing it is with `friend`, from the reminder's words ("Call Sam" is a call); nil when they don't say.
+    static func kind(of reminder: ReminderItem, friend: FriendItem) -> CountsAs? {
+        let words = Words(reminder.what)
+        return words.verb.flatMap { words.kind(of: $0, with: friend) }
+    }
 
     /// A promise's title is shorter than a reminder's: cut after a whole word when there is one.
     private static func cut(_ said: String) -> String {
@@ -103,12 +106,41 @@ private struct Words {
         }
         guard at < all.count else { return nil }
         if all[at].key == "pick", at + 1 < all.count, all[at + 1].key == "up" { return at + 1 }
-        return Self.verbs.contains(all[at].key) ? at : nil
+        // "Get coffee with Sam" is coffee, "Get coffee for Sam" is getting it.
+        if ["get", "grab"].contains(all[at].key), at + 2 < all.count, all[at + 2].key == "with",
+            Self.together.contains(all[at + 1].key)
+        {
+            return at + 1
+        }
+        return Self.getting.contains(all[at].key) || Self.doing[all[at].key] != nil ? at : nil
     }
 
-    /// Whether calling, texting, visiting or meeting is with `friend`: not "Call off the party", "Call Sam's mom", "Call
+    /// Which of the seven kinds doing `verb` with `friend` is (nudge-rebuild-spec.md, "Counts as"); nil when it isn't
+    /// with them.
+    func kind(of verb: Int, with friend: FriendItem) -> CountsAs? {
+        guard let kind = Self.doing[all[verb].key], does(verb, with: friend) else { return nil }
+        let rest = Array(all[(verb + 1)...])
+        guard Self.handing.contains(all[verb].key), let name = Self.find(friend, in: rest) else { return kind }
+        // "Give Sam the keys before I call mom": the thing ends where the next thought starts.
+        let thing = (name.lowerBound == 0 ? rest[name.upperBound...] : rest[..<(name.lowerBound - 1)])
+            .prefix { !Self.stops.contains($0.key) && !Self.elsewhere.contains($0.key) }
+        let keys = Set(thing.map(\.key))
+        if keys.contains("visit") { return .meetUp }
+        // "Pay Sam" says enough; "Pay attention to Sam" isn't money.
+        if all[verb].key == "pay" { return keys.isDisjoint(with: Self.notGiven) ? kind : nil }
+        // "Give Sam" and "Bring Sam home" don't give him anything.
+        guard let first = thing.first, !Self.notAThing.contains(first.key) else { return nil }
+        // "The ring" is a ring.
+        let aRing = zip(thing, thing.dropFirst()).contains { $0.key == "a" && $1.key == "ring" }
+        if aRing || !keys.isDisjoint(with: ["call", "shout"]) { return .call }
+        if !keys.isDisjoint(with: ["hand", "ride", "lift"]) { return .help }
+        if all[verb].key == "send" { return keys.isDisjoint(with: Self.posted) ? .text : .give }
+        return keys.isDisjoint(with: Self.notGiven.union(["hug", "space", "time", "credit"])) ? .give : nil
+    }
+
+    /// Whether what `verb` does is with or for `friend`: not "Call off the party", "Call Sam's mom", "Call
     /// the plumber about Sam" nor "Call the plumber Sam likes".
-    func does(_ verb: Int, with friend: FriendItem) -> Bool {
+    private func does(_ verb: Int, with friend: FriendItem) -> Bool {
         let rest = Array(all[(verb + 1)...])
         guard let name = Self.find(friend, in: rest), let next = rest.first?.key, next != "off",
             next != "in" || all[verb].key != "call"
@@ -120,14 +152,26 @@ private struct Words {
             return false
         }
         let before = rest[..<name.lowerBound]
-        guard let last = before.last else { return true }
+        let key = all[verb].key
+        guard let last = before.last else { return Self.alwaysAfter[key] == nil && !Self.together.contains(key) }
         // "Call back Sam", "Meet up with Sam", "Call mom and Sam", "Call to wish Sam luck"; not "Call the bank with Sam" nor
         // "Call to book Sam a haircut".
-        let calls = ["call", "text"].contains(all[verb].key)
-        return
-            (Self.beforeThem.contains(last.key) && !(calls && last.key == "with" && before.count > 1)
-            || (before.count == 2 && next == "to" && Self.saying.contains(last.key)))
-            && !before.contains { $0.ends || Self.elsewhere.contains($0.key) }
+        let kind = Self.doing[key]
+        let calls = kind == .call || kind == .text && key != "check"
+        let fits: Bool
+        if let after = Self.alwaysAfter[key] {
+            fits = after.contains(last.key)
+        } else if Self.together.contains(key) {
+            fits = last.key == "with"
+        } else if Self.handing.contains(key) || Self.writing.contains(key) {
+            fits = ["to", "and", "&"].contains(last.key)
+        } else if kind == .help {
+            fits = ["and", "&"].contains(last.key)
+        } else {
+            fits = Self.beforeThem.contains(last.key) && !(calls && last.key == "with" && before.count > 1)
+        }
+        return (fits || (calls && before.count == 2 && next == "to" && Self.saying.contains(last.key)))
+            && !before.contains { $0.ends } && !before.dropLast().contains { Self.elsewhere.contains($0.key) }
     }
 
     /// The words from there on, with a capital.
@@ -202,7 +246,35 @@ private struct Words {
         "please", "remember", "to", "don't", "dont", "forget", "i", "need", "have", "gotta", "must", "should", "go",
     ]
     private static let getting: Set<String> = ["get", "buy", "order", "up"]
-    private static let verbs: Set<String> = ["get", "buy", "order", "call", "text", "visit", "meet"]
+    /// What each word is as one of the seven kinds, when it's done with or for a friend.
+    private static let doing: [String: CountsAs] = {
+        var kinds: [String: CountsAs] = [
+            "call": .call, "phone": .call, "ring": .call, "facetime": .call, "text": .text, "check": .text,
+            "think": .thinkOfThem, "pray": .thinkOfThem, "play": .play, "help": .help, "visit": .meetUp,
+            "meet": .meetUp, "see": .meetUp, "hang": .meetUp,
+        ]
+        for word in writing { kinds[word] = .text }
+        for word in handing { kinds[word] = .give }
+        for word in together { kinds[word] = .meetUp }
+        return kinds
+    }()
+    private static let writing: Set<String> = [
+        "message", "email", "dm", "write", "reply", "wish", "thank", "congratulate",
+    ]
+    /// A thing goes to the friend, right after their name or "to Sam". Sending is a text, unless it comes in the post.
+    private static let handing: Set<String> = ["give", "lend", "bring", "pay", "send"]
+    private static let posted: Set<String> = [
+        "card", "postcard", "letter", "gift", "present", "flowers", "package", "parcel", "money", "cash", "cake",
+        "cookies", "book",
+    ]
+    /// "Lunch with Sam", "Have dinner with Sam": always "with".
+    private static let together: Set<String> = [
+        "breakfast", "brunch", "lunch", "dinner", "coffee", "drinks", "movie", "movies", "walk", "hike", "run",
+    ]
+    /// Right before the friend, always: "Pray for Sam", "Check in on Sam".
+    private static let alwaysAfter: [String: Set<String>] = [
+        "think": ["of", "about"], "pray": ["for"], "check": ["on", "with"], "hang": ["with"],
+    ]
     /// "Get back to Sam", "Get ready for Sam's party": nothing is being got.
     private static let gettingAnywhere: Set<String> = [
         "back", "to", "together", "ready", "in", "on", "out", "up", "along", "going", "home", "started", "there",

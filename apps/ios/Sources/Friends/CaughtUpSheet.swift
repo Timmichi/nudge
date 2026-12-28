@@ -2,37 +2,53 @@ import Combine
 import NudgeUI
 import SwiftUI
 
-/// "We caught up" from a friend's menu (spec F4, "What you can do" 7; board "Exploring · F4 promises", Round 2 e,
-/// option B): what you did, anything to remember, and when (today, or "Earlier?" for the six days before). No stars
-/// while choosing; they show in the done pill once it's saved.
+/// "We caught up" from a friend's menu (specs/008-stars-streak, "Logging an earlier day"; board b2): today or one of the
+/// six days before, what you did, and anything to remember.
 struct CaughtUpSheet: View {
     let friend: FriendItem
-    let photo: Image?
     let store: FriendsStore
+    /// Today's: the promises it may have been, and keeping one.
+    let board: TodayStore
+    let photos: ContactPhotos
     /// What was saved, before the sheet closes: the Friends list shows its done pill.
     let saved: (FriendsStore.CaughtUp) -> Void
     let close: () -> Void
     /// Made once per sheet, so Save after a failed try sends the same id and never makes a second catch-up.
     @State private var id = UUID()
-    @State private var kind: CountsAs?
-    @State private var remember = ""
+    /// These two aren't private, so a test can start with them filled in.
+    @State var kind: CountsAs?
+    @State var remember = ""
     @FocusState private var rememberTyping: Bool
-    /// The day it happened, "YYYY-MM-DD"; nil is today.
+    /// The day it happened ("2026-12-28"); nil is today.
     @State private var day: String?
-    /// The week as tiles, worked out when "Earlier?" opens; nil until then.
-    @State private var week: [Day]?
+    @State private var today = Self.today()
     @State private var isSaving = false
     /// A try went out and its answer didn't come back. It may have been saved, so what was sent stays as it was and
     /// Save sends the same again.
-    @State private var failed = false
+    @State private var problem: String?
+    /// "Was this that call?", after Save: a short sheet over this one, which stays as you left it.
+    @State private var asked: WasThatIt?
+    /// The note lines' ids, made once like `id`, so a resend never saves one twice. More than the field's limit fills.
+    @State private var lineIds = (0..<20).map { _ in UUID() }
+    /// What you said, kept so Save after a failed try does the same and doesn't ask again.
+    @State private var answer: Answer?
+    /// The promise has been kept: Save after that sends only what to remember.
+    @State private var kept = false
+
+    private enum Answer {
+        case promise(WasThatIt)
+        case itsOwn
+    }
 
     var body: some View {
-        NudgeSheet(eyebrow: "We caught up") {
-            PersonChip(
-                [Bubble.Person(name: friend.initialsName, shortName: friend.name, photo: photo)], size: .card)
-            Text("What did you do?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet {
             Group {
-                CountsAsChips(selection: $kind)
+                CaughtUpPicks(
+                    name: friend.initialsName, photo: photos.photo(for: friend.contactId),
+                    days: [today] + EarlierDay.before(today), across: 4, day: day ?? today, kind: $kind
+                ) {
+                    day = $0 == today ? nil : $0
+                }
                 // A few lines as it wraps, then it scrolls, as Welcome back's note does (`RememberField`).
                 NudgeField("Anything to remember about \(plainName(friend.name))?") {
                     VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -49,12 +65,11 @@ struct CaughtUpSheet: View {
                         LimitCounter(text: remember, limit: .details)
                     }
                 }
-                when
             }
             // Locked while saving, so what's saved is what's shown.
-            .disabled(isSaving || failed)
-            if failed {
-                Text("Couldn't save that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+            .disabled(isSaving || problem != nil)
+            if let problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } footer: {
             NudgeButton(
@@ -65,80 +80,86 @@ struct CaughtUpSheet: View {
             NudgeButton("Cancel", kind: .quiet, action: close).disabled(isSaving)
         }
         .nudgeSheetStaysOpen(isSaving)
-        // After midnight "Yesterday" is another day: work the week out again, keeping a choice still in it.
+        .nudgeSheet(
+            isPresented: Binding {
+                asked != nil
+            } set: {
+                if !$0 { asked = nil }
+            }
+        ) {
+            if let asked {
+                WasThatItSheet(asked: asked, photos: photos, friends: store) {
+                    send(.promise(asked))
+                } no: {
+                    send(.itsOwn)
+                }
+            }
+        }
+        // After midnight today is another day: a choice no longer among the seven goes back to today.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in
-            guard week != nil, !failed else { return }
-            let fresh = Self.days()
-            week = fresh
-            if !fresh.contains(where: { $0.sent == day }) { day = nil }
-        }
-    }
-
-    /// Today, until "Earlier?" opens the week as tiles.
-    @ViewBuilder private var when: some View {
-        if let week {
-            VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                Text("When").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: NudgeSpace.s), count: 3),
-                    spacing: NudgeSpace.s
-                ) {
-                    ForEach(week, id: \.words) { option in
-                        ChoicePill(option.words, selected: day == option.sent) { day = option.sent }
-                    }
-                }
-            }
-        } else {
-            NudgeField("When") {
-                HStack {
-                    Text("Today")
-                    Spacer(minLength: NudgeSpace.s)
-                    NudgeButton("Earlier?", kind: .quiet) { week = Self.days() }
-                }
-            }
+            guard problem == nil else { return }
+            today = Self.today()
+            if let picked = day, !EarlierDay.before(today).contains(picked) { day = nil }
         }
     }
 
     private func save() {
         guard let kind, !isSaving else { return }
+        if answer == nil, let fits = board.wasThatIt(kind, with: [friend.id], on: day) {
+            rememberTyping = false
+            asked = fits
+        } else {
+            send(answer ?? .itsOwn)
+        }
+    }
+
+    private func send(_ said: Answer) {
+        guard let kind, !isSaving else { return }
+        answer = said
+        asked = nil
         isSaving = true
-        failed = false
+        problem = nil
         Task {
-            if let made = await store.caughtUp(friend.id, id: id, countsAs: kind, remember: remember, day: day) {
-                saved(made)
-                close()
-            } else {
-                failed = true
-            }
+            problem =
+                switch said {
+                case .promise(let promised): await keep(promised, kind)
+                case .itsOwn: await log(kind)
+                }
+            if problem == nil { close() }
             isSaving = false
         }
     }
 
-    /// A day you can pick: its words on the tile and what's sent (nil for today, which the server fills in).
-    struct Day: Equatable {
-        let words: String
-        let sent: String?
+    /// Why it couldn't be saved; nil once it is.
+    private func log(_ kind: CountsAs) async -> String? {
+        guard let made = await store.caughtUp(friend.id, id: id, countsAs: kind, remember: remember, day: day) else {
+            return "Couldn’t save that. Try again."
+        }
+        saved(made)
+        return nil
     }
 
-    /// Today and the six days before ("Today", "Yesterday", "Mon 7" …), newest first. `earliest` ("YYYY-MM-DD", the
-    /// day the friend was added) leaves out the days before it; the API doesn't send that day yet, so it's nil for now.
-    /// Gregorian, in the phone's time zone, which HomeView sends as your account's each time Nudge comes to the front.
-    static func days(from today: Date = .now, earliest: String? = nil) -> [Day] {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = .current
-        let short = DateFormatter()
-        short.calendar = gregorian
-        short.timeZone = .current
-        short.locale = Locale(identifier: "en_US_POSIX")
-        short.dateFormat = "EEE d"
-        return (0...6).compactMap { back in
-            guard let date = gregorian.date(byAdding: .day, value: -back, to: today),
-                let sent = BreakSheet.until(-back, from: today)
-            else { return nil }
-            if let earliest, sent < earliest { return nil }
-            let words = back == 0 ? "Today" : back == 1 ? "Yesterday" : short.string(from: date)
-            return Day(words: words, sent: back == 0 ? nil : sent)
+    /// What to remember has no catch-up to go on, so it's saved as Remember's line is; then the promise is kept, with
+    /// Today's own pill and Undo, even when the line can't be saved. Answers why it couldn't.
+    private func keep(_ asked: WasThatIt, _ kind: CountsAs) async -> String? {
+        let about = RememberAsk(
+            bubbleId: asked.promise.id, kind: kind,
+            friends: [.init(id: friend.id, shortName: friend.name, contactId: friend.contactId)])
+        var refused: String?
+        for (line, id) in zip(RememberAsk.lines(remember), lineIds) {
+            if case .problem(let words) = await board.remember(about, line: line, actionId: id) {
+                refused = words
+                break
+            }
         }
+        if !kept {
+            kept = true
+            Task { await board.thatWasIt(asked) }
+        }
+        return refused
     }
+
+    /// Nudge's today, which starts at 3 AM; saved as today, it's sent without a day and the server fills in its own.
+    static func today(from now: Date = .now) -> String { NudgeDay.of(now) }
 }

@@ -242,10 +242,12 @@ struct Note: Codable, Equatable, Identifiable {
     }
 
     /// A blank page to write a new note on, or one that starts with an example's words.
-    func newPage(_ words: String = "") -> NotePageStore {
+    /// - Parameter starter: a friend's name to start the first line, which on its own isn't a note.
+    func newPage(_ words: String = "", starter: String? = nil) -> NotePageStore {
         let page = make(
             Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []), isNew: true)
-        page.type(words)
+        page.starter = starter
+        page.type(starter ?? words)
         showing = page
         return page
     }

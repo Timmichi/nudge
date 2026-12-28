@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
+import type { PartOfDay } from "../../rules/part-of-day.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { isFriendId } from "../friends/friends.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
@@ -16,6 +17,7 @@ export interface NewPromise {
   countsAs: CountsAs;
   day: string;
   time: string | null;
+  partOfDay: PartOfDay | null;
   place: string | null;
   // 1 to 5; the route refuses none.
   friendIds: string[];
@@ -93,10 +95,10 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
         if (reminder === null) return { made: "past_ping" };
         // A promise's day as first set and what it was promised as start as its day and kind.
         const inserted = await db.query(
-          `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as)
-           values ($1, 'promise', $2, $3, $4, $5, $6, $7, $5, $4)
+          `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as, part_of_day)
+           values ($1, 'promise', $2, $3, $4, $5, $6, $7, $5, $4, $8)
            on conflict (id) do nothing`,
-          [p.id, p.text, p.details, p.countsAs, p.day, p.time, p.place],
+          [p.id, p.text, p.details, p.countsAs, p.day, p.time, p.place, p.partOfDay],
         );
         if (inserted.rowCount === 0) {
           // Someone's bubble has that id: a resend of yours that arrived at the same moment, or not yours at all.

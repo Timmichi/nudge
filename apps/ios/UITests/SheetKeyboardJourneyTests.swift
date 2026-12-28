@@ -8,8 +8,8 @@ import XCTest
 /// them; moved after the fields instead, they jumped every time the keyboard came and went. The rule now: a sheet's
 /// buttons stay at its bottom whatever opens above them (a fitted sheet grows upward), and the keyboard covers them.
 final class SheetKeyboardJourneyTests: XCTestCase {
-    /// The promise card. Break: the buttons riding up with the keyboard, moving into the fields, or moving when the
-    /// time wheel or Pick a day opens.
+    /// The promise card. Break: the buttons riding up with the keyboard, moving into the fields, or moving after the
+    /// time or day page.
     @MainActor
     func testThePromiseCardsButtonsNeverMove() throws {
         let app = try launchWithJeun()
@@ -48,12 +48,15 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         assertSame(promise.frame, start, "Promise it should be where it was once the keyboard is gone")
         XCTAssertTrue(promise.isHittable, "Promise it should be tappable once the keyboard is gone")
 
-        // The time wheel opens in the fields.
-        app.buttons["Add a time"].tap()
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        // The time page and Back.
+        app.buttons["Pick a time"].tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), "Pick a time should open the wheel")
         sleep(1)
-        attachScreenshot(named: "time-wheel")
-        assertSame(promise.frame, start, "Promise it shouldn't move when the time wheel opens")
+        attachScreenshot(named: "time-page")
+        app.buttons["sheet-back"].tap()
+        XCTAssertTrue(promise.waitForExistence(timeout: 5), "Back should go back to the card")
+        sleep(1)
+        assertSame(promise.frame, start, "Promise it should be where it was after the time page")
 
         // The Day page (it took Pick a day's place in #481) and Back.
         app.buttons["promise-day"].tap()
@@ -67,8 +70,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         assertSame(promise.frame, start, "Promise it should be where it was after the Day page")
     }
 
-    /// A fitted sheet, "We caught up". Break: its buttons moving when "Earlier?"'s days grow the sheet, or riding up
-    /// with the keyboard.
+    /// A sheet with fixed buttons, "We caught up". Break: its buttons moving when a day is picked, or riding up with
+    /// the keyboard.
     @MainActor
     func testAFittedSheetsButtonsStayPut() throws {
         let app = try launchWithJeun()
@@ -82,14 +85,16 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         let start = save.frame
         attachScreenshot(named: "caught-up-opened")
 
-        // "Earlier?" opens the days in place; the sheet grows upward to show them.
-        app.buttons["Earlier?"].tap()
-        sleep(1)
-        attachScreenshot(named: "caught-up-earlier")
-        assertSame(save.frame, start, "The main button shouldn't move when the days open")
-        let yesterday = app.buttons["Yesterday"]
+        // The day before today: the second of the seven.
+        let yesterday = app.buttons.matching(
+            NSPredicate(
+                format: "label == %@",
+                Date.now.addingTimeInterval(-86_400).formatted(
+                    .dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US"))))
+        ).firstMatch
         XCTAssertTrue(yesterday.isHittable, "The days should show")
-        XCTAssertLessThanOrEqual(yesterday.frame.maxY, save.frame.minY, "The days should show above the buttons")
+        yesterday.tap()
+        assertSame(save.frame, start, "The main button shouldn't move when a day is picked")
 
         // The keyboard covers the buttons where they are. iOS lifts a short sheet to full height while the keyboard is
         // up, so the field shows; a floating sheet is drawn a little smaller, so its buttons sit within a few points.

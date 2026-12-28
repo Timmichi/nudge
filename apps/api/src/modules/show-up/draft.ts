@@ -11,10 +11,12 @@ import { draftText } from "../ai/text-draft.js";
 import { type AiLine, linesAbout } from "../notes/for-ai.js";
 import { todayFor } from "../../rules/day.js";
 import { addDays } from "../../rules/today.js";
+import { isDueBubble } from "../nudges/due-bubble.js";
+import { ideaShown, openIdeas } from "../nudges/ideas.js";
 import { lockYours } from "../promises/change.js";
 import { isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 
-// Drafts per Text bubble: the first and 3 changes, like the dice (decision B, E). They count toward the 40 a day too.
+// Drafts per bubble: the first and 3 changes, like the dice (decision B, E). They count toward the 40 a day too.
 export const DRAFTS = 4;
 
 // `actionId` is the app's id for this draft request: a resend with it answers its own words. `friendId` is the friend
@@ -39,8 +41,9 @@ export type SavedDraft =
   | { status: "not_found" | "not_open" };
 
 export interface DraftStore {
-  // A draft for one of your open Text bubbles. `user` is your account as it really is (the caps count real days).
-  draft(user: AiUser, now: Date, id: string, request: DraftRequest): Promise<DraftAnswer>;
+  // A draft for an open Text of yours, or for a friend who's due. `user` is your account as it really is (the caps count
+  // real days); `today` is the day your board shows.
+  draft(user: AiUser, now: Date, today: string, id: string, request: DraftRequest): Promise<DraftAnswer>;
   // Undo of the change `actionId`: the words from before it, and the change given back.
   undoDraft(userId: string, id: string, actionId: string): Promise<UndoAnswer>;
   // The saved draft, read back when Show up now opens, so closing the app loses nothing and uses no draft.
@@ -93,6 +96,10 @@ async function saved(db: Db, bubbleId: string): Promise<Saved> {
 
 const isOpen = (bubble: YourBubble): boolean => bubble.deletedAt === null && bubble.state === "open";
 
+// A Text, or "Catch up with Leo" whatever kind its suggestion is (Text Leo on its sheet), with this friend on it.
+const takesText = (bubble: YourBubble, friendId: string | null): boolean =>
+  (bubble.countsAs === "text" || isDueBubble(bubble)) && bubble.rows.some((r) => r.friend !== null && r.friend.id === friendId);
+
 // A resend of a request that already got a draft. Its own words while they are the bubble's draft (no call, no draft
 // used, even at the limit); draft_replaced once Undo gave them back, a newer draft replaced them, the draft is for
 // another friend or was cleared; "again" when its save never landed (an older draft is still the bubble's), so it's
@@ -109,7 +116,7 @@ async function resent(db: Db, userId: string, bubble: YourBubble, request: Draft
   if (row.bubble_id !== bubble.id) return { status: "bad_request" };
   if (!isOpen(bubble)) return { status: "not_open" };
   // No longer fitting the bubble (changed from Text, or the friend taken off it).
-  if (bubble.countsAs !== "text" || !bubble.rows.some((r) => r.friend?.id === request.friendId)) return { status: "draft_replaced" };
+  if (!takesText(bubble, request.friendId)) return { status: "draft_replaced" };
   const draft = await saved(db, bubble.id);
   if (draft.text === null) return { status: "draft_replaced" }; // cleared: the bubble deleted and restored
   if (draft.actionId === request.actionId) {
@@ -129,8 +136,7 @@ async function resent(db: Db, userId: string, bubble: YourBubble, request: Draft
 // held to the count: it was counted the first time.
 async function refusal(db: Db, bubble: YourBubble, friendId: string, again: boolean): Promise<DraftAnswer | null> {
   if (!isOpen(bubble)) return { status: "not_open" };
-  // Text only, and only for a friend on it.
-  if (bubble.countsAs !== "text" || !bubble.rows.some((r) => r.friend?.id === friendId)) return { status: "bad_request" };
+  if (!takesText(bubble, friendId)) return { status: "bad_request" };
   return !again && (await used(db, bubble.id)) >= DRAFTS ? { status: "no_drafts_left" } : null;
 }
 
@@ -152,7 +158,7 @@ async function draftNotes(pool: pg.Pool, user: AiUser, bubbleId: string, friendI
 
 export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
   return {
-    async draft(user, now, id, sent) {
+    async draft(user, now, today, id, sent) {
       if (!isBubbleId(id)) return { status: "not_found" };
       // Ids compared as Postgres writes them (the phone sends capitals).
       const request = { ...sent, actionId: sent.actionId.toLowerCase(), friendId: sent.friendId.toLowerCase() };
@@ -164,16 +170,19 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
       if (refused !== null) return refused;
       const friend = bubble.rows.find((r) => r.friend?.id === request.friendId)?.friend;
       if (friend == null) return { status: "bad_request" };
-      const notes = await draftNotes(pool, user, bubble.id, friend.id, now);
-      const ask = { shortName: friend.shortName, what: bubble.text, details: bubble.details, countsAs: bubble.countsAs, change: request.change, notes };
+      // About the words Today shows, which may be an idea's, with the note those came from.
+      const idea = isDueBubble(bubble) ? ideaShown(bubble, await openIdeas(pool, user.id, friend.id, today), today) : undefined;
+      const { id: from, text: what, details } = idea ?? bubble;
+      const notes = await draftNotes(pool, user, from, friend.id, now);
+      const ask = { shortName: friend.shortName, what, details, countsAs: "text", change: request.change, notes };
       const drafted = await draftText(ai, pool, user, ask, { bubbleId: bubble.id, actionId: request.actionId }, now);
       if (drafted.status !== "drafted") return { status: drafted.status };
       return inTransaction(pool, async (db) => {
-        // Saved only if it's still an open Text with that friend on it (any of them may change while the call is out);
+        // Saved only if it's still open and takes a text to that friend (any of them may change while the call is out);
         // the draft was still used, as a reroll's call is.
         const still = await lockYours(db, user.id, bubble.id);
         if (still === null || !isOpen(still)) return { status: "not_open" };
-        if (still.countsAs !== "text" || !still.rows.some((r) => r.friend?.id === friend.id)) return { status: "bad_request" };
+        if (!takesText(still, friend.id)) return { status: "bad_request" };
         // With the request that made it, and the words before a change (none for a first draft), all in one update.
         await db.query(
           "update bubbles set draft_text = $2, draft_friend_id = $3, draft_action_id = $4, draft_before = $5 where id = $1",
@@ -191,8 +200,7 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
       const draft = await saved(pool, id);
       // A draft that no longer fits the bubble (changed from Text, or its friend taken off it) is no draft, as a resend
       // of it is draft_replaced.
-      const fits = bubble.countsAs === "text" && bubble.rows.some((r) => r.friend !== null && r.friend.id === draft.friendId);
-      if (!fits) return { status: "saved", text: null, friendId: null, draftsLeft, undo: null };
+      if (!takesText(bubble, draft.friendId)) return { status: "saved", text: null, friendId: null, draftsLeft, undo: null };
       const undo = draft.before !== null && !draft.givenBack ? draft.actionId : null;
       return { status: "saved", text: draft.text, friendId: draft.friendId, draftsLeft, undo };
     },

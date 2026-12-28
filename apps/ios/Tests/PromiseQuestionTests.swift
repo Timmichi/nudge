@@ -20,9 +20,9 @@ import Testing
             + #""day":"2026-12-22","pings":[],"promiseId":null,"on":true,"done":false,"daysLate":null}]}"#)
     private static let made = FakeServer.Answer.json(
         .created,
-        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Call Sam","details":"","countsAs":"call","stars":40,"#
+        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Call Sam","details":"","countsAs":"call","stars":20,"#
             + #""day":"2026-12-22","time":null,"state":"open","label":"Promise","line":null,"place":null,"#
-            + #""firstDay":"2026-12-22","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#)
+            + #""firstDay":"2026-12-22","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"friends":[]}"#)
 
     private func reminder(_ what: String, pings: [ReminderItem.Ping] = []) -> ReminderItem {
         ReminderItem(
@@ -47,6 +47,20 @@ import Testing
         #expect(transport.requests[at].path == "/v1/bubbles")
         return try #require(
             try JSONSerialization.jsonObject(with: Data(transport.bodies[at].utf8)) as? [String: AnyHashable])
+    }
+
+    // "A Text 10 or a Call 20 ... kept your word is always 10": a call for today is 20, for a later day 30, and giving is
+    // 40. Break: the old 40 and 80 on the waiting bubble, or tomorrow's promise losing its 10.
+    @Test func theWaitingBubbleShowsWhatThePromiseWillEarn() throws {
+        var call = try #require(PromiseQuestion(reminder("Call Sam"), friend: Self.sam))
+        #expect(call.item(today: "2026-12-22").stars == 20)
+        #expect(call.item(today: "2026-12-21").stars == 30)
+        call.day = "2026-12-22"
+        #expect(call.item(today: "2026-12-22").stars == 20)
+        var give = try #require(PromiseQuestion(reminder("Pick up Sam's jersey"), friend: Self.sam))
+        #expect(give.item(today: "2026-12-22").stars == 40)
+        give.day = "2026-12-23"
+        #expect(give.item(today: "2026-12-22").stars == 50)
     }
 
     // Break: "also" deleting the reminder, a promise for the wrong day or friend, or the pill naming another day.

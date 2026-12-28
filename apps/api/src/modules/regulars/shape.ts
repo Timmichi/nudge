@@ -1,6 +1,7 @@
 // How a repeat reads in the API (specs/016-repeats, plan.md "Routes"), and what a request may say about one. Fields
 // left out are left out, never null (the generated Swift client can't send null).
 import { z } from "zod";
+import { partsOfDay } from "../../rules/part-of-day.js";
 import { nextUnmade, repeatWords, type Repeat } from "../../rules/repeats.js";
 import { sentenceOf } from "../../rules/sentences.js";
 import { countsAsKinds } from "../../rules/stars.js";
@@ -56,6 +57,9 @@ export const RegularShape = z
     countsAs: z.enum(countsAsKinds).nullable(),
     place: z.string().nullable(),
     time: z.string().nullable(),
+    // A promise's part of the day, when it has one instead of a time (never both). Always sent, but optional here so the
+    // app's existing fixtures keep decoding.
+    partOfDay: z.enum(partsOfDay).nullable().optional(),
     repeat: RepeatShape,
     // "Every day", "Mon, Wed, Fri".
     words: z.string(),
@@ -89,7 +93,7 @@ export function nextNotMade(regular: Regular, from: string): string | null {
 }
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
-  const { id, friendIds, hiddenIds, text, details, countsAs, place, time, remind, endedAt, recent } = regular;
+  const { id, friendIds, hiddenIds, text, details, countsAs, place, time, partOfDay, remind, endedAt, recent } = regular;
   return {
     id,
     friendIds: friendIds.filter((friendId) => !hiddenIds.includes(friendId)),
@@ -99,6 +103,7 @@ export function present(regular: Regular, today: string): z.infer<typeof Regular
     countsAs,
     place,
     time,
+    partOfDay,
     repeat: sentRepeat(regular.repeat),
     words: repeatWords(regular.repeat),
     next: nextOf(regular, today),

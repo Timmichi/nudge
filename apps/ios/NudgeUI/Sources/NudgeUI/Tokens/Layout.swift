@@ -147,6 +147,8 @@ public enum NudgeMotion {
         /// Overlapping bubbles push apart until their centres are this share of their radii apart (a slight overlap
         /// is allowed, so they nestle), in this many passes a frame.
         public static let pushTo: CGFloat = 0.94
+        /// Bubbles that end up closer than this, as a share of touching, don't fit together: they scroll sideways instead.
+        public static let fitsAt: CGFloat = 0.9
         public static let pushPasses = 3
         /// A new bubble grows in from this size, easing in at this rate a second.
         public static let growFrom: CGFloat = 0.2
@@ -287,46 +289,44 @@ public enum NudgeMotion {
         public static let bonusHaptic: Double = 1
     }
 
-    /// The all-clear moment (spec F3): the motion prototype's numbers, to tune on a phone. Times in seconds from the
-    /// moment's start: the friends done today bloom out, gather and spiral in, a star blinks at the centre, and
-    /// "All clear" settles.
+    /// The all-clear moment (spec F3), in starting numbers to tune on a phone. Times are seconds from the moment's start,
+    /// or, where a name says `film`, seconds into the film.
     public enum AllClear {
         /// It starts this long after the last bubble is answered, once that bubble's own done moment has played.
         public static let after: Duration = .milliseconds(1400)
-        /// The friends' circles, in points; they grow in over `faceIn` s and shrink away over `faceOut` s.
-        public static let faceSize: CGFloat = 58
-        public static let faceIn: Double = 0.5
-        public static let faceOut: Double = 0.35
-        /// Where it plays, as a share of Today's height, and how far below that the words sit.
-        public static let center: CGFloat = 0.4
-        public static let wordsBelow: CGFloat = 0.12
-        /// The blinking star's gold glow, in points.
-        public static let glow: CGFloat = 24
-        /// The bloom reaches its full size by this time, and gathering in takes `gatherTime` s.
-        public static let bloomed: Double = 0.9
-        public static let gatherTime: Double = 0.4
-        public static let gather: Double = 1.2
-        public static let collapse: Double = 1.6
-        public static let blink: Double = 1.95
-        public static let settle: Double = 2.2
-        public static let settled: Double = 2.6
-        /// How far from the centre the faces bloom out, and how far in they gather before collapsing.
-        public static let bloomRadius: CGFloat = 96
-        public static let gatherRadius: CGFloat = 84
-        /// How far they tremble while they gather and collapse, in points.
-        public static let shake: CGFloat = 5
-        /// The words "All clear" stay this long before Today goes quiet.
-        public static let hold: Duration = .milliseconds(2500)
-        /// The haptic (spec F3, one pattern used nowhere else): four rising taps during the bloom; a hum as they gather
-        /// and a swell as they collapse; one hard hit at the blink; a soft landing as the words settle.
-        public static let tapStart: Double = 0.55
-        public static let tapEnd: Double = 0.9
-        public static let tapSharpness: Double = 0.45
-        public static let tapSpacing: Double = 0.09
-        public static let swellFrom: Double = 0.35
-        public static let swellTo: Double = 1
-        public static let blinkIntensity: Double = 1
-        public static let blinkSharpness: Double = 0.8
+        /// The bubble grows from nothing, then the sky inside it spreads from `fillsAt`, taking `fill` s.
+        public static let swell = Animation.spring(response: 0.55, dampingFraction: 0.72)
+        public static let fillsAt: Double = 0.3
+        public static let fill: Double = 0.55
+        /// The film starts to move, a little faster than it was made.
+        public static let filmAt: Double = 0.45
+        public static let rate: Double = 1.15
+        /// The film's bubble bursts, Nudge touches the ground, and the words come up. The two films differ a little.
+        public static func popFilm(dark: Bool) -> Double { dark ? 1.42 : 1 }
+        public static func landingFilm(dark: Bool) -> Double { dark ? 2.13 : 2.25 }
+        public static let wordsFilm: Double = 2.28
+        /// When something `film` seconds into the film happens in the moment.
+        public static func time(ofFilm film: Double) -> Double { filmAt + film / rate }
+        /// The letters spring up one after another; the line under them fades in after `lineAfter` s.
+        public static let letter = Animation.spring(response: 0.42, dampingFraction: 0.52)
+        public static let letterGap: Double = 0.035
+        public static let lineAfter: Double = 0.45
+        /// The last picture stays this long, then the moment fades to Today over `fade` s.
+        public static let stays: Double = 1.1
+        public static let fade: Double = 0.45
+        /// With Reduce Motion, the last picture and its words stay this long.
+        public static let stillHold: Double = 2.5
+        /// A film that isn't ready by now is skipped: Today is there instead.
+        public static let loadWithin: Double = 1
+        /// The haptic: a hum up to `humPeak` as the bubble grows, a crisp tap at the pop, a firm low hit at the landing
+        /// and a small tick for each letter.
+        public static let hum: Double = 1
+        public static let humPeak: Double = 0.45
+        public static let popIntensity: Double = 0.55
+        public static let landingIntensity: Double = 1
+        public static let tickIntensity: Double = 0.25
+        /// The first tick comes this long after the words start, clear of the landing.
+        public static let tickAfter: Double = 0.12
     }
 
     /// Swiping a reminder in the tray (Tim, 2026-12-21: "the same feel as the motion prototype"): the prototype's

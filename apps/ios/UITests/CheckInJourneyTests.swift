@@ -1,137 +1,98 @@
 import XCTest
 
-/// The check-in through the real app and server (F7 task 8), run by hand with the "Nudge Journeys" scheme against
-/// `pnpm dev`, like the other journeys. Settings' staging rows make the days: samples on Today, then Next day.
+/// The morning check-in through the real app and server (specs/008-stars-streak, "The morning check-in"; board "How did
+/// yesterday go?"), run by hand with the "Nudge Journeys" scheme against `pnpm dev`, like the other journeys. Settings' staging rows make the days:
+/// samples on Today, then Next day.
 final class CheckInJourneyTests: XCTestCase {
-    // Break: the sheet not opening by itself once a day waits, Save not saving what's picked (the row's line and the
-    // footer saying so), a No on a promise not asking "Still want to…?", Finish later leaving no way back (the pill
-    // under the strip), the reopened sheet losing the answers given, Back to Today missing once every row has an
-    // answer, the cleared words missing on a day that clears, the day not settling after a quick Back to Today, or days
-    // away shown as if it were only yesterday (specs/008-stars-streak, "Answers count on Save").
+    // Break: the sheet not opening by itself once something waits, closing with a swipe, Open Today on before every
+    // question has an answer, Let it go not saying what it costs first, a server that refuses what the sheet sends, or
+    // the sheet back after it was all answered.
     @MainActor
     func testTheCheckInAsksAboutYesterday() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        // Light or dark, and the text size, are the simulator's own, so one journey checks them all.
+        app.launchArguments = ["--reset-session"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
         addFriends(app, ["Priya", "Noah", "Leo"])
         backToToday(app)
+        // Priya's run and basketball for today, Noah due today and Leo due yesterday: four questions tomorrow, back to
+        // Leo's day.
         staging(app, "Fill Today with samples", until: "Go back to Today")
         staging(app, "Next day", until: "It's now")
 
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'What happened since'")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "It should open by itself once yesterday waits")
         XCTAssertTrue(
-            app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 20),
-            "The check-in should open by itself once yesterday waits")
-        XCTAssertTrue(app.buttons["Finish later"].exists, "The footer should have Finish later")
-        XCTAssertFalse(app.buttons["Save"].isEnabled, "Nothing picked yet: Save is off")
+            app.staticTexts["What you did counts for that day."].exists, "It should say what a late answer does")
+        let openToday = app.buttons["Open Today"]
+        XCTAssertFalse(openToday.isEnabled, "Nothing picked yet: Open Today is off")
+        XCTAssertFalse(app.buttons["Finish later"].exists, "It stays until it's answered")
         attachScreenshot(named: "1-open")
+        title.swipeDown(velocity: .fast)
+        sleep(1)
+        XCTAssertTrue(title.isHittable, "A swipe down shouldn't close it")
 
-        app.buttons["No"].firstMatch.tap()
-        // "Still want to go for a run…?", or "Still want basketball…?" when the title isn't a verb (docs/copy.md):
-        // which promise comes first isn't fixed.
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Still want '")).firstMatch
-                .waitForExistence(timeout: 5),
-            "A No on a promise should ask what happens to it")
-        XCTAssertTrue(app.staticTexts["Not saved yet"].exists, "A tap only picks, and the row says so")
-        let skips = app.buttons.matching(NSPredicate(format: "label == 'Skip'")).allElementsBoundByIndex
-        XCTAssertTrue(skips.contains { $0.isSelected }, "Skip should be lit: the plain No")
-        attachScreenshot(named: "2-picked")
-        app.buttons["Save"].tap()
-        XCTAssertTrue(app.staticTexts["Broken"].waitForExistence(timeout: 10), "Save should save the No")
-        XCTAssertTrue(app.buttons["Saved · Finish later"].exists, "Something saved: the footer says so")
-        attachScreenshot(named: "2-after-a-no")
+        // Noah was due: what you did takes the place of Did it. Then the rest, one of them let go.
+        tap(app, "Did it", inRow: "Catch up with Noah")
+        attachScreenshot(named: "2-what-you-did")
+        tap(app, "Texted, 10 stars", inRow: "Catch up with Noah")
+        // Leo waited two days, so Leo's row asks which one. The pretend today is tomorrow: today is its yesterday.
+        tap(app, "Did it", inRow: "Catch up with Leo")
+        tap(app, "Texted, 10 stars", inRow: "Catch up with Leo")
+        XCTAssertFalse(openToday.isEnabled, "Leo's day isn't picked yet")
+        let yesterday = Date.now.addingTimeInterval(-3 * 3600).formatted(.dateTime.weekday(.abbreviated))
+        tap(app, yesterday, inRow: "Catch up with Leo")
+        app.buttons["I didn’t do the rest"].tap()
+        XCTAssertTrue(openToday.isEnabled, "Every question has an answer")
+        attachScreenshot(named: "3-answered")
+        app.buttons["Let it go"].firstMatch.tap()
+        let warning = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Priya shows Drifting'")).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5), "Let it go should say what it costs before you send")
+        attachScreenshot(named: "4-let-it-go")
 
-        app.buttons["Saved · Finish later"].tap()
-        let pill = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'settle'")).firstMatch
-        XCTAssertTrue(pill.waitForExistence(timeout: 10), "Finish later should leave the pill under the strip")
-        attachScreenshot(named: "3-after-closing")
-        pill.tap()
-        XCTAssertTrue(
-            app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 5), "The pill should open it again"
-        )
-        XCTAssertTrue(app.staticTexts["Broken"].exists, "Opened again, it should show the answer given")
-        attachScreenshot(named: "4-reopened")
-
-        answerEveryRowYes(app)
-        XCTAssertTrue(app.buttons["Back to Today"].waitForExistence(timeout: 10), "Every row answered: Back to Today")
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Kept'")).firstMatch.exists,
-            "A Yes should say what happened in its row")
-        // Every row a Yes: the server says the day shows up, so the sheet says it's cleared (specs/008-stars-streak,
-        // "Finishing the check-in").
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is cleared. Your streak goes up'")).firstMatch
-                .waitForExistence(timeout: 5),
-            "A day that clears should say so in the sheet's note")
-        attachScreenshot(named: "5-ready")
-        app.buttons["Back to Today"].tap()
-        XCTAssertTrue(
-            app.staticTexts["Did these happen yesterday?"].waitForNonExistence(timeout: 10),
-            "Back to Today should close the check-in")
-        XCTAssertFalse(pill.exists, "Nothing left to settle, so no pill")
-        // The day settles on a read of Today at least 10 seconds after its last answer: closing sooner reads it again.
-        XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1 day streak, '")).firstMatch
-                .waitForExistence(timeout: 25),
-            "Yesterday cleared with a Yes for a friend: the streak should go up once the day settles")
-        // Then the dark chip says so, under the header (specs/008-stars-streak, "Finishing the check-in"). Break: Today
-        // not reading `finished`, or the moment waiting on something that never comes.
-        XCTAssertTrue(
-            app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ' cleared, 1 day streak'"))
-                .firstMatch.waitForExistence(timeout: 5),
-            "Back on Today after the check-in, the chip should say the day cleared")
-        attachScreenshot(named: "6-finished")
+        openToday.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "Open Today should open Today")
+        sleep(2)
+        attachScreenshot(named: "5-today")
+        // Away and back: answered once, it doesn't ask again.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertFalse(title.waitForExistence(timeout: 5), "Nothing is left to ask")
         thePillOpensTheMonth(app)
-
-        // Two days away: the check-in asks about both.
-        staging(app, "Fill Today with samples", until: "Go back to Today")
-        staging(app, "Next day", until: "It's now", times: 2)
-        app.terminate()
-        app.launchArguments = ["-appearance", "light"]
-        app.launch()
-        XCTAssertTrue(
-            app.staticTexts["Welcome back. Did these happen?"].waitForExistence(timeout: 20),
-            "After days away the check-in should say Welcome back")
-        attachScreenshot(named: "4-several-days")
     }
 
-    /// Settings' staging row whose title begins with `row`, tapped `times` times, each time waiting for a new answer
-    /// with `said` in it; then back out of Settings.
+    /// Settings' staging row whose title begins with `row`, then an answer with `said` in it; then back out of Settings.
     @MainActor
-    private func staging(_ app: XCUIApplication, _ row: String, until said: String, times: Int = 1) {
+    private func staging(_ app: XCUIApplication, _ row: String, until said: String) {
         app.buttons.matching(NSPredicate(format: "label == 'Menu'")).allElementsBoundByIndex.first { $0.isHittable }?
             .tap()
         app.buttons["Settings"].tap()
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5), "Settings should have \(row)")
-        var last = ""
-        for _ in 0..<times {
-            button.tap()
-            let answer = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@ AND label != %@", said, last)).firstMatch
-            XCTAssertTrue(answer.waitForExistence(timeout: 15), "\(row) should say \(said)")
-            last = answer.label
-        }
+        button.tap()
+        let answer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", said)).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 15), "\(row) should say \(said)")
         app.buttons["Back"].tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 5), "Back should leave Settings")
     }
 
-    /// Taps Yes on every row, scrolling the sheet and saving a few at a time, until the footer is Back to Today. Only
-    /// Yes buttons above the footer, so a tap never lands on it.
+    /// One answer in the row of the question called `question`.
     @MainActor
-    private func answerEveryRowYes(_ app: XCUIApplication) {
-        let footer = app.buttons["Save"]
-        // The sheet's own scroll view: its title scrolls away, so swipe on what holds it.
-        let sheet = app.scrollViews.containing(NSPredicate(format: "label == 'Did these happen yesterday?'")).firstMatch
-        for _ in 0..<6 where !app.buttons["Back to Today"].exists {
-            for yes in app.buttons.matching(NSPredicate(format: "label == 'Yes'")).allElementsBoundByIndex
-            where yes.isHittable && !yes.isSelected && yes.frame.maxY < footer.frame.minY {
-                yes.tap()
-            }
-            if footer.exists, footer.isEnabled { footer.tap() }
-            sheet.swipeUp()
+    private func tap(_ app: XCUIApplication, _ answer: String, inRow question: String) {
+        let row = app.otherElements.containing(NSPredicate(format: "label == %@", question))
+            .containing(NSPredicate(format: "label == %@", answer)).allElementsBoundByIndex
+            .min { $0.frame.height < $1.frame.height }
+        XCTAssertNotNil(row, "\(question) should offer \(answer)")
+        guard let button = row?.buttons[answer] else { return }
+        // Large text puts some rows out of sight. Scroll there first and let the list stop: a tap on a list that's
+        // still moving only stops it, for a person too.
+        for _ in 0..<4 where !button.isHittable {
+            if button.frame.midY > app.frame.midY { app.swipeUp() } else { app.swipeDown() }
+            sleep(1)
         }
+        button.tap()
     }
 
     /// The tab bar's Today, once the tab bar can be tapped.
@@ -191,24 +152,24 @@ final class CheckInJourneyTests: XCTestCase {
         add(attachment)
     }
 
-    /// Main spec F7: tapping the pill opens the streak and stars page: the streak, this month with today ringed,
-    /// never miss twice, and the next milestone; the star's tile swaps them for the week's stars, and one swipe down
-    /// closes it. Break: the pill or the tile opening nothing, or the page stuck on its spinner.
+    /// Tapping the pill opens the flame and stars page (boards c3 and c4): this month with today ringed and the next
+    /// milestone; the star's tile swaps them for the week's stars, and one swipe down closes it. Break: the pill or the
+    /// tile opening nothing, or the page stuck on its spinner.
     @MainActor
     private func thePillOpensTheMonth(_ app: XCUIApplication) {
-        app.buttons["streak-pill"].firstMatch.tap()
+        // The flame's half: the star's opens the page on the stars.
+        app.buttons["streak-pill"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let any = app.descendants(matching: .any)
-        let milestone = any.matching(NSPredicate(format: "label == 'Next milestone, 3 days'")).firstMatch
+        let milestone = any.matching(NSPredicate(format: "label BEGINSWITH 'Next milestone, '")).firstMatch
         XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The pill should open the page")
         XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
-        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
-        attachScreenshot(named: "7-streak-page")
+        attachScreenshot(named: "6-flame-page")
         app.buttons.matching(NSPredicate(format: "label ENDSWITH ' stars' AND identifier != 'streak-pill'"))
             .firstMatch.tap()
         let week = any.matching(NSPredicate(format: "label BEGINSWITH 'This week, '")).firstMatch
         XCTAssertTrue(week.waitForExistence(timeout: 5), "The star's tile should show the week's stars")
-        XCTAssertFalse(milestone.exists, "The streak's side should be gone")
-        attachScreenshot(named: "8-stars-picked")
+        XCTAssertFalse(milestone.exists, "The flame's side should be gone")
+        attachScreenshot(named: "7-stars-picked")
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(week.waitForNonExistence(timeout: 5), "A swipe down should close the page")
     }

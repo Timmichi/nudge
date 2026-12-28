@@ -27,7 +27,8 @@ added NOT VALID then validated)
 - **`regulars`** (the main spec's `regular`; promises and reminders): `id`, `user_id`, `makes` (`promise`,
   `reminder`), the repeat, `text` (promises 40 characters,
   reminders 140, as each has now; checked in the API, with a looser CHECK of 160 code points), `details`, `counts_as` and `place` (promises only), `time` (null = any
-  time), `remind_on` (true), `pings` (jsonb, null = each date's default; else `[{ daysBefore: 0 to 7, time }]`),
+  time), `part_of_day` (`morning`, `afternoon`, `evening` or null; promises only, never with a `time`; migration
+  `0053_part_of_day`), `remind_on` (true), `pings` (jsonb, null = each date's default; else `[{ daysBefore: 0 to 7, time }]`),
   `made_through` (the last date made, for the job), `ended_at` (Stop repeating; Undo within 10 s), `action_id` (unique
   per user).
 - **`regular_friends`**: `regular_id` (deleted with the rule), `user_id`, `friend_id` (deleted with the friend),
@@ -43,14 +44,15 @@ added NOT VALID then validated)
 - `GET /repeats/preview?every=&interval=&weekdays=&monthDay=&startsOn=&times=` → `{ words: "Mon, Wed, Fri",
   firstDay, line: "Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23." }`: the tray's footer, worked out on the
   server, as `GET /reminders/default-pings` is.
-- `POST /regulars` (`actionId`, `friendIds`, `text`, `details`, `countsAs`, `place`, `time`, `repeat`, `remind:
+- `POST /regulars` (`actionId`, `friendIds`, `text`, `details`, `countsAs`, `place`, `time`, `partOfDay`, `repeat`, `remind:
   { on, pings }`, optional `fromBubbleId`: a saved promise that becomes the first date) → 201 `{ regular, dates }`.
 - `GET /regulars?friendId=` → `{ regulars }` for the friend's page. A `regular` is `{ id, friendIds, text, details,
-  countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
+  countsAs, place, time, partOfDay, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
   a reminder rule's last 7 dates, null for a promise or before its first date has passed. The list leaves out one
   that has stopped or has no date to come, soonest first. It also has `shortSentence`, its line with its friends as
   its dates have it ("Gym with Priya"; Tim, 2026-12-25), so a date not made yet reads the same as one that is.
-- `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove` empties the `time` or the `place`) → `{ regular,
+- `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove` empties the `time`, the `partOfDay` or the `place`; a time and
+  a part replace each other as in `specs/005-promises`) → `{ regular,
   dates }`. It takes no `actionId`: the same change sent twice changes nothing more.
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made

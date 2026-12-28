@@ -341,7 +341,7 @@ extension PromiseCalls.Fields {
         case .details: details == other.details
         case .countsAs: countsAs == other.countsAs
         case .day: day == other.day
-        case .time: time == other.time
+        case .time: time == other.time && partOfDay == other.partOfDay
         case .place: place == other.place
         case .friends: friendIds == other.friendIds
         case .remind: remind == other.remind
@@ -357,7 +357,7 @@ extension PromiseCalls.Fields {
             case .details: fields.details = other.details
             case .countsAs: fields.countsAs = other.countsAs
             case .day: fields.day = other.day
-            case .time: fields.time = other.time
+            case .time: (fields.time, fields.partOfDay) = (other.time, other.partOfDay)
             case .place: fields.place = other.place
             case .friends: fields.friendIds = other.friendIds
             case .remind: fields.remind = other.remind
@@ -373,5 +373,16 @@ extension PromiseCalls.Fields {
         fields.details = details.trimmingCharacters(in: .whitespacesAndNewlines)
         fields.place = place.trimmingCharacters(in: .whitespacesAndNewlines)
         return fields
+    }
+}
+
+extension InPlaceEdits {
+    /// The sheet's "Saved · Undo" or "Couldn't save · Try again".
+    var saveLine: SheetSaveLine? {
+        switch line {
+        case .saved: .saved { self.undo() }
+        case .failed: .failed { self.tryAgain() }
+        case nil: nil
+        }
     }
 }
