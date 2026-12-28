@@ -3,12 +3,15 @@ import SwiftUI
 
 extension View {
     /// Today's one presentation for all its sheets, over either tab.
-    func todaySheet(_ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: Bool) -> some View {
+    func todaySheet(
+        _ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: @autoclosure @escaping () -> Bool
+    ) -> some View {
         nudgeSheet(
             isPresented: Binding {
-                store.sheet != nil && !waits
+                store.sheet != nil && !waits()
             } set: {
-                if !$0 { store.sheet = nil }
+                // iOS can write this too when a sheet closes to wait, and it would never come back.
+                if !$0, !waits() { store.sheet = nil }
             },
             height: store.sheetShown?.height ?? .fit, id: store.sheetShownId
         ) {
