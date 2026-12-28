@@ -51,9 +51,9 @@ why: `docs/history.md`, 2026-12-16.
    is a short list of words on the phone ("gift", "call", "text", "dinner", "basketball"), never an AI call; words
    that point two ways ("Call Sam about dinner") guess nothing. On a promise that's already made, only once its words
    are changed there, as its kind may have been picked by hand before.
-9. **Promise it asks first when you already promised the same kind** (Tim, 2026-12-26): "You already promised to call Mom on
-   Fri.", with Change that one and Make another, in the sheet's place. Closed, the card is as you left it. The rules are in
-   `specs/008-stars-streak`, "A second promise of the same kind".
+9. **Promise it asks first when you already promised the same kind for that day** (Tim, 2026-12-27): "You already promised to
+   call Mom on Fri.", with Change that one and Make another, in the sheet's place. Closed, the card is as you left it. The
+   rules are in `specs/008-stars-streak`, "A second promise of the same kind".
 
 Nothing is saved before Promise it, as before. A day past a friend's due day still shows the rhythm warning on the
 card once it's picked.

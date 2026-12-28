@@ -71,8 +71,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "other: sending one clears the other, and both is 400. Before its day anything changes; on its day " +
             "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. " +
             "friendIds names everyone on it, 1 to 5 (400 no_friend with none). A " +
-            "move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first " +
-            "day (not on a make-up). A place only with " +
+            "move answers changeId, for Undo, and past its first day ends the Kept your word bonus until it's moved back to " +
+            "that day or before it (not on a make-up). A place only with " +
             "help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known " +
             "actionId changes nothing and answers the same changeId. An open nudge changes only text, details and " +
             "countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or " +

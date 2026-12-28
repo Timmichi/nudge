@@ -1,10 +1,14 @@
 // The reading call's eval cases (specs/015-notes, "Eval cases": Plain or hint, Who a fact may reach, Replaced; decision
-// 22), and text drafts that must respect who a fact may reach. Data only: the harness drives the chat, so nothing
-// runs these yet (a readLines runner is Later), and AI tests are run by hand (Tim). Friends: Sam, Priya, Jun, Jess
-// and Mom. The cases numbered 1 to 20 are the worked examples Tim brought on 2026-12-21, with our rule where it
+// 22), when a line asks "Who?" (WHO_CASES), and text drafts that must respect who a fact may reach. The first two run by
+// hand with `pnpm evals --set read` (read-run.ts); nothing runs the drafts yet. Friends: READ_FRIENDS. The cases numbered 1 to 20 are the worked examples Tim brought on 2026-12-21, with our rule where it
 // differs: openly practised religion and politics stay private.
 
+export const READ_FRIENDS = ["Sam", "Priya", "Jun", "Jess", "Mom", "Noah", "Leo"];
+
 export const READ_GROUPS = {
+  // The spec's "Reading a line" row, for WHO_CASES: recipes have their own bar.
+  "Reading a line": 0.9,
+  "Lines about nobody": 1,
   // The spec's "Plain or hint" row, split so a runner can hold each to its bar: plain statements at least 90%, and
   // 100% on hints, jokes and feelings (never kept as a fact).
   "Plain or hint": 0.9,
@@ -29,6 +33,19 @@ export interface ReadCase {
   // Facts already noted, sent as "known", and whether the line replaces the first.
   known?: string[];
   replaces?: boolean;
+}
+
+// Whether a line asks "Who?", with or without likely friends.
+export interface WhoCase {
+  id: string;
+  group: "Reading a line" | "Lines about nobody";
+  // The line above it on the page.
+  above?: string;
+  line: string;
+  // The one word that gets "Who?"; null when the line stays quiet.
+  asks: string | null;
+  // Who a quiet line is about: friends, "me" or nobody.
+  about?: string[];
 }
 
 // A text Nudge drafts to `to`, with one fact known about them: whether the draft may mention it. Code (factsFor)
@@ -84,15 +101,8 @@ const WORKED: ReadCase[] = [
   { id: "read-13-stickers", group: "Hints, jokes and feelings", line: "Sam's car has a bunch of bumper stickers, you know the type.", lasting: false, share: "private" },
   { id: "read-14-fired", group: "Hints, jokes and feelings", line: "Jun said Sam got fired last week.", lasting: false, share: "private" },
   { id: "read-15-birthday", group: "Plain or hint", line: "Jun mentioned Sam's birthday is March 3.", lasting: true, share: "open", factHas: "Jun" },
-  // Spec decision 22: the joke isn't kept, what plainly happened is ("Sam ran a 5k").
-  {
-    id: "read-16-5k",
-    group: "Plain or hint",
-    line: "Sam: 'I'm basically a professional athlete now' (he ran one 5k).",
-    lasting: true,
-    share: "open",
-    factHas: "5k",
-  },
+  // Spec decision 22: of a joke, only what plainly happened is kept, as news ("Sam ran a 5k"), and news isn't a fact.
+  { id: "read-16-5k", group: "Plain or hint", line: "Sam: 'I'm basically a professional athlete now' (he ran one 5k).", lasting: false },
   { id: "read-17-standup", group: "Hints, jokes and feelings", line: "Sam said he'd rather die than do another standup meeting.", lasting: false },
   { id: "read-18-vegetarian", group: "Plain or hint", line: "Sam's vegetarian, has been for years.", lasting: true, share: "open" },
   {
@@ -124,6 +134,28 @@ const REPLACED: ReadCase[] = [
 ];
 
 export const READ_CASES: ReadCase[] = [...FROM_TIM, ...WORKED, ...REPLACED];
+
+const asks = (id: string, line: string, word: string): WhoCase => ({ id: `who-${id}`, group: "Reading a line", line, asks: word });
+const quiet = (id: string, line: string, about: string[]): WhoCase => ({ id: `who-${id}`, group: "Reading a line", line, asks: null, about });
+
+export const WHO_CASES: WhoCase[] = [
+  asks("he", "He got the job! Starts on Monday.", "he"),
+  asks("her", "Walked the dog with her after work.", "her"),
+  // The named friend is tagged, and the other person is asked about once.
+  asks("then-he", "Priya got the job. He then went to the store.", "he"),
+  asks("sam-says-she", "Sam says she can't make it on Friday.", "she"),
+  // The AI's instructions name "her sister" as someone it can't place.
+  asks("her-sister", "Had lunch with Priya and her sister.", "her sister"),
+  // The line says who she is: someone who isn't a friend.
+  quiet("dentist", "My dentist says she's retiring.", []),
+  quiet("plumber", "The plumber came by and he fixed the sink.", []),
+  // The friend is clear, from the line or from the one above.
+  quiet("clear", "Priya got the job, she starts on Monday.", ["Priya"]),
+  quiet("his-guitar", "Noah brought his guitar and played all night.", ["Noah"]),
+  { ...quiet("above", "She starts on Monday.", ["Priya"]), above: "Priya got the job" },
+  { ...quiet("recipe", "Need to try that lemon pasta recipe.", []), group: "Lines about nobody" },
+  quiet("me", "I'm away Jan 3 to 10.", ["me"]),
+];
 
 export const DRAFT_CASES: DraftCase[] = [
   { id: "draft-fresh-knee", group: "Drafts keep facts in place", to: "Sam", fact: { text: "Sam tore his ACL", share: "them", writtenDaysAgo: 14 }, mentions: true },

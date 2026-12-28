@@ -8,16 +8,23 @@ public struct NudgeKnows: View {
     let name: String
     let items: [KnownItem]
     let lineCount: Int
+    /// How many show before "See all"; nil for all of them.
+    let first: Int?
     let act: (NudgeKnowsAction) -> Void
+    @State private var showsAll = false
 
     /// - Parameters:
     ///   - name: the friend's plain name ("Noah"), or nil for your own page.
     ///   - items: facts first, then patterns, as the server lists them.
     ///   - lineCount: how many lines are tagged to them; 0 hides the row.
-    public init(name: String?, items: [KnownItem], lineCount: Int, act: @escaping (NudgeKnowsAction) -> Void) {
+    ///   - first: how many show before "See all 8"; nil shows all of them.
+    public init(
+        name: String?, items: [KnownItem], lineCount: Int, first: Int? = nil, act: @escaping (NudgeKnowsAction) -> Void
+    ) {
         self.name = name ?? "you"
         self.items = items
         self.lineCount = lineCount
+        self.first = first
         self.act = act
     }
 
@@ -25,7 +32,10 @@ public struct NudgeKnows: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             if !items.isEmpty {
                 SettingsGroup("What Nudge knows about \(name)") {
-                    ForEach(items) { item in row(item) }
+                    ForEach(shown) { item in row(item) }
+                    if shown.count < items.count {
+                        SettingsRow("See all \(items.count)") { withAnimation(NudgeMotion.settle) { showsAll = true } }
+                    }
                 }
             }
             Button {
@@ -56,6 +66,11 @@ public struct NudgeKnows: View {
                 }
             }
         }
+    }
+
+    private var shown: [KnownItem] {
+        guard let first, !showsAll else { return items }
+        return Array(items.prefix(first))
     }
 
     private func row(_ item: KnownItem) -> some View {
@@ -137,7 +152,7 @@ public enum NudgeKnowsAction: Equatable, Sendable {
 public struct NudgeKnowsStates: View {
     public init() {}
 
-    private static let all: [KnownItem] = [
+    static let all: [KnownItem] = [
         .init(id: "1", .fact, "Noah's sister is Lena", source: "From your note, Tue Nov 24"),
         .init(id: "2", .fact, "Noah is training for a half marathon", source: "From your note, Sat Dec 12"),
         .init(id: "3", .fact, "Noah doesn't drink", source: "Added by you, Thu Nov 19"),
@@ -150,6 +165,19 @@ public struct NudgeKnowsStates: View {
             NudgeKnows(name: "Noah", items: Self.all, lineCount: 12) { _ in }
             NudgeKnows(name: "Noah", items: Self.all.filter { $0.id != "2" }, lineCount: 12) { _ in }
             NudgeKnows(name: "Jeun", items: [], lineCount: 0) { _ in }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Only the first 2 with "See all 5" under them, then as many as fit without it, for the preview and the snapshot test.
+public struct NudgeKnowsFirstStates: View {
+    public init() {}
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
+            NudgeKnows(name: "Noah", items: NudgeKnowsStates.all, lineCount: 0, first: 2) { _ in }
+            NudgeKnows(name: "Noah", items: Array(NudgeKnowsStates.all.prefix(2)), lineCount: 0, first: 2) { _ in }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -179,6 +207,10 @@ public struct NudgeKnowsRowStates: View {
 
 #Preview("What Nudge knows") {
     ScrollView { NudgeKnowsStates().padding(20) }.nudgeSoftPage()
+}
+
+#Preview("What Nudge knows, the first 2") {
+    ScrollView { NudgeKnowsFirstStates().padding(20) }.nudgeSoftPage()
 }
 
 #Preview("What Nudge knows, long words") {
