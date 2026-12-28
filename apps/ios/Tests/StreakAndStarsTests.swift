@@ -20,7 +20,7 @@ import UIKit
 
     // Break: with no streak the pill opening nothing, as before; or an empty Today saying 0 stars to someone whose last
     // friend is gone.
-    @Test(arguments: [(false, 0, "12400 stars"), (true, 0, "12400 stars"), (true, 41, "41 day streak, 12400 stars")])
+    @Test(arguments: [(false, 0, "12400 stars"), (true, 0, "12400 stars"), (true, 41, "41 day flame, 12400 stars")])
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
@@ -123,11 +123,11 @@ import UIKit
     @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
         try await VoiceOver.onScreen(sheet(Self.streakAndStars)) { view in
             #expect(try await VoiceOver.find("41 day flame", in: view).accessibilityTraits.contains(.selected))
-            #expect(VoiceOver.read(in: view).contains("Best flame, 41 days"))
+            #expect(VoiceOver.read(in: view).contains("Longest flame, 41 days"))
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityActivate())
             _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
             let read = VoiceOver.read(in: view)
-            #expect(read.contains("Meet up, 40 stars") && !read.contains("Best flame, 41 days"))
+            #expect(read.contains("Meet up, 40 stars") && !read.contains("Longest flame, 41 days"))
         }
     }
 
@@ -136,7 +136,7 @@ import UIKit
         try await VoiceOver.onScreen(sheet(Self.streakAndStars, opensOn: .stars)) { view in
             _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
             #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
-            #expect(!VoiceOver.read(in: view).contains("Best flame, 41 days"))
+            #expect(!VoiceOver.read(in: view).contains("Longest flame, 41 days"))
         }
     }
 
