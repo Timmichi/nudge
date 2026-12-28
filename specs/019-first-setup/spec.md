@@ -2,24 +2,34 @@
 
 Status: Tim said on 2026-12-27, after trying it as a web page: "I'm okay putting into the app and testing it on the
 phone, actually testing it and real." Tim also asked for more on why Nudge exists: it's there to make keeping up with
-friends fun, and it must never feel like a list of chores.
+friends fun, and it must never feel like a list of chores. Later that evening Tim asked for it to say who it's for, how
+it differs from a reminder app and why not text friends without it, and added: "They should be able to feel the value of
+it too." So the reasons stay short, and the first real text (step 6) carries it.
 
-It takes about 3 minutes and ends on Today with one real friend in it.
+It takes about 4 minutes and ends on Today with one real friend in it.
 
 ## The steps
 
 1. **Meet Nudge.** "Hi, I'm Nudge. I help you keep up with your friends." "I already have an account" goes to Sign in
    with Apple and skips the rest.
-2. **Why it's here.** One screen that moves, with three short lines. "Good friends drift apart": four friends float
-   away. "I bring you something small": Nudge brings a bubble back, and you pop it. "It's meant to be fun": the friends
-   come back. "There's no feed and nobody to impress. A quick text counts."
+2. **Why it's here.** Four short screens that move, each with "Skip the intro":
+   - "Good friends drift apart": four friends float away. "You think "I should text Sam", then it's three weeks later.
+     I'm here for that."
+   - "A reminder gives you a name": a gray card says "Text Priya". "Then you still have to think of what to say." Nudge
+     swaps it for a bubble, "Ask how week one went", with "Priya started a new job" under it. "I remember what's new.
+     Tell me about your friends and I'll give you something to say." You pop it.
+   - "Can't I text them myself?" "Yes, please do. I'm for the weeks you forget, or don't know what to say."
+   - "It's meant to be fun": the friends come back. "There's no feed and nobody to impress. A quick text counts."
 3. **Pick a friend.** One person, from Contacts or typed.
 4. **How close.** Inner circle, Close friends, Good friends or Keeping in touch. Under it: "Most people have about 5
    very close friends, and see them most often." (Robin Dunbar's research.) "Leo never sees your answer."
 5. **What's new with Leo.** A tap ("New job", "Moved") or your own words. It becomes a note on Leo's page. Can be
    skipped.
-6. **Your first bubble.** It says to ask about the new job, or to say hi, and it's marked optional. Tap it to text or
-   call Leo for real, or to say what you did. "Not now" carries on. Nothing is locked.
+6. **Your first bubble.** It comes straight back with what you said: "Ask about the new job", or "Say hi" if you
+   skipped, and it's marked optional. Tap it to text or call Leo for real, or to say what you did. After a tapped
+   answer the text is ready to send ("Hey Leo, how's the new job going? I want to hear about it."). After your own words
+   it's a plain hello with what you typed shown above it. "Not now" carries on. Nothing is locked. Then: "You asked Leo
+   about the new job. That's what I'm for. I'll bring Leo up again by Sun Jan 10."
 7. **Sign in with Apple.** "Sign in to save Leo." Everything picked so far is held on the phone until here.
 8. **Your flame.** The flame and stars as the server counted them. After "Not now" there's no flame to show, so it says
    when Nudge brings Leo up next: "Nudge brings Leo up by Sun Jan 10."
@@ -35,7 +45,7 @@ A friend added today isn't due today, so the setup never says Leo is waiting or 
 - **What gets saved, in order, after sign-in:** the time zone, the friend, the note, then what you did. If you already
   have a friend from the same contact or with the same full name, that friend is used and their rhythm isn't changed. If
   one step fails, it says "Couldn't save Leo" with "Try again", which carries on from the step that failed. Trying again
-  never adds Leo twice.
+  never adds Leo twice. A quiet button goes on to Today without saving, so nobody gets stuck there.
 - **A friend in Recently deleted** is brought back, as when you add them from Friends.
 - **Replay the setup** is a row in Settings. It shows every step with "Practice" at the top, saves nothing, asks for no
   sign-in and changes nothing you have. In practice the flame step shows the flame and stars you have now.
