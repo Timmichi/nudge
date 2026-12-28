@@ -48,8 +48,8 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
   with no name, their pips and word under it, "Drag onto an action" then the "Let go: …" pill just under the day
   strip, ghosts, colours by the action rule (#266, #265, #269, #261, #270).
 - A bubble lifted on an action waits 0.3 s silently (`HoldActions.swift`).
-- On a later day (picked in the day strip) a promise can be held too, with only Already showed up and Call it
-  off (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
+- On a later day (picked in the day strip) a promise can be held too, with only Did it and Call it off
+  (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
   hold hint stays on today only.
 - Drop on Promise opened the promise sheet filled in (F4; one tap from `specs/011-one-tap-promise`); Did it, Skip, Not today, Call it off by drop and on the
   sheets (F4, F5 task 12).

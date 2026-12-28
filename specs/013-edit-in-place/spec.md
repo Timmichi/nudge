@@ -6,8 +6,8 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 
 ## What changes for you
 
-1. **No Save, Cancel or Done** on a promise's sheet or a nudge's sheet. The sheet's own buttons (Already showed up, Did
-   it, Show up now, Promise, Skip…) stay the whole time.
+1. **No Save, Cancel or Done** on a promise's sheet or a nudge's sheet. The sheet's own buttons (Did it, Show up
+   now, Promise, Skip…) stay the whole time.
 2. **The words are a big title with a round glass pencil** after the last word. Tap either to change them in place. On
    a rhythm nudge the dice ("Try another idea · 3") sit after the pencil; while the words are typed, the pencil and the dice
    wait. The nudge sheet's WHAT box goes, so both sheets match.
@@ -27,7 +27,7 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
    pencil and keyboard handling. Since 2026-12-16 it opens on "Who's it for?" with the keyboard up
    (`specs/014-quick-promise`).
-8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm:
+8. **A nudge's sheet says "↻ Catches you up with Noah"** under its title when doing it renews that friend's rhythm:
    a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself. A promise's sheet says
    nothing about rhythm (2026-12-25).
 
