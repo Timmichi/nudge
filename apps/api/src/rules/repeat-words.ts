@@ -76,15 +76,16 @@ const plain = (said: string): string =>
     .replace(/\s+/g, " ")
     .replace(/\b(mon|monday)s? ?(?:to|through|thru|-|–) ?(fri|friday)s?\b/, "weekdays");
 
-const REPEATS = /\b(?:every|everyday|each|daily|nightly|weekly|biweekly|fortnightly|monthly|yearly|annually|weekdays|weekends)\b|\bonce an? (?:day|week|month|year)\b/;
+const REPEATS = /\b(?:every|everyday|each|daily|nightly|weekly|biweekly|fortnightly|monthly|yearly|annually|weekdays|weekends)\b|\b(?:once|twice|times|\d+x) (?:an?|per) (?:day|week|month|year)\b/;
 
-// Whether the words say something repeats at all, also when repeatFor can't read which days ("every weekend"). One day
-// with a part of it ("Tuesday night") doesn't; "tuesdays" and "tuesday nights" do.
+// Whether the words say something repeats at all, also when repeatFor can't read which days ("every weekend", "twice a
+// week"). One day with a part of it ("Tuesday night") doesn't; "tuesdays", "tuesday nights" and "tuesday and thursday" do.
 export function saysRepeat(said: string): boolean {
   const all = plain(said);
   if (REPEATS.test(all)) return true;
   const words = spoken(all);
-  return WEEKDAY_S.test(words) || (PART.exec(words)?.[1] === "s" && weekdaysIn(words.replace(PART, "")) !== null);
+  const listed = weekdaysIn(words.replace(PART, ""));
+  return WEEKDAY_S.test(words) || (listed !== null && (listed.days.length > 1 || PART.exec(words)?.[1] === "s"));
 }
 
 // A repeat in words repeatFor reads back as the same one, for the model to copy: "every tue from 2026-12-29 until
