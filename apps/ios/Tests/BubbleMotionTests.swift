@@ -207,6 +207,34 @@ struct BubbleMotionTests {
         }
     }
 
+    /// Breaks if a bubble measuring a hair wider or narrower as it floats swaps the layout or the pill's number: the pill
+    /// flickers, and a swipe is dropped and starts over (Tim, 2026-12-28: "the bubbles are glitchy and won't move").
+    /// Seven bubbles through every size around where the first four stop fitting, with a finger scrolling them.
+    @Test func aSwipeHoldsWhileTheBubblesMeasureAHairWider() throws {
+        let sizes: [CGFloat] = [96, 107.7, 107.7, 104.5, 104.5, 103.7, 104.5]
+        let ids = sizes.indices.map { "\($0)" }
+        var layouts: Set<Bool> = []
+        for bigger in stride(from: CGFloat(-3), through: 3, by: 0.1) {
+            let motion = BubbleMotion()
+            motion.layOut(ids, in: room, fresh: true, teasing: false, inPlace: false)
+            for (id, size) in zip(ids, sizes) { motion.setRadius(size + bigger, for: id) }
+            let start = try #require(motion.strip)
+            layouts.insert(start.wide)
+            motion.scrollBegan()
+            for travel in stride(from: CGFloat(-10), through: -80, by: -10) {
+                _ = motion.scroll(travel: travel)
+                // What a floating bubble measured in the app: a sixth of a point either way.
+                let hair: CGFloat = travel.remainder(dividingBy: 20) == 0 ? 0 : 1.0 / 6
+                for (id, size) in zip(ids, sizes) { motion.setRadius(size + bigger + hair, for: id) }
+                #expect(motion.strip?.more == start.more)
+            }
+            let now = try #require(motion.strip)
+            #expect(now.wide == start.wide && now.dragging)
+            #expect(abs(now.scroll - start.scroll - 80 / start.travelPerBubble) < 0.001)
+        }
+        #expect(layouts == [true, false])
+    }
+
     /// Breaks if the hint nudges a bubble that's already in view, its edge only trimmed, and the one peeking in stays
     /// still (from /code-review). The one that nudges is the first the pill counts.
     @Test func theHintNudgesTheOnePeekingIn() {
