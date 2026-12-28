@@ -80,7 +80,7 @@ reminders tray and Nudge's own notifications.
    picked the promise is only for that day, and the line says "No reminder". A choice you made yourself (a reminder you
    moved, added or turned off) is never changed by code (Tim, 2026-12-21). Examples: "Dinner with Noah, Fri 7 PM"
    reminds you Fri at 6 PM, and its bubble shows "7 PM" and a small bell; "Call Mom, Fri evening" reminds you Fri at 5
-   PM. The chat's cards keep their own time and Remind me rows. Moving it (its day or its time) moves its
+   PM. A promise card in the chat asks it too. Moving it (its day or its time) moves its
    pings by as much, and a quiet line under the card says so with a way back: "Reminder moved to Sat 6 PM · Keep
    the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). A promise's pings are notifications on the promise (Tim,
    2026-12-22): keeping it or calling it off stops them quietly, with nothing asked, even with one still to come;

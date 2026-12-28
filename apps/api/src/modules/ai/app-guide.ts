@@ -25,7 +25,7 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     Nudge, so tell the friend yourself. Before its day you can change it, move it or call it off for free, but one you
     move earns no extra stars. On its day it can't move, and one made another kind then (a call to a text) earns no extra
     stars unless changed back. "I can't make it" lets it go, which puts the flame out, and a friend cancelling costs
-    nothing. With a time it pings an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before and that morning), unless its Remind me is off.
+    nothing. Its time of day pings you: the morning at 9 AM, the afternoon at 1 PM, the evening at 5 PM, a set time an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before too), unless you turn that off.
   - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. To make
     one repeat, tap it and set Repeats: this chat can't. It earns no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas

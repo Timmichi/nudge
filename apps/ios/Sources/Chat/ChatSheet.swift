@@ -680,15 +680,17 @@ struct ChatSheet: View {
         return ChatCard(eyebrow: words.eyebrow, saved: saved) {
             switch card.kind {
             case .promise:
-                // Remind me shows when it will ping once saved; a tap can't change it yet.
                 ChatPromiseFields(
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
                     whoNeeded: card.needsFriend, day: words.day,
-                    time: card.time.map(PromiseItem.clock),
-                    countsAs: card.kindOfPromise, reminder: remindMe(card), changed: store.lit[id] ?? [], editing: open,
-                    guessed: card.guessedParts, pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
+                    time: card.partOfDay.map { .part($0) } ?? card.time.map { .time(PromiseItem.clock($0)) },
+                    passed: card.day.map { TimeOfDay.passed(on: $0, today: store.today(), now: .now) } ?? [],
+                    countsAs: card.kindOfPromise, reminder: reminderLine(card), changed: store.lit[id] ?? [],
+                    editing: open,
+                    guessed: card.guessedParts, pickPart: { store.pick(part: $0, on: id) },
+                    pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
                 ) { part in startEdit(id, part) }
-                .task(id: "\(card.day ?? "") \(card.time ?? "") \(card.pings.count)") {
+                .task(id: "\(card.day ?? "") \(card.when ?? "") \(card.pings.count)") {
                     if saved == nil { await store.readUsualPings(card) }
                 }
             case .reminder:
@@ -743,10 +745,24 @@ struct ChatSheet: View {
         }
     }
 
-    /// A promise's Remind me: "Fri 18 6 PM", nil for none, and "The usual time" while that time isn't read.
-    private func remindMe(_ card: ProposedCard) -> String? {
-        guard let pings = store.remindMe(card) else { return "The usual time" }
-        return ChatCardWords.reminder(pings, today: store.today())
+    /// When a promise will remind you once saved; a tap can't change it yet. The phone's own rule fills in until the
+    /// server's times are read, and while the card has no day it's worded as for a day this week.
+    private func reminderLine(_ card: ProposedCard) -> ReminderLine {
+        let today = store.today()
+        let day = card.day ?? LocalDay.adding(2, to: today)
+        let usual = { (part: DayPart?, now: Date) in
+            TimeOfDay.expected(
+                .init(
+                    text: "", details: "", countsAs: .meetUp, day: day, time: part == nil ? card.time : nil,
+                    partOfDay: part, place: "", friendIds: []), today: today, now: now)
+        }
+        let known = card.day == nil && card.pings.isEmpty ? nil : store.remindMe(card)
+        let pings =
+            known.map { $0.map { ReminderItem.Ping(day: $0.day, time: $0.time) } }
+            ?? (card.when == nil ? [] : usual(card.partOfDay, .now))
+        return ReminderLine(
+            TimeOfDay.reminds(pings, day: day, today: today), isOn: !pings.isEmpty, canChange: false,
+            longest: TimeOfDay.reminds(usual(.evening, .distantPast), day: day, today: today))
     }
 
     /// Feedback about the app (spec 010, item 10): your words, yours to change, and Send feedback opens iOS's mail sheet
@@ -985,17 +1001,9 @@ struct ChatCardWords {
         }
     }
 
-    /// The first ping, and how many more: "Fri 18 6 PM +1". nil for none.
-    static func reminder(_ pings: [ProposedCard.Ping], today: String) -> String? {
-        pings.first.map { ping in
-            let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
-            return pings.count > 1 ? "\(first) +\(pings.count - 1)" : first
-        }
-    }
-
     /// Its day and time: "Sat 28, 7 PM".
     static func when(_ card: ProposedCard, today: String) -> String {
-        [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
+        [card.day.map { ChatWords.dayWords($0, today: today) }, card.when]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

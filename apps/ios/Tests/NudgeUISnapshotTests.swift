@@ -343,12 +343,14 @@ struct NudgeUISnapshotTests {
     func chatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatCardsStates([.promises]), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatCardsStates([.long]), named: "chat-cards-long-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
-    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "No reminder" row (the card would
-    /// change size when pings come), or the note losing "Goes in today's note".
+    /// waiting day losing "Needed" or its pink, a card with nothing picked losing its quiet "No reminder" line (the card would
+    /// change size when one is), or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -362,7 +364,8 @@ struct NudgeUISnapshotTests {
         let card = ChatCard(eyebrow: "New promise · Noah") {
             ChatPromiseFields(
                 what: "Dinner with Noah at Lucia's", details: "Bring the Lisbon photos", who: "Noah", day: nil,
-                time: "7:00 PM", countsAs: .meetUp, reminder: "Fri 6:00 PM", guessed: [.time]
+                time: .time("7 PM"), countsAs: .meetUp,
+                reminder: ReminderLine("Reminds you at 6 PM", isOn: true, canChange: false), guessed: [.time]
             ) { _ in }
         } footer: {
             NudgeButton("Promise it", systemImage: "checkmark") {}
@@ -394,6 +397,8 @@ struct NudgeUISnapshotTests {
     func chatTalkGuess(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatTalkStates([.guess]), named: "chat-talk-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatTalkStates([.guessOpen]), named: "chat-talk-guess-open-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A card whose save didn't go through: why in the buttons' place, with Not now and Promise it as links beside it,
@@ -402,6 +407,9 @@ struct NudgeUISnapshotTests {
     func chatTalkProblem(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatTalkStates([.problem]), named: "chat-talk-problem-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatTalkStates([.problemShort]), named: "chat-talk-problem-short-\(scheme == .dark ? "dark" : "light")",
+            scheme)
     }
 
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
