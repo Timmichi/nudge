@@ -47,7 +47,7 @@ struct DueSheet: View {
     private var sheet: some View {
         NudgeSheet {
             FriendSheetTop(
-                item.bubbleTitle, detail: item.dueDetail(on: today),
+                item.sheetTitle, detail: item.dueDetail(on: today, pastMidnight: NudgeDay.isPastMidnight(.now)),
                 name: friend?.initialsName ?? item.friends.first?.shortName ?? "",
                 photo: photos.photo(for: item.friends.first?.contactId), saveLine: edits?.saveLine)
             VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -58,8 +58,7 @@ struct DueSheet: View {
             }
             SheetGroup("What did you do?") {
                 WhatYouDid(stars: CountsAs.worth) { kind in
-                    store.sheet = nil
-                    Task { await store.caughtUp(item, by: kind) }
+                    store.logOrAsk(item, as: kind) { await store.caughtUp(item, by: kind) }
                 }
             }
             PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
@@ -74,11 +73,11 @@ struct DueSheet: View {
         .onKeyboard { edits?.typing = $0 }
     }
 
-    /// The suggestion with Another idea; a tap on its words types over them.
+    /// The suggestion with Another nudge; a tap on its words types over them.
     private var suggestion: some View {
         SuggestedWords(typing: typing) {
             if typing {
-                TextField("Suggestion", text: words, prompt: Text("Your own idea"), axis: .vertical)
+                TextField("Suggestion", text: words, prompt: Text("Your own words"), axis: .vertical)
                     .submitLabel(.done)
                     .focused($focused)
                     .onAppear { focused = true }
@@ -87,11 +86,11 @@ struct DueSheet: View {
                 Button {
                     typing = true
                 } label: {
-                    Text(words.wrappedValue.isEmpty ? "Your own idea" : words.wrappedValue)
+                    Text(words.wrappedValue.isEmpty ? "Your own words" : words.wrappedValue)
                         .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Type your own idea")
+                .accessibilityHint("Type your own words")
             }
         } another: {
             if let left = nudge.rerollsLeft {

@@ -276,6 +276,36 @@ import Testing
         #expect(answered.clears == 1)
     }
 
+    /// Spec 004, step 4: "It plays when the last bubble that counts is done", and Nudge's optional one floats on. Break:
+    /// the moment held back by a bubble nobody has to do, or played by an optional one with a promise still open.
+    @Test func anOptionalBubbleDoesntHoldTheAllClearBack() async throws {
+        let song = #"""
+            {"id":"song","kind":"nudge","nudgeType":"just_in_time","text":"Send a song","details":"","countsAs":"text",
+             "stars":10,"day":"2026-12-08","time":null,"state":"open","label":"Nudge · today only","line":null,"place":null,
+             "firstDay":null,"keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"writtenBy":"nudge",
+             "friends":[{"id":"mom","shortName":"Mom","state":"open","doneOn":null}],"friend":null}
+            """#
+        guard case .json(let status, let body) = Self.today() else { throw CancellationError() }
+        let both = FakeServer.Answer.json(
+            status, body.replacingOccurrences(of: #""bubbles":["#, with: #""bubbles":[\#(song),"#))
+        func opened() async -> TodayStore {
+            let store = TodayStore(
+                api: APIClient.make(
+                    config: config, transport: FakeServer([both, Self.kept, Self.today([])]),
+                    accessToken: { realToken }), clock: clock, retryPause: .seconds(1))
+            await store.load()
+            return store
+        }
+        let promiseFirst = await opened()
+        let promise = try #require(promiseFirst.board?.days.first?.open.first { $0.id == "p1" }?.promise)
+        await promiseFirst.keep(promise)
+        #expect(promiseFirst.clears == 1)
+
+        let songFirst = await opened()
+        await songFirst.save("done", hiding: "song", { .saved(()) }, then: { _ in })
+        #expect(songFirst.clears == 0)
+    }
+
     /// The all-clear moment waits for every answer still on its way when Today is cleared, since any of them can bring
     /// Kept your word, which plays first (spec F3). Break: the moment free to start once the last bubble's own answer
     /// is in while an earlier keep's is still coming, or held back for good after them.
@@ -301,6 +331,28 @@ import Testing
         await first.value
         #expect(!store.clearing)
         #expect(store.moment?.kind == .keptYourWord(40))
+    }
+
+    /// What an answer does to the flame is known once Today has been read after it. Break: "You saved your flame" coming
+    /// after the all-clear moment, or that read failing and the moment held back for good.
+    @Test func theFlameWaitsForTheReadAfterAnAnswer() async throws {
+        let kept = FakeServer.Held(Self.kept)
+        let read = FakeServer.Held(.offline)
+        let transport = FakeServer([Self.today(["p1"]), .held(kept), .held(read)])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock)
+        await store.load()
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        #expect(!store.settling)
+        let answer = Task { await store.keep(promise) }
+        await kept.sent()
+        #expect(store.settling)
+        kept.release()
+        await read.sent()
+        #expect(store.settling && !store.clearing)
+        read.release()
+        await answer.value
+        #expect(!store.settling)
     }
 
     /// The same for a keep that leaves the bubble on Today: "I went anyway" for Sam is still on its way when Priya's

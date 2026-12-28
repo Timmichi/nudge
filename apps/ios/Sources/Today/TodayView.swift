@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Today (spec F3): the header, the day strip and the bubbles scattered across the board, above the app frame's bottom
 /// (spec 009: the action bar, the reminders button and the tabs, drawn by `HomeView`). Bubbles come in the server's order (what it costs to leave them): four or fewer sit in a cluster,
-/// the first in its middle; five or more scroll sideways, the next one peeking in off the right edge.
+/// the first in its middle; more than fit scroll sideways, the next one peeking in off the right edge.
 struct TodayView: View {
     let date: String
     /// The open bubbles, in the server's order.
@@ -45,6 +45,10 @@ struct TodayView: View {
     var clears = 0
     /// The answer that cleared Today is still on its way (`TodayStore.clearing`).
     var clearing = false
+    /// Something is over Today (a sheet, the check-in, the chat, a full screen of the flame's): the all-clear moment waits.
+    var covered = false
+    /// The all-clear moment started or ended: the flame rolls up after it.
+    var onClearPlaying: (Bool) -> Void = { _ in }
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
     /// This week's stars and the most a week pays, for the header's pill near the limit ("370 / 400"); nil when not
@@ -53,10 +57,12 @@ struct TodayView: View {
     var weekLimit: Int?
     /// How the flame is doing; nil shows it as before the server sent it.
     var flame: FlameState?
+    /// How long it has been paused, which draws it lower.
+    var daysLate = 1
     /// On the last day to save the flame, what is enough ("A call or a text to Leo is enough."); nil otherwise.
     var lastDay: String?
     /// Tapping the pill: the streak and stars page.
-    var onStreak: () -> Void = {}
+    var onStreak: (StreakStarsSide) -> Void = { _ in }
     /// The flame and its number glow while it goes up (`FlameMoment`).
     var streakGlow = false
     /// Whether a bubble was sent to another day, by its id (`TodayStore.isSentAway`): it floats into
@@ -68,6 +74,8 @@ struct TodayView: View {
     @State private var effects = DoneEffects()
     /// The last open bubble was answered just now, with Today showing (not opened already clear).
     @State private var justCleared = false
+    /// The all-clear moment is on the screen.
+    @State private var clearPlaying = false
     /// A bubble is held (spec F6): the strip dims, and the bottom's row (the action bar and the reminders button) gives
     /// its space to the hold stage.
     @State private var holding = false
@@ -125,7 +133,7 @@ struct TodayView: View {
         let to: CGPoint
     }
 
-    /// Four or fewer: the arrangement, most important first, each bubble's centre on a 402 × 478 pt board: the first in
+    /// A cluster: the arrangement, most important first, each bubble's centre on a 402 × 478 pt board: the first in
     /// the middle, the next two high on the left and right, the fourth below the middle. The motion prototype's spots
     /// (0.5, 0.5), (0.25, 0.18), (0.76, 0.19) and (0.5, 0.84) of the board. Each bubble is as big as its words, and the
     /// physics moves the whole group to the middle of the clear space.
@@ -144,7 +152,8 @@ struct TodayView: View {
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, limit: weekLimit, flying: effects.owed),
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame
+                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame,
+                daysLate: daysLate
             )
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in
@@ -220,10 +229,12 @@ struct TodayView: View {
                     .overlay {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
-                            if ordered.isEmpty && other == nil {
+                            if other == nil && (bubbles.isEmpty || justCleared) {
+                                // It waits for a bubble in hand to be let go.
                                 AllClearView(
-                                    day: day, faces: todayFaces, justCleared: justCleared, answering: clearing,
-                                    effects: effects)
+                                    day: day, justCleared: justCleared,
+                                    answering: clearing || holding, covered: covered,
+                                    bubblesLeft: !bubbles.isEmpty, playing: $clearPlaying, effects: effects)
                             }
                         }
                         .nudgeFadesUnderGlass()
@@ -251,7 +262,7 @@ struct TodayView: View {
                         .nudgeFadesUnderGlass()
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
-                    // Centred under the strip, over the bubbles (the final frames' toast); "2 to answer" at the left.
+                    // Centred under the strip, over the bubbles (the final frames' toast).
                     .overlay(alignment: .top) {
                         ZStack {
                             if let pill {
@@ -260,7 +271,7 @@ struct TodayView: View {
                                     in: chrome, shown: !holding && chrome?.tab == .today, above: NudgeSpace.xs,
                                     overTray: pill.kind == "message"
                                 )
-                                .frame(maxWidth: .infinity, alignment: pill.kind == "to answer" ? .leading : .center)
+                                .frame(maxWidth: .infinity)
                                 .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                                 .id(pill.kind)
                                 // Only the gap under the strip: further up, the board's top edge cuts it off.
@@ -336,8 +347,11 @@ struct TodayView: View {
         // Tells the frame which day shows.
         .onChange(of: selected, initial: true) { _, day in
             onDayShown(day > 0 && day <= nextDays.count ? nextDays[day - 1].date : nil)
+            // Another day opened under the all-clear moment (a notification tapped): the moment goes.
+            if day > 0 { clearPlaying = false }
         }
-        .onDisappear { leave() }
+        // The all-clear moment's own full screen, or the flame's, covers Today without leaving it.
+        .onDisappear { if !clearPlaying && !covered { leave() } }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
@@ -348,15 +362,17 @@ struct TodayView: View {
         .onChange(of: moment?.id) { if let moment, shown { effects.owe(moment, reduceMotion: reduceMotion) } }
         // Cleared from a card on another tab, the moment doesn't play out of sight (it plays once a day).
         .onChange(of: clears) { if shown { justCleared = true } }
-        .onChange(of: bubbles.isEmpty) { _, isEmpty in if !isEmpty { justCleared = false } }
+        .onChange(of: bubbles.map(\.id)) { old, new in if Self.cameBack(old, new) { notClear() } }
+        .onChange(of: clearPlaying) { onClearPlaying(clearPlaying) }
         .onChange(of: undos) {
-            justCleared = false
+            notClear()
             // The stars went back with Undo: any still flying go too.
             effects.clear()
         }
-        // A new board (the day turned over at midnight): its days are different, so start again on today.
+        // A new board (the day ended at 3 AM): its days are different, so start again on today.
         .onChange(of: [day] + nextDays.map(\.date)) {
             boardCount += 1
+            notClear()
             going = nil
             // The old board (and any swipe or hold on it) is gone: nothing is held.
             holding = false
@@ -378,6 +394,9 @@ struct TodayView: View {
         }
         .nudgeSky()
     }
+
+    /// A bubble is on Today that wasn't: an answer that didn't save, or a new one. Either way the day isn't just cleared.
+    static func cameBack(_ old: [String], _ new: [String]) -> Bool { !Set(new).isSubset(of: old) }
 
     /// The strip's days, with the friends of a bubble still floating into one left out of its pill until it lands.
     private var stripDays: [StripDay] {
@@ -456,13 +475,19 @@ struct TodayView: View {
         hintOn = false
     }
 
+    /// Something is left on today after all: the all-clear moment doesn't play, or goes.
+    private func notClear() {
+        justCleared = false
+        clearPlaying = false
+    }
+
     /// Another tab took Today's place, or Today closed.
     private func leave() {
         effects.clear()
         // Gone mid-hold (the board failed, or a second finger took another tab): the row comes back.
         chrome?.staged = false
         // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
-        justCleared = false
+        notClear()
     }
 
     /// While swiping: the day the swipe goes to waits at the screen's edge, a little above the middle of the space under
@@ -631,6 +656,8 @@ private struct BoardClip: Shape {
 
         private var today: TodayView {
             var today = TodayView.sample
+            // -long: names, titles and Nudge's words at their longest, to look at bubbles that don't fit together.
+            if CommandLine.arguments.contains("-long") { today.bubbles = TodayView.longest }
             // -bubbles N: only the first N, to look at a cluster of four or fewer.
             if let at = CommandLine.arguments.firstIndex(of: "-bubbles"), at + 1 < CommandLine.arguments.count,
                 let count = Int(CommandLine.arguments[at + 1])
@@ -655,7 +682,8 @@ private struct BoardClip: Shape {
                 if action.role == .done, let won = stars[id] {
                     earned += won
                     doneMore += 1
-                    if later.contains(id) { laterDone += 1 }
+                    // A later day's, or Nudge's optional one, joins today's count once it's done.
+                    if later.contains(id) || kinds[id] == .justInTime { laterDone += 1 }
                     moment = TodayStore.Moment(bubbleId: id, kind: .done(stars: won), counted: true)
                 }
             }
@@ -670,21 +698,44 @@ private struct BoardClip: Shape {
 
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
+        static var longest: [Bubble] {
+            var late = Bubble(
+                id: "late", kind: .rhythm, eyebrow: "", title: "Catch up",
+                subline: "Ask how the thesis defense went last Fri", stars: 40,
+                person: .init(name: "Christopher-James"))
+            late.label = "12 days late"
+            late.starsUpTo = true
+            late.nudgeSays = true
+            return [
+                late,
+                Bubble(
+                    id: "couch", kind: .promise, eyebrow: "Promise · Today, 11:30 AM",
+                    title: "Help carry the couch up to the apartment", stars: 50,
+                    people: [.init(name: "Alexandria-Rose"), .init(name: "Sam"), .init(name: "Leo")]),
+                Bubble(
+                    id: "photos", kind: .justInTime, eyebrow: "Nudge",
+                    title: "Send the photos from the birthday dinner",
+                    stars: 10, person: .init(name: "Bartholomew-Lee")),
+            ]
+        }
+
         static var sample: TodayView {
             // In the server's order: promises, the birthday, the friend who's due, then Nudge's nudges.
             var leo = Bubble(
-                id: "job", kind: .rhythm, eyebrow: "Rhythm · due today", title: "Catch up with Leo",
-                subline: "Maybe ask about the new job", stars: 40, person: .init(name: "Leo"))
+                id: "job", kind: .rhythm, eyebrow: "", title: "Catch up",
+                subline: "Ask about the new job", stars: 40, person: .init(name: "Leo"))
             leo.label = "Due today"
             leo.starsUpTo = true
+            leo.nudgeSays = true
             let sample = TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
                     Bubble(
-                        id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
+                        id: "basketball", kind: .promise, eyebrow: "Promise · Today, 6 PM", title: "Basketball",
+                        stars: 40,
                         people: [.init(name: "Sam"), .init(name: "Priya Shah")], reminds: true),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 20,
+                        id: "run", kind: .promise, eyebrow: "Promise · Today", title: "Go for a run", stars: 20,
                         person: .init(name: "Noah")),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
@@ -699,11 +750,11 @@ private struct BoardClip: Shape {
                 ],
                 // Noah's bubble was done this morning: his photo is lit; the rest wait.
                 todayFaces: [
-                    StripFace(name: "Sam", count: 2, left: 2), StripFace(name: "Mom", left: 1),
-                    StripFace(name: "Leo", left: 1), StripFace(name: "Priya Shah", count: 2, left: 2),
+                    StripFace(name: "Sam", count: 2, left: 1), StripFace(name: "Mom", left: 1),
+                    StripFace(name: "Leo", left: 1), StripFace(name: "Priya Shah", count: 2, left: 1),
                     StripFace(name: "Noah"),
                 ],
-                streak: 41, stars: 45, done: 1, total: 7,
+                streak: 41, stars: 45, done: 1, total: 5,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Sam")]),
                     StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya Shah"), StripFace(name: "Mom")]),

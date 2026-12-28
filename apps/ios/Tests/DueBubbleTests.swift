@@ -66,6 +66,18 @@ import Testing
         #expect(try await item(label: "Rhythm · due Fri").dueDetail(on: Self.today) == "Anything you do counts.")
     }
 
+    // From midnight until the day ends at 3 AM, today's card and a friend who's due say tonight, on the bubble and its
+    // sheet (specs/004-today). Break: "Due today" at 1 AM, when the date has changed, or "1 day late" becoming tonight.
+    @Test func afterMidnightItsTonight() async throws {
+        let due = try await item()
+        #expect(due.bubbleLabel(on: Self.today, pastMidnight: true) == "Due tonight")
+        #expect(due.dueDetail(on: Self.today, pastMidnight: true) == "Due tonight. Anything you do counts.")
+        #expect(
+            due.promiseIsLate(on: Self.today, pastMidnight: true) == "Leo is due tonight, so Leo would be late first.")
+        let late = try await item(label: "Rhythm · 1 day late", daysLate: 1)
+        #expect(late.bubbleLabel(on: Self.today, pastMidnight: true) == "1 day late")
+    }
+
     // "Any other promise never moves the due day", so promising a later day says what it costs. Break: a tap on
     // tomorrow that looks as if it saves the flame.
     @Test func promisingALaterDaySaysLeoWouldBeLate() async throws {
@@ -79,40 +91,45 @@ import Testing
     // so a promise for tomorrow makes nobody late. Break: "Leo is due today" said on a day he isn't.
     @Test func afterLettingGoNothingSaysLeoIsDue() async throws {
         let letGo = try await item(label: "Rhythm")
-        #expect(letGo.bubbleTitle == "Catch up with Leo")
-        #expect(letGo.dueLabel(on: Self.today) == nil)
+        #expect(letGo.sheetTitle == "Catch up with Leo")
+        #expect(letGo.bubbleLabel(on: Self.today) == nil)
+        #expect(letGo.bubbleEyebrow(on: Self.today) == "")
         #expect(letGo.dueDetail(on: Self.today) == "Anything you do counts.")
         #expect(letGo.promiseIsLate(on: Self.today) == nil)
     }
 
-    // Board a2: Leo's promise on the due day stands in for "Catch up with Leo" and says Due today. Break: any promise
-    // for today called due, a promise ahead of its friend's due day called due, or its time lost with the small line.
-    @Test func aPromiseSaysDueTodayOnlyWhenItStandsInForTheDueDay() async throws {
-        let promise = { (due: String?, time: String?) in
-            try await item(kind: "promise", type: nil, text: "Call Leo", label: "Promise", dueOn: due, time: time)
+    // Spec 004, "The words on a bubble": a promise for today says so, with its time; missed, it says how late. Break:
+    // "Due today" on a promise, today left out, or a later day's promise said to be for today.
+    @Test func aPromiseSaysItsForTodayAndWhen() async throws {
+        let promise = { (time: String?, day: String, late: Int?) in
+            try await item(
+                kind: "promise", type: nil, text: "Call Leo", label: "Promise · Fri", daysLate: late,
+                dueOn: Self.today, time: time, day: day)
         }
-        #expect(try await promise(Self.today, nil).dueLabel(on: Self.today) == "Due today")
-        #expect(try await promise(Self.today, "18:30").dueLabel(on: Self.today) == "Due today · 6:30 PM")
-        #expect(try await promise("2027-01-01", nil).dueLabel(on: Self.today) == nil)
-        // One for Friday doesn't stand in for today's due day: only one dated up to that day does.
-        let friday = try await item(
-            kind: "promise", type: nil, text: "Call Leo", label: "Promise", dueOn: Self.today, day: "2027-01-01")
-        #expect(friday.dueLabel(on: Self.today) == nil)
-        #expect(try await promise(nil, "18:00").dueLabel(on: Self.today) == nil)
+        let tonight = try await promise("19:00", Self.today, nil)
+        #expect(tonight.bubbleEyebrow(on: Self.today) == "Promise · Today, 7 PM")
+        #expect(tonight.bubbleLabel(on: Self.today) == nil)
+        #expect(try await promise(nil, Self.today, nil).bubbleEyebrow(on: Self.today) == "Promise · Today")
+        #expect(try await promise(nil, "2027-01-01", nil).bubbleEyebrow(on: Self.today) == "Promise · Fri")
+        #expect(try await promise(nil, "2026-12-29", 1).bubbleLabel(on: Self.today) == "1 day late")
     }
 
-    // Spec: "a small suggestion on Catch up with Leo, never its own bubble". Break: the suggestion as the title, the
-    // contact's emoji in the sentence (docs/copy.md), "Maybe Ask", or "Maybe" put in front of your own words.
+    // Spec 004, "The words on a bubble": "Catch up", with the suggestion under it, marked as Nudge's unless the words
+    // are yours. Break: the suggestion as the title, the friend's name twice, or Nudge beside your own words.
     @Test func theBubbleSaysCatchUpWithTheSuggestionUnderIt() async throws {
         let asked = try await item()
-        #expect(asked.bubbleTitle == "Catch up with Leo")
-        #expect(asked.bubbleLine == "Maybe ask about the new job")
-        #expect(try await item(text: "FaceTime about the trip").bubbleLine == "Maybe FaceTime about the trip")
-        #expect(try await item(text: "Tell Leo about Sunday", writtenBy: "you").bubbleLine == "Tell Leo about Sunday")
-        #expect(try await item(text: "Leo's new job, ask him").bubbleLine == "Maybe Leo's new job, ask him")
+        #expect(asked.bubbleTitle == "Catch up")
+        #expect(asked.bubbleLine == "Ask about the new job")
+        #expect(asked.nudgeSays)
+        #expect(asked.bubbleLabel(on: Self.today) == "Due today")
+        #expect(try await item(label: "Rhythm · due Fri").bubbleLabel(on: Self.today) == "Due Fri")
+        let yours = try await item(text: "Tell Leo about Sunday", writtenBy: "you")
+        #expect(yours.bubbleLine == "Tell Leo about Sunday")
+        #expect(!yours.nudgeSays)
         // Anything else keeps its own words.
         let song = try await item(type: "just_in_time", text: "Send Leo a song", label: "Nudge · today only")
         #expect(song.bubbleTitle == "Send Leo a song")
+        #expect(!song.nudgeSays)
     }
 
     // Spec, "Stars": what you do is still open, and the biggest kinds are 40. Break: the suggestion's own 10 shown, as

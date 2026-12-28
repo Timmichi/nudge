@@ -22,8 +22,9 @@ public struct ComponentsGallery: View {
                 todayParts
                 Text("Bubble").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 bubbles
-                BubbleLabelStates()
-                BubbleLabelStates(.long)
+                TodayBubbleStates()
+                TodayBubbleStates(.long)
+                TodayBubbleStates(.longOptional)
                 Text("Person chip").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PersonChipStates()
                 Text("What field").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -35,13 +36,18 @@ public struct ComponentsGallery: View {
                 FinishChipsStates()
                 Text("Streak milestone").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StreakMilestoneStates()
+                Text("All clear").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                AllClearFilmStates()
+                Text("Flame going out, saved and out").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.top, NudgeSpace.l)
+                FlameScreenStates()
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Morning check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
-                CheckInCardStates(.yes)
-                CheckInCardStates(.letGo)
-                CheckInCardStates(.long)
-                CheckInCardStates(.failed)
+                CheckInAskStates(.opens)
+                CheckInAskStates(.answered)
+                CheckInAskStates(.away)
+                CheckInAskStates(.long)
                 Text("Catch up with a friend").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 CatchUpStates(.due)
@@ -57,8 +63,13 @@ public struct ComponentsGallery: View {
                 StarsSheetStates()
                 StarsPageStates()
                 FlameStates(.pills)
+                FlameStates(.menu)
                 FlameStates(.paused)
+                FlameStates(.lastDay)
                 FlameStates(.out)
+                FlameStates(.outForTwo)
+                FlameStates(.outLongName)
+                FlameStates(.outNobodyLate)
                 Text("Welcome back").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 WelcomeBackStates()
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -72,6 +83,9 @@ public struct ComponentsGallery: View {
                 AskingBubbleStates()
                 Text("What Nudge knows").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeKnowsStates()
+                NudgeKnowsFirstStates()
+                FriendActionsStates()
+                ForEach(FriendSkyStates.Which.allCases, id: \.self) { FriendSkyStates($0) }
                 NudgeKnowsAllStates()
                 Text("Notes list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteDayRowStates()
@@ -344,12 +358,6 @@ extension ComponentsGallery {
             Bubble(
                 id: "p2", kind: .promise, eyebrow: "Promise", title: "Dinner", stars: 80,
                 people: [.init(name: "Sam Lee"), .init(name: "Priya", photo: SampleFace.named("priya"))]),
-            Bubble(
-                id: "j", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went", stars: 5,
-                person: .init(name: "Priya", photo: SampleFace.named("priya"))),
-            Bubble(
-                id: "r", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
             Bubble(
                 id: "b", kind: .birthday, eyebrow: "Birthday · Dec 19", title: "Plan something special",
                 subline: "Turns 30", stars: 20, person: .init(name: "Mom")),

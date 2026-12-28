@@ -21,7 +21,7 @@ struct PromiseDayRow: View {
 
     var body: some View {
         SheetGroup(title) {
-            if let late = item.promiseIsLate(on: today) {
+            if let late = item.promiseIsLate(on: today, pastMidnight: NudgeDay.isPastMidnight(.now)) {
                 Text(late).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
             if calendarShown {
@@ -53,8 +53,9 @@ struct PromiseDayRow: View {
     private func promise(_ day: String) {
         guard picked == nil else { return }
         picked = day
-        store.sheet = nil
-        Task { await store.promise(item, on: day, today: today) }
+        store.promiseOrAsk(store.alreadyPromised(item, on: day)) { [store, item, today] in
+            await store.promise(item, on: day, today: today)
+        }
     }
 
     private static func words(_ day: String) -> String {
@@ -74,7 +75,9 @@ struct PromiseDaySheet: View {
             let friend = item.friends.first
             NudgeSheet {
                 FriendSheetTop(
-                    item.bubbleTitle, detail: item.dueDetail(on: today.date), name: friend?.shortName ?? "",
+                    item.sheetTitle,
+                    detail: item.dueDetail(on: today.date, pastMidnight: NudgeDay.isPastMidnight(.now)),
+                    name: friend?.shortName ?? "",
                     photo: photos.photo(for: friend?.contactId))
                 PromiseDayRow(item: item, today: today.date, store: store, title: "Promise a day")
             } footer: {

@@ -128,6 +128,9 @@ struct FriendGroup: Identifiable, Equatable {
     /// What Nudge knows about one of them, for their page.
     func knows(_ id: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: id) }
 
+    /// Your notes about one of them, for their page.
+    func notes(_ id: String) -> FriendNotesStore { FriendNotesStore(api: api, friendId: id) }
+
     /// What happened with one of them, for their page. Kept, so a page opened again starts with what it last showed and
     /// nothing moves while it's read.
     func history(_ id: String) -> FriendHistoryStore {

@@ -19,6 +19,12 @@ struct FriendsView: View {
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
     var onPromise: (FriendItem) -> Void = { _ in }
     var onReminder: (FriendItem) -> Void = { _ in }
+    /// What's ahead with a friend, and opening one of them from their page.
+    var ahead: (String) -> [ComingUpDay] = { _ in [] }
+    var onOpenPromise: (PromiseItem) -> Void = { _ in }
+    var onOpenReminder: (ReminderItem) -> Void = { _ in }
+    /// Where those are saved, for their pills on the page.
+    let today: TodayStore
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
@@ -70,7 +76,11 @@ struct FriendsView: View {
             if let sheet { sheetView(sheet) }
         }
         .navigationDestination(item: $opened) { id in
-            FriendPage(id: id, store: store, photos: photos, repeating: repeating, flame: flame)
+            FriendPage(
+                id: id, store: store, photos: photos, repeating: repeating, flame: flame, ahead: ahead(id),
+                today: today,
+                opens: .init(
+                    promise: onOpenPromise, reminder: onOpenReminder, newPromise: onPromise, newReminder: onReminder))
         }
     }
 
@@ -109,7 +119,7 @@ struct FriendsView: View {
         switch shown {
         case .caughtUp(let friend):
             CaughtUpSheet(
-                friend: friend, photo: photos.photo(for: friend.contactId), store: store,
+                friend: friend, store: store, board: today, photos: photos,
                 saved: { store.show($0, with: plainName(friend.name)) }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
@@ -194,10 +204,11 @@ struct FriendsView: View {
 
     /// Tapping a row opens the friend's page; holding it opens its menu (spec F2, flow 3).
     private func rows(_ friends: [FriendItem]) -> some View {
-        ForEach(friends) { friend in
+        let promises = today.board?.openPromises ?? [:]
+        return ForEach(friends) { friend in
             FriendRow(
                 name: friend.name, fullName: friend.initialsName, photo: photos.photo(for: friend.contactId),
-                status: friend.rowLine, tag: friend.standing?.tag
+                status: friend.rowLine(promises[friend.id]), tag: friend.standing?.tag
             ) {
                 opened = friend.id
             }

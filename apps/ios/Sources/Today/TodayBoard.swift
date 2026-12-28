@@ -35,6 +35,25 @@ struct TodayBoard: Equatable, Sendable {
         var doneFrom: String? = nil
     }
 
+    /// What you promised a friend, still open on Today; 0 days late when it's for today.
+    struct OpenPromise: Equatable, Sendable {
+        let countsAs: CountsAs
+        let daysLate: Int
+    }
+
+    /// Each friend's open promise on Today, by friend: the longest late, or else today's first.
+    var openPromises: [String: OpenPromise] {
+        var found: [String: OpenPromise] = [:]
+        for item in days.first?.open ?? [] {
+            guard let promise = item.promise else { continue }
+            let late = item.daysLate ?? 0
+            for friend in promise.openFriends where late > found[friend.id]?.daysLate ?? -1 {
+                found[friend.id] = OpenPromise(countsAs: promise.countsAs, daysLate: late)
+            }
+        }
+        return found
+    }
+
     /// A nudge's own fields, for its details sheet.
     struct Nudge: Equatable, Sendable {
         let details: String
@@ -77,9 +96,23 @@ struct TodayBoard: Equatable, Sendable {
         let done: Int
         let total: Int
 
-        /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered.
-        func left(for friendID: String) -> Int {
-            open.filter { $0.friends.contains { $0.id == friendID } }.count
+        /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered. Nudge's own
+        /// is optional, so it's left out while something else is on the day, as it is from `total`.
+        func left(for friendID: String) -> Int { waiting(on: friendID, counted: total > 0) }
+
+        /// The faces on today's card: not someone who has only Nudge's optional bubble, unless that's all there is.
+        var countedFaces: [Face] {
+            faces.filter { face in
+                total == 0 || waiting(on: face.friendID, counted: true) > 0
+                    || waiting(on: face.friendID, counted: false) < face.count
+            }
+        }
+
+        /// Nothing open has to be done: only Nudge's optional ones may be left.
+        var finished: Bool { !open.contains(where: \.counts) }
+
+        private func waiting(on friendID: String, counted: Bool) -> Int {
+            open.filter { (!counted || $0.counts) && $0.friends.contains { $0.id == friendID } }.count
         }
     }
 
@@ -173,7 +206,7 @@ struct TodayBoard: Equatable, Sendable {
                 },
                 rerollsPaused: body.rerollsPaused,
                 stars: body.stars.map { Stars(total: $0.total, week: $0.week, weekLimit: $0.weekLimit) },
-                streak: body.streak?.days ?? 0, flame: body.streak.flatMap(flame),
+                streak: body.streak?.days ?? 0, flame: body.streak.flatMap { flame($0, hasFriends: body.hasFriends) },
                 reminders: (body.reminders ?? []).map {
                     ReminderItem(
                         id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
@@ -183,7 +216,9 @@ struct TodayBoard: Equatable, Sendable {
                 }))
     }
 
-    private static func flame(_ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload) -> Flame? {
+    private static func flame(
+        _ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload, hasFriends: Bool
+    ) -> Flame? {
         let state: FlameState
         switch streak.flame {
         case .going: state = .going
@@ -191,9 +226,15 @@ struct TodayBoard: Equatable, Sendable {
         case .out: state = .out
         case .some(.none), nil: return nil
         }
+        // The server pauses it with nobody late on the day you saved it, when no friend has a rhythm, and with no friends.
+        let noRhythms =
+            state == .paused && (streak.late ?? []).isEmpty && streak.save?.savedToday != true && hasFriends
         return Flame(
             state: state, late: (streak.late ?? []).map { .init(friendId: $0.friendId, daysLate: $0.daysLate) },
-            wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) })
+            wentUp: streak.wentUp.map { .init(from: $0.from, to: $0.to, milestone: $0.milestone) },
+            outOn: streak.outOn, gotTo: streak.gotTo,
+            save: streak.save.map { .init(open: $0.open, savedToday: $0.savedToday, nextOn: $0.nextOn) },
+            noRhythms: noRhythms)
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload

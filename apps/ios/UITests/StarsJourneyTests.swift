@@ -4,8 +4,8 @@ import XCTest
 /// "The streak"), run by hand with the "Nudge Journeys" scheme against `pnpm dev`, like the other journeys.
 final class StarsJourneyTests: XCTestCase {
     /// "The biggest thing per friend per day earns", and "a bubble shows live what it would still add, never ★ 0". With
-    /// one friend the samples are all Noah's: Basketball (meet up, 40), his birthday (a text, 10) and "Catch up with
-    /// Noah", as he's late. Did it on the birthday: Basketball drops to 30 and "Catch up with Noah" goes, as anything
+    /// one friend the samples are all Noah's: Basketball (meet up, 40), his birthday (a text, 10) and "Catch
+    /// up", as he's late. Did it on the birthday: Basketball drops to 30 and "Catch up" goes, as anything
     /// done for him counts.
     /// Then the pill at the top says 110 (100 for your first friend), and the page it opens lists each kind's value behind its star tile.
     /// Break: Today not read again after a done (the old numbers and Noah's due bubble stay), the stars never reaching
@@ -22,7 +22,7 @@ final class StarsJourneyTests: XCTestCase {
         let basketball = bubble(app, "Basketball")
         XCTAssertTrue(basketball.waitForExistence(timeout: 10), "Today should show the sample bubbles")
         XCTAssertTrue(basketball.label.hasSuffix(", 40 stars"), basketball.label)
-        XCTAssertTrue(bubble(app, "Catch up with Noah").exists, "Noah is late, so he has his own bubble")
+        XCTAssertTrue(bubble(app, "late, Catch up").exists, "Noah is late, so he has his own bubble")
         // The bubbles drift in and settle.
         sleep(2)
         let birthday = bubble(app, "Wish a happy birthday")
@@ -35,7 +35,7 @@ final class StarsJourneyTests: XCTestCase {
             for: NSPredicate(format: "label ENDSWITH ', 30 stars'"), evaluatedWith: bubble(app, "Basketball"))
         wait(for: [dropped], timeout: 10)
         XCTAssertTrue(
-            bubble(app, "Catch up with Noah").waitForNonExistence(timeout: 5), "He's caught up, so his bubble goes")
+            bubble(app, "late, Catch up").waitForNonExistence(timeout: 5), "He's caught up, so his bubble goes")
         let pill = app.buttons.matching(NSPredicate(format: "label ENDSWITH '110 stars'")).firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "The pill should count the 10 stars on top of the 100")
         attachScreenshot(named: "1-after-the-birthday")
@@ -57,7 +57,7 @@ final class StarsJourneyTests: XCTestCase {
     }
 
     /// The flame "starts with your first catch-up": before it, the pill at the top of Today holds only the stars (100 for
-    /// your first friend), and it still opens the page; the drawer shows no flame either. The pill with a flame is in
+    /// your first friend), and it opens the page on them; the drawer shows no flame either. The pill with a flame is in
     /// CheckInJourneyTests. Break: a "0" and its faded flame showing, or the pill opening nothing.
     @MainActor
     func testWithNoFlameThePillOpensThePage() {
@@ -73,13 +73,12 @@ final class StarsJourneyTests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 10), "The pill should show the stars alone")
         attachScreenshot(named: "3-no-flame")
         pill.tap()
-        let milestone = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label BEGINSWITH 'Next milestone, '")
-        ).firstMatch
-        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The pill should open the page")
+        let week = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'This week, '"))
+            .firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "The pill should open the page on the stars")
         attachScreenshot(named: "3-no-flame-page")
         app.swipeDown(velocity: .fast)
-        XCTAssertTrue(milestone.waitForNonExistence(timeout: 5), "A swipe down should close the page")
+        XCTAssertTrue(week.waitForNonExistence(timeout: 5), "A swipe down should close the page")
 
         app.buttons["Menu"].firstMatch.tap()
         // Today's own pill, still there behind the drawer, is a button; the drawer's stars aren't.

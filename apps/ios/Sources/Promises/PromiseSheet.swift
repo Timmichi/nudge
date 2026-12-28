@@ -40,6 +40,8 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
+    /// "You already promised to call Mom on Fri.", over the card until it's answered or Back.
+    @State private var already: AlreadyPromised?
     /// I did it earlier's own sheet, in this one's place.
     @State private var pickingEarlier = false
     /// "Who else?" shows over the day, time and counts as, from ＋ Add.
@@ -217,6 +219,17 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if let already {
+                AlreadyPromisedSheet(
+                    asked: already, photos: photos, friends: friendList,
+                    back: SheetBack(draft.text) { ask(nil) }
+                ) {
+                    store.sheet = .card(.edit(already.promise))
+                } another: {
+                    ask(nil)
+                    Task { await make() }
+                }
+                .transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingEarlier, let promise = onToday, let late = bubble?.daysLate, !earlierDays.isEmpty {
                 EarlierPromiseSheet(
                     promise: promise, late: late, days: earlierDays, today: today, store: store, photos: photos,
@@ -705,11 +718,11 @@ struct PromiseSheet: View {
         return kind
     }
 
-    /// Counts as, changed right on the card (board g, option 3): the seven kinds, words only, no stars (F7).
+    /// Counts as, changed right on the card (board g, option 3): the seven kinds, each with its stars (F7).
     private var countsAs: some View {
         Menu {
             ForEach(CountsAs.allCases, id: \.self) { kind in
-                Button(kind.title, systemImage: kind.systemImage) {
+                Button(kind.choice, systemImage: kind.systemImage) {
                     draft.countsAs = kind
                     kindChosen = true
                 }
@@ -722,7 +735,7 @@ struct PromiseSheet: View {
 
     @ViewBuilder private var footer: some View {
         if promise == nil {
-            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
+            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving, action: promiseIt)
                 // Nobody picked is the Who step again: it waits for a friend, even with words kept for What.
                 .disabled(!hasWords || whoPick.choosing || repeatEdit != nil)
                 // A hardware keyboard: Command-Return (spec 014, point 6).
@@ -1065,6 +1078,23 @@ struct PromiseSheet: View {
         friends.map {
             Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
         }
+    }
+
+    /// Promise it: a kind you already promised them asks first (specs/008-stars-streak). Not under "You already have
+    /// 'Go for a run' on Tue", which says it, nor on a resend, which may find the promise the first try made.
+    private func promiseIt() {
+        if match == nil, sent == nil,
+            let asked = store.alreadyPromised(
+                draft.countsAs, with: draft.friendIds, on: draft.day, repeats: newRepeat?.pick?.sent(from: draft.day))
+        {
+            ask(asked)
+        } else {
+            Task { await make() }
+        }
+    }
+
+    private func ask(_ asked: AlreadyPromised?) {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { already = asked }
     }
 
     /// Makes the new promise. Once made the card closes and Today reads again. If it can't be made the card stays as

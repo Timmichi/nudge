@@ -35,8 +35,26 @@ struct ShowUpMemory {
 /// Nudge's day for a moment, by the phone's clock and time zone: it starts at 3 AM, so 1:30 AM is still yesterday.
 enum NudgeDay {
     static func of(_ now: Date) -> String {
-        let start = Calendar.current.date(byAdding: .hour, value: -BottomLine.dayStartsAtHour, to: now) ?? now
-        return start.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        date(at: now).formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    }
+
+    /// A moment on the calendar date Nudge's day has: 1:30 AM Tuesday gives one on Monday.
+    static func date(at now: Date, calendar: Calendar = .current) -> Date {
+        // By the clock, not three hours back: on the day clocks go forward, 3 AM is only two hours after midnight.
+        guard isPastMidnight(now, calendar: calendar) else { return now }
+        return calendar.date(byAdding: .day, value: -1, to: now) ?? now
+    }
+
+    /// Midnight to 3 AM: the date has changed and Nudge's day hasn't ended yet.
+    static func isPastMidnight(_ now: Date, calendar: Calendar = .current) -> Bool {
+        calendar.component(.hour, from: now) < BottomLine.dayStartsAtHour
+    }
+
+    /// The next 3 AM.
+    static func end(after now: Date, calendar: Calendar = .current) -> Date? {
+        calendar.nextDate(
+            after: now, matching: DateComponents(hour: BottomLine.dayStartsAtHour, minute: 0, second: 0),
+            matchingPolicy: .nextTime)
     }
 }
 
@@ -91,8 +109,12 @@ struct WelcomeBackHost: View {
                 question: words.question, done: showUp.doneWords, notReached: words.notReached, foot: words.foot,
                 onDone: {
                     // Then anything to remember, after a text, a call or a meet-up.
-                    store.sheet = RememberAsk.after(showUp, friendIds: waiting.friendIds).map { .remember($0) }
-                    Task { await store.keep(found.answering, friendIds: waiting.friendIds) }
+                    store.logOrAsk(
+                        showUp.item, as: showUp.kind, friendIds: waiting.friendIds,
+                        then: RememberAsk.after(showUp, friendIds: waiting.friendIds)
+                    ) {
+                        await store.keep(found.answering, friendIds: waiting.friendIds)
+                    }
                 },
                 onNotReached: { store.sheet = nil },
                 onNotYet: { store.sheet = nil })

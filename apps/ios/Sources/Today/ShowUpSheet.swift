@@ -129,8 +129,9 @@ struct ShowUpSheet: View {
             default:
                 NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
                     // "We met up" asks anything to remember; the other kinds just close.
-                    store.sheet = RememberAsk.after(showUp, friendIds: nil).map { .remember($0) }
-                    Task { await store.keep(answering) }
+                    store.logOrAsk(showUp.item, as: showUp.kind, then: RememberAsk.after(showUp, friendIds: nil)) {
+                        await store.keep(answering)
+                    }
                 }
                 if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
                     NudgeButton("Directions", systemImage: "mappin", kind: .soft) {
@@ -234,8 +235,10 @@ struct ShowUpSheet: View {
             if Self.finishesCallHere(contact: contact, found: found) {
                 // Called some other way: the friend called only, when there are several (spec F6).
                 NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
-                    store.sheet = nil
-                    Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+                    let only = showUp.doneFor(friend)
+                    store.logOrAsk(showUp.item, as: showUp.kind, friendIds: only) {
+                        await store.keep(showUp.answering, friendIds: only)
+                    }
                 }
             }
         }
