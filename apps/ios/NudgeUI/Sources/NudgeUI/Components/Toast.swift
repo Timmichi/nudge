@@ -428,7 +428,7 @@ struct ToastStates: View {
             Toast("Monday cleared", streak: 42)
             Toast("Monday missed · clear today to keep your streak")
             // After a done, once Undo is gone: the rhythm it renewed (title only, the rhythm's icon, no button).
-            Toast("Rhythm with Noah renewed · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
+            Toast("Caught up with Noah · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
             // One tap on Promise (2026-12-15): a next step in words, then Undo.
             Toast("Promised for today", systemImage: "calendar.badge.checkmark", next: .init("Add a time") {}) {}
