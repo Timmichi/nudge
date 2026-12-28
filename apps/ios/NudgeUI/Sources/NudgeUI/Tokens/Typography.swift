@@ -62,6 +62,13 @@ public enum NudgeFont {
         return .custom("Bricolage Grotesque", size: size, relativeTo: style).weight(.bold)
     }
 
+    /// Bricolage Grotesque, bold, at one size whatever the text size: a friend's name in their sky, which is drawn to
+    /// fit the picture.
+    static func displayFixed(_ size: CGFloat) -> Font {
+        NudgeFonts.register()
+        return .custom("Bricolage Grotesque", fixedSize: size).weight(.bold)
+    }
+
     /// DM Sans at a weight.
     public static func body(_ size: CGFloat, _ weight: Font.Weight, relativeTo style: Font.TextStyle) -> Font {
         NudgeFonts.register()

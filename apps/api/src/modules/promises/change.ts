@@ -10,6 +10,7 @@ import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
 import { isAnothersDay } from "../regulars/same-day.js";
 import { defaultChoice, movePromiseReminder, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
+import { NO_DRAFT } from "../show-up/no-draft.js";
 
 // A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time, partOfDay or place null removes
 // it. Setting the time empties the part of the day, and the other way round (rules/part-of-day.ts timingAfter).
@@ -314,6 +315,10 @@ async function changeNudge(db: Db, userId: string, bubble: YourBubble, changes: 
     ...(details === undefined ? {} : { details }),
     ...(countsAs === undefined ? {} : { counts_as: countsAs }),
   });
+  // A Text draft was about the words it had.
+  if ((text ?? bubble.text) !== bubble.text || (details ?? bubble.details) !== bubble.details) {
+    await db.query(`update bubbles set ${NO_DRAFT} where id = $1`, [bubble.id]);
+  }
   return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId: null };
 }
 

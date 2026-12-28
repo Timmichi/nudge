@@ -289,6 +289,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let app = try launchWithJeun()
         let jeun = try openLunchWithJeunAndMia(app).buttons["Jeun"]
         let remove = app.buttons["Remove Jeun"]
+        let title = app.descendants(matching: .any)["title-words"]
+        let atTop = title.frame
 
         jeun.tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
@@ -316,9 +318,13 @@ final class PromiseSheetJourneyTests: XCTestCase {
             XCTAssertFalse(remove.exists, "A second tap that slid by \(slide) should close Remove, not open it again")
         }
 
+        // The drag left the title scrolled out of sight, with Remove over its place: back to the top, where it can be seen.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        XCTAssertTrue(waitUntil { title.frame == atTop }, "A drag down should bring the title back")
         if !remove.exists { jeun.tap() }
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
-        app.descendants(matching: .any)["title-words"].tap()
+        title.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["sheet-title-field"].waitForExistence(timeout: 5),
             "One tap on the title should edit it")

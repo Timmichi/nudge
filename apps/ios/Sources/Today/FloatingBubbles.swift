@@ -24,8 +24,8 @@ struct FloatingBubbles: View {
     /// A later day's board: a promise there has only Already showed up and Call it off, and a nudge nothing to drop on,
     /// so it doesn't lift (`HoldAction.actions(for:laterDay:)`).
     var laterDay = false
-    /// The all-clear moment plays over them: gone from view and touch, though a swipe on the board still changes day.
-    var faded = false
+    /// Promises still being saved (`TodayView.stillPromising`).
+    var stillPromising: Set<String> = []
     /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
     /// word the board's middle.
     var moment: TodayStore.Moment?
@@ -160,11 +160,9 @@ struct FloatingBubbles: View {
                     .scaleEffect(size * lift)
                     // Only the dimming takes this ease: the held one's size keeps the lift and return springs.
                     .animation(NudgeMotion.Hold.stagedFade) {
-                        $0.opacity(hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity)
+                        $0.opacity(motion.physics.isFaint(bubble.id) ? NudgeMotion.Hold.stagedOpacity : 1)
                     }
-                    .animation(NudgeMotion.settle) { $0.opacity(faded ? 0 : 1) }
                     .opacity(node?.opacity ?? 0)
-                    .accessibilityHidden(faded)
                     .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
                     // The held one over the others (under the stage's pills), and on its way home; the rest by `depth`.
                     .zIndex(isHeld || motion.physics.landing == bubble.id ? 10_000 : node?.depth ?? 0)
@@ -175,7 +173,7 @@ struct FloatingBubbles: View {
                             reduceMotion: reduceMotion)
                     )
                     // Off the strip's ends, faded away: not there to touch.
-                    .allowsHitTesting(isHeld || (!faded && (node?.opacity ?? 0) > 0.5))
+                    .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
             if let held {
                 HoldStage(actions: actions(for: held), over: hold.over, stage: stage) {
@@ -332,7 +330,7 @@ struct FloatingBubbles: View {
                 onEnd: { letGo(bubble.id, dropping: true) },
                 onCancel: { letGo(bubble.id, dropping: false) }),
             actions: actions(for: bubble),
-            opens: onOpen != nil && !bubble.asking,
+            opens: onOpen != nil && isMade(bubble),
             open: { open(bubble) },
             openNow: { onOpen?(bubble.id) },
             drop: {
@@ -341,9 +339,12 @@ struct FloatingBubbles: View {
             })
     }
 
+    /// Not a promise Nudge is still asking about, nor one still being saved.
+    private func isMade(_ bubble: Bubble) -> Bool { !bubble.asking && !stillPromising.contains(bubble.id) }
+
     /// What a bubble can be dropped on here: nothing when there's nothing to do, or it isn't a promise yet.
     private func actions(for bubble: Bubble) -> [HoldAction] {
-        onDrop == nil || bubble.asking ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
+        onDrop == nil || !isMade(bubble) ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
     }
 
     private func open(_ bubble: Bubble) {

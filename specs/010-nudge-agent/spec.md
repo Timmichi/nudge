@@ -122,12 +122,13 @@ every day (`rules/nudges.ts`), and Nudge names only the nudges still to come:
 | "Remind me about Leo's birthday", with birthday nudges off for Leo | "Birthday nudges are off for Leo, so nothing will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | The same, on a break from Leo | "You're on a break from Leo until Mon, Mar 1, so no nudge will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | "Remind me about Ana's birthday", with none saved | "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder." With birthday nudges off for Ana, or on a break from Ana, no nudges are promised. |
-| "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. A reminder can't repeat yet, so it would be for one day. Do you still want one? If so, when?" |
-| "Remind me every Monday to water the plants" | It can't repeat yet, so one day is offered before any card |
+| "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so, when?" |
+| "Remind me every Monday to water the plants" | "I can't set a repeat from here yet. Should I make one for Mon, Dec 28? Once it's saved, tap it and set Repeats to Every week." |
 
-A reminder can't repeat until F12 (`specs/016-repeats`): Nudge says so before it makes one, so nobody thinks they have a
-weekly one. "Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a
-claim, and is dropped as before.
+A reminder repeats once Repeats is set on its card (`specs/016-repeats`). The chat's card can't carry a repeat yet, so
+Nudge says so and where to set it before it makes one: nobody thinks they have a weekly one when they have one day.
+"Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a claim, and
+is dropped as before.
 
 **Answers about Nudge itself** (Tim, 2026-12-23: "Nudge should understand how the app works"). A question about how the
 app works is talk, answered from a short guide sent with the chat's rules (`modules/ai/app-guide.ts`):
@@ -138,7 +139,7 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 | "What's a star?" | "You get stars for showing up for a friend: 10 for a text, 40 for a call, 80 for meeting up. They don't buy anything yet." |
 | "When will you nudge me about Noah?", a weekly catch-up due Sun, Dec 27 | "Noah's next nudge comes on Fri, Dec 25. The catch-up is due Sun, Dec 27." |
 | The same, with dinner with Noah promised for Sat, Dec 26 | "No nudge for now: your promise on Sat, Dec 26 covers the catch-up due Sun, Dec 27." |
-| "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, under Nudges about Sam." |
+| "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, near the bottom." |
 | "What's Noah's number?", with "Noah's new number is 415 555 0142" noted on Dec 20 | "Noah's number is 415 555 0142.", with the note's day under it |
 | "Can I share a promise with Noah?", which the guide doesn't cover | "I don't know that one. Want to send it as feedback?" |
 | "yes" after that | "Here it is as feedback. Change anything you like, then send it." with the feedback card (item 10), and "Can I share a promise with Noah?" as its words. Code reads a plain yes when that offer is all Nudge last asked. Nothing is sent until you tap Send feedback |
@@ -490,8 +491,9 @@ dates from Claude. Write tools (Next) never change anything: they propose a card
   Code checks the reply: a number in Nudge's words that appears nowhere in what went to Claude or came back from a
   look-up drops the words, as a claimed save does (with cards offered, the server's line over them; with none, can't
   help, logged `bad_answer`). So "You've made 12 promises with Noah" stands when the look-up said 12, and "about 15"
-  never shows. "3 days from now" is checked against today. A suggestion ("Invite 2 or 3 friends") isn't a count. A count
-  of friends in words is checked from six up; up to five, Nudge names each one, so you can count them.
+  never shows. "3 days from now" is checked against today. A suggestion ("Invite 2 or 3 friends") isn't a count, nor
+  is a month ahead ("late April 2027"). A count of friends in words is checked from six up; up to five, Nudge names each
+  one, so you can count them.
 - **Nothing found is said plainly:** "I couldn't find sushi in your notes." Never a guess, never an invented friend
   or count. A question no look-up can answer gets "I can't look that up yet." and, if it helps, what it can do. "What's my
   ratio of girls to guys?" counts friends by the pronouns you set (She/her against He/him) and says how many are
@@ -830,6 +832,10 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Crisis screen** (full screen, quiet, one button "Close"): "If you or someone you know is thinking about suicide
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
+  From the chat or from a note you've left, it's on screen at once, over whatever is showing. A sheet, a question, a
+  friend's page or an iOS Contacts screen stays as you left it underneath, what you typed included. A recording stops
+  and is thrown away. The flame's full screens and All clear close for it: a colour day counts as seen, and All clear as
+  today's once it has started. None of these opens over it. Only Close puts it away: a tapped notification leaves it up.
 - **Asking who ideas are for:** "Who's it for?", with your friends (most due first) and Just me. After an idea is
   tapped: "Here's a plan. Which day works?" ("Here's a plan for you. Which day works?" for Just me). The app writes
   these, so no AI tag on them; the card under the second has its own.
