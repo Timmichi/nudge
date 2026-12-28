@@ -36,7 +36,7 @@ struct EmptyTodayView: View {
             VStack(spacing: NudgeSpace.m) {
                 Text("Who do you want to keep up with?").font(NudgeFont.heading)
                     .foregroundStyle(NudgeColor.ink).multilineTextAlignment(.center)
-                Text("Add a friend and Nudge will put a few things to do for them here each day.")
+                Text("Add a friend and Nudge tells you when it's time to catch up." + firstFriendStars)
                     .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
                 NudgeButton("Add a friend", systemImage: "person.badge.plus", kind: .soft, action: onAddFriend)
                     .fixedSize()
@@ -62,6 +62,11 @@ struct EmptyTodayView: View {
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
             if !Task.isCancelled { now = Date() }
         }
+    }
+
+    /// The 100 stars come once, and anyone who has had them has at least that many (specs/004-today, "The API").
+    private var firstFriendStars: String {
+        stars == 0 ? " Your first friend gives you 100 stars." : ""
     }
 
     /// The box for typing to Nudge, or the reminder tray, is open over Today.
