@@ -11,6 +11,8 @@ struct WaitingShowUp: Codable, Equatable {
     let friendIds: [String]?
     /// The Nudge day it started on ("YYYY-MM-DD"; a Nudge day starts at 3 AM). Welcome back asks only on that day.
     let day: String
+    /// Text or Call, tapped on a due friend's sheet; nil, the bubble's own kind.
+    var kind: CountsAs?
     /// Nudge went to the background since it started: you really left for Messages, the call or Maps, rather than
     /// cancelling the system's "Call Noah?" and staying.
     var left = false
@@ -97,8 +99,7 @@ struct WelcomeBackHost: View {
     let friends: FriendsStore
 
     var body: some View {
-        if let found = store.sheetBoard?.showUp(waiting.bubbleId) {
-            let showUp = ShowUp(item: found.item, answering: found.answering)
+        if let showUp = store.sheetBoard?.showUp(waiting.bubbleId, as: waiting.kind) {
             let words = WelcomeBackWords(
                 showUp: showUp, today: store.board?.days.first?.date, friendIds: waiting.friendIds)
             let face = words.friends.first ?? showUp.item.friends.first
@@ -113,7 +114,7 @@ struct WelcomeBackHost: View {
                         showUp.item, as: showUp.kind, friendIds: waiting.friendIds,
                         then: RememberAsk.after(showUp, friendIds: waiting.friendIds)
                     ) {
-                        await store.keep(found.answering, friendIds: waiting.friendIds)
+                        await store.finish(showUp, friendIds: waiting.friendIds)
                     }
                 },
                 onNotReached: { store.sheet = nil },

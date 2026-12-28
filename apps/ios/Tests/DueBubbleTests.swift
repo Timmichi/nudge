@@ -73,7 +73,8 @@ import Testing
         #expect(due.bubbleLabel(on: Self.today, pastMidnight: true) == "Due tonight")
         #expect(due.dueDetail(on: Self.today, pastMidnight: true) == "Due tonight. Anything you do counts.")
         #expect(
-            due.promiseIsLate(on: Self.today, pastMidnight: true) == "Leo is due tonight, so Leo would be late first.")
+            due.promiseIsLate(on: Self.today, pastMidnight: true)
+                == "Leo is due tonight and would be late until then.")
         let late = try await item(label: "Rhythm · 1 day late", daysLate: 1)
         #expect(late.bubbleLabel(on: Self.today, pastMidnight: true) == "1 day late")
     }
@@ -81,7 +82,7 @@ import Testing
     // "Any other promise never moves the due day", so promising a later day says what it costs. Break: a tap on
     // tomorrow that looks as if it saves the flame.
     @Test func promisingALaterDaySaysLeoWouldBeLate() async throws {
-        #expect(try await item().promiseIsLate(on: Self.today) == "Leo is due today, so Leo would be late first.")
+        #expect(try await item().promiseIsLate(on: Self.today) == "Leo is due today and would be late until then.")
         #expect(
             try await item(label: "Rhythm · 2 days late", daysLate: 2).promiseIsLate(on: Self.today)
                 == "Leo stays late until then.")

@@ -108,6 +108,11 @@ struct DueSheet: View {
                 }
             }
         } reach: {
+            TextOrCall(name: item.friends.first.map { plainName($0.shortName) } ?? "them") {
+                store.sheet = .showUp(item.id, as: .text)
+            } call: {
+                store.sheet = .showUp(item.id, as: .call)
+            }
         }
         .disabled(rolling)
     }

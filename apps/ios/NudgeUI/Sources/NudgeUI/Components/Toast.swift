@@ -260,7 +260,7 @@ private struct UndoButton: View {
 
 /// What a bubble counts as: the seven kinds, with the icon and the done words each shows. The raw values are the
 /// API's.
-public enum CountsAs: String, CaseIterable, Sendable {
+public enum CountsAs: String, CaseIterable, Codable, Sendable {
     case text, call
     case thinkOfThem = "think_of_them"
     case play, give, help

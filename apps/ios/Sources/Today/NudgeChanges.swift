@@ -22,13 +22,16 @@ extension TodayStore {
                     yours: bubble.text != before.text || serverBoard?.item(id)?.nudge?.yours == true))
         }
         await load()
-        switch answer {
-        case .saved: return .saved(changeId: nil)
-        // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
-        case .refused(Saving.unreadable): return shows(id, before, after) ? .saved(changeId: nil) : .failed
-        case .refused(let reason): return .refused(reason)
-        case .failed: return .failed
-        }
+        let outcome: InPlaceEdits.Outcome =
+            switch answer {
+            case .saved: .saved(changeId: nil)
+            // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
+            case .refused(Saving.unreadable): shows(id, before, after) ? .saved(changeId: nil) : .failed
+            case .refused(let reason): .refused(reason)
+            case .failed: .failed
+            }
+        if case .saved = outcome, (before.text, before.details) != (after.text, after.details) { dropDrafts(of: id) }
+        return outcome
     }
 
     /// Saves a change to a promise from its sheet in place; Today and Coming up read again once it's saved.

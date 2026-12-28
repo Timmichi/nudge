@@ -10,6 +10,8 @@ import SwiftUI
 /// reads the bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
 struct ShowUpSheet: View {
     let id: String
+    /// Text or Call, tapped on a due friend's sheet; nil, the bubble's own kind.
+    var opened: CountsAs?
     let store: TodayStore
     let photos: ContactPhotos
     let friends: FriendsStore
@@ -40,8 +42,8 @@ struct ShowUpSheet: View {
                 notNow: { Task { await desk.notNow() } }
             )
             .onAppear { consentAsked = true }
-        } else if let found = store.sheetBoard?.showUp(id) {
-            sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
+        } else if let showUp = store.sheetBoard?.showUp(id, as: opened) {
+            sheet(showUp)
                 // Back from Settings or Contacts, where access or a number may have changed: read them again.
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
@@ -50,7 +52,7 @@ struct ShowUpSheet: View {
                 }
                 // Once Today shows the contact linked here, Today's link counts again, so a later change made
                 // elsewhere (another contact, or none) is followed.
-                .onChange(of: found.item.friends) { _, friends in
+                .onChange(of: showUp.item.friends) { _, friends in
                     guard let linked, friends.first(where: { $0.id == linked.friend })?.contactId == linked.contact
                     else { return }
                     self.linked = nil
@@ -67,7 +69,7 @@ struct ShowUpSheet: View {
         store.drafts.first { $0.key.hasPrefix("\(id) ") && $0.value.waitingOnConsent != nil }?.value
     }
 
-    private func sheet(_ showUp: ShowUp, answering: PromiseItem) -> some View {
+    private func sheet(_ showUp: ShowUp) -> some View {
         NudgeSheet {
             HStack(alignment: .center, spacing: NudgeSpace.m) {
                 if let friend = showUp.item.friends.first {
@@ -82,11 +84,13 @@ struct ShowUpSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            NudgeField("You wrote") {
-                VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-                    Text(showUp.item.title)
-                    if !showUp.details.isEmpty {
-                        Text(showUp.details).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            if !showUp.item.title.isEmpty {
+                NudgeField(showUp.item.nudgeSays ? "From Nudge" : "You wrote") {
+                    VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                        Text(showUp.item.title)
+                        if !showUp.details.isEmpty {
+                            Text(showUp.details).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+                        }
                     }
                 }
             }
@@ -106,6 +110,9 @@ struct ShowUpSheet: View {
                     if let draft = store.drafts[key] { TextDraftPart(desk: draft, name: plainName(friend.shortName)) }
                 }
                 .task(id: key) {
+                    // Words typed on the sheet before this one save first: Nudge writes from the server's copy, and new
+                    // words end a draft made for the old ones.
+                    await store.inPlace[id]?.settle()
                     let desk =
                         store.drafts[key]
                         ?? TextDraftDesk(
@@ -130,7 +137,7 @@ struct ShowUpSheet: View {
                 NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
                     // "We met up" asks anything to remember; the other kinds just close.
                     store.logOrAsk(showUp.item, as: showUp.kind, then: RememberAsk.after(showUp, friendIds: nil)) {
-                        await store.keep(answering)
+                        await store.finish(showUp, friendIds: nil)
                     }
                 }
                 if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
@@ -237,7 +244,7 @@ struct ShowUpSheet: View {
                 NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
                     let only = showUp.doneFor(friend)
                     store.logOrAsk(showUp.item, as: showUp.kind, friendIds: only) {
-                        await store.keep(showUp.answering, friendIds: only)
+                        await store.finish(showUp, friendIds: only)
                     }
                 }
             }
@@ -266,8 +273,8 @@ struct ShowUpSheet: View {
         let shown = store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId == contact.id
         linked = shown ? nil : (friend.id, contact.id)
         // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
-        if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id,
-            let showUp = store.board?.showUp(id).map({ ShowUp(item: $0.item, answering: $0.answering) })
+        if case .numbers(let numbers) = found, case .showUp(let open, _)? = store.sheet, open == id,
+            let showUp = store.board?.showUp(id, as: opened)
         {
             if !numbers.isEmpty { start(.phone, numbers, for: showUp.doneFor(friend)) }
         }
@@ -301,7 +308,7 @@ struct ShowUpSheet: View {
     /// Opens Messages, the call or Maps, and remembers what welcome back will ask about. Remembered first: iOS can put
     /// Nudge in the background before it says the link opened, and welcome back only asks after that.
     private func leave(to link: URL, for friendIds: [String]?, refused: @escaping () -> Void = {}) {
-        store.leftForShowUp(id, friendIds: friendIds)
+        store.leftForShowUp(id, as: opened, friendIds: friendIds)
         openURL(link) { opened in
             guard !opened else { return }
             store.stayedForShowUp()
@@ -324,8 +331,11 @@ struct ShowUp {
     let item: TodayBoard.Item
     /// The bubble as answering it needs: a promise's own card, or a nudge as a promise on its day.
     let answering: PromiseItem
+    /// Text or Call, tapped on a due friend's sheet, whatever kind the suggestion is.
+    var opened: CountsAs?
 
-    var kind: CountsAs { answering.countsAs }
+    var kind: CountsAs { opened ?? answering.countsAs }
+    var stars: Int { opened?.stars ?? item.starsShown }
     var isPromise: Bool { item.promise != nil }
     /// "Noah", "Sam & Priya".
     var names: String { PromiseItem.joined(item.friends.map { plainName($0.shortName) }) }
@@ -355,7 +365,7 @@ struct ShowUp {
     /// "Call · ★ 20"; a promise adds its time and place: "Meet up · ★ 40 · 12:30 PM · Café Luna". With nothing left to
     /// add, no number at all, never "★ 0" (Tim, 2026-12-15).
     var line: String {
-        var parts = [item.starsShown > 0 ? "\(kind.title) · ★ \(item.starsShown)" : kind.title]
+        var parts = [stars > 0 ? "\(kind.title) · ★ \(stars)" : kind.title]
         if let time = item.promise?.time { parts.append(PromiseItem.clock(time)) }
         if let place = item.promise?.place, !place.isEmpty { parts.append(place) }
         return parts.joined(separator: " · ")
@@ -392,12 +402,12 @@ struct ShowUp {
 extension TodayBoard {
     /// Show up now's bubble, as answering it needs: a promise on any of the 7 days (its sheet offers Show up now ahead
     /// of its day), a nudge on today only (one set aside on another phone moves to tomorrow). Nil once it's answered.
-    func showUp(_ id: String) -> (item: Item, answering: PromiseItem)? {
+    func showUp(_ id: String, as opened: CountsAs? = nil) -> ShowUp? {
         for (index, day) in days.enumerated() {
             guard let item = day.open.first(where: { $0.id == id }) else { continue }
             guard item.promise != nil || index == 0, let answering = item.answering(on: day.date)
             else { return nil }
-            return (item, answering)
+            return ShowUp(item: item, answering: answering, opened: opened)
         }
         return nil
     }

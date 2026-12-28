@@ -271,8 +271,8 @@ import SwiftUI
 
     /// Show up now just sent you to Messages, a call or Directions, from its sheet: welcome back asks how it went when
     /// you're back, the same Nudge day (specs/007-hold-drop, "What you can do" 3).
-    func leftForShowUp(_ id: String, friendIds: [String]?, now: Date = .now) {
-        showUps.save(WaitingShowUp(bubbleId: id, friendIds: friendIds, day: NudgeDay.of(now)))
+    func leftForShowUp(_ id: String, as kind: CountsAs? = nil, friendIds: [String]?, now: Date = .now) {
+        showUps.save(WaitingShowUp(bubbleId: id, friendIds: friendIds, day: NudgeDay.of(now), kind: kind))
     }
 
     /// iOS didn't open it after all (a number it refuses): nothing to ask about.
@@ -291,7 +291,7 @@ import SwiftUI
     func wentAway() {
         outdated()
         guard var waiting = showUps.read() else { return }
-        guard case .showUp(waiting.bubbleId)? = sheet else {
+        guard case .showUp(waiting.bubbleId, _)? = sheet else {
             if !waiting.left { showUps.clear() }
             return
         }
@@ -326,7 +326,7 @@ import SwiftUI
         }
         switch sheet {
         case nil: break
-        case .showUp(let id) where id == waiting.bubbleId: break
+        case .showUp(let id, _) where id == waiting.bubbleId: break
         // Another sheet is open: you've moved on, so it asks nothing, now or later.
         default:
             showUps.clear()
@@ -378,7 +378,7 @@ import SwiftUI
             sheet = nil
         }
         // So does Show up now's, once its bubble has been answered or can't be shown up for.
-        if case .showUp(let id) = sheet, board.showUp(id) == nil {
+        if case .showUp(let id, _) = sheet, board.showUp(id) == nil {
             sheet = nil
         }
         // And welcome back's.
@@ -889,6 +889,12 @@ import SwiftUI
         retries.removeAll { $0.bubble == id && $0.words != nil }
     }
 
+    /// The words Nudge wrote the bubble's texts from are gone, or a catch-up answered it: the drafts go, as the server's
+    /// do (spec 007), so Text Leo writes a new one.
+    func dropDrafts(of id: String) {
+        drafts = drafts.filter { !$0.key.hasPrefix("\(id) ") }
+    }
+
     /// The reminder was changed, done or deleted. Of what waits to be tried again, Promise it would make the promise from
     /// its old words and delete it, and a move's Undo would be refused.
     func dropStale(of reminderId: String) {
@@ -1073,8 +1079,9 @@ enum TodaySheet {
     case alreadyPromised(AlreadyPromised, make: @MainActor () async -> Void)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
-    /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
-    case showUp(String)
+    /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind,
+    /// or by `as`: Text or Call, tapped on a due friend's sheet.
+    case showUp(String, as: CountsAs? = nil)
     /// Back from Messages, a call or Directions: how did it go?
     case welcomeBack(WaitingShowUp)
     /// After a done on a Text, Call or Meet up from Show up now: anything to remember about them?
@@ -1149,7 +1156,7 @@ enum TodaySheet {
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .streak: "streak"
-        case .showUp(let id): "show-up-\(id)"
+        case .showUp(let id, _): "show-up-\(id)"
         case .welcomeBack(let waiting): "welcome-back-\(waiting.bubbleId)"
         case .remember(let ask): "remember-\(ask.bubbleId)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
