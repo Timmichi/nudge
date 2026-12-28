@@ -2,9 +2,9 @@ import NudgeUI
 import SwiftUI
 
 /// "Catch up with Leo", from a tap on the due friend's bubble or a drop on Did it (specs/008-stars-streak, "Bubbles";
-/// board "Tap the due bubble"): Nudge's suggestion, what you did, a day to promise, and a break. A tap on what you did
-/// saves it, whatever the suggestion was. Once late it has I did it earlier. It has no Skip. It reads the bubble from Today's board by its id, so it closes
-/// by itself once you've caught up elsewhere.
+/// board "Tap the due bubble"): Nudge's suggestion, what you did, and a break. A tap on what you did saves it, whatever the
+/// suggestion was. Once late it has I did it earlier. It has no Promise and no Skip. It reads the bubble from Today's
+/// board by its id, so it closes by itself once you've caught up elsewhere.
 struct DueSheet: View {
     let item: TodayBoard.Item
     let nudge: TodayBoard.Nudge
@@ -62,7 +62,6 @@ struct DueSheet: View {
                     store.logOrAsk(item, as: kind) { await store.caughtUp(item, by: kind) }
                 }
             }
-            PromiseDayRow(item: item, today: today, store: store, disabled: rolling)
         } footer: {
             if item.daysLate != nil {
                 NudgeButton("I did it earlier", kind: .outlined) { pickingADay = true }

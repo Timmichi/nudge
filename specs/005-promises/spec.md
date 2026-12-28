@@ -19,7 +19,7 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    One of the same kind already open for that friend on that day, with other words, asks "You already promised to call Mom on
    Fri." (`specs/008-stars-streak`, "A second promise of the same kind"); the two never show together.
 2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
-   the promise, it isn't copied; a rhythm nudge picks its day on its own sheet.
+   the promise, it isn't copied. A rhythm nudge can't be promised (`specs/008-stars-streak`, "Bubbles").
 3. **Move or edit it** before its day, freely. A move past its first day (which ends the Kept your word bonus) or to
    today (which locks it) says so first and waits for "Move to Sat" (2026-12-16,
    `specs/013-edit-in-place`, "Moving the day"). On its day the day is locked; everything else can change (the "Counts as · Meet up · Change" row; another kind than you promised loses Kept your word, Tim 2026-12-26), and you can add a person but not
