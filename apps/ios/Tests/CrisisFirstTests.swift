@@ -171,11 +171,7 @@ import Testing
                 for: "/v1/check-in")
             push.opened = .checkIn
             #expect(await soon { Self.open(in: window) })
-            let checkIn = window.rootViewController?.presentedViewController
-            answer.release()
-            try await Self.close()
-            try await Task.sleep(for: .seconds(2))
-            #expect(checkIn != nil && window.rootViewController?.presentedViewController === checkIn)
+            try await staysUnderIt(in: window, answer)
         }
     }
 
@@ -283,11 +279,7 @@ import Testing
             await answer.sent()
             #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
             _ = try await VoiceOver.find("Promise it", in: window)
-            let promise = window.rootViewController?.presentedViewController
-            answer.release()
-            try await Self.close()
-            try await Task.sleep(for: .seconds(2))
-            #expect(promise != nil && window.rootViewController?.presentedViewController === promise)
+            try await staysUnderIt(in: window, answer)
         }
     }
 
@@ -305,6 +297,19 @@ import Testing
     /// The first text field in `view`.
     private static func field(in view: UIView) -> UITextField? {
         view as? UITextField ?? view.subviews.lazy.compactMap(field).first
+    }
+
+    /// The crisis screen comes up with `answer` and is closed again; the sheet open in `window` never moves.
+    private func staysUnderIt(in window: UIWindow, _ answer: FakeServer.Held) async throws {
+        let sheet = try #require(window.rootViewController?.presentedViewController)
+        answer.release()
+        #expect(await soon { Self.crisis != nil })
+        // A closing sheet takes about a second.
+        try await Task.sleep(for: .seconds(2))
+        #expect(window.rootViewController?.presentedViewController === sheet, "Under the crisis screen")
+        try await Self.close()
+        try await Task.sleep(for: .seconds(2))
+        #expect(window.rootViewController?.presentedViewController === sheet, "After Close")
     }
 
     /// Taps Close, once the crisis screen is up.
