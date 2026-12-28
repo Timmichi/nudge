@@ -57,7 +57,7 @@ final class StarsJourneyTests: XCTestCase {
     }
 
     /// The flame "starts with your first catch-up": before it, the pill at the top of Today holds only the stars (100 for
-    /// your first friend), and it still opens the page; the drawer shows no flame either. The pill with a flame is in
+    /// your first friend), and it opens the page on them; the drawer shows no flame either. The pill with a flame is in
     /// CheckInJourneyTests. Break: a "0" and its faded flame showing, or the pill opening nothing.
     @MainActor
     func testWithNoFlameThePillOpensThePage() {
@@ -73,13 +73,12 @@ final class StarsJourneyTests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 10), "The pill should show the stars alone")
         attachScreenshot(named: "3-no-flame")
         pill.tap()
-        let milestone = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label BEGINSWITH 'Next milestone, '")
-        ).firstMatch
-        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The pill should open the page")
+        let week = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'This week, '"))
+            .firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "The pill should open the page on the stars")
         attachScreenshot(named: "3-no-flame-page")
         app.swipeDown(velocity: .fast)
-        XCTAssertTrue(milestone.waitForNonExistence(timeout: 5), "A swipe down should close the page")
+        XCTAssertTrue(week.waitForNonExistence(timeout: 5), "A swipe down should close the page")
 
         app.buttons["Menu"].firstMatch.tap()
         // Today's own pill, still there behind the drawer, is a button; the drawer's stars aren't.

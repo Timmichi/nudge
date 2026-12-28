@@ -176,6 +176,13 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// The change, then the nudge it answered too. Undone already is answered as it is, so Try again can send both.
+    static func undo(_ api: Client, id: String, _ change: TodayStore.Undo) async -> Saving.Answer<Saving.Saved> {
+        let undone = await undo(api, id: id, changeId: change.changeId)
+        guard case .saved = undone, let nudge = change.nudge else { return undone }
+        return await undo(api, id: nudge.id, changeId: nudge.changeId)
+    }
+
     /// POST /bubbles/:id/take-back: a promise just made goes, and the reminder it replaced comes back, together.
     static func takeBack(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
         do {

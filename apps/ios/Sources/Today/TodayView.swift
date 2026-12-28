@@ -20,6 +20,8 @@ struct TodayView: View {
     var nextDays: [(date: String, bubbles: [Bubble])] = []
     /// Later days' promises whose Kept your word bonus is still on offer: done now, it ends (Tim, 2026-12-16).
     var bonusOnOffer: Set<String> = []
+    /// Promises still being saved, by id: there's no card yet, so they don't lift or open.
+    var stillPromising: Set<String> = []
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
@@ -45,7 +47,7 @@ struct TodayView: View {
     var clears = 0
     /// The answer that cleared Today is still on its way (`TodayStore.clearing`).
     var clearing = false
-    /// Something is over Today (a sheet, the check-in, the chat, a colour day's full screen): the all-clear moment waits.
+    /// Something is over Today (a sheet, the check-in, the chat, a full screen of the flame's): the all-clear moment waits.
     var covered = false
     /// The all-clear moment started or ended: the flame rolls up after it.
     var onClearPlaying: (Bool) -> Void = { _ in }
@@ -57,10 +59,12 @@ struct TodayView: View {
     var weekLimit: Int?
     /// How the flame is doing; nil shows it as before the server sent it.
     var flame: FlameState?
+    /// How long it has been paused, which draws it lower.
+    var daysLate = 1
     /// On the last day to save the flame, what is enough ("A call or a text to Leo is enough."); nil otherwise.
     var lastDay: String?
     /// Tapping the pill: the streak and stars page.
-    var onStreak: () -> Void = {}
+    var onStreak: (StreakStarsSide) -> Void = { _ in }
     /// The flame and its number glow while it goes up (`FlameMoment`).
     var streakGlow = false
     /// Whether a bubble was sent to another day, by its id (`TodayStore.isSentAway`): it floats into
@@ -150,7 +154,8 @@ struct TodayView: View {
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, limit: weekLimit, flying: effects.owed),
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame
+                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow, flame: flame,
+                daysLate: daysLate
             )
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in
@@ -180,7 +185,7 @@ struct TodayView: View {
                     onOpen: onOpen,
                     // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
                     // 2026-12-15).
-                    onDrop: onDrop, laterDay: other != nil, moment: moment,
+                    onDrop: onDrop, laterDay: other != nil, stillPromising: stillPromising, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
                     onOver: {
                         holdOver = $0
@@ -347,7 +352,7 @@ struct TodayView: View {
             // Another day opened under the all-clear moment (a notification tapped): the moment goes.
             if day > 0 { clearPlaying = false }
         }
-        // The all-clear moment's own full screen, or a colour day's, covers Today without leaving it.
+        // The all-clear moment's own full screen, or the flame's, covers Today without leaving it.
         .onDisappear { if !clearPlaying && !covered { leave() } }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)

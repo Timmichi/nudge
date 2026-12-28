@@ -14,6 +14,12 @@ import Observation
     var shown = false
     /// Opens by itself on the next read that finds something: the first of a launch, and of each return to the app.
     var opensOnNextRead = true
+    /// The last read didn't get through.
+    private var couldntRead = false
+    /// It may still open by itself. A read that failed ends its turn, so it doesn't hold back what waits for it.
+    var mayOpen: Bool { opensOnNextRead && !couldntRead }
+    /// The flame's full screens wait: it may still open, or answers kept on the phone are going out and can change them.
+    var goesFirst: Bool { mayOpen || sending != nil }
     /// Answers kept on the phone went out on a read: Today, loading at the same time, may have missed them.
     var sentLater: (() -> Void)?
 
@@ -54,8 +60,12 @@ import Observation
     func read() async {
         reads += 1
         let mine = reads
+        couldntRead = false
         if await sendUnsent() { sentLater?() }
-        guard let waiting = await source.waiting(), mine == reads else { return }
+        let read = await source.waiting()
+        guard mine == reads else { return }
+        couldntRead = read == nil
+        guard let waiting = read else { return }
         let onTheirWay = Set(unsent.all.map(\.rowId))
         take(CheckInQuestion.of(waiting.filter { !onTheirWay.contains($0.id) }))
         guard opensOnNextRead else { return }

@@ -36,7 +36,7 @@ import SwiftUI
         let id: String
         let kind: Kind
         /// What Undo takes back; nil when there's nothing to undo.
-        let undo: Undo?
+        fileprivate(set) var undo: Undo?
         /// The tab it shows on, the one it was raised on: Today's under its strip, another's over that tab (Tim,
         /// 2026-12-16: a done pill shouldn't follow you to Coming up and Friends).
         let tab: TabBar.Tab
@@ -55,6 +55,13 @@ import SwiftUI
         var reminder: ReminderUndo?
         /// The repeat Stop repeating ended, which Undo starts again.
         var regularId: String?
+        /// The nudge a kept promise answered too ("Yes, that was it"), which comes back with it.
+        var nudge: Nudge?
+
+        struct Nudge: Equatable {
+            let id: String
+            let changeId: String
+        }
     }
 
     /// `promised`: a promise made from its question, whose Undo also brings back the reminder it replaced.
@@ -82,6 +89,9 @@ import SwiftUI
     private var promised: PromiseItem?
     /// Nudges being promised now: a second tap before the answer does nothing.
     private var promising: Set<String> = []
+    /// Nudges promised for today since Today was last read: each shows as a promise where it sits, with its card once
+    /// the server has made it.
+    private var turning: [String: (sent: PromiseCalls.Fields, made: PromiseItem?)] = [:]
     /// The day Today's strip shows, the server's date; nil for today.
     var shownDay: String?
     private(set) var moment: Moment?
@@ -106,6 +116,8 @@ import SwiftUI
     private var starMoves = 0
     /// Runs after every save that went through, once Today has been read again: Coming up reads again too.
     var afterSave: (() async -> Void)?
+    /// The promises after today that Coming up has.
+    var comingUpPromises: () -> [PromiseItem] = { [] }
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
     var sheet: TodaySheet? {
         didSet {
@@ -114,8 +126,11 @@ import SwiftUI
             // "Move Gym to 7 PM?" closed with no answer: the changes go.
             if case .changeRepeat(let promise, _) = oldValue { inPlace[promise.id]?.drop() }
             if let id = sheet?.editing { inPlace[id]?.reopen() }
-            // Any sheet but the question's own day picker moves on from it.
-            if case .askedDay = sheet {} else if sheet != nil { endQuestion() }
+            // Any sheet but the question's own day picker, or what its answer asks first, moves on from it.
+            switch sheet {
+            case nil, .askedDay, .alreadyPromised: break
+            default: endQuestion()
+            }
         }
     }
     /// The question a new reminder just raised, with its faint bubble (`PromiseQuestion.swift`).
@@ -144,6 +159,9 @@ import SwiftUI
     private var retries: [(bubble: String?, words: String?, send: () async -> Void)] = []
     /// Those Try again is sending, still to go out.
     private var resending: [(bubble: String?, words: String?, send: () async -> Void)] = []
+    /// The Skips of nudges a kept promise answered that are still out, by the promise's change: each gives back the
+    /// Skip's change, or nil when it didn't save.
+    private var skipping: [String: Task<Undo.Nudge?, Never>] = [:]
     /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
     var inPlace: [String: InPlaceEdits] = [:]
     /// What Coming up last said of each repeat, for its question's words.
@@ -156,7 +174,7 @@ import SwiftUI
     private var readShown = 0
     /// Today as the server last sent it. What shows is this less the bubbles answered since: those still being saved,
     /// and those saved but not yet on a board read since.
-    private var serverBoard: TodayBoard?
+    private(set) var serverBoard: TodayBoard?
     private(set) var saving: Set<String> = []
     /// Times an answer given here finished today, Nudge's optional bubbles aside: the all-clear moment plays for these,
     /// not for a board read again with nothing left (a new day, another phone).
@@ -192,6 +210,12 @@ import SwiftUI
     /// Allow is on its way to the server: the sheet's spinner shows.
     var allowingRoll = false
     private var saved: Set<String> = []
+    /// Reads of Today that follow an answer, still on their way.
+    private var readsAfterAnswer = 0
+    /// An answer, or the read after it, is on its way: what it does to the flame isn't known yet.
+    var settling: Bool { unanswered > 0 || readsAfterAnswer > 0 }
+    /// The board was read since you opened Nudge and since the check-in closed: the flame's full screens go by it.
+    private(set) var fresh = false
 
     /// - Parameters:
     ///   - clock: what times the pill and the pauses between retries (a fake one in tests).
@@ -231,9 +255,16 @@ import SwiftUI
         showUps.clear()
     }
 
+    /// What shows may no longer be so: only a read started after this makes it `fresh` again.
+    func outdated() {
+        fresh = false
+        readShown = readsStarted
+    }
+
     /// Nudge went to the background. Only a Show up now whose sheet is still open is waiting: one closed since (the
     /// call cancelled at "Call Noah?", say) is forgotten, so leaving Nudge later for something else asks nothing.
     func wentAway() {
+        outdated()
         guard var waiting = showUps.read() else { return }
         guard case .showUp(waiting.bubbleId)? = sheet else {
             if !waiting.left { showUps.clear() }
@@ -247,6 +278,8 @@ import SwiftUI
     /// never left for (the call cancelled at "Call Noah?", which only covers Nudge for a moment): it's forgotten, so
     /// switching apps later for something else asks nothing.
     func cameBack(now: Date = .now) {
+        // An answer that finished in the background read Today then.
+        outdated()
         if let waiting = showUps.read(), !waiting.left { showUps.clear() }
         askWelcomeBack(now: now)
     }
@@ -301,6 +334,7 @@ import SwiftUI
         }
         // Saved before this read began, so this board already has them answered.
         saved.subtract(settled)
+        turning = turning.filter { $0.value.made == nil }
         // The stars as the server counts them, unless they've moved here since this read began, or a save that moves
         // them is still on its way: that one's own total comes with its answer, and the next read has it.
         if let stars = board.stars, moves == starMoves, unanswered == 0 {
@@ -309,6 +343,7 @@ import SwiftUI
         }
         if let limit = board.stars?.weekLimit { weekLimit = limit }
         serverBoard = board
+        fresh = true
         redraw()
         // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
         // would be empty, so it closes.
@@ -327,7 +362,15 @@ import SwiftUI
         if case .welcomeBack(let waiting) = sheet, board.showUp(waiting.bubbleId) == nil {
             sheet = nil
         }
+        // And a question about a promise that has been answered or moved.
+        if let promise = sheet?.askedAbout, !stillOpen(promise, on: board) { sheet = nil }
         askWelcomeBack()
+    }
+
+    /// One for a day further off than Today has isn't known to have changed.
+    private func stillOpen(_ promise: PromiseItem, on board: TodayBoard) -> Bool {
+        guard let last = board.days.last?.date, promise.day <= last else { return true }
+        return board.days.contains { $0.open.contains { $0.id == promise.id && $0.promise?.day == promise.day } }
     }
 
     /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
@@ -335,6 +378,28 @@ import SwiftUI
         // A read started before this has the old words: its answer no longer counts.
         readShown = readsStarted
         serverBoard = serverBoard?.with(id, words)
+        redraw()
+    }
+
+    /// Shows a nudge as the promise the server has made of it, or gone from Today for a later day, before Today is read
+    /// again: a read that fails keeps this board.
+    private func show(_ made: PromiseItem, _ sent: PromiseCalls.Fields, today: String) {
+        // A read started before this still has the nudge: its answer no longer counts.
+        readShown = readsStarted
+        if made.day <= today {
+            saved.remove(made.id)
+            turning[made.id] = (sent, made)
+        } else {
+            saved.insert(made.id)
+        }
+        redraw()
+    }
+
+    /// Undone: until Today is read again, the bubble shows as it was when Today was last read.
+    private func showAgain(_ id: String) {
+        readShown = readsStarted
+        saved.remove(id)
+        turning[id] = nil
         redraw()
     }
 
@@ -377,6 +442,7 @@ import SwiftUI
     func redraw() {
         guard let serverBoard else { return }
         var board = serverBoard.hiding(saving.union(saved))
+        for (id, promise) in turning { board = board.promising(id, promise.sent, made: promise.made) }
         for (at, reminder) in board.reminders.enumerated() {
             if let answer = answering[reminder.id] { board.reminders[at].done = answer.done }
         }
@@ -422,8 +488,10 @@ import SwiftUI
 
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id. Its pings stop with
     /// it on the server, with nothing asked (Tim, 2026-12-22). `day` is an earlier one, on a late promise ("I did it
-    /// earlier"); nil is today.
-    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, on day: String? = nil) async {
+    /// earlier"); nil is today. `ticked` is the nudge you ticked off when it was this promise: it goes too.
+    func keep(
+        _ promise: PromiseItem, friendIds: [String]? = nil, on day: String? = nil, ticked nudgeId: String? = nil
+    ) async {
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
             plainName($0.shortName)
@@ -440,6 +508,25 @@ import SwiftUI
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds, day: day)
         } then: { [weak self] kept in
             self?.finish(done, kept, undoing: promise.id)
+            if let nudgeId { self?.answerToo(nudgeId, with: kept.changeId) }
+        }
+    }
+
+    /// The nudge a kept promise answered leaves Today at no cost, and the promise's Undo brings it back. The server may
+    /// have ended it with the promise, so a refusal says nothing.
+    private func answerToo(_ nudgeId: String, with changeId: String) {
+        let actionId = UUID().uuidString
+        skipping[changeId] = Task {
+            var answered: Undo.Nudge?
+            await save(
+                "Skip", hiding: nudgeId, wanted: { false },
+                { [api] in await NudgeCalls.skip(api, id: nudgeId, actionId: actionId) },
+                then: { [self] skipped in
+                    answered = .init(id: nudgeId, changeId: skipped)
+                    if pill?.undo?.changeId == changeId { pill?.undo?.nudge = answered }
+                })
+            skipping[changeId] = nil
+            return answered
         }
     }
 
@@ -521,28 +608,35 @@ import SwiftUI
     }
 
     /// Promise, in one tap (specs/011-one-tap-promise): the nudge becomes your promise for `day` with its own words,
-    /// details and kind, and stays where it is on the board, now a promise. The pill offers Add a time.
+    /// details and kind. The pill offers Add a time.
     func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
-        guard promising.insert(nudge.id).inserted else { return }
-        defer { promising.remove(nudge.id) }
-        // A change from its sheet still out goes first; the promise takes the words as the sheet shows them, saved or
-        // not (one that couldn't be saved isn't lost).
-        let edits = inPlace[nudge.id]
-        if let edits { await edits.settle() }
-        let nudge = board?.item(nudge.id) ?? nudge
-        let words = edits?.shown
         // A nudge from an earlier day still on Today is promised for today: the server refuses a day gone by.
-        let day = max(day, today)
-        let fields = PromiseCalls.Fields(
-            text: words?.text ?? nudge.title, details: words?.details ?? nudge.nudge?.details ?? "",
-            countsAs: words?.countsAs ?? nudge.editableCountsAs, day: day, time: nil, place: "",
-            friendIds: nudge.friends.map(\.id))
+        await promise(nudge, PromiseTap(nudge, day: max(day, today), edits: inPlace[nudge.id]), today: today)
+    }
+
+    /// Sends it, and Try again sends it the same way. At the tap the nudge turns into the promise where it sits, or
+    /// leaves Today for a later day; a save that fails puts it back.
+    private func promise(_ nudge: TodayBoard.Item, _ tap: PromiseTap, today: String) async {
+        guard promising.insert(nudge.id).inserted else { return }
         // Only a rhythm nudge's pill says so; any other offers Add a time, even one that also renews a rhythm.
         let renews = nudge.kind == .rhythm
-        let actionId = UUID().uuidString
-        let started = ContinuousClock.now
-        await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
-            await NudgeCalls.promise(api, id: nudge.id, actionId: actionId, fields)
+        // "Catch up with Leo" waits for the answer.
+        let atOnce = nudge.kind != .rhythm
+        let staysOnToday = tap.fields.day == today
+        if atOnce, staysOnToday {
+            turning[nudge.id] = (tap.fields, nil)
+            redraw()
+        }
+        let answered: () -> Void = { [weak self] in
+            self?.turning[nudge.id] = nil
+            self?.promising.remove(nudge.id)
+        }
+        let again: () async -> Void = { [weak self] in await self?.promise(nudge, tap, today: today) }
+        await save(
+            "Promise", hiding: atOnce && !staysOnToday ? nudge.id : nil, bubble: nudge.id,
+            answered: answered, again: again
+        ) { [api] in
+            await NudgeCalls.promise(api, id: nudge.id, actionId: tap.actionId, tap.send())
         } then: { [weak self] answer in
             // As the server holds it: a promise made by an earlier try whose answer was lost keeps its own day and
             // bonus, and Add a time opens it before Today reads again.
@@ -550,10 +644,11 @@ import SwiftUI
             // The nudge's changes went into the promise: its own sheet starts afresh.
             self?.dropEdits(of: nudge.id)
             self?.promised = made
+            if atOnce { self?.show(made, tap.fields, today: today) }
             // Undo gives back the same nudge (specs/011-one-tap-promise, I3), while the server still would.
             self?.show(
                 .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id, renewsRhythm: renews),
-                undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: started) })
+                undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: tap.sentAt) })
         }
     }
 
@@ -681,6 +776,9 @@ import SwiftUI
     /// In line with what else is sent for a reminder.
     private func sendUndo(_ change: Undo) async {
         guard change.reminder != nil else {
+            var change = change
+            // Undo tapped before the nudge's Skip was answered: it takes that back too, so wait to hear its change.
+            if change.nudge == nil, let skip = skipping[change.changeId] { change.nudge = await skip.value }
             _ = await send(change, in: nil)
             return
         }
@@ -715,13 +813,14 @@ import SwiftUI
                     if let regularId = change.regularId {
                         await RegularCalls.undoEnd(api, id: regularId).map { _ in nil }
                     } else {
-                        await PromiseCalls.undo(api, id: id, changeId: change.changeId).map { _ in nil }
+                        await PromiseCalls.undo(api, id: id, change).map { _ in nil }
                     }
                 }
             },
             then: { [weak self] (reminder: ReminderItem?) in
                 guard let self else { return }
                 if let reminder { savedReminder(reminder) }
+                if change.reminder == nil, change.regularId == nil { showAgain(id) }
                 // Undone, a call-off's "Still want to?" or new day no longer applies.
                 if self.sheet?.promiseId == id { self.sheet = nil }
             }
@@ -833,9 +932,11 @@ import SwiftUI
             // Its pill shows where the save started. One that couldn't save shows on the tab showing (below), so
             // Try again is always in sight.
             answerTab = startedOn
+            readsAfterAnswer += 1
             then(value)
             answerTab = nil
             await load()
+            readsAfterAnswer -= 1
             // Not waited for, so a slow Coming up read never holds back the next save on Try again.
             if let afterSave { Task { await afterSave() } }
             return true
@@ -930,8 +1031,8 @@ enum TodaySheet {
     case dayTaken(PromiseItem, day: String)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
-    /// The pill at the top of Today: the streak and stars page.
-    case streak
+    /// The pill at the top of Today: the streak and stars page, open on the side that was tapped.
+    case streak(StreakStarsSide)
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// Pick a day, on the question after a new reminder.
@@ -940,6 +1041,10 @@ enum TodaySheet {
     case askedEvery(RepeatAsk)
     /// "Did you catch up?", after a reminder about a friend is ticked.
     case count(CountAsk)
+    /// "Was this that call?": what you logged is of a kind you promised them.
+    case wasThatIt(WasThatIt, then: RememberAsk? = nil, log: @MainActor () async -> Void)
+    /// "You already promised to call Mom on Fri.", before a second promise of that kind is made.
+    case alreadyPromised(AlreadyPromised, make: @MainActor () async -> Void)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
@@ -972,11 +1077,21 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
-            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count:
+            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay, .askedEvery, .count, .wasThatIt,
+            .alreadyPromised:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
             .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
             promise.id
+        }
+    }
+
+    /// The promise "Was this that call?" or "You already promised" asks about.
+    var askedAbout: PromiseItem? {
+        switch self {
+        case .wasThatIt(let asked, _, _): asked.promise
+        case .alreadyPromised(let asked, _): asked.promise
+        default: nil
         }
     }
 
@@ -1003,6 +1118,8 @@ enum TodaySheet {
         case .askedDay(let question): "asked-day-\(question.id)"
         case .askedEvery(let asked): "asked-every-\(asked.id)"
         case .count(let asked): "count-\(asked.id)"
+        case .wasThatIt(let asked, _, _): "was-that-it-\(asked.promise.id)"
+        case .alreadyPromised(let asked, _): "already-promised-\(asked.promise.id)"
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .streak: "streak"
