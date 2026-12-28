@@ -941,9 +941,12 @@ is reported to Sentry by name.
   the two picked quietly. In one case it doesn't ask and the server's date is used: the words are one plain weekday
   ("Friday", "fri", "on Friday", "this Friday") the user typed in this message, nothing else in the message names
   another day or moves it, and the model's date is the day right before or after the server's. That is the model
-  miscounting across the end of a month ("Friday" on Wed, Dec 30, 2026 read as Jan 2). A date further off still asks:
+  miscounting across the end of a month ("Friday" on Wed, Dec 30, 2026 read as Jan 2). Other plain weekdays in the
+  message don't count as another day when each has its own card and the model's date for it is right or off the same way:
+  "help Noah move Saturday and Sunday", read as Sunday and Monday, is a card for Saturday and one for Sunday (from the
+  real-AI run of 2026-12-28). A date further off still asks:
   after "dinner next week", a "Friday" can rightly be the later one. So do "next Friday", "before Friday", dates, months,
-  a message with two different days ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
+  a message with two different days and one card ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
   note, whenever the dates differ; and a "Friday" that follows a "before" or "after" in the user's own messages ("Call
   Noah the day after the party", then "Friday"). This goes for a card's day and a ping's, and pings counted from the
   card's day follow the server's date. The model also writes the year that is ending for a day in the next one: a date

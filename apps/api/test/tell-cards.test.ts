@@ -336,6 +336,22 @@ describe("days and times read by code", () => {
     checkedCards([card], { ...context, today: "2026-12-30", noteDays: ["2026-12-28"], yours: [message] }, same, new Date("2026-12-30T20:00:00Z"), [])?.[0];
   const friday = { ...promise, day: "Friday", dayAsDate: "2027-01-02", pings: [] };
 
+  // Dec 28's real-AI run: both days a day late, and both cards lost them. Break: "Which day do you want to help Noah
+  // move?" asked of someone who typed both.
+  it("keeps code's dates for two weekdays with a card each", () => {
+    const both = (saturday: string, sunday: string) => {
+      const move = { ...promise, what: "Help Noah move", pings: [] };
+      const cards = [{ ...move, day: "Saturday", dayAsDate: saturday }, { ...move, day: "Sunday", dayAsDate: sunday }];
+      const said = { ...context, today: "2026-12-30", yours: ["I'll help Noah move on Saturday and Sunday"] };
+      return checkedCards(cards, said, same, new Date("2026-12-30T20:00:00Z"), [])?.map((card) => (card.kind === "promise" ? [card.day, card.needed] : null));
+    };
+    const right = [["2027-01-02", []], ["2027-01-03", []]];
+    expect(both("2027-01-03", "2027-01-04")).toEqual(right);
+    // With the year that is ending, too.
+    expect(both("2026-01-03", "2026-01-04")).toEqual(right);
+    expect(both("2027-01-03", "2027-01-02")).toEqual([[null, ["day"]], [null, ["day"]]]);
+  });
+
   // Break: "Which day do you want to have dinner with Noah?" asked of someone who typed the day.
   it("keeps code's date for a weekday you typed when the model is a day off", () => {
     expect(sent("dinner with Noah Friday", friday)).toMatchObject({ day: "2027-01-01", needed: [] });

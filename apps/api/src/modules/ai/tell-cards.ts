@@ -5,7 +5,7 @@
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
 import { birthdaySaid, type BirthdaySaid, type KnownBirthday } from "../../rules/birthday-words.js";
-import { agreedDay, agreedTime, dayFor, dayGuessed, inComingYear, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, inComingYear, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed, type CardDay } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, MORNING, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -203,6 +203,8 @@ interface Context {
   // names, for "9 her time" and "9 Ingrid's time".
   places: Place[][];
   names: string[];
+  // The days of the answer's cards (cardDays), which checkedCards adds.
+  cardDays?: CardDay[];
   // Your messages in this chat, this one last, for a weekday typed in it (rules/day-words.ts, miscounted).
   yours: string[];
   // The birthdays saved for the friends the chat is about.
@@ -276,7 +278,16 @@ function inRightYear(card: Exclude<CardForm, { kind: "note" }>, from: string): t
 // in this message. A note's words count from its day, so they're always checked.
 function dateToCheck(words: string, asDate: string | null | undefined, from: string, context: Context): string | null {
   const date = given(asDate);
-  return date !== null && from === context.today && miscounted(date, words, context.yours, from) ? null : date;
+  return date !== null && from === context.today && miscounted(date, words, context.yours, from, context.cardDays) ? null : date;
+}
+
+// The day of each card in an answer that has one, as its words and the model's date. A note's words count from its day.
+export function cardDays(cards: CardForm[], today: string): CardDay[] {
+  return cards.flatMap((card) => {
+    if (card.kind === "note" || (card.dayFromNote ?? 0) > 0) return [];
+    const [said, date] = card.kind === "promise" ? [card.day, given(card.dayAsDate)] : [card.happensOn, given(card.happensOnAsDate)];
+    return said === null || date === null ? [] : [{ said, modelRead: inComingYear(date, said, today) }];
+  });
 }
 
 // A day from its words (dayFor), counted from `from` (today, or the day a note was written), checked against the date
@@ -592,6 +603,7 @@ export function checkedCards(
   whole: string[],
 ): Card[] | null {
   if (cards.length < 1 || cards.length > CARDS_MAX) return null;
-  const checked = cards.map((card) => checkedCard(card, context, put, now, whole));
+  const beside = { ...context, cardDays: cardDays(cards, context.today) };
+  const checked = cards.map((card) => checkedCard(card, beside, put, now, whole));
   return checked.every((card) => card !== null) ? (checked) : null;
 }
