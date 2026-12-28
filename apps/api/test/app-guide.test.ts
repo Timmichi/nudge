@@ -46,9 +46,9 @@ describe("the guide to Nudge", () => {
     const now = new Date("2026-12-23T20:00:00Z");
     const la = "America/Los_Angeles";
     expect(guide).toContain("pings an hour before");
-    expect(defaultPromisePings(la, now, { day: "2026-12-26", time: "19:00" })).toEqual([{ day: "2026-12-26", time: "18:00" }]);
+    expect(defaultPromisePings(la, now, { day: "2026-12-26", time: "19:00", partOfDay: null })).toEqual([{ day: "2026-12-26", time: "18:00" }]);
     expect(guide).toContain("7 days before and that morning");
-    expect(defaultPromisePings(la, now, { day: "2027-01-16", time: "19:00" }).map((p) => p.day)).toEqual(["2027-01-09", "2027-01-16"]);
+    expect(defaultPromisePings(la, now, { day: "2027-01-16", time: "19:00", partOfDay: null }).map((p) => p.day)).toEqual(["2027-01-09", "2027-01-16"]);
     expect(guide).toContain("with none it waits");
     expect(defaultReminderPings(la, now, { happensOn: "2026-12-27" })).toEqual([]);
     // specs/008-stars-streak, "Due days and being late".

@@ -180,10 +180,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (moves && changes.day !== undefined) Object.assign(fields, movedTo(bubble, changes.day, now));
         await writeBubble(db, bubble.id, fields);
         const retimed = moves || (changes.time !== undefined && changes.time !== bubble.time);
-        const to = { day: changes.day ?? bubble.day, time: changes.time === undefined ? bubble.time : changes.time };
+        const to = { day: changes.day ?? bubble.day, time: changes.time === undefined ? bubble.time : changes.time, partOfDay: null };
         const pingsBefore =
           retimed && changes.reminder !== "keep"
-            ? await movePromiseReminder(db, userId, now, bubble.id, { day: bubble.day, time: bubble.time }, to)
+            ? await movePromiseReminder(db, userId, now, bubble.id, { day: bubble.day, time: bubble.time, partOfDay: null }, to)
             : null;
         if (after !== undefined) {
           await setFriends(db, userId, bubble, after, today);
@@ -261,7 +261,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           today,
         ]);
         // Its reminder at the default, as for every promise: on with a time, off without (specs/012-reminders, spec 7).
-        const timing = { day: changes.day, time: changes.time ?? bubble.time };
+        const timing = { day: changes.day, time: changes.time ?? bubble.time, partOfDay: null };
         const reminder = await promiseReminderOf(db, userId, now, timing, defaultChoice(timing));
         if (reminder !== null) await savePromiseReminder(db, userId, now, { id: bubble.id, text: changes.text ?? bubble.text }, reminder);
         const promised = await reread(db, userId, bubble.id);

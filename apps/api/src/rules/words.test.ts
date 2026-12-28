@@ -28,6 +28,7 @@ describe("the words on a bubble", () => {
   it.each([
     ["a promise with a time", promise("18:00"), "Promise · 6 PM", null],
     ["a promise at half past", promise("18:30"), "Promise · 6:30 PM", null],
+    ["a promise for the evening", { ...promise(), partOfDay: "evening" }, "Promise · Evening", null],
     ["a promise with no time", promise(), "Promise", null],
     ["a birthday today", nudge("birthday", today), "Birthday · today", null],
     ["a birthday on Saturday", nudge("birthday", "2026-12-12"), "Birthday · Sat", null],

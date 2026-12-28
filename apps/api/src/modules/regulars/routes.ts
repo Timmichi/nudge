@@ -139,7 +139,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           details: details ?? "",
           place: place ?? null,
           repeat,
-          remind: { time: at, on: remind?.on ?? (fits.countsAs === null || remindsByDefault({ time: at })), pings: remind?.pings ?? null },
+          remind: { time: at, on: remind?.on ?? (fits.countsAs === null || remindsByDefault({ time: at, partOfDay: null })), pings: remind?.pings ?? null },
           fromReminderId: fromReminderId ?? null,
           fromBubbleId: fromBubbleId ?? null,
         });

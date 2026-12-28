@@ -41,7 +41,7 @@ export async function becomeFirstPromise(
     promised_counts_as: promisedKindAfter({ day: first.day, promisedCountsAs: first.promisedCountsAs ?? first.countsAs }, countsAs, today),
   });
   await setDateFriends(db, person.id, first, first.day, friendIds, today);
-  const date = { id: first.id, text, day, time: remind.time };
+  const date = { id: first.id, text, day, time: remind.time, partOfDay: null };
   const choice = choiceOn(day, remind, person.timeZone, now);
   // One made before promises had reminders has none to change.
   const missing = first.reminder === null ? await promiseReminderOf(db, person.id, now, date, choice) : null;

@@ -7280,7 +7280,7 @@ internal struct Client: APIProtocol {
     }
     /// The default pings for a promise's Remind me row or a reminder card
     ///
-    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time (the row starts off then, and these are its pings once switched on); more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: a reminder pings only when it has a time, so happensOn alone is [] (it waits in the tray on that day); with a time, day (else happensOn, else today) at time; day alone, or nothing, 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
+    /// for promise (day required, time or partOfDay optional, never both): an hour before its time; 9 AM, 1 PM or 5 PM for the morning, afternoon or evening; or 9 AM on its day with neither (the row starts off then, and these are its pings once switched on); more than 7 days ahead, 7 days before at 9 AM and on the day (9 AM, an hour before its time if earlier, or its part's own time). Once that has passed: an hour from now with no time (with a part of the day, only while that part lasts), at its time with one, and [] (the row starts off) when that has passed too. for reminder: a reminder pings only when it has a time, so happensOn alone is [] (it waits in the tray on that day); with a time, day (else happensOn, else today) at time; day alone, or nothing, 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
     ///
     /// - Remark: HTTP `GET /v1/reminders/default-pings`.
     /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
@@ -7318,6 +7318,13 @@ internal struct Client: APIProtocol {
                     explode: true,
                     name: "time",
                     value: input.query.time
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "partOfDay",
+                    value: input.query.partOfDay
                 )
                 try converter.setQueryItemAsURI(
                     in: &request,

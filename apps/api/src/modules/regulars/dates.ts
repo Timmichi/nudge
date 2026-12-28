@@ -211,7 +211,7 @@ export async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person
   );
   for (const { id, day } of made.rows) {
     await addRows(db, userId, id, rule.friendIds, today);
-    const reminder = await promiseReminderOf(db, userId, now, { day, time: rule.time }, choiceOn(day, rule.remind, timeZone, now));
+    const reminder = await promiseReminderOf(db, userId, now, { day, time: rule.time, partOfDay: null }, choiceOn(day, rule.remind, timeZone, now));
     if (reminder !== null) await savePromiseReminder(db, userId, now, { id, text: rule.text }, reminder);
   }
 }
