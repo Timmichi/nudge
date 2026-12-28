@@ -12,7 +12,29 @@ import os
     private(set) var photos: [String: Image] = [:]
     nonisolated private static let log = Logger(subsystem: "so.trynudge.app", category: "contacts")
 
-    func photo(for contactId: String?) -> Image? { contactId.flatMap { photos[$0] } }
+    /// Friends who show their initials instead of their contact photo, by contact id: chosen on a friend's page and kept
+    /// on this phone.
+    private(set) var showsInitials: Set<String>
+    private let defaults: UserDefaults
+    private static let initialsKey = "friends-showing-initials"
+
+    init(defaults: UserDefaults = .standard, photos: [String: Image] = [:]) {
+        self.defaults = defaults
+        self.photos = photos
+        showsInitials = Set(defaults.stringArray(forKey: Self.initialsKey) ?? [])
+    }
+
+    func photo(for contactId: String?) -> Image? {
+        contactId.flatMap { showsInitials.contains($0) ? nil : photos[$0] }
+    }
+
+    /// Whether there's a photo to show, also while their initials show instead.
+    func hasPhoto(_ contactId: String?) -> Bool { contactId.flatMap { photos[$0] } != nil }
+
+    func show(initials: Bool, for contactId: String) {
+        if initials { showsInitials.insert(contactId) } else { showsInitials.remove(contactId) }
+        defaults.set(showsInitials.sorted(), forKey: Self.initialsKey)
+    }
 
     /// Reads the photos of these contacts again, replacing what was there. Without access to Contacts (turned off in
     /// Settings) no photo shows: every friend is the ghost again.
@@ -191,8 +213,10 @@ struct PickedContact: Equatable {
 
 extension UIApplication {
     /// The screen on top, to show iOS's Contacts screens over it. The scene may still be inactive just after iOS's
-    /// Contacts question closes, so an inactive one in front counts too.
+    /// Contacts question closes, so an inactive one in front counts too. None while the crisis screen is up: nothing
+    /// opens over it.
     @MainActor static var topViewController: UIViewController? {
+        guard !CrisisWindow.isShown else { return nil }
         let scenes = shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene =
             scenes.first { $0.activationState == .foregroundActive }

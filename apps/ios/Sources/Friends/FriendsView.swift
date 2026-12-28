@@ -14,13 +14,17 @@ struct FriendsView: View {
     /// Everything that repeats, as Coming up last read it, for a friend's page to open on.
     let repeating: [RepeatItem]
     let flame: FlameNow
-    /// The promises "We caught up" may have been.
-    let today: TodayStore
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
     var onPromise: (FriendItem) -> Void = { _ in }
     var onReminder: (FriendItem) -> Void = { _ in }
+    /// What's ahead with a friend, and opening one of them from their page.
+    var ahead: (String) -> [ComingUpDay] = { _ in [] }
+    var onOpenPromise: (PromiseItem) -> Void = { _ in }
+    var onOpenReminder: (ReminderItem) -> Void = { _ in }
+    /// Where those are saved, for their pills on the page.
+    let today: TodayStore
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
@@ -28,17 +32,8 @@ struct FriendsView: View {
     /// Friends is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
     @State private var sheet: FriendSheet?
-    /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
-    @State private var problem: String?
-    /// The last "We caught up", shown as the done pill with Undo until `NudgeMotion.undoWindow` ends.
-    @State private var done: DonePill?
     /// The friend whose page is open.
     @State private var opened: String?
-
-    struct DonePill: Equatable {
-        let made: FriendsStore.CaughtUp
-        let name: String
-    }
 
     /// What's typed in search at the bottom (spec 009). Only the tab showing filters by it, so a hidden list keeps its
     /// rows and its scroll.
@@ -46,13 +41,13 @@ struct FriendsView: View {
 
     var body: some View {
         ListPage(tab: .friends, pinned: { donePill }) {
-            if search.isEmpty {
-                HStack(spacing: NudgeSpace.s) {
+            if chrome.showsFilters(on: .friends) {
+                ListFilters(tab: .friends) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
                     FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
                 }
             }
-            if let problem {
+            if let problem = store.problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
             content
@@ -81,7 +76,11 @@ struct FriendsView: View {
             if let sheet { sheetView(sheet) }
         }
         .navigationDestination(item: $opened) { id in
-            FriendPage(id: id, store: store, photos: photos, repeating: repeating, flame: flame)
+            FriendPage(
+                id: id, store: store, photos: photos, repeating: repeating, flame: flame, ahead: ahead(id),
+                today: today,
+                opens: .init(
+                    promise: onOpenPromise, reminder: onOpenReminder, newPromise: onPromise, newReminder: onReminder))
         }
     }
 
@@ -93,39 +92,26 @@ struct FriendsView: View {
         }
     }
 
-    /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
-    @ViewBuilder private var donePill: some View {
-        if let done {
-            pills(done)
-                .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .task(id: done.made.changeId) {
-                    try? await Task.sleep(for: NudgeMotion.undoWindow)
-                    if !Task.isCancelled && self.done == done { withAnimation(NudgeMotion.settle) { self.done = nil } }
+    /// The done pill for the last "We caught up" (F7's pill, under the filters).
+    private var donePill: some View {
+        ZStack(alignment: .top) {
+            if let pill = store.pill {
+                // A tap on its Undo reaches it with empty search open.
+                pill.toastFrame(
+                    in: chrome, shown: shown, above: chrome.pillTop(on: .friends), overTray: false
+                )
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    chrome.donePillHeight = $0
                 }
+                .padding(.horizontal, NudgeSpace.l).padding(.top, chrome.pillTop(on: .friends))
+                .animation(NudgeMotion.settle, value: chrome.pillTop(on: .friends))
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
-    }
-
-    private func pills(_ done: DonePill) -> ToastStack {
-        let stars = done.made.stars > 0 ? done.made.stars : nil
-        // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
-        if done.made.earlier {
-            return ToastStack(
-                Toast(
-                    done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage, stars: stars),
-                message: done.made.changeId)
-        }
-        return DoneToast(done.made.kind, with: done.name, stars: stars, weekFull: done.made.weekFull) { undo(done) }
-            .stack(message: done.made.changeId)
-    }
-
-    private func undo(_ shown: DonePill) {
-        withAnimation(NudgeMotion.settle) { done = nil }
-        Task {
-            problem =
-                await store.undo(shown.made)
-                ? nil : "Couldn't undo catching up with \(shown.name). It's still saved."
-        }
+        .frame(maxWidth: .infinity)
+        .animation(NudgeMotion.settle, value: store.done)
     }
 
     @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {
@@ -134,10 +120,7 @@ struct FriendsView: View {
         case .caughtUp(let friend):
             CaughtUpSheet(
                 friend: friend, store: store, board: today, photos: photos,
-                saved: { made in
-                    problem = nil
-                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
-                }, close: close)
+                saved: { store.show($0, with: plainName(friend.name)) }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
@@ -221,10 +204,11 @@ struct FriendsView: View {
 
     /// Tapping a row opens the friend's page; holding it opens its menu (spec F2, flow 3).
     private func rows(_ friends: [FriendItem]) -> some View {
-        ForEach(friends) { friend in
+        let promises = today.board?.openPromises ?? [:]
+        return ForEach(friends) { friend in
             FriendRow(
                 name: friend.name, fullName: friend.initialsName, photo: photos.photo(for: friend.contactId),
-                status: friend.rowLine, tag: friend.standing?.tag
+                status: friend.rowLine(promises[friend.id]), tag: friend.standing?.tag
             ) {
                 opened = friend.id
             }
@@ -239,7 +223,7 @@ struct FriendsView: View {
                 } else {
                     Button("End break", systemImage: "sun.max") {
                         Task {
-                            problem =
+                            store.problem =
                                 await store.endBreak(friend.id)
                                 ? nil : "Couldn't end the break with \(plainName(friend.name)). Try again."
                         }

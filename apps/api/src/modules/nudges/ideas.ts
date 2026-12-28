@@ -3,10 +3,14 @@
 import { boardOrder } from "../../rules/today.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 
-// "Catch up with Leo" as Today shows it: with the words of the longest waiting of Leo's ideas, unless you typed your own.
+// The idea whose words "Catch up with Leo" has: the longest waiting of Leo's, unless you typed your own.
+export const ideaShown = (dueBubble: YourBubble, ideas: YourBubble[], today: string): YourBubble | undefined =>
+  dueBubble.writtenBy === "you" ? undefined : boardOrder(ideas, today)[0];
+
+// "Catch up with Leo" as Today shows it.
 export function withIdea(dueBubble: YourBubble, ideas: YourBubble[], today: string): YourBubble {
-  const idea = boardOrder(ideas, today)[0];
-  if (idea === undefined || dueBubble.writtenBy === "you") return dueBubble;
+  const idea = ideaShown(dueBubble, ideas, today);
+  if (idea === undefined) return dueBubble;
   const { text, details, countsAs, writtenBy } = idea;
   return { ...dueBubble, text, details, countsAs, writtenBy };
 }
