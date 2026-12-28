@@ -223,12 +223,9 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(waitUntil { !jeun.exists }, "Remove should take Jeun off")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Remove should save, with Undo")
         attachScreenshot(named: "faces-removed")
-        let bonusLine = app.descendants(matching: .any)["early-keep"]
-        let before = bonusLine.frame.minY
         undo.tap()
         XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Undo should put Jeun back")
         sleep(1)
-        XCTAssertEqual(bonusLine.frame.minY, before, accuracy: 1, "The bonus line should keep its height")
         XCTAssertLessThan(jeun.frame.minX, mia.frame.minX, "Jeun should be back in the old place, before Mia")
         attachScreenshot(named: "faces-undone")
     }
@@ -428,12 +425,13 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let day = try openLunchTomorrow(app)
         let before = day.label
         let later = Calendar.current.date(byAdding: .day, value: 3, to: .now) ?? .now
-        // Tim, 2026-12-16: the bonus is only for its day, and the sheet says so before. Break: no line, or one that
-        // asks first.
-        let early = app.descendants(matching: .any)["early-keep"]
-        XCTAssertTrue(early.exists, "Before its day the sheet should say doing it now ends the bonus")
-        XCTAssertTrue(early.label.contains("Doing it today ends the Kept your word bonus"), early.label)
-        attachScreenshot(named: "early-keep")
+        // Tim, 2026-12-27: doing it early keeps the bonus. Break: the sheet warning that it ends, or no button to do it.
+        XCTAssertTrue(app.buttons["Already showed up"].exists, "Before its day you can already mark it done")
+        XCTAssertFalse(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ends the Kept your word bonus'")).firstMatch
+                .exists,
+            "Doing it early keeps the bonus, so nothing should say it ends")
+        attachScreenshot(named: "later-day")
 
         day.tap()
         var laterDay = calendarDay(app, later)
