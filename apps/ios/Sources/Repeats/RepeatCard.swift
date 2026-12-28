@@ -18,7 +18,8 @@ extension RepeatItem {
             id: id, text: text, details: details, countsAs: countsAs, day: next, time: time, place: place,
             keptYourWord: false, state: "open",
             friends: friends.map { .init(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open") },
-            reminder: reminder, shortSentence: shortSentence, repeats: .init(words: words, regularId: id))
+            reminder: reminder, shortSentence: shortSentence, repeats: .init(words: words, regularId: id),
+            partOfDay: partOfDay)
     }
 
     /// The same for a reminder's row; `made` is the reminders Today and Coming up have. It opens before its friend is

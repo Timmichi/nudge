@@ -153,16 +153,40 @@ export function sentenceOf(title: string, names: string[], countsAs: CountsAs | 
   return { sentence: lineFor(words, names, countsAs, joined), shortSentence: lineFor(words, names, countsAs, shortened) };
 }
 
-// The check-in's question under a No (spec F7): "Still want to text Jeun?", or "Still want hotpot with Ingrid?" when the
-// line doesn't start with a verb. The first letter goes to lower case unless it starts a friend's name.
-export function stillWantOf(sentence: string, names: string[]): string {
-  const line = sentence.replace(/[.!?…]+$/u, "");
+// A promise's line on that friend's own page ("Kept your word: lunch", "Let go: call Leo"; specs/003-friends "Friend
+// history"): their name only where the line needs it, as "with Leo" says nothing there. `names`: every friend you have,
+// so "Noah's party" keeps its capital.
+export function onTheirPage(title: string, name: string, countsAs: CountsAs | null, names: string[]): string {
+  const words = capitalised(title.trim());
+  const line = lineFor(words, [name], countsAs, joined);
+  const body = words.replace(ENDING, "") || words;
+  const added = line.startsWith(body) && /^(?:,? with| for| &) /u.test(line.slice(body.length));
+  return midSentence(added && line !== words ? words : line, names);
+}
+
+// Words that keep their capital anywhere. "May" is left out: it starts "May need a lift" too.
+const ALWAYS_CAPITAL = new Set(
+  (
+    "Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February April June July August September October " +
+    "November December Christmas Easter Halloween Thanksgiving Hanukkah Diwali Eid Ramadan Passover"
+  ).split(" "),
+);
+
+// A line as it reads after other words: its first letter in lower case, unless it starts a friend's name, always has a
+// capital ("Christmas dinner"), is "I", or its word has capitals of its own ("BBQ").
+function midSentence(line: string, names: string[]): string {
   const first = line.match(/\p{L}[\p{L}\p{M}]*/u);
   const word = first?.[0] ?? "";
-  const isName = names.some((name) => plainName(name).split(" ")[0] === word);
-  const lowered =
-    first?.index === undefined || isName || word.slice(1) !== word.slice(1).toLowerCase()
-      ? line
-      : `${line.slice(0, first.index)}${line.charAt(first.index).toLowerCase()}${line.slice(first.index + 1)}`;
+  const isName = names.some((name) => /^\p{L}[\p{L}\p{M}]*/u.exec(plainName(name))?.[0] === word);
+  if (first?.index === undefined || isName || ALWAYS_CAPITAL.has(word) || word === "I" || word.slice(1) !== word.slice(1).toLowerCase()) return line;
+  return `${line.slice(0, first.index)}${line.charAt(first.index).toLowerCase()}${line.slice(first.index + 1)}`;
+}
+
+// The check-in's question under a No (spec F7): "Still want to text Jeun?", or "Still want hotpot with Ingrid?" when the
+// line doesn't start with a verb.
+export function stillWantOf(sentence: string, names: string[]): string {
+  const line = sentence.replace(/[.!?…]+$/u, "");
+  const word = line.match(/\p{L}[\p{L}\p{M}]*/u)?.[0] ?? "";
+  const lowered = midSentence(line, names);
   return VERBS.has(word.toLowerCase()) ? `Still want to ${lowered}?` : `Still want ${lowered}?`;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { APP_GUIDE } from "../src/modules/ai/app-guide.js";
 import { keptYourWord, starsOf } from "../src/rules/promises.js";
 import { defaultPromisePings, defaultReminderPings } from "../src/rules/reminders.js";
+import { partsOfDay } from "../src/rules/part-of-day.js";
 import { standsIn } from "../src/rules/rhythm.js";
 import { tagWords } from "../src/rules/tag.js";
 import { fittedTalk, claimsSave } from "../src/rules/talk-reply.js";
@@ -45,10 +46,12 @@ describe("the guide to Nudge", () => {
   it("says what the rules do where they have no number to share", () => {
     const now = new Date("2026-12-23T20:00:00Z");
     const la = "America/Los_Angeles";
-    expect(guide).toContain("pings an hour before");
-    expect(defaultPromisePings(la, now, { day: "2026-12-26", time: "19:00" })).toEqual([{ day: "2026-12-26", time: "18:00" }]);
-    expect(guide).toContain("7 days before and that morning");
-    expect(defaultPromisePings(la, now, { day: "2027-01-16", time: "19:00" }).map((p) => p.day)).toEqual(["2027-01-09", "2027-01-16"]);
+    expect(guide).toContain("the morning at 9 AM, the afternoon at 1 PM, the evening at 5 PM, a set time an hour before");
+    const parts = partsOfDay.map((partOfDay) => defaultPromisePings(la, now, { day: "2026-12-26", time: null, partOfDay })[0]?.time);
+    expect(parts).toEqual(["09:00", "13:00", "17:00"]);
+    expect(defaultPromisePings(la, now, { day: "2026-12-26", time: "19:00", partOfDay: null })).toEqual([{ day: "2026-12-26", time: "18:00" }]);
+    expect(guide).toContain("7 days before too");
+    expect(defaultPromisePings(la, now, { day: "2027-01-16", time: "19:00", partOfDay: null }).map((p) => p.day)).toEqual(["2027-01-09", "2027-01-16"]);
     expect(guide).toContain("with none it waits");
     expect(defaultReminderPings(la, now, { happensOn: "2026-12-27" })).toEqual([]);
     // specs/008-stars-streak, "Due days and being late".
@@ -57,11 +60,14 @@ describe("the guide to Nudge", () => {
     expect(["2026-12-26", "2026-12-27", "2026-12-28"].map((day) => standsIn("2026-12-27", day, "2026-12-24"))).toEqual([true, true, false]);
     // Moved, it loses that (specs/005-promises, "Kept your word").
     const row = { promisedOn: "2026-12-20", doneOn: "2026-12-26" } as Parameters<typeof keptYourWord>[1];
-    const call = { firstDay: "2026-12-26", countsAs: "call" } as const;
+    const call = { firstDay: "2026-12-26", countsAs: "call", promisedCountsAs: "call" } as const;
     expect(guide).toContain("A promise made ahead and kept on the day you first picked adds");
     expect(starsOf({ ...call, moved: false }, row)).toEqual({ kind: 20, keptYourWord: 10 });
     expect([false, true].map((moved) => keptYourWord({ ...call, moved }, row))).toEqual([true, false]);
     expect(guide).toContain("one you move earns no extra stars");
+    // Another kind on its day loses it too (specs/008-stars-streak, "Stars").
+    expect(guide).toContain("one made another kind then (a call to a text) earns no extra stars unless changed back");
+    expect(keptYourWord({ ...call, moved: false, countsAs: "text" }, row)).toBe(false);
     expect(guide).not.toContain("Not today");
   });
 

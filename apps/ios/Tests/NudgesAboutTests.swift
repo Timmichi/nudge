@@ -3,7 +3,7 @@ import Testing
 
 @testable import Nudge
 
-/// "Nudges about Noah" on a friend's page (specs/006-nudges "Screens" 2, decided 2026-12-12): the board's sentences,
+/// A friend's rhythm and nudge settings on their page (specs/003-friends, "A friend's page"): the board's sentences,
 /// with the server's due day, and the two settings sent as PATCH /v1/friends/:id.
 @MainActor struct NudgesAboutTests {
     private func noah(
@@ -15,28 +15,13 @@ import Testing
             status: "Rhythm due Dec 21")
     }
 
-    // Break: the due day missing or in the API's form, a pronoun guessed from the name, or a waiting rhythm not said.
-    @Test func theRhythmRowSaysWhenTheyreDue() {
-        #expect(NudgesAbout.rhythmTitle(noah()) == "Rhythm · Every 2 weeks")
-        #expect(
-            NudgesAbout.rhythmLine(noah())
-                == "The longest you want to go without catching up with Noah. Noah is due Mon Dec 21.")
-        #expect(NudgesAbout.rhythmLine(noah(rhythm: 7, next: 30)).hasSuffix("Monthly after your next catch-up."))
-        // On a break nothing is due: no date.
-        #expect(!NudgesAbout.rhythmLine(noah(dueOn: nil)).contains("due"))
-        #expect(NudgesAbout.rhythmTitle(noah(rhythm: nil, dueOn: nil)) == "Rhythm · None")
-    }
-
     // docs/copy.md, "Names in sentences" (Tim, 2026-12-20): a friend saved as "Ingrid ❤️" is "Ingrid" in the page's
-    // sentences. Break: the heart left in ("Ingrid ❤️ is due"), or the possessive written "Ingrid ❤️'s".
+    // sentences. Break: the heart left in, or the possessive written "Ingrid ❤️'s".
     @Test func theSentencesUseThePlainName() {
         let ingrid = FriendItem(
             id: "f2", name: "Ingrid ❤️", firstName: "Ingrid ❤️", middleName: nil, lastName: nil, contactId: nil,
             rhythmDays: 14, rhythmDueOn: "2026-12-22", nextRhythm: nil, birthday: .init(month: 3, day: 4, year: nil),
             pips: 3, onBreak: nil, status: "Rhythm due Dec 22")
-        #expect(
-            NudgesAbout.rhythmLine(ingrid)
-                == "The longest you want to go without catching up with Ingrid. Ingrid is due Tue Dec 22.")
         #expect(NudgesAbout.birthdayLine(ingrid)?.hasPrefix("Ingrid's birthday is Mar 4.") == true)
     }
 

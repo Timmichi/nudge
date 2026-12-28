@@ -102,7 +102,8 @@ public struct Toast: View {
     /// What VoiceOver says: everything the pill shows, in order ("Met up with Sam, 30 stars").
     var spoken: String {
         [
-            title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, streak.map { "\($0) day streak" }, detail,
+            title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, streak.map { FlameState.going.spoken(days: $0) },
+            detail,
         ].compactMap(\.self).joined(
             separator: ", ")
     }
@@ -259,7 +260,7 @@ private struct UndoButton: View {
 
 /// What a bubble counts as: the seven kinds, with the icon and the done words each shows. The raw values are the
 /// API's.
-public enum CountsAs: String, CaseIterable, Sendable {
+public enum CountsAs: String, CaseIterable, Codable, Sendable {
     case text, call
     case thinkOfThem = "think_of_them"
     case play, give, help
@@ -289,6 +290,18 @@ public enum CountsAs: String, CaseIterable, Sendable {
         case .meetUp: "Meet up"
         }
     }
+
+    /// The stars doing it earns (spec 008, "Stars"), shown before the server answers with what it paid.
+    public var stars: Int {
+        switch self {
+        case .text, .thinkOfThem: 10
+        case .call, .play: 20
+        case .give, .help, .meetUp: 40
+        }
+    }
+
+    /// The kind in a menu, with what it earns: "Meet up · 40 stars".
+    public var choice: String { "\(title) · \(stars) stars" }
 
     /// What the done pill says you did: "Met up with Sam".
     public func done(with name: String) -> String {

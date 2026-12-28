@@ -57,8 +57,8 @@ struct NotePageView: View {
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
-        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .grownNote(from: store.isNew && !store.hasWords ? NoteZoom.newNote : store.id) {
+        .crisisScreen(isPresented: $store.crisisShown, speaking: speaking)
+        .grownNote(from: store.isNew && !store.hasWords && store.starter == nil ? NoteZoom.newNote : store.id) {
             grown = true
         } going: {
             setBehind()

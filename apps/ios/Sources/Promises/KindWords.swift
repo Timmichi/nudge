@@ -24,6 +24,19 @@ enum KindWords {
         }
     }
 
+    /// Doing it, in a sentence about a promise: "You promised to call Mom".
+    static func doing(_ kind: CountsAs, with name: String) -> String {
+        switch kind {
+        case .text: "text \(name)"
+        case .call: "call \(name)"
+        case .give: "give \(name) something"
+        case .play: "play with \(name)"
+        case .help: "help \(name)"
+        case .meetUp: "meet up with \(name)"
+        case .thinkOfThem: "think of \(name)"
+        }
+    }
+
     /// Whole words that each point to one kind. Kept short and plain: a word that could mean two kinds isn't here.
     private static let kinds: [String: CountsAs] = {
         let lists: [(CountsAs, [String])] = [

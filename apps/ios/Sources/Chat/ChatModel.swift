@@ -19,8 +19,11 @@ struct ProposedCard: Codable, Equatable, Sendable {
     var details: String
     /// A promise's day, or the day a reminder's thing happens ("2026-12-18"); nil when none.
     var day: String?
-    /// A promise's time ("19:00"); nil for none.
-    var time: String?
+    /// A promise's time ("19:00"); nil for none. Setting one takes the part of the day off.
+    var time: String? { didSet { if time != nil { partOfDay = nil } } }
+    /// The part of its day you picked by hand instead of a time. Nudge itself never fills it in. Optional, so chats kept
+    /// before it still load.
+    var partOfDay: DayPart? = nil { didSet { if partOfDay != nil { time = nil } } }
     /// A promise's kind, as the API words it ("meet_up").
     var countsAs: String
     var friendIds: [String]
@@ -71,6 +74,9 @@ struct ProposedCard: Codable, Equatable, Sendable {
         if part == .time { guessed?.time = nil }
         if guessed?.day == nil && guessed?.time == nil { guessed = nil }
     }
+
+    /// When on its day: "7 PM", "Evening"; nil for any time.
+    var when: String? { time.map(PromiseItem.clock) ?? partOfDay?.title }
 
     /// Nudge can't tell how often: its row asks.
     var needsRepeat: Bool { needed.contains("repeats") }
@@ -244,7 +250,7 @@ enum ChatWords {
     {
         var parts: [String] = []
         if before.day != after.day, let day = after.day { parts.append("Moved to \(dayWords(day, today: today))") }
-        if before.time != after.time { parts.append(after.time.map { "Time \(PromiseItem.clock($0))" } ?? "No time") }
+        if before.when != after.when { parts.append(after.when.map { "Time \($0)" } ?? "No time") }
         if !before.repeatsAs(after) {
             parts.append(after.needsRepeat ? "Repeats?" : now(after.repeats?.pick))
         }
@@ -263,7 +269,7 @@ enum ChatWords {
                 let on = newDay ? "\(dayWords(ping.day, today: today)) " : ""
                 parts.append("Reminder \(on)\(PromiseItem.clock(ping.time))")
             } else if after.kind == .promise {
-                parts.append(after.time == nil ? "No reminder" : "Usual reminder")
+                parts.append(after.when == nil ? "No reminder" : "Usual reminder")
             }
         }
         if before.what != after.what { parts.append("New words") }
@@ -368,7 +374,7 @@ extension ChatWords {
             guard card.kind == .promise else { return (status, card.what, "") }
             // No month, so the words keep the room.
             let day = card.day.map { $0 == today ? "Today" : LocalDay.words($0, .dateTime.weekday(.abbreviated).day()) }
-            let when = [day, card.time.map(PromiseItem.clock)].compactMap { $0 }.joined(separator: ", ")
+            let when = [day, card.when].compactMap { $0 }.joined(separator: ", ")
             return (status, card.what, when)
         }
         let kind =

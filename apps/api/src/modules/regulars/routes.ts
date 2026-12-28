@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../../rules/day.js";
+import { partsOfDay, setsBoth } from "../../rules/part-of-day.js";
 import { remindsByDefault } from "../../rules/reminders.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
@@ -27,8 +28,10 @@ const NewRegular = z.object({
   countsAs: z.enum(countsAsKinds).optional(),
   place: Place.optional(),
   time: Clock.optional(),
+  // A promise only, instead of a time; both is 400.
+  partOfDay: z.enum(partsOfDay).optional(),
   repeat: RepeatShape,
-  // Left out: on, with the default pings; for a promise with no time, off, as on a one-time promise.
+  // Left out: on, with the default pings; for a promise with no time or part of the day, off, as on a one-time promise.
   remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).max(20).optional() }).optional(),
   // Your saved reminder that becomes the first date, or for a promise your saved promise.
   fromReminderId: z.string().optional(),
@@ -38,20 +41,22 @@ const NewRegular = z.object({
 const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true, fromBubbleId: true })
   .partial()
   .extend({ text: What.optional() })
-  // Fields to empty: time (any time) and a promise's place.
-  .extend({ remove: z.array(z.enum(["time", "place"])).max(2).optional() });
+  // Fields to empty: the time, and a promise's part of the day and place.
+  .extend({ remove: z.array(z.enum(["time", "partOfDay", "place"])).max(3).optional() });
 
 // What a new repeat needs that its fields can't say one by one, with its text as it's saved; null: refused. A promise
 // is what the card for a single one takes (promises/routes.ts).
-function fitting({ makes, friendIds, text, countsAs, place, fromReminderId, fromBubbleId }: z.infer<typeof NewRegular>) {
+function fitting(sent: z.infer<typeof NewRegular>) {
+  const { makes, friendIds, text, countsAs, place, partOfDay, fromReminderId, fromBubbleId } = sent;
   if (makes === "reminder") {
     const what = What.safeParse(text);
-    if (!what.success || friendIds.length > 1 || countsAs !== undefined || place !== undefined || fromBubbleId !== undefined) return null;
+    const promiseOnly = [countsAs, place, partOfDay, fromBubbleId].some((value) => value !== undefined);
+    if (!what.success || friendIds.length > 1 || promiseOnly) return null;
     return { text: what.data, countsAs: null };
   }
   const title = Title.safeParse(text);
   if (!title.success || friendIds.length === 0 || hasDuplicates(friendIds)) return null;
-  if (countsAs === undefined || !placeFits(countsAs, place ?? null) || fromReminderId !== undefined) return null;
+  if (countsAs === undefined || !placeFits(countsAs, place ?? null) || fromReminderId !== undefined || setsBoth(sent)) return null;
   return { text: title.data, countsAs };
 }
 // past_day: it starts before today in your time zone.
@@ -107,11 +112,11 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           description:
             "Makes one promise or reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the " +
             "later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or " +
-            "meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs or place. " +
+            "meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs, place or partOfDay. A promise has time or partOfDay, never both. " +
             "repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a " +
             "clock time; remind.pings left out is one ping at time, or none without a time. Each date of a promise has its own " +
-            "reminder: remind.pings left out is a one-time promise's default (an hour before, or 9 AM), and remind left out is " +
-            "on with a time and off without. A reminder saved after today's last ping starts on its next date, and " +
+            "reminder: remind.pings left out is a one-time promise's default (an hour before, its part's own time, or 9 AM), and " +
+            "remind left out is on with a time or a part of the day and off with neither. A reminder saved after today's last ping starts on its next date, and " +
             "repeat.startsOn says which. A resend with the same actionId answers the repeat " +
             "already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in " +
             "place of its own; today's stays today's, also after its ping. fromBubbleId is the same for a saved promise: " +
@@ -127,7 +132,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { actionId, friendIds, details, place, time: at = null, remind, fromReminderId, fromBubbleId } = request.body;
+        const { actionId, friendIds, details, place, time = null, partOfDay = null, remind, fromReminderId, fromBubbleId } = request.body;
         const repeat = repeatOf(request.body.repeat);
         const fits = fitting(request.body);
         if (repeat === null || fits === null) return reply.code(400).send({ error: "bad_request" });
@@ -139,7 +144,8 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           details: details ?? "",
           place: place ?? null,
           repeat,
-          remind: { time: at, on: remind?.on ?? (fits.countsAs === null || remindsByDefault({ time: at })), pings: remind?.pings ?? null },
+          partOfDay,
+          remind: { time, on: remind?.on ?? (fits.countsAs === null || remindsByDefault({ time, partOfDay })), pings: remind?.pings ?? null },
           fromReminderId: fromReminderId ?? null,
           fromBubbleId: fromBubbleId ?? null,
         });
@@ -158,11 +164,12 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           description:
             "Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and " +
             "every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties " +
-            "the time or a promise's place, and sending one and removing it at once is 400. repeat and remind each replace " +
+            "the time, or a promise's partOfDay or place, and sending one and removing it at once is 400. A time and a part of the day " +
+            "replace each other: sending one clears the other, on every open date too, and both is 400. repeat and remind each replace " +
             "the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand " +
             "keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its " +
             "new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their " +
-            "pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off " +
+            "pings, on again brings them back, and left out its pings move with the time or part of the day (the default goes on with one and off " +
             "without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no " +
             "date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't " +
             "yours, everyone on it is in Recently deleted, or it has stopped.",
@@ -175,16 +182,19 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { time, place, remind, remove = [], ...body } = request.body;
+        const { time, partOfDay, place, remind, remove = [], ...body } = request.body;
         const repeat = body.repeat === undefined ? undefined : repeatOf(body.repeat);
         const noTime = remove.includes("time");
+        const noPart = remove.includes("partOfDay");
         const noPlace = remove.includes("place");
-        const sentAndRemoved = (noTime && time !== undefined) || (noPlace && place !== undefined);
-        if (repeat === null || sentAndRemoved) return reply.code(400).send({ error: "bad_request" });
+        const sentAndRemoved =
+          (noTime && time !== undefined) || (noPart && partOfDay !== undefined) || (noPlace && place !== undefined);
+        if (repeat === null || sentAndRemoved || setsBoth({ time, partOfDay })) return reply.code(400).send({ error: "bad_request" });
         const now = clock();
         const changed = await regulars.change(account, now, request.params.id, {
           ...body,
           time: noTime ? null : time,
+          partOfDay: noPart ? null : partOfDay,
           place: noPlace ? null : place,
           repeat,
           remind: remind === undefined ? undefined : { on: remind.on, pings: remind.pings ?? null },

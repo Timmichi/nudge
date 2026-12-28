@@ -36,10 +36,21 @@ import Observation
     private var usualPings: [String: [ProposedCard.Ping]] = [:]
     /// Why a card's save didn't go through, shown on it.
     private(set) var problems: [UUID: String] = [:]
+    /// "You already promised to call Mom on Fri.", asked before a promise card is saved.
+    var secondPromise: SecondPromise?
+    /// The save ids of promises sent: a resend may find the promise its first try made, so it never asks about it.
+    private var sent: Set<String> = []
     /// The part of a card being changed by hand, while it is (`ChatEditing.swift`).
     var edit: Edit?
     /// The words or Details as they're typed in the box while it's the card's editor.
     var editWords = ""
+
+    /// The card that waits for the question's answer.
+    struct SecondPromise {
+        let cardId: UUID
+        let savedWords: String
+        let asked: AlreadyPromised
+    }
 
     /// A message sent and not answered yet: Try again resends it with the same action id.
     struct Waiting: Equatable, Codable {
@@ -73,6 +84,8 @@ import Observation
     private let clock: any Clock<Duration>
     /// Your friends' names by id, for the cards and the change lines.
     var name: (String) -> String = { _ in "a friend" }
+    /// A promise of a card's kind you already have open with one of its friends.
+    var alreadyPromised: (ProposedCard) -> AlreadyPromised? = { _ in nil }
     /// Whether they're still your friend: the server refuses a message that picks someone who isn't.
     var isFriend: (String) -> Bool = { _ in true }
     /// Today's date on the server, for "Today" and "Sat 28".
@@ -636,6 +649,9 @@ import Observation
                 continue
             }
             claimed.insert(items[found].id)
+            // Nudge never sees a part of the day you picked, so its answer can't mean to take it off; a time replaces it.
+            // Before the repeat's check, which asks what else this answer changed.
+            if card.time == nil { card.partOfDay = before.partOfDay }
             if before.repeatsRow != nil, card.repeatsRow == nil {
                 if before.needsRepeat, parts(changedFrom: before, to: card) != [.repeats] {
                     // "At 7" doesn't answer "Repeats?", so it still asks; "only once" changes nothing else, and does.
@@ -814,8 +830,9 @@ import Observation
     }
 
     /// The card's one button: saved through the same route as by hand, then the card shrinks to its one line. Each
-    /// call carries the card's save id, so a retry never saves it twice.
-    func save(_ id: UUID, savedWords: String) async {
+    /// call carries the card's save id, so a retry never saves it twice. `another` is the answer to a second promise of
+    /// one kind.
+    func save(_ id: UUID, savedWords: String, another: Bool = false) async {
         guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body,
             card.ready, !saving.contains(id), edit == nil
         else { return }
@@ -824,6 +841,14 @@ import Observation
             problems[id] = ChatWords.alreadyPromised
             return
         }
+        // Not once that has warned: it's the same question.
+        if card.kind == .promise, !another, problems[id] != ChatWords.alreadyPromised, !sent.contains(card.saveId),
+            let asked = alreadyPromised(card)
+        {
+            secondPromise = SecondPromise(cardId: id, savedWords: savedWords, asked: asked)
+            return
+        }
+        sent.insert(card.saveId)
         saving.insert(id)
         problems[id] = nil
         let api = api
@@ -859,17 +884,17 @@ import Observation
     }
 
     /// When a promise card's reminder pings, as its save makes it: its own pings still to come, else the server's usual
-    /// ones, and none with no time. nil while the usual ones aren't read, once one of them has passed, or for a repeat
-    /// whose usual ones have passed today: they still come on its later dates.
+    /// ones, and none with no time of day. nil while the usual ones aren't read, once one of them has passed, or for a
+    /// repeat whose usual ones have passed today: they still come on its later dates.
     func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
         if let saved = card.savedPings { return saved }
         // Each date of a repeat has its own, so one passed today still pings on the next.
         if card.repeats?.pick != nil, !card.pings.isEmpty { return card.pings }
         let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
         if !ahead.isEmpty { return ahead }
-        guard let day = card.day, let time = card.time else { return [] }
+        guard let day = card.day, let when = card.time ?? card.partOfDay?.rawValue else { return [] }
         // One that has passed since it was read isn't what the save gets any more.
-        guard let usual = usualPings["\(day) \(time)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
+        guard let usual = usualPings["\(day) \(when)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
             return nil
         }
         return usual.isEmpty && card.repeats?.pick != nil ? nil : usual
@@ -878,10 +903,12 @@ import Observation
     /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
     /// the next time the card shows.
     func readUsualPings(_ card: ProposedCard) async {
-        guard card.kind == .promise, let day = card.day, let time = card.time, remindMe(card) == nil,
-            let read = await ReminderCalls.promiseDefaults(api, day: day, time: time)
+        guard card.kind == .promise, let day = card.day, let when = card.time ?? card.partOfDay?.rawValue,
+            remindMe(card) == nil,
+            let read = await ReminderCalls.promiseDefaults(
+                api, day: day, time: card.time, partOfDay: card.partOfDay)
         else { return }
-        usualPings["\(day) \(time)"] = read.map { .init(day: $0.day, time: $0.time) }
+        usualPings["\(day) \(when)"] = read.map { .init(day: $0.day, time: $0.time) }
             .filter { Self.isAhead($0, of: now()) }
     }
 
@@ -898,7 +925,7 @@ import Observation
         items.contains { item in
             guard item.id != id, case .card(let saved, let words?) = item.body, saved.kind == .promise, !words.isEmpty
             else { return false }
-            return saved.isSameThing(as: card) && saved.day == card.day && saved.time == card.time
+            return saved.isSameThing(as: card) && saved.day == card.day && saved.when == card.when
         }
     }
 
@@ -925,13 +952,13 @@ import Observation
             guard let day = card.day else { return .refused("no_day") }
             let fields = PromiseCalls.Fields(
                 text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
-                place: "", friendIds: card.friendIds)
+                partOfDay: card.partOfDay, place: "", friendIds: card.friendIds)
             if let pick = card.repeats?.pick {
                 let pings = card.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
                 return await RegularCalls.makeNew(
                     api, actionId: id, fields, first: nil, repeats: pick.sent(from: day),
-                    // With no time there's no usual one, as on a new promise.
-                    reminder: pings.isEmpty ? (card.time == nil ? .off : .on) : .pings(pings)
+                    // With no time of day there's no usual one, as on a new promise.
+                    reminder: pings.isEmpty ? (card.when == nil ? .off : .on) : .pings(pings)
                 ).map { _ in Saving.Saved() }
             }
             // A ping passed since Nudge answered is left out: the server refuses a ping in the past.
@@ -1110,7 +1137,7 @@ import Observation
         if before.details != after.details { parts.insert(.details) }
         if before.friendIds != after.friendIds || before.unknownNames != after.unknownNames { parts.insert(.friends) }
         if before.day != after.day { parts.insert(.day) }
-        if before.time != after.time { parts.insert(.time) }
+        if before.when != after.when { parts.insert(.time) }
         if !before.repeatsAs(after) { parts.insert(.repeats) }
         if before.countsAs != after.countsAs { parts.insert(.countsAs) }
         if before.pings != after.pings { parts.insert(.reminder) }
@@ -1132,7 +1159,7 @@ import Observation
             fields.append("friends")
         }
         if proposed.day != saved.day { fields.append(saved.kind == .reminder ? "happensOn" : "day") }
-        if proposed.time != saved.time { fields.append("time") }
+        if proposed.when != saved.when { fields.append("time") }
         if !proposed.repeatsAs(saved) { fields.append("repeat") }
         if proposed.countsAs != saved.countsAs { fields.append("countsAs") }
         if proposed.pings != saved.pings { fields.append("pings") }
