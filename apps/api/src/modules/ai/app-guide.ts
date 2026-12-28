@@ -40,7 +40,7 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - You pick at most ${countTo(MAX_NUDGES_A_DAY)} nudges a day for each friend. A catch-up that's due and the birthday itself always come.
   - A break from a friend: no nudges about them and nothing due until it ends. Your promises with them stay.
   - Stars are for what you do for friends: Text or Think of them ${stars("text")}, Call or Play ${stars("call")}, Give, Help or Meet up ${stars("meet_up")}.
-    A promise made ahead and kept on the day you first picked adds ${n(BONUS_STARS)}, once a day for each friend: ${kept("text")}, ${kept("call")} or ${kept("meet_up")}
+    A promise made ahead and kept by the day you first picked, not the day you made it, adds ${n(BONUS_STARS)}, once a day for each friend: ${kept("text")}, ${kept("call")} or ${kept("meet_up")}
     in all. Only the biggest thing for each friend each day counts, up to ${n(WEEK_LIMIT)} stars a week. Your first friend
     gives you ${n(FIRST_FRIEND_STARS)} once, outside that limit. They don't buy anything yet.
   - Streak, the flame: it grows by 1 every day nobody is late, even on idle days. Late starts the day after a missed due

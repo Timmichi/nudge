@@ -164,10 +164,15 @@ export const fingerprint = (b: YourBubble): string =>
     ...(b.partOfDay === null ? [] : [b.partOfDay]),
   ]);
 
+// Made by Pick a new day: told by its link to the broken promise, or, once that's emptied, by moved_at set the moment it
+// was made.
+export const isMakeUp = (b: YourBubble): boolean =>
+  b.makesUpForBubbleId !== null || (b.movedAt !== null && b.movedAt.getTime() === b.createdAt.getTime());
+
 // What the promise rules need to know about a bubble (rules/promises.ts).
 export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   firstDay: bubble.firstDay,
-  moved: bubble.movedAt !== null,
+  moved: isMakeUp(bubble) || (bubble.firstDay !== null && bubble.day !== null && bubble.day > bubble.firstDay),
   countsAs: bubble.countsAs,
   promisedCountsAs: bubble.promisedCountsAs,
 });

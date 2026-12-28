@@ -22,14 +22,15 @@ const firstDay = "2026-12-12";
 const basketball: PromiseFacts = { firstDay, moved: false, countsAs: "meet_up", promisedCountsAs: "meet_up" };
 
 describe("Kept your word", () => {
-  // Break: any of the four conditions (made ahead, on its first day, done on that day, still the kind promised) dropped, or
-  // the bonus following the kind (half of it, as it was before).
+  // Break: any of the four conditions (done after the day it was made, by its first day, not moved past it, still the kind
+  // promised) dropped, or the bonus following the kind (half of it, as it was before).
   it.each([
     ["made ahead, kept on its day", basketball, "2026-12-10", firstDay, { kind: 40, keptYourWord: 10 }],
-    // Tim, 2026-12-16: only on its day.
-    ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 40, keptYourWord: 0 }],
+    // Tim, 2026-12-27: doing it early keeps the bonus, but not on the day it was made.
+    ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 40, keptYourWord: 10 }],
+    ["made ahead, kept the day it was made", basketball, "2026-12-10", "2026-12-10", { kind: 40, keptYourWord: 0 }],
     ["made on its day, or a friend added on its day (their part)", basketball, firstDay, firstDay, { kind: 40, keptYourWord: 0 }],
-    ["moved (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 40, keptYourWord: 0 }],
+    ["moved past its first day (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 40, keptYourWord: 0 }],
     ["done after its first day", basketball, "2026-12-10", "2026-12-13", { kind: 40, keptYourWord: 0 }],
     ["a text", { ...basketball, countsAs: "text", promisedCountsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 10 }],
     ["a call", { ...basketball, countsAs: "call", promisedCountsAs: "call" }, "2026-12-10", firstDay, { kind: 20, keptYourWord: 10 }],
@@ -39,14 +40,17 @@ describe("Kept your word", () => {
     expect(starsOf(facts, { promisedOn, doneOn })).toEqual(stars);
   });
 
-  // Break: the card offering a bonus that keeping it can no longer earn.
-  it("is on offer only while it could still be earned", () => {
+  // Break: the card offering a bonus that keeping it can no longer earn, or hiding one it still can.
+  it("is on offer only while keeping it on its day would earn it", () => {
     const made = { promisedOn: "2026-12-10", doneOn: null };
-    expect(bonusOnOffer(basketball, made, "2026-12-11")).toBe(true);
-    expect(bonusOnOffer(basketball, made, "2026-12-13")).toBe(false);
-    expect(bonusOnOffer({ ...basketball, moved: true }, made, "2026-12-11")).toBe(false);
-    expect(bonusOnOffer({ ...basketball, countsAs: "call" }, made, firstDay)).toBe(false);
-    expect(bonusOnOffer(basketball, { promisedOn: firstDay, doneOn: null }, firstDay)).toBe(false);
+    expect(bonusOnOffer(basketball, made, firstDay, "2026-12-11")).toBe(true);
+    expect(bonusOnOffer(basketball, made, firstDay, "2026-12-13")).toBe(false);
+    expect(bonusOnOffer({ ...basketball, moved: true }, made, "2026-12-13", "2026-12-11")).toBe(false);
+    expect(bonusOnOffer({ ...basketball, countsAs: "call" }, made, firstDay, firstDay)).toBe(false);
+    expect(bonusOnOffer(basketball, { promisedOn: firstDay, doneOn: null }, firstDay, firstDay)).toBe(false);
+    // Moved to Friday it's still on offer; moved to Thursday, the day it was made, it isn't.
+    expect(bonusOnOffer(basketball, made, "2026-12-11", "2026-12-11")).toBe(true);
+    expect(bonusOnOffer(basketball, made, "2026-12-10", "2026-12-10")).toBe(false);
   });
 });
 

@@ -364,7 +364,7 @@ describe("GET /v1/today", () => {
     // Promised two days ahead, except Lunch (promised today, its day); Coffee counts as moved (a make-up's moved_at).
     await pool.query("update bubble_members set promised_on = '2026-12-06' where bubble_id = any($1)", [[ahead, moved, kept]]);
     await pool.query("update bubble_members set promised_on = '2026-12-08' where promised_on is null and user_id = $1", [a.id]);
-    await pool.query("update bubbles set moved_at = now() where id = $1", [moved]);
+    await pool.query("update bubbles set moved_at = created_at where id = $1", [moved]);
     await pool.query("update bubbles set place = 'The park' where id = $1", [ahead]);
 
     const day = (await today(a.authorization)).days[0];

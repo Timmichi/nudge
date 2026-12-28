@@ -61,9 +61,11 @@ describe("the guide to Nudge", () => {
     // Moved, it loses that (specs/005-promises, "Kept your word").
     const row = { promisedOn: "2026-12-20", doneOn: "2026-12-26" } as Parameters<typeof keptYourWord>[1];
     const call = { firstDay: "2026-12-26", countsAs: "call", promisedCountsAs: "call" } as const;
-    expect(guide).toContain("A promise made ahead and kept on the day you first picked adds");
+    expect(guide).toContain("A promise made ahead and kept by the day you first picked, not the day you made it, adds");
     expect(starsOf({ ...call, moved: false }, row)).toEqual({ kind: 20, keptYourWord: 10 });
     expect([false, true].map((moved) => keptYourWord({ ...call, moved }, row))).toEqual([true, false]);
+    const early = ["2026-12-20", "2026-12-21"].map((doneOn) => keptYourWord({ ...call, moved: false }, { ...row, doneOn }));
+    expect(early).toEqual([false, true]);
     expect(guide).toContain("one you move earns no extra stars");
     // Another kind on its day loses it too (specs/008-stars-streak, "Stars").
     expect(guide).toContain("one made another kind then (a call to a text) earns no extra stars unless changed back");
