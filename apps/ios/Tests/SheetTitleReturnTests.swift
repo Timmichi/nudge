@@ -33,10 +33,15 @@ import UIKit
             field.inputView = UIView()
             field.becomeFirstResponder()
             try await Task.sleep(for: .seconds(1))
-            let place = left.accessibilityFrame.minY
-            // Again: other tests' fields, run beside this one, take the keyboard.
+            // Again, in case it was lost since.
             view.window?.makeKey()
             field.becomeFirstResponder()
+            // The sheet hears of it a moment after the field does, and a Return before then doesn't move this card on.
+            // The title's pencil is away while the sheet knows.
+            try #require(
+                await eventually { field.isFirstResponder && !VoiceOver.read(in: view).contains("Edit") },
+                "The sheet should know the title has the keyboard")
+            let place = left.accessibilityFrame.minY
             field.insertText("\n")
             var lowest = place
             for _ in 0..<60 {

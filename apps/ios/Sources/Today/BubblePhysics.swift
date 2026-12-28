@@ -214,7 +214,7 @@ struct BubblePhysics {
         if held != nil, homes.isEmpty, !still {
             homes = Dictionary(
                 bodies.filter { hypot($0.velocity.dx, $0.velocity.dy) <= F.busySpeed && returning[$0.id] == nil }
-                    .map { ($0.id, CGPoint(x: $0.position.x, y: $0.position.y - bob($0))) },
+                    .map { ($0.id, unbobbed($0)) },
                 uniquingKeysWith: { a, _ in a })
         }
         if held == nil, !homes.isEmpty { homingLeft = H.homeBy }
@@ -331,7 +331,7 @@ struct BubblePhysics {
                 bodies[i].position =
                     isHeld
                     ? heldPoint ?? bodies[i].position
-                    : rest(bodies[i], rise: rise, reach: bodies[i].radius * size)
+                    : rest(bodies[i], rise: rise, radius: bodies[i].radius * size, floats: false)
                 bodies[i].scale = isHeld ? 1 : size * bodies[i].size
                 bodies[i].opacity = bodies[i].fade
             }
@@ -345,17 +345,16 @@ struct BubblePhysics {
         let t = CGFloat(dt)
         let ease = CGFloat(1 - exp(-F.growRate * dt))
         let start = bodies.map(\.position)
-        // Springs toward each spot, bobbing gently there; the held one stays under the finger.
+        let pulls = floating(rise: rise)
+        // Springs toward each spot, floating gently there; the held one stays under the finger.
         for i in bodies.indices {
             var b = bodies[i]
             if b.id == held {
                 b.position = heldPoint ?? b.position
                 b.velocity = .zero
             } else {
-                let spot = staged ? rest(b, rise: rise, reach: b.radius + F.floatHeight) : headed(b)
-                let bob = bob(b)
-                b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
-                b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
+                b.velocity.dx += (F.stiffness * (pulls[i].x - b.position.x) - F.damping * b.velocity.dx) * t
+                b.velocity.dy += (F.stiffness * (pulls[i].y - b.position.y) - F.damping * b.velocity.dy) * t
                 b.position.x += b.velocity.dx * t
                 b.position.y += b.velocity.dy * t
             }
@@ -376,12 +375,13 @@ struct BubblePhysics {
         }
         if !staged, !homes.isEmpty {
             homingLeft -= dt
-            // All home together: each within a point of where it was and nearly still. One home before the others
-            // keeps its place until they are, or it would drift toward its spot, the others no longer pushing it.
-            // Out of time: every one pushes again.
+            // All home together: each near where it was (it trails its float by up to 3 pt) and nearly still. One home
+            // before the others keeps its place until they are, or it would drift toward its spot, the others no longer
+            // pushing it. Out of time: every one pushes again.
             let allHome = homes.keys.allSatisfy { id in
                 guard let b = body(id), let home = home(b) else { return true }
-                return hypot(b.position.x - home.x, b.position.y - bob(b) - home.y) <= 1
+                let at = unbobbed(b)
+                return hypot(at.x - home.x, at.y - home.y) <= 3
                     && hypot(b.velocity.dx, b.velocity.dy) <= F.busySpeed
             }
             if allHome || homingLeft <= 0 { homes = [:] }
@@ -407,14 +407,20 @@ struct BubblePhysics {
         return busy ? .full : .float
     }
 
-    /// Where a bubble rests: its spot, risen while one is held, but with all of it on the board: `reach` (its radius and
-    /// any bob) clear of the floor and, in a cluster, of both sides and, unless one is held, of the top.
-    private func rest(_ b: Body, rise: CGFloat, reach: CGFloat) -> CGPoint {
-        var x = b.spot.x
-        if width.isFinite, width >= 2 * reach { x = min(max(x, reach), width - reach) }
-        var y = b.spot.y * rise
-        if width.isFinite, held == nil { y = max(y, reach) }
-        return CGPoint(x: x, y: min(y, floor - reach))
+    /// Where a bubble rests: its spot, risen while one is held, but with all of it on the board, and room to float:
+    /// clear of the floor and, unless one is held, of the top, and in a cluster of both sides.
+    private func rest(_ b: Body, rise: CGFloat, radius: CGFloat, floats: Bool) -> CGPoint {
+        let side = radius + (floats ? F.floatWidth : 0)
+        let reach = radius + (floats ? F.floatHeight : 0)
+        return inside(CGPoint(x: b.spot.x, y: b.spot.y * rise), side: side, reach: reach)
+    }
+
+    /// `point`, moved in so a bubble there is `reach` from the floor and, unless one is held, from the top, and in a
+    /// cluster `side` from both sides.
+    private func inside(_ point: CGPoint, side: CGFloat, reach: CGFloat) -> CGPoint {
+        var x = point.x
+        if width.isFinite, width >= 2 * side { x = min(max(x, side), width - side) }
+        return CGPoint(x: x, y: min(held == nil ? max(point.y, reach) : point.y, floor - reach))
     }
 
     /// Soft collisions, then the board's edges, a few times over, so a bubble held off the floor or the top hands the
@@ -509,22 +515,58 @@ struct BubblePhysics {
     /// Where a bubble is headed with none held: back where it was before the lift, or to its spot if that's new. Raised
     /// if it's too big to rest there and bob without reaching the floor; moved in off a side.
     private func headed(_ b: Body) -> CGPoint {
-        home(b) ?? rest(b, rise: 1, reach: b.radius + F.floatHeight)
+        home(b) ?? rest(b, rise: 1, radius: b.radius, floats: true)
     }
 
     /// Where a bubble going home after a hold is headed: where it was, kept on the board as it is now (the floor, the
     /// sides and its size can change on the way), like `rest`.
     private func home(_ b: Body) -> CGPoint? {
-        guard var home = homes[b.id] else { return nil }
-        let reach = b.radius + F.floatHeight
-        guard width.isFinite else { return CGPoint(x: home.x, y: min(home.y, floor - reach)) }
-        if width >= 2 * reach { home.x = min(max(home.x, reach), width - reach) }
-        return CGPoint(x: home.x, y: min(max(home.y, reach), floor - reach))
+        guard let home = homes[b.id] else { return nil }
+        return inside(home, side: b.radius + F.floatWidth, reach: b.radius + F.floatHeight)
     }
 
-    /// Its gentle bob up and down now, each a little out of step with the others.
-    private func bob(_ b: Body) -> CGFloat {
-        CGFloat(sin(clock * F.floatSpeed + Double(b.spot.x) * F.floatOffset)) * F.floatHeight
+    /// Where the springs pull each bubble now: where it's headed, plus its float. Two whose floats would press them
+    /// together are pulled a little apart instead. Left to push each other off, they stopped and started with every touch.
+    private func floating(rise: CGFloat) -> [CGPoint] {
+        var points = bodies.map { b in
+            let spot = held == nil ? headed(b) : rest(b, rise: rise, radius: b.radius, floats: true)
+            let bob = bob(b)
+            return CGPoint(x: spot.x + bob.dx, y: spot.y + bob.dy)
+        }
+        guard held == nil, homes.isEmpty else { return points }
+        // One off the strip's end, or not measured yet, is in nobody's way.
+        let shown = bodies.indices.filter { bodies[$0].radius > 0 && bodies[$0].opacity > 0.05 }
+        let reaches = bodies.map(reach)
+        for _ in 0..<F.floatPasses {
+            for i in shown {
+                for j in shown where j > i {
+                    let dx = points[j].x - points[i].x
+                    let dy = points[j].y - points[i].y
+                    let distance = max(hypot(dx, dy), 0.5)
+                    let short = (reaches[i] + reaches[j]) * F.floatApart - distance
+                    guard short > 0 else { continue }
+                    let push = CGVector(dx: dx / distance * short / 2, dy: dy / distance * short / 2)
+                    points[i] = CGPoint(x: points[i].x - push.dx, y: points[i].y - push.dy)
+                    points[j] = CGPoint(x: points[j].x + push.dx, y: points[j].y + push.dy)
+                }
+            }
+            for i in shown { points[i] = inside(points[i], side: reaches[i], reach: reaches[i]) }
+        }
+        return points
+    }
+
+    /// Its gentle float now, up and down and a little sideways, on the bubble's own timing.
+    private func bob(_ b: Body) -> CGVector {
+        let own = Double(BubbleStrip.share(b.id))
+        let time = F.floatTime.lowerBound + (F.floatTime.upperBound - F.floatTime.lowerBound) * own
+        let turns = (clock / time + own * 7) * 2 * .pi
+        return CGVector(dx: sin(turns / F.floatSway) * F.floatWidth, dy: sin(turns) * F.floatHeight)
+    }
+
+    /// Where a bubble is, without its float.
+    private func unbobbed(_ b: Body) -> CGPoint {
+        let bob = bob(b)
+        return CGPoint(x: b.position.x - bob.dx, y: b.position.y - bob.dy)
     }
 
     /// Whether a bubble is drawn faint: while another is held, and once that one is let go, while it has still to glide

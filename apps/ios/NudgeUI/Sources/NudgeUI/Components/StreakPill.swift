@@ -68,7 +68,7 @@ public struct StreakPill: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action(flameShown ? .streak : .stars) }
         .accessibilityLabel(label)
-        .accessibilityHint("Opens your streak and stars")
+        .accessibilityHint("Opens your flame and stars")
         .accessibilityIdentifier("streak-pill")
     }
 

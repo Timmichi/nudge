@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the tray's "Due day and pings" holds (spec 012, "The due day tray"; board "Due day and pings", Tim 2026-12-23):
-/// DUE, a day with no time, with No day yet beside the label; under it PINGS, the same rows as on the reminder card.
+/// What the tray's "Day and pings" holds (spec 012, "The due day tray"; board "Due day and pings", Tim 2026-12-23):
+/// DAY, a day with no time, with No day yet beside the label; under it PINGS, the same rows as on the reminder card.
 /// With No day yet there are no pings. One date of a repeat always has a day, never one that `isTaken`. The screen puts
 /// it in a `PickerTray`, and scrolls it when there are many pings.
 public struct ReminderDueFields: View {
@@ -37,7 +37,7 @@ public struct ReminderDueFields: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             HStack {
-                label("Due")
+                label("Day")
                 Spacer()
                 if isTaken == nil { noDay }
             }
@@ -116,7 +116,7 @@ public struct ReminderDueFieldsStates: View {
         isTaken: ((String) -> Bool)? = nil
     ) -> some View {
         PickerTray(
-            title: "Due day and pings", detail: detail, systemImage: "calendar", height: 0, cancel: {}, keep: {},
+            title: "Day and pings", detail: detail, systemImage: "calendar", height: 0, cancel: {}, keep: {},
             picker: {
                 ReminderDueFields(
                     day: .constant(day), days: days, today: "2026-11-24", pings: pings,
@@ -125,10 +125,10 @@ public struct ReminderDueFieldsStates: View {
     }
 }
 
-#Preview("Due day and pings") {
+#Preview("Day and pings") {
     ScrollView { ReminderDueFieldsStates() }.nudgeSoftPage()
 }
 
-#Preview("Due day and pings, dark") {
+#Preview("Day and pings, dark") {
     ScrollView { ReminderDueFieldsStates() }.nudgeSoftPage().preferredColorScheme(.dark)
 }
