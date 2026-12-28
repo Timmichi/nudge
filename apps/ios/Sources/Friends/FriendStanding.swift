@@ -36,10 +36,10 @@ struct FriendStanding: Equatable {
 extension FriendItem {
     /// The one line on their row (board "Friends · Who needs you"), saying what to do next: "Call today, you promised",
     /// "Catch up, 1 day late", "Catch up today", "Catch up by Jan 5", "Back Mon, Jan 11". `promise` is what you promised
-    /// them that's still open on Today. With no day to name, the server's own line ("No rhythm"), as from a server that
-    /// doesn't send how it stands yet.
+    /// them that's still open on Today. With no day to name, `statusLine`, as from a server that doesn't send how it
+    /// stands yet.
     func rowLine(_ promise: TodayBoard.OpenPromise? = nil) -> String {
-        guard let standing else { return status }
+        guard let standing else { return statusLine }
         if let late = standing.late {
             // Catching up doesn't answer a promise you missed, so the line names what you promised.
             if let promise, promise.daysLate == standing.daysLate { return "\(promise.countsAs.title), \(late)" }
@@ -49,8 +49,12 @@ extension FriendItem {
         if let promise, promise.daysLate == 0 { return "\(promise.countsAs.title) today, you promised" }
         if standing.tag == .onBreak { return breakLine }
         if standing.tag == .due { return "Catch up today" }
-        return standing.dueOn.map { "Catch up by \(LocalDay.words($0, .dateTime.month(.abbreviated).day()))" } ?? status
+        return standing.dueOn.map { "Catch up by \(LocalDay.words($0, .dateTime.month(.abbreviated).day()))" }
+            ?? statusLine
     }
+
+    /// The server's own line ("Caught up Dec 3"), with "No due day" for its "No rhythm".
+    private var statusLine: String { status == "No rhythm" ? "No due day" : status }
 
     /// The line beside their tag on their page (spec "A friend's page"): "1 day late", "Due Tue, Jan 5", "Back Mon, Jan
     /// 11". nil when the tag says it all.

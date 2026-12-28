@@ -13,7 +13,7 @@ import Testing
     private let clock = ManualClock()
 
     /// Today with these promises (Basketball with Sam, meet up, each); Basketball alone unless said.
-    private static func today(_ ids: [String] = ["p1"]) -> FakeServer.Answer {
+    private static func today(_ ids: [String] = ["p1"], streak: String = "null") -> FakeServer.Answer {
         let promises = ids.map { id in
             #"""
             {"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up",
@@ -25,7 +25,7 @@ import Testing
         return .json(
             .ok,
             #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[\#(promises.joined(separator: ","))],"#
-                + #""friends":[],"done":0,"total":1}]}"#)
+                + #""friends":[],"done":0,"total":1}],"streak":\#(streak)}"#)
     }
 
     private static let kept = FakeServer.Answer.json(
@@ -399,6 +399,45 @@ import Testing
         #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-2"))
         await store.callOff(promise, onItsDay: false)
         #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
+    }
+
+    // Agreed 2026-12-26: calling it off on its day with a 22-day flame says the flame is out, and so does "Still want
+    // to?"; before its day it's free. Break: the flame going out unsaid, or a free call-off said to cost it.
+    @Test func callingOffWithAFlameSaysItsOut() async throws {
+        let calledOff = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"changeId":"change-2"}"#)
+        let flame = Self.today(
+            streak: #"{"days":22,"flame":"going","late":[],"state":"going","monthRing":false,"wentUp":null}"#)
+        let (store, _) = await store(then: [flame, calledOff, flame, calledOff, flame])
+        await store.load()
+        let promise = try basketball(store)
+        #expect(store.board?.flameAtStake(promise) == true)
+        #expect(await store.callOff(promise, onItsDay: true))
+        #expect(store.pill?.kind == .note("Let go · your flame is out", detail: "Basketball with Sam"))
+        guard case .stillWant(_, flameOut: true) = store.sheet else {
+            Issue.record("Should say it is out")
+            return
+        }
+        store.sheet = nil
+        #expect(await store.callOff(promise, onItsDay: false))
+        #expect(store.pill?.kind == .note("Called off", detail: "Basketball with Sam"))
+        guard case .stillWant(_, flameOut: false) = store.sheet else {
+            Issue.record("It was free")
+            return
+        }
+    }
+
+    // The phone still had it before its day (3 AM went by), so the server says no. Break: a flame said to go out when
+    // there's none.
+    @Test(arguments: [(22, "puts out your flame"), (0, "counts as a miss")])
+    func aFreeCallOffRefusedOnItsDaySaysWhatItCosts(flame: Int, cost: String) async throws {
+        let board = Self.today(
+            streak: #"{"days":\#(flame),"flame":"going","late":[],"state":"going","monthRing":false,"wentUp":null}"#)
+        let (store, _) = await store(then: [board, .json(.conflict, #"{"error":"would_break"}"#), board])
+        await store.load()
+        #expect(await store.callOff(try basketball(store), onItsDay: false) == false)
+        #expect(
+            store.pill?.kind
+                == .note("Couldn't save that", detail: "It's today, so calling it off \(cost).", sentence: true))
     }
 
     // specs/008-stars-streak: a late promise is a missed one, and letting go of it puts the flame out, so calling it off

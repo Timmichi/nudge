@@ -63,7 +63,7 @@ import Testing
     }
 
     // A date already made opens its own card, with that date's words and answers. Break: the repeat's card for a promise
-    // on Today, so "Already showed up" is gone and a change goes to every date without asking.
+    // on Today, so "Did it" is gone and a change goes to every date without asking.
     @Test func aDateAlreadyMadeOpensItsOwnCard() async throws {
         let (store, _) = await StopRepeatingTests.store(
             StopRepeatingTests.today([], later: [StopRepeatingTests.gym("p2", "2027-01-05")]), then: [])
@@ -95,7 +95,7 @@ import Testing
     }
 
     // Up to 7 days ahead every date is made (rule 5), so one that isn't here was answered or isn't read yet: its row
-    // waits. Break: today's Gym opened as the repeat, with Skip this one and no "Already showed up".
+    // waits. Break: today's Gym opened as the repeat, with Skip this one and no "Did it".
     @Test(arguments: [("2026-12-28", true), ("2026-12-29", false), ("2027-01-05", false)])
     func aDateWithin7DaysIsNeverTheRepeats(today: String, opens: Bool) async throws {
         #expect((try await repeating().card(made: [], friends: [Self.priya], today: today) != nil) == opens)

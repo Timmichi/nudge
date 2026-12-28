@@ -323,15 +323,15 @@ struct BubblePhysicsTests {
         #expect(positions(physics)["a"]!.y > 300)
         for _ in 0..<300 { _ = physics.step(1.0 / 60) }
         let a = positions(physics)["a"]!
-        // Home, within the 4 pt bob.
-        #expect(hypot(a.x - 100, a.y - 100) < 5)
+        // Home, within its float.
+        #expect(hypot(a.x - 100, a.y - 100) < NudgeMotion.Bubbles.floatHeight + 1)
     }
 
     /// Breaks if four or fewer bubbles go back to a first spot at the top left, or the board's sides stop holding them:
     /// a lone big bubble (Tim, 2026-12-14, a 110 pt rhythm nudge with a two-line title) sat at the top left with its
     /// left part cut off by the screen's edge. Spec F3: "a still cluster with the most important in the middle". With 1
     /// to 4 bubbles, big and small, drifting for 10 s: every bubble stays wholly on the 402 pt wide board, between its
-    /// top and the floor, and a lone one stays in the middle, within its 4 pt bob.
+    /// top and the floor, and a lone one stays in the middle, within its float.
     /// The middle changed on 2026-12-23, which Tim approved: it was the board's (239), and is now halfway down to the
     /// floor (232), which is as far above the reminders tray as the board's top is below the day strip.
     @Test(arguments: [80, 110] as [CGFloat], [14, 67] as [CGFloat])
@@ -357,7 +357,8 @@ struct BubblePhysicsTests {
                     #expect(b.position.y + b.radius <= floor + 0.5, "\(count) bubbles: \(b.id) under the tray")
                 }
                 if count == 1, let lone = physics.bodies.first {
-                    #expect(hypot(lone.position.x - board.width / 2, lone.position.y - floor / 2) <= 5)
+                    let off = hypot(lone.position.x - board.width / 2, lone.position.y - floor / 2)
+                    #expect(off <= NudgeMotion.Bubbles.floatHeight + 1)
                 }
             }
         }
@@ -584,7 +585,7 @@ struct BubblePhysicsTests {
         for _ in 0..<120 { _ = physics.step(1.0 / 120) }
         #expect(physics.landing == nil)
         let after = try #require(physics.body("a")?.position)
-        // Within the bob, up to 4 pt either way.
+        // Within its float.
         #expect(hypot(after.x - before.x, after.y - before.y) < 10)
     }
 }

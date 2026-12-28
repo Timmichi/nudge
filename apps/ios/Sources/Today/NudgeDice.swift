@@ -7,7 +7,7 @@ struct NudgeDice: View {
     /// The friend's name, for the menu's words.
     let name: String
     let left: Int
-    /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
+    /// At the daily limit (Today's `rerollsPaused`): "More ideas at 3 AM".
     let paused: Bool
     let rolling: Bool
     /// Sends again a roll whose answer was lost (`TodayStore.pendingRoll`); nil when there's none.
@@ -27,9 +27,9 @@ struct NudgeDice: View {
                     // A roll whose answer was lost may have used the last one, or today's last: the server answers
                     // its action id before counting, so it's sent again rather than refused here.
                     if let resend { return resend() }
-                    guard left > 0 else { return refused(TodayStore.rerollWhy("no_rerolls_left")) }
+                    guard left > 0 else { return refused(TodayStore.rerollWhy("no_rerolls_left", for: name)) }
                     // Past 3 AM the board reads unpaused and the menu opens on the next tap.
-                    Task { if await stillPaused() { refused(TodayStore.rerollWhy("daily_limit")) } }
+                    Task { if await stillPaused() { refused(TodayStore.rerollWhy("daily_limit", for: name)) } }
                 } label: {
                     chip
                 }

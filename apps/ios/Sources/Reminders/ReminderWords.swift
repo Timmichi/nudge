@@ -47,7 +47,7 @@ enum ReminderWords {
     /// A tray row's quiet line, before who it's for (spec 012, item 4, Tim 2026-12-23): when it's due, then its next
     /// ping still to come, "Pings 6 PM", or else its last, "Pinged 9 AM", with "Sat" before the time on another day than
     /// today; no ping, nil. Ticked, only when it was due; No day yet names no ping, not even one that rang. One that
-    /// repeats doesn't say "Due today" beside today's ping (specs/016-repeats, picture 5): that says it.
+    /// repeats doesn't say "For today" beside today's ping (specs/016-repeats, picture 5): that says it.
     static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (due: String?, ping: String?) {
         let due = due(reminder, today: today)
         let next = reminder.pingToCome(now: now)
@@ -81,15 +81,15 @@ enum ReminderWords {
         (ping.day == today ? "" : "\(dayWord(ping.day, today: today)) ") + PromiseItem.clock(ping.time)
     }
 
-    /// "Due today", "Due Sun", "Due Dec 28", or "No day yet"; "Was due Mon" for one not ticked whose day has gone by.
+    /// "For today", "For Sun", "For Dec 28", or "No day yet"; "Was for Mon" for one not ticked whose day has gone by.
     private static func due(_ reminder: ReminderItem, today: String) -> String {
         guard let day = reminder.day else { return "No day yet" }
         return "\(dueWord(day, today: today, done: reminder.done)) \(dayWord(day, today: today))"
     }
 
-    /// "Due", or "Was due" for one not ticked whose day has gone by: the tray's row and the card both start with it.
+    /// "For", or "Was for" for one not ticked whose day has gone by: the tray's row and the card both start with it.
     static func dueWord(_ day: String, today: String, done: Bool) -> String {
-        day < today && !done ? "Was due" : "Due"
+        day < today && !done ? "Was for" : "For"
     }
 
     /// "today", "Sun" within a week of it, else "Dec 28".

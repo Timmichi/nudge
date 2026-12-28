@@ -167,7 +167,7 @@ import Testing
     // Code review, 2026-12-16: a change the server says no to goes back to what it has. Break: the refused day staying
     // on screen and going out again with every later change, so Details never saves either.
     @Test func aRefusedChangeGoesBackAndTheNextSavesWithoutIt() async throws {
-        let server = Server([.refused("past_due_day"), .saved(changeId: nil)])
+        let server = Server([.refused("past_day"), .saved(changeId: nil)])
         let edits = edits(server)
         with(edits) { $0.day = "2026-12-20" }
         await quietHalfSecond()

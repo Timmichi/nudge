@@ -19,7 +19,7 @@ reminders tray and Nudge's own notifications.
 2. **One reminder, any number of pings, never two.** A reminder's day is the day on its card, saved as WHEN IT
    HAPPENS; one with none (made before the card had a day of its own) has its last ping's day, and gets that day as WHEN
    IT HAPPENS the next time its card saves. Example: "Send Sam the photos" for Sunday, with a ping on Friday: Friday's ping comes, it's in the
-   tray from Friday as "Due Sun", and in Coming up on Sunday (Tim, 2026-12-16).
+   tray from Friday as "For Sun", and in Coming up on Sunday (Tim, 2026-12-16).
 3. **Get pinged.** At 6 PM Thursday your phone shows "Pick up Sam's jersey", even with Nudge closed. A ping is one
    notification; the reminder is the thing, with one title.
 4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
@@ -46,14 +46,14 @@ reminders tray and Nudge's own notifications.
    row and a half always shows, even where that covers the pill's place (the largest text on a small phone).
    Each row has its friend's face (none for Just me),
    its words, a quiet line under them, and a box to tick. The line says when it's due, then its ping with a bell, then
-   who it's for (Tim, 2026-12-23): "Due today · 🔔 Pings 6 PM · Sam", "Due Thu · 🔔 Pings Wed 6 PM · Sam",
-   "Due Sun · 🔔 Pinged 9 AM · Mom", "Due today · Just me" with no ping, "No day yet · Just me". A day within 6 days of
-   today is its weekday, any other its date ("Due Dec 28"). One not ticked whose day has gone by says "Was due Mon · 🔔
-   Pinged Mon 5 PM", or "Was due Nov 12" further back. Of several pings it names the next to come, or with none
+   who it's for (Tim, 2026-12-23): "For today · 🔔 Pings 6 PM · Sam", "For Thu · 🔔 Pings Wed 6 PM · Sam",
+   "For Sun · 🔔 Pinged 9 AM · Mom", "For today · Just me" with no ping, "No day yet · Just me". A day within 6 days of
+   today is its weekday, any other its date ("For Dec 28"). One not ticked whose day has gone by says "Was for Mon · 🔔
+   Pinged Mon 5 PM", or "Was for Nov 12" further back. Of several pings it names the next to come, or with none
    left the last that rang; one on another day than today says its day. A ping's day is the day on the clock, here and
    wherever a ping is named: on Thursday evening one at 1 AM reads "Pings Fri 1 AM" (Tim, 2026-12-25). One before 3 AM is
    "Fri", never "tomorrow": at 1 AM on Friday today is still Thursday (it ends at 3 AM), and a ping at 2 AM is an hour
-   away. Which day a reminder is listed under still goes by the day that ends at 3 AM. A ticked one names no ping: "Due Sun · Just me". When the line doesn't fit, the name is cut
+   away. Which day a reminder is listed under still goes by the day that ends at 3 AM. A ticked one names no ping: "For Sun · Just me". When the line doesn't fit, the name is cut
    and goes when only a letter of it would show, then the ping moves to a line of its own. VoiceOver reads the name either way. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
@@ -87,7 +87,9 @@ reminders tray and Nudge's own notifications.
    Undo brings them back.
 8. **Turn something into a reminder.** "Make it a reminder instead" on a promise before its day; "Remind me instead"
    on a just-in-time or birthday nudge opens the reminder card filled in (the friend, the nudge's words, the nudge's
-   day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16); Remind me in the
+   day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16).
+   Answered already, or saved for a later day once the idea's own is over, the card says "This idea isn't on Today
+   anymore. Save again to keep it as a reminder." (Tim, 2026-12-27), and the next save makes the reminder alone. Remind me in the
    check-in, after a call-off and after a rhythm renewal makes one for today. Their "Soon" tags go. A reminder's menu
    in the tray offers "Make it a promise".
 9. **Nudge's own notifications** (Tim, 2026-12-26). At 8 PM, tomorrow's promises, and who is due tomorrow. At 6 PM, who
@@ -170,11 +172,11 @@ and details he can see at a glance.
   between them:
   - the words: tap them to type; Return saves, and so does a tap outside the row. No bar floats over the keyboard. A
     tap on the page while typing only ends the typing: the tray stays open;
-  - when it's due and when it pings: tap that part of the line for "Due day and pings" ("The due day tray" below);
+  - when it's due and when it pings: tap that part of the line for "Day and pings" ("The due day tray" below);
   - who it's for: tap the name or face for the same small tray with Me and your friends' faces;
   - the details: tap the note mark, then the words in the bubble to change them; Done saves. One with none gets them
     from Add details in its hold menu: the empty bubble opens with the keyboard.
-  A small pencil ends the quiet line ("Due today · Just me ✎", after the note mark when there is one): it opens the
+  A small pencil ends the quiet line ("For today · Just me ✎", after the note mark when there is one): it opens the
   reminder's whole card over the tray, for more than one quick change (Tim, 2026-12-22). A swipe that starts on it
   only swipes.
   Its due day or pings changed from its row, the pill has Undo, as New day's has (Tim, 2026-12-23). Undo gives back the old day
@@ -183,14 +185,14 @@ and details he can see at a glance.
   moved to Thu, then to Fri, Undo gives back Thu. The pencil, the due day or Change the day tapped while an Undo is on its
   way opens once Today shows the day it put back, so a ping is never picked for the day it has just left. If the Undo
   didn't go through, nothing opens: the pill says so. Make it a promise and a reminder tapped in Coming up wait the same
-  way. Undo tapped with "Due day and pings" open for it closes the small tray, with nothing sent.
+  way. Undo tapped with "Day and pings" open for it closes the small tray, with nothing sent.
   Holding a row still offers Make it a promise, Done, Edit (the words, in the row), Add details (with none yet),
-  Change the day (the same "Due day and pings") and Delete. The hint reads "Tap the
+  Change the day (the same "Day and pings") and Delete. The hint reads "Tap the
   words to change them · swipe right when done".
-- **The due day tray** (Tim, 2026-12-23): a small tray in the keyboard's place, "Due day and pings" with the reminder's
+- **The due day tray** (Tim, 2026-12-23): a small tray in the keyboard's place, "Day and pings" with the reminder's
   words under it. The due part is a day, with no time; the time belongs to a ping. The row above it is lit, stays where
   it is, and shows each change as you make it. Nothing is sent until ✓; × puts everything back.
-  - **Due:** today and the next 4 days, and More… for the month: the same tray glides up to fit it, then back down. A
+  - **Day:** today and the next 4 days, and More… for the month: the same tray glides up to fit it, then back down. A
     later day takes the last tile, so there are always 5. No day yet is beside the label. One whose day has gone by
     opens on today, so ✓ does what the tray shows.
   - **Pings:** the card's own rows ("Pings you that day at 6 PM"), then Another ping, or Add a ping. Many scroll. The
@@ -237,9 +239,9 @@ closing it without an answer is a No.
 
 Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 
-- **One day on the card,** the day it's due: "Due today, Tue Dec 22", "Due tomorrow, Wed Dec 23" or "Due Thu, Dec 24".
-  Its day gone by and not ticked, "Was due Sat, Dec 19", as its row in the tray says.
-  Tapped, it opens "When is it due?" and the month. It's saved as WHEN IT HAPPENS each time the card saves; the words
+- **One day on the card,** the day it's due: "For today, Tue Dec 22", "For tomorrow, Wed Dec 23" or "For Thu, Dec 24".
+  Its day gone by and not ticked, "Was for Sat, Dec 19", as its row in the tray says.
+  Tapped, it opens "What day is it for?" and the month. It's saved as WHEN IT HAPPENS each time the card saves; the words
   WHEN IT HAPPENS leave the screen. A blank card starts on the day ＋ Promise would. "No day yet" is a day choice too: then it has no pings, and its ping rows wait until a day is picked.
 - **Each ping is a sentence counted from the day,** with its date and time under it when that isn't plain: "Pings you
   that day at 6 PM"; "Pings you the day before · Sat, Mar 27 at 6 PM"; "2 days before"; "a week before"; "5 days
@@ -347,6 +349,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 
 ## Later
 
+- The same words when "Remind me instead" is left open past 3 AM with the idea's own day still picked: the server refuses
+  the day first, so the card says "Couldn't save · Try again" until another day is picked.
 - Repeating reminders, with F12 (6 above).
 - The friend's face on notifications (8 above); a Done button and snooze on the ping itself.
 - A friend's page listing that friend's reminders (it can already make one).
