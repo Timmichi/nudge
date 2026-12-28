@@ -84,7 +84,7 @@ import UIKit
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(friends),
                 accessToken: { realToken }))
         await known.load()
-        let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: known)
+        let page = Color.clear.todaySheet(store, photos: ContactPhotos(), friends: known, waits: false)
         try await VoiceOver.onScreen(page) { view in
             try await check(Opened(page: view, store: store, server: server))
         }

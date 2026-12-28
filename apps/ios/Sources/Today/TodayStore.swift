@@ -348,6 +348,7 @@ import SwiftUI
             weekStars = stars.week
         }
         if let limit = board.stars?.weekLimit { weekLimit = limit }
+        fresh = true
         // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
         // would be empty, so it closes.
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
@@ -369,7 +370,6 @@ import SwiftUI
         if let promise = sheet?.askedAbout, !stillOpen(promise, on: board) { sheet = nil }
         // After those, so a sheet that closes keeps the board that still has its bubble.
         serverBoard = board
-        fresh = true
         redraw()
         askWelcomeBack()
     }

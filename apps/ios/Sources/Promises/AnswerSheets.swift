@@ -3,9 +3,7 @@ import SwiftUI
 
 extension View {
     /// Today's one presentation for all its sheets, over either tab.
-    func todaySheet(
-        _ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: Bool = false
-    ) -> some View {
+    func todaySheet(_ store: TodayStore, photos: ContactPhotos, friends: FriendsStore, waits: Bool) -> some View {
         nudgeSheet(
             isPresented: Binding {
                 store.sheet != nil && !waits
