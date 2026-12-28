@@ -5345,7 +5345,7 @@ internal enum Operations {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; what Nudge says about them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -5899,27 +5899,71 @@ internal enum Operations {
                             internal var flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload?
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/outOn`.
                             internal var outOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/gotTo`.
+                            internal var gotTo: Swift.Int?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save`.
+                            internal struct savePayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save/open`.
+                                internal var open: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save/savedToday`.
+                                internal var savedToday: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save/nextOn`.
+                                internal var nextOn: Swift.String?
+                                /// Creates a new `savePayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - open:
+                                ///   - savedToday:
+                                ///   - nextOn:
+                                internal init(
+                                    open: Swift.Bool,
+                                    savedToday: Swift.Bool,
+                                    nextOn: Swift.String? = nil
+                                ) {
+                                    self.open = open
+                                    self.savedToday = savedToday
+                                    self.nextOn = nextOn
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case open
+                                    case savedToday
+                                    case nextOn
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/save`.
+                            internal var save: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.savePayload?
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload`.
                             internal struct latePayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/friendId`.
                                 internal var friendId: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/daysLate`.
                                 internal var daysLate: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/reason`.
+                                internal enum reasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case due_day = "due_day"
+                                    case promise = "promise"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/reason`.
+                                internal var reason: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload.reasonPayload?
                                 /// Creates a new `latePayloadPayload`.
                                 ///
                                 /// - Parameters:
                                 ///   - friendId:
                                 ///   - daysLate:
+                                ///   - reason:
                                 internal init(
                                     friendId: Swift.String,
-                                    daysLate: Swift.Int
+                                    daysLate: Swift.Int,
+                                    reason: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload.reasonPayload? = nil
                                 ) {
                                     self.friendId = friendId
                                     self.daysLate = daysLate
+                                    self.reason = reason
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case friendId
                                     case daysLate
+                                    case reason
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
@@ -6005,6 +6049,8 @@ internal enum Operations {
                             ///   - days:
                             ///   - flame:
                             ///   - outOn:
+                            ///   - gotTo:
+                            ///   - save:
                             ///   - late:
                             ///   - state:
                             ///   - monthRing:
@@ -6014,6 +6060,8 @@ internal enum Operations {
                                 days: Swift.Int,
                                 flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload? = nil,
                                 outOn: Swift.String? = nil,
+                                gotTo: Swift.Int? = nil,
+                                save: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.savePayload? = nil,
                                 late: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayload? = nil,
                                 state: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.statePayload,
                                 monthRing: Swift.Bool,
@@ -6023,6 +6071,8 @@ internal enum Operations {
                                 self.days = days
                                 self.flame = flame
                                 self.outOn = outOn
+                                self.gotTo = gotTo
+                                self.save = save
                                 self.late = late
                                 self.state = state
                                 self.monthRing = monthRing
@@ -6033,6 +6083,8 @@ internal enum Operations {
                                 case days
                                 case flame
                                 case outOn
+                                case gotTo
+                                case save
                                 case late
                                 case state
                                 case monthRing
@@ -15339,9 +15391,9 @@ internal enum Operations {
             }
         }
     }
-    /// A text message from Nudge for a Text bubble's friend
+    /// A text message from Nudge to a bubble's friend
     ///
-    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared. 409 no_consent before Allow on Nudge's consent sheet, with no call: the app shows the sheet. nudge_unavailable too, with no call, while Nudge is switched off or paused for you.
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles, and a due friend's nudge of any kind. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared. 409 no_consent before Allow on Nudge's consent sheet, with no call: the app shows the sheet. nudge_unavailable too, with no call, while Nudge is switched off or paused for you.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.

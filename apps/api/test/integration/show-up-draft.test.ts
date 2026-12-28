@@ -10,8 +10,8 @@ import { noteOn } from "../support/note-on.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/bubbles/:id/draft (specs/007-hold-drop, "Show up now", "The API", decision B). Anthropic and the clock are
-// faked; the database and the rest are real. Expected from the spec: Text bubbles only, for a friend on it; the first
-// draft and 3 new (like the dice); 409 no_drafts_left, daily_limit, nudge_unavailable, not_open; a resent actionId
+// faked; the database and the rest are real. Expected from the spec: Text bubbles and a due friend's, for a friend on
+// it; the first draft and 3 new (like the dice); 409 no_drafts_left, daily_limit, nudge_unavailable, not_open; a resent actionId
 // answers the saved draft with no call, even at the limit; draft_replaced when it's for another friend now or cleared.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 
@@ -67,6 +67,7 @@ const textPromise = async (friendIds = [sam], day = "2026-12-10", countsAs = "te
 const allow = (who: Signed) => allowAi(pool, who.id);
 
 // 40 AI calls today already (F5's cap).
+const read = (who: Signed, id: string) => result(request(who, "GET", `/v1/bubbles/${id}/draft`));
 const atDailyLimit = () =>
   pool.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
@@ -343,6 +344,89 @@ describe("POST /v1/bubbles/:id/draft", () => {
   });
 });
 
+// "Text Leo" on "Catch up with Leo" (spec 008, "Bubbles and what leaving one does"): Nudge writes a text whatever kind
+// its suggestion is, and closing Show up now and opening it again finds it (E). Sam's suggestion here is a call.
+describe("a text to a friend who's due", () => {
+  // What the first call told the AI about the bubble (after it come your notes, when there are any).
+  const asked = (): unknown => {
+    const content = sent[0]?.messages[0]?.content ?? "";
+    const about = typeof content === "string" ? content : content[0]?.type === "text" ? content[0].text : "";
+    return JSON.parse(about);
+  };
+  const nudgeForSam = async (type: string, text: string, countsAs: string): Promise<string> => {
+    const made = await pool.query<{ id: string }>(
+      `with b as (insert into bubbles (kind, nudge_type, text, counts_as, day, due_on, rerolls_left, written_by)
+                  values ('nudge', $3, $4, $5, '2026-12-10', case when $3 = 'rhythm' then '2026-12-10'::date end,
+                          case when $3 = 'rhythm' then 3 end, 'nudge')
+                  returning id)
+       insert into bubble_members (bubble_id, user_id, friend_id, nudge_key)
+       select id, $1, $2, case when $3 = 'rhythm' then 'rhythm:' || $2::uuid end from b returning bubble_id as id`,
+      [a.id, sam, type, text, countsAs],
+    );
+    return made.rows[0]?.id ?? "";
+  };
+
+  // Break: Text Sam answering an error because the suggestion is a call, a lost answer or a reopened sheet losing the
+  // draft, or the AI told to write towards a call.
+  it("is written, answered again and read back though the suggestion is a call", async () => {
+    const id = await nudgeForSam("rhythm", "Call about the holidays", "call");
+    const first = { actionId: randomUUID(), friendId: sam };
+    const words = { text: "Hey Sam, how's the new job?", draftsLeft: 3 };
+    replies.push(answer(words.text));
+    expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, first))).toEqual([200, words]);
+    expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, first))).toEqual([200, words]);
+    expect(await read(a, id)).toEqual([200, { ...words, friendId: sam, undo: null }]);
+    expect(sent).toHaveLength(1);
+    expect(asked()).toMatchObject({ what: "Call about the holidays", kind: "text" });
+  });
+
+  // "A nudge for a friend who's due is a small suggestion on Catch up with Leo": you read the idea's words there, so the
+  // text is about them. Break: a text about the words the idea stands in front of.
+  it("is about the suggestion Today shows", async () => {
+    const id = await nudgeForSam("rhythm", "Call about the holidays", "call");
+    await nudgeForSam("just_in_time", "Ask about the new job", "meet_up");
+    replies.push(answer("Hey Sam, how's the new job?"));
+    expect((await draft(a, id, sam)).statusCode).toBe(200);
+    expect(asked()).toMatchObject({ what: "Ask about the new job", kind: "text" });
+  });
+
+  // 007 E: "A nudge's draft goes when the suggestion it was written for changes, and when a catch-up answers it".
+  // Break: Text Sam opening on a message about the old suggestion, or on the one you already sent, after Undo.
+  const drafted = async (): Promise<string> => {
+    const id = await nudgeForSam("rhythm", "Call about the holidays", "call");
+    replies.push(answer("Hey Sam, how are the holidays?"));
+    expect((await draft(a, id, sam)).statusCode).toBe(200);
+    return id;
+  };
+  const none = expect.objectContaining({ text: null, friendId: null, undo: null }) as unknown;
+
+  it("goes when you write your own words, and stays when only the kind changes", async () => {
+    const id = await drafted();
+    await request(a, "PATCH", `/v1/bubbles/${id}`, { actionId: randomUUID(), countsAs: "play" });
+    expect(await read(a, id)).toEqual([200, expect.objectContaining({ text: "Hey Sam, how are the holidays?" })]);
+    expect((await request(a, "PATCH", `/v1/bubbles/${id}`, { actionId: randomUUID(), text: "Ask about the move" })).statusCode).toBe(200);
+    expect(await read(a, id)).toEqual([200, none]);
+  });
+
+  it("goes with another nudge", async () => {
+    const id = await drafted();
+    const nudges = [{ text: "Plan a hike", details: "", countsAs: "meet_up" }];
+    replies.push({ ...answer(""), content: [{ type: "text", text: JSON.stringify({ nudges }), citations: null }] });
+    expect((await request(a, "POST", `/v1/bubbles/${id}/reroll`, { actionId: randomUUID(), how: "surprise" })).statusCode).toBe(200);
+    expect(await read(a, id)).toEqual([200, none]);
+  });
+
+  it("goes when you catch up, so Undo brings the bubble back without it", async () => {
+    await pool.query("update friends set rhythm_days = 14, last_caught_up_on = '2026-11-26', created_at = '2026-11-01T18:00:00Z' where id = $1", [sam]);
+    const id = await drafted();
+    const did = await request(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "text" });
+    expect(did.statusCode).toBe(201);
+    const { bubble, changeId } = did.json<{ bubble: { id: string }; changeId: string }>();
+    expect((await request(a, "POST", `/v1/bubbles/${bubble.id}/undo`, { changeId })).statusCode).toBe(200);
+    expect(await read(a, id)).toEqual([200, none]);
+  });
+});
+
 describe("POST /v1/bubbles/:id/draft/undo", () => {
   // E: "Made it warmer · Undo brings the earlier words back and gives the change back"; the API: "No AI call ... one
   // step back only ... already given back, it's this Undo resent, and it answers the same words"; "a resent change
@@ -387,8 +471,6 @@ describe("POST /v1/bubbles/:id/draft/undo", () => {
 });
 
 describe("GET /v1/bubbles/:id/draft", () => {
-  const read = (who: Signed, id: string) => result(request(who, "GET", `/v1/bubbles/${id}/draft`));
-
   // "Closing Show up now and opening it again, even after closing the app, finds the saved draft"; the API: its
   // friend, the drafts left, and undo "the actionId Undo can give back now ... else empty", with "no AI call, nothing
   // used". Break: a read that calls Nudge or uses a draft, the wrong friend, or Undo offered for a first draft or after

@@ -150,7 +150,7 @@ struct PromiseSheet: View {
     }
 
     /// A promise's changes, saved in place; nil until the first one.
-    private var edits: InPlaceEdits? { promise.flatMap { store.inPlace[$0.id] } }
+    private var edits: InPlaceEdits? { promise.flatMap { store.sheetEdits($0.id) } }
 
     /// What the card shows: a new promise's fields, or a promise's as changed in place, which every change saves.
     private var draft: PromiseCalls.Fields {
@@ -160,6 +160,8 @@ struct PromiseSheet: View {
                 newDraft = newValue
                 return
             }
+            // A time of day can still be tapped as the sheet slides away.
+            guard store.sheet != nil else { return }
             let edits = store.editing(
                 promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
             edits.typing = typing
@@ -194,7 +196,7 @@ struct PromiseSheet: View {
     private var onToday: PromiseItem? { bubble?.promise }
     private var bubble: TodayBoard.Item? {
         guard let promise else { return nil }
-        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
+        return store.sheetBoard?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
     }
 
     /// The days I did it earlier offers: up to 6 back, never before the promise was made. None when it isn't late.
@@ -1113,7 +1115,7 @@ struct PromiseSheet: View {
     /// Coming up; this promise left out.
     private var allPlans: [String: [PromiseItem]] {
         var plans = comingUp
-        for day in store.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
+        for day in store.sheetBoard?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
         return plans.mapValues { $0.filter { $0.id != promise?.id } }
     }
 
@@ -1151,7 +1153,8 @@ struct PromiseSheet: View {
     /// 'Go for a run' on Tue", which says it, nor on a resend, which may find the promise the first try made.
     private func promiseIt() {
         if match == nil, sent == nil,
-            let asked = store.alreadyPromised(draft.countsAs, with: draft.friendIds, on: draft.day)
+            let asked = store.alreadyPromised(
+                draft.countsAs, with: draft.friendIds, on: draft.day, repeats: newRepeat?.pick?.sent(from: draft.day))
         {
             ask(asked)
         } else {

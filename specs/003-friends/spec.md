@@ -11,7 +11,7 @@ what building needs.
    Good friends, Keeping in touch) → the rhythm shows under it, already set (every week, 2 weeks, month, 3 months),
    changeable to any rhythm or None → optional birthday → optional pronouns (see "Pronouns") → the friend is in the
    list at once.
-2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with the tag (F7) and one status line.
+2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with the tag (F7) and what to do next ("The list").
 3. Holding a row opens its menu: change rhythm, take a break, edit, delete. ("We caught up" needs bubbles, so it comes
    with F4.)
 
@@ -149,7 +149,7 @@ girls to guys?", stored on each friend and shown as pronouns, not as "girl, guy,
   note reader and the friend page don't read it.
 - **What the AI gets:** a look-up's counts, or the friends that matched, and the pronouns of the friends the chat is
   about (spec 010, decision 11). They are never in the friends list sent with every message, and never sent with nudges.
-- **Private:** only you see it. In v1.1 a linked friend never sees what you picked for them.
+- **Private:** only you see it. A linked friend never sees what you picked for them.
 - **Not logged** in `friend_changes`: like a name, it's a correction, not a change in the relationship.
 
 **API.** `POST /friends` and `PATCH /friends/:id` take `pronouns: "she" | "he" | "they"`: left out is none on POST
@@ -175,9 +175,50 @@ ALTER TABLE "friends" VALIDATE CONSTRAINT "friends_pronouns";
 Adding a column that can be empty changes no row, and the release before simply doesn't read it, so a rollback is
 safe. Prisma: `pronouns String? @map("pronouns")` on `Friend`.
 
+## The list
+
+The line under a name on Friends says what to do next. The first of these that fits:
+
+- A promise you missed that's still open, when it's what makes you late: "Call, 2 days late". It names what you promised, because catching up doesn't answer a missed promise.
+- Late on their rhythm: "Catch up, 1 day late".
+- A promise for today: "Call today, you promised".
+- On a break: "Back Mon, Jan 11", or "Until you're ready".
+- Due today: "Catch up today".
+- Due later: "Catch up by Jan 5".
+- No rhythm: "No rhythm".
+
+The tag comes from the server, and the promise from the Today the app already has. Until Today has loaded, a friend shows the line for their rhythm; one on a break shows "2 days late". A long name wraps; the line stays whole.
+
+## A friend's page
+
+Tim, 2026-12-26, on the moving mock-up: "The friends page looks good." Decision: `docs/decisions/2026-12-26-a-friends-page.md`.
+
+- **The top is a sky** with the friend in a big glass circle: their contact photo, or their initials. Their first name
+  stands large and soft behind the circle, with the last name small under it. A long name gets smaller until it fits on
+  its line; it never wraps or gets cut.
+- **Swiping up** brings the sheet over the sky. The name moves up between the back button and ⋯, and once the sheet is
+  at the top it's their small photo and first name there. Letting go halfway settles on the nearer end. Larger text
+  makes the sheet's words larger, not the sky's name.
+- **On the sheet, in order:** the tag and when they're due ("Drifting · 1 day late", "Caught up · Due Sat, Jan 9"); four
+  actions, Caught up, Promise, Reminder and Note; Rhythm; on time and stars together; What Nudge knows; notes; what's
+  coming up; what happened with them ("Friend history", below); Birthday with its nudges switch; Take a break.
+- **What's there to see comes first, all of it one tap away:** What Nudge knows shows 2 and notes shows the newest,
+  each with a row that opens the rest ("See all 8", "All 12 notes"). A part with nothing in it isn't there. With
+  nothing known or written yet, one row says what to tell Nudge ("Tell Nudge something about Mia", "A job, a birthday,
+  a food they can't eat").
+- **Rhythm** opens the rhythm sheet, which also has Nudges a day.
+- **Note** opens a new note that starts with their name. Left with nothing after it, it isn't kept.
+- **What you do from here says so here:** the pill with Undo shows under the two top buttons, also for a promise or a
+  reminder opened from the page.
+- **⋯** has Edit, Show initials (or Show photo) and Remove. The switch is only there for a friend with a contact photo.
+  It changes their face everywhere in the app and is kept on this phone, next to the photo itself; a new phone starts
+  with photos.
+
+Later: the friend's avatar standing in the sky instead of the circle, once friends are linked and have one.
+
 ## Friend history
 
-A friend's page lists what happened between you, under Rhythm ("With Leo"; Tim, 2026-12-26: "definitely list everything
+A friend's page lists what happened between you, under what's coming up ("With Leo"; Tim, 2026-12-26: "definitely list everything
 in Leo's history"). It's built from rows that already keep their dates, never copied. The latest 5 show, then the rest a
 page at a time; with nothing yet, there's no section. Newest first, by Nudge day (3 AM). Each row has a day and, when it
 added any, its stars with this friend:
@@ -189,6 +230,10 @@ added any, its stars with this friend:
   log something for that day later. A missed promise made for that day says it instead, in one row.
 - **A promise you didn't keep:** "Missed: call Leo" until you answer it, "Let go: call Leo" once you let it go.
 - **A promise that cost nothing:** "Leo cancelled: dinner", "Called off: dinner", on the promise's day.
+
+Tapping "13 of 16" on the page scrolls down to this list and opens it past the latest 5, back through all 90 days, with
+late and missed ones in amber. There's no separate list of the ones you missed. With nothing in the list, the number
+isn't a button.
 
 A thing done with several friends is on each one's page, with that friend's stars. Undone, deleted and wiped things don't
 show, nor do nudges you skipped or let pass, because they were only suggestions (decision 2026-12-06, as in
@@ -220,7 +265,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   check-in closes with no answer. Move to today puts it on Today at once, with the new due day.
 - **Friends list:** a fourth group, `taking_a_break`, last; the app shows it folded ("Taking a break (2)"), closed by
   default. Its status line is "Taking a break until Jan 5" or "Taking a break".
-- **Private:** in v1.1 a linked friend never sees it.
+- **Private:** a linked friend never sees it.
 - **Schema:** `friends.break_started_on` and `friends.break_until` (local dates, or empty). `break_until` is the day
   they're back; empty with `break_started_on` set is "Until I'm ready". A friend is on a break from `break_started_on`
   until the day before `break_until`; after that the dates stay, so the rhythm counts from the later of
@@ -263,8 +308,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - A friend typed in by hand who isn't in Contacts at all: Add a photo finds nothing to link. Offer "New contact"
   (filled in with their name) if a tester runs into it.
 - A second phone: a contact link is the identifier on the phone that made it, so another phone would show initials.
-- Contact handle; "Goes by" (a nickname shown instead of the first name); the photo-or-initials switch on a
-  friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4).
+- Contact handle; "Goes by" (a nickname shown instead of the first name); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4).
 - Friend history: note lines tagged to the friend, and changes made by hand (their rhythm, breaks).
 - The tag in the list order: Far away first, then Drifting, then soonest due (F7).
 - Pronouns: more choices (she/they, he/they, your own words) if a tester asks. The note reader using a friend's

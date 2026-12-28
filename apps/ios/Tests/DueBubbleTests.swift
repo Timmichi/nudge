@@ -76,7 +76,8 @@ import Testing
         #expect(late.bubbleLabel(on: Self.today, pastMidnight: true) == "1 day late")
     }
 
-    // Leo's bubble after you let go of a promise with him: he shows Drifting until you do something, but he isn't due. Break: "Leo is due today" said on a day he isn't.
+    // Leo's bubble after you let go of a promise with him: he shows Drifting until you do something, but he isn't due.
+    // Break: "Leo is due today" said on a day he isn't.
     @Test func afterLettingGoNothingSaysLeoIsDue() async throws {
         let letGo = try await item(label: "Rhythm")
         #expect(letGo.sheetTitle == "Catch up with Leo")

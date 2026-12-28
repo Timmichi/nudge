@@ -6,15 +6,18 @@ public struct FriendNumbers: View {
     let name: String
     let onTime: (good: Int, of: Int)?
     let stars: Int?
+    let showsHistory: (() -> Void)?
 
     /// - Parameters:
     ///   - name: the friend's, as the page's sentences say it.
     ///   - onTime: out of everything that came due in the last 90 days; nil shows no tile.
     ///   - stars: earned with them; nil shows no tile.
-    public init(name: String, onTime: (good: Int, of: Int)?, stars: Int?) {
+    ///   - showsHistory: goes to everything the first number counts; nil when there's nothing to go to.
+    public init(name: String, onTime: (good: Int, of: Int)?, stars: Int?, showsHistory: (() -> Void)? = nil) {
         self.name = name
         self.onTime = onTime
         self.stars = stars
+        self.showsHistory = showsHistory
     }
 
     public var body: some View {
@@ -28,8 +31,12 @@ public struct FriendNumbers: View {
 
     @ViewBuilder private var tiles: some View {
         if let onTime {
-            tile("on time, last 90 days") { Text("\(onTime.good) of \(onTime.of)") }
-                .accessibilityLabel("On time, last 90 days: \(onTime.good) of \(onTime.of)")
+            if let showsHistory {
+                Button(action: showsHistory) { onTimeTile(onTime) }.buttonStyle(.plain)
+                    .accessibilityHint("Shows everything with \(name)")
+            } else {
+                onTimeTile(onTime)
+            }
         }
         if let stars {
             tile("stars with \(name)") {
@@ -40,6 +47,11 @@ public struct FriendNumbers: View {
             }
             .accessibilityLabel("\(StarCount.shown(stars)) stars with \(name)")
         }
+    }
+
+    private func onTimeTile(_ onTime: (good: Int, of: Int)) -> some View {
+        tile("on time, last 90 days") { Text("\(onTime.good) of \(onTime.of)") }
+            .accessibilityLabel("On time, last 90 days: \(onTime.good) of \(onTime.of)")
     }
 
     private func tile(_ words: String, @ViewBuilder number: () -> some View) -> some View {
