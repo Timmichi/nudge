@@ -131,8 +131,8 @@ struct NudgeDetailsSheet: View {
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             NudgeButton("Did it", systemImage: "checkmark") {
                 guard let answering else { return }
-                store.sheet = nil
-                Task { await store.keep(answering) }
+                // The kind as the sheet shows it, saved or not.
+                store.logOrAsk(item, as: edits?.shown.countsAs ?? answering.countsAs) { await store.keep(answering) }
             }
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {
                 store.sheet = .showUp(item.id)
@@ -141,8 +141,10 @@ struct NudgeDetailsSheet: View {
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             // One tap, for its own day (specs/011-one-tap-promise).
             NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                store.sheet = nil
-                Task { await store.promise(item, on: nudge.day ?? today, today: today) }
+                let day = nudge.day ?? today
+                store.promiseOrAsk(store.alreadyPromised(item, on: day)) { [store] in
+                    await store.promise(item, on: day, today: today)
+                }
             }
             NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
                 guard let answering else { return }

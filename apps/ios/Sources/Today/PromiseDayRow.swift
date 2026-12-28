@@ -53,8 +53,9 @@ struct PromiseDayRow: View {
     private func promise(_ day: String) {
         guard picked == nil else { return }
         picked = day
-        store.sheet = nil
-        Task { await store.promise(item, on: day, today: today) }
+        store.promiseOrAsk(store.alreadyPromised(item, on: day)) { [store, item, today] in
+            await store.promise(item, on: day, today: today)
+        }
     }
 
     private static func words(_ day: String) -> String {

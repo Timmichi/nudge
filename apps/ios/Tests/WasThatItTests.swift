@@ -64,8 +64,11 @@ import Testing
     }
     private static let kept = done("call", "promise", bonus: 10)
 
-    func store(_ promises: [Promised], nudge: String? = nil) async -> (TodayStore, FakeServer) {
-        let (store, server) = await StopRepeatingTests.store(Self.today(promises, nudge: nudge), then: [])
+    func store(
+        _ promises: [Promised], nudge: String? = nil, clock: ManualClock = ManualClock()
+    ) async -> (TodayStore, FakeServer) {
+        let (store, server) = await StopRepeatingTests.store(
+            Self.today(promises, nudge: nudge), then: [], clock: clock)
         server.today = Self.today(promises, nudge: nudge)
         return (store, server)
     }
@@ -166,6 +169,116 @@ import Testing
         #expect(store.board?.days.first?.open.contains { $0.id == "call" } == true)
     }
 
+    // Break: a nudge's Did it going straight through, so the call you promised is still asked of you.
+    @Test func didItOnANudgeAsks() async throws {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"))
+        store.sheet = .nudge("nudge")
+        try await VoiceOver.onScreen(Sheets(store: store)) { view in
+            try await press("Did it", in: view)
+            _ = try await VoiceOver.find("You promised to call Mom today. Was this that call?", in: view)
+        }
+        #expect(server.changes.isEmpty)
+    }
+
+    // Yes on a nudge you ticked off: the promise is kept, the nudge goes too, and Undo brings both back. Break: the nudge
+    // staying on Today, where a second Did it would save the same call again, or Undo leaving it gone.
+    @Test func yesAnswersTheNudgeYouTickedOff() async throws {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"))
+        let nudge = try #require(store.board?.days.first?.open.first { $0.id == "nudge" })
+        store.logOrAsk(nudge, as: .call) { Issue.record("saved as well") }
+        guard case .wasThatIt(let asked, _, _)? = store.sheet else { throw Missing() }
+        server.then(Self.kept)
+        server.then(Self.done("nudge", "nudge", bonus: 0))
+        await store.thatWasIt(asked)
+        #expect(await eventually { store.pill?.undo?.nudge != nil })
+        #expect(
+            server.changes.map { $0.components(separatedBy: " {")[0] } == [
+                "POST /v1/bubbles/call/done", "POST /v1/bubbles/nudge/skip",
+            ])
+        #expect(store.pill?.kind == .done(.call, "Mom", stars: 20, keptYourWord: 10))
+
+        let undo = try #require(store.pill?.undo)
+        server.then(.json(.ok, Promised().json))
+        server.then(.json(.ok, Self.nudge("just_in_time")))
+        await store.undo(undo)
+        #expect(
+            server.changes.suffix(2).map { $0.components(separatedBy: " {")[0] } == [
+                "POST /v1/bubbles/call/undo", "POST /v1/bubbles/nudge/undo",
+            ])
+    }
+
+    /// The nudge ticked off, then "Yes, that was it".
+    private func tickAndSayYes(_ store: TodayStore) async throws {
+        let nudge = try #require(store.board?.days.first?.open.first { $0.id == "nudge" })
+        store.logOrAsk(nudge, as: .call) { Issue.record("saved as well") }
+        guard case .wasThatIt(let asked, _, _)? = store.sheet else { throw Missing() }
+        await store.thatWasIt(asked)
+    }
+
+    /// "Yes, that was it" on a nudge ticked off, with the server's answer to the nudge's Skip held back.
+    private func yesWithTheSkipStillOut(
+        clock: ManualClock = ManualClock()
+    ) async throws -> (TodayStore, FakeServer, FakeServer.Held) {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"), clock: clock)
+        let skip = FakeServer.Held(Self.done("nudge", "nudge", bonus: 0))
+        server.then(Self.kept)
+        server.then(.held(skip))
+        try await tickAndSayYes(store)
+        await skip.sent()
+        return (store, server, skip)
+    }
+
+    private func sent(_ server: FakeServer) -> [String] { server.changes.map { $0.components(separatedBy: " {")[0] } }
+
+    // Break: Undo tapped before the Skip has answered undoes the promise alone, then the Skip lands and the nudge is gone
+    // for good.
+    @Test func undoBeforeTheSkipAnswersBringsTheNudgeBack() async throws {
+        let (store, server, skip) = try await yesWithTheSkipStillOut()
+        let undo = try #require(store.pill?.undo)
+        server.then(.json(.ok, Promised().json))
+        server.then(.json(.ok, Self.nudge("just_in_time")))
+        let undone = Task { await store.undo(undo) }
+        #expect(await eventually { store.pill == nil })
+        skip.release()
+        await undone.value
+        #expect(
+            sent(server) == [
+                "POST /v1/bubbles/call/done", "POST /v1/bubbles/nudge/skip", "POST /v1/bubbles/call/undo",
+                "POST /v1/bubbles/nudge/undo",
+            ])
+    }
+
+    // Break: a pill that closed by itself taken for a tap on Undo, so the nudge comes back unasked.
+    @Test func aPillThatClosesByItselfLeavesTheNudgeSkipped() async throws {
+        let clock = ManualClock()
+        let (store, server, skip) = try await yesWithTheSkipStillOut(clock: clock)
+        await clock.waitForSleepers()
+        clock.advance(by: NudgeMotion.undoWindow)
+        #expect(await eventually { store.pill == nil })
+        skip.release()
+        #expect(await eventually { !store.saving.contains("nudge") })
+        #expect(sent(server) == ["POST /v1/bubbles/call/done", "POST /v1/bubbles/nudge/skip"])
+    }
+
+    // Break: a Skip that couldn't get through waiting behind Try again, which skips the nudge after the promise it
+    // answered was undone.
+    @Test func tryAgainAfterUndoDoesNotSkipTheNudge() async throws {
+        let (store, server) = await store([Promised()], nudge: Self.nudge("just_in_time"))
+        server.then(Self.kept)
+        try await tickAndSayYes(store)
+        #expect(await eventually { sent(server).count == 4 && !store.saving.contains("nudge") })
+        server.then(.json(.ok, Promised().json))
+        await store.undo(try #require(store.pill?.undo))
+        await store.tryAgain()
+        #expect(
+            sent(server).dropFirst() == [
+                "POST /v1/bubbles/nudge/skip", "POST /v1/bubbles/nudge/skip", "POST /v1/bubbles/nudge/skip",
+                "POST /v1/bubbles/call/undo",
+            ])
+    }
+
+    private struct Missing: Error {}
+
     // The promise was answered on another phone while the question was up. Break: Yes trying to keep it again, and the
     // call you logged saved nowhere.
     @Test func theQuestionClosesOnceItsPromiseIsAnswered() async throws {
@@ -197,5 +310,74 @@ import Testing
         server.then(Self.kept)
         await store.thatWasIt(asked)
         #expect(server.changes == [#"POST /v1/bubbles/call/done {"day":"2026-12-28","friendIds":["mom"]}"#])
+    }
+
+    // "We caught up" on Mom's page. Yes keeps the promise and what you typed to remember. Break: a second catch-up, or
+    // the words lost.
+    @Test func weCaughtUpKeepsThePromiseAndWhatToRemember() async throws {
+        let (store, server) = await store([Promised()])
+        let mom = FriendItem(
+            id: "mom", name: "Mom", firstName: "Mom", middleName: nil, lastName: nil, contactId: nil, rhythmDays: 7,
+            birthday: nil, pips: 0, onBreak: nil, status: "")
+        var closed = false
+        let sheet = CaughtUpSheet(
+            friend: mom, store: FriendsStore(api: store.api), board: store, photos: ContactPhotos(),
+            saved: { _ in Issue.record("no catch-up of its own") }, close: { closed = true },
+            kind: .call, remember: "New garden")
+        try await VoiceOver.onScreen(sheet) { sheet in
+            // The question is a sheet of its own over it.
+            let view = try #require(sheet.window)
+            try await press("Save", in: view)
+            _ = try await VoiceOver.find("You promised to call Mom today. Was this that call?", in: view)
+            #expect(server.changes.isEmpty)
+            server.then(.json(.created, #"{"id":"l1","text":"New garden","day":"2026-12-30","friendIds":["mom"]}"#))
+            server.then(Self.kept)
+            try await press("Yes, that was it", in: view)
+            #expect(await eventually { store.pill != nil })
+        }
+        #expect(closed)
+        #expect(
+            server.changes == [
+                #"POST /v1/notes/today/lines {"friendIds":["mom"],"text":"New garden"}"#,
+                "POST /v1/bubbles/call/done {}",
+            ])
+    }
+
+    // Today's note is in Recently deleted, so the line is refused every time. Break: the promise never kept, or the
+    // sheet not saying why the words weren't saved.
+    @Test func aRefusedLineStillKeepsThePromise() async throws {
+        let (store, server) = await store([Promised()])
+        let mom = FriendItem(
+            id: "mom", name: "Mom", firstName: "Mom", middleName: nil, lastName: nil, contactId: nil, rhythmDays: 7,
+            birthday: nil, pips: 0, onBreak: nil, status: "")
+        let sheet = CaughtUpSheet(
+            friend: mom, store: FriendsStore(api: store.api), board: store, photos: ContactPhotos(),
+            saved: { _ in Issue.record("no catch-up of its own") }, close: { Issue.record("closed") },
+            kind: .call, remember: "New garden")
+        try await VoiceOver.onScreen(sheet) { sheet in
+            // The question is a sheet of its own over it.
+            let view = try #require(sheet.window)
+            try await press("Save", in: view)
+            server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+            server.then(Self.kept)
+            try await press("Yes, that was it", in: view)
+            _ = try await VoiceOver.find(ChatWords.todaysPageDeleted, in: view)
+            #expect(await eventually { store.pill != nil })
+            // Save again sends only the line.
+            server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+            try await press("Save", in: view)
+            #expect(await eventually { server.changes.count == 3 })
+        }
+        #expect(server.changes.filter { $0.hasPrefix("POST /v1/bubbles/call/done") }.count == 1)
+    }
+
+    // "We caught up" takes 2,000 characters and a note line 500. Break: a long one the server refuses for good, or words
+    // lost where it's cut.
+    @Test func aLongLineIsCutBetweenWords() {
+        let long = String(repeating: "garden ", count: 200)
+        let lines = RememberAsk.lines(long)
+        #expect(lines.joined() == long)
+        #expect(lines.allSatisfy { $0.utf16.count <= 500 && $0.hasSuffix(" ") })
+        #expect(RememberAsk.lines("").isEmpty)
     }
 }
