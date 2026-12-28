@@ -878,7 +878,8 @@ import Observation
             }
             keep()
             await afterSave()
-            let pings = card.kind == .reminder && card.pings.contains { Self.isAhead($0, of: now()) }
+            // A repeating reminder's ping passed today still comes on its next date.
+            let pings = card.kind == .reminder && card.pings.contains { card.repeats?.pick != nil || isAhead($0) }
             if card.kind == .promise || pings { askToNotify() }
         case .refused("crisis"): crisisShown = true
         case .refused("in_recently_deleted"): problems[id] = ChatWords.todaysPageDeleted

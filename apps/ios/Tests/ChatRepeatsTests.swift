@@ -123,6 +123,25 @@ import Testing
         #expect(try #require(server.changes.dropFirst().first).hasPrefix("POST /v1/\(request)"))
     }
 
+    // iOS asks to allow notifications after a card that repeats too (specs/012-reminders, decision 7; Tim, 2026-12-28).
+    // Break: only one-time cards asking, or none asked for "Take vitamins" every day once its 9 AM has passed today,
+    // though it pings tomorrow.
+    @Test(arguments: [
+        (gym(), true), (vitamins(#"{"every":"day","startsOn":"2036-12-18"}"#), true),
+        (vitamins(#"{"every":"day","startsOn":"2020-01-01"}"#, on: "2020-01-01"), true),
+        (
+            vitamins(#"{"every":"day","startsOn":"2036-12-18"}"#)
+                .replacingOccurrences(of: #"{"day":"2036-12-18","time":"09:00"}"#, with: ""), false
+        ),
+    ])
+    func aSavedRepeatThatPingsAsksForNotifications(_ card: String, asks: Bool) async throws {
+        let (store, _) = await Self.chat(card, then: [.json(.created, StopRepeatingTests.regular)])
+        var asked = false
+        store.askToNotify = { asked = true }
+        await store.save(try Self.card(store).id, savedWords: "Saved")
+        #expect(asked == asks)
+    }
+
     // Plan "The chat's card": the next message carries how the open card repeats, in the card and in Nudge's words, so
     // "make it Wednesdays" changes it. The words come right after the day, where the server looks for them. Break: the
     // repeat left out, so any later message turns the card into one Tuesday.

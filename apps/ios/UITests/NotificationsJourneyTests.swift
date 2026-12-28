@@ -55,9 +55,35 @@ final class NotificationsJourneyTests: XCTestCase {
     @MainActor
     func testIOSAsksAfterTheFirstPromise() throws {
         let app = XCUIApplication()
+        fillInAPromise(app)
+        promiseItAndExpectTheQuestion(app, screenshot: "ask-after-promise")
+    }
+
+    /// The same when the first promise repeats, which is saved its own way (`RegularCalls.makeNew`). Break: only a
+    /// one-time promise asking.
+    @MainActor
+    func testIOSAsksAfterAFirstPromiseThatRepeats() throws {
+        let app = XCUIApplication()
+        fillInAPromise(app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeats'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["How it repeats"].waitForExistence(timeout: 5), "The repeats tray should open")
+        // Once the tray is still: a tap while it moves is lost.
+        sleep(1)
+        app.buttons["Every day"].tap()
+        app.buttons["Keep it"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["How it repeats"].waitForNonExistence(timeout: 5), "✓ should close the tray")
+        sleep(1)
+        promiseItAndExpectTheQuestion(app, screenshot: "ask-after-repeating-promise")
+    }
+
+    /// Adds Jeun with no rhythm, then a promise for them, up to Promise it: Dinner, tomorrow at 7 PM.
+    @MainActor private func fillInAPromise(_ app: XCUIApplication) {
         addJeun(app)
         app.buttons["Change"].tap()
+        // No rhythm opens under the Add button, where a tap would miss it.
+        app.swipeUp()
         app.buttons["No rhythm"].tap()
+        XCTAssertTrue(app.staticTexts["Catch up: no rhythm"].waitForExistence(timeout: 3), "No rhythm should be picked")
         app.buttons["Add Jeun"].tap()
         XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
         XCTAssertFalse(dontAllow.waitForExistence(timeout: 3), "A friend with no rhythm shouldn't ask")
@@ -76,12 +102,15 @@ final class NotificationsJourneyTests: XCTestCase {
         app.typeText("tom\n")
         XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3), "Return should go from Day to Time")
         app.typeText("7p\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "Return on Time puts the keyboard away")
+    }
+
+    @MainActor private func promiseItAndExpectTheQuestion(_ app: XCUIApplication, screenshot: String) {
         XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before the promise is made")
         app.buttons["Promise it"].tap()
-
         XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask once the promise is made")
         XCTAssertFalse(app.buttons["Promise it"].exists, "The promise's sheet should be closed under the question")
-        attachScreenshot(app, named: "ask-after-promise")
+        attachScreenshot(app, named: screenshot)
         dontAllow.tap()
     }
 
