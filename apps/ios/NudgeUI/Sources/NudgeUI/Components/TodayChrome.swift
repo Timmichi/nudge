@@ -12,18 +12,20 @@ public struct TodayHeader: View {
     /// - Parameters:
     ///   - spokenTitle: what VoiceOver reads for `title`, when that's more ("Wednesday, November 25").
     ///   - onMenu: tapping ≡ (opens the drawer).
-    ///   - onStreak: tapping the pill (opens the streak and stars page).
-    ///   - week, starsLanded, streakGlow: see `StreakPill`.
+    ///   - onStreak: tapping the pill (opens the streak and stars page on the side that was tapped).
+    ///   - week, starsLanded, streakGlow, flame, daysLate: see `StreakPill`.
     public init(
         title: String = "Today", spokenTitle: String? = nil, streak: Int, stars: Int,
         week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, onMenu: @escaping () -> Void = {},
-        onStreak: @escaping () -> Void = {}, streakGlow: Bool = false
+        onStreak: @escaping (StreakStarsSide) -> Void = { _ in }, streakGlow: Bool = false, flame: FlameState? = nil,
+        daysLate: Int = 1
     ) {
         self.title = title
         self.spokenTitle = spokenTitle
         self.onMenu = onMenu
         self.pill = StreakPill(
-            streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, action: onStreak)
+            streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, flame: flame,
+            daysLate: daysLate, action: onStreak)
     }
 
     public var body: some View {
@@ -266,8 +268,10 @@ public struct DayStrip: View {
 
     /// What VoiceOver reads for today: its date too, which is written only on the card.
     public static func todayLabel(date: String, done: Int, total: Int, friends: Int) -> String {
-        friends == 0
-            ? "Today, nothing today, \(date)" : "Today, \(done) of \(total) done, \(Self.friends(friends)), \(date)"
+        if friends == 0 { return "Today, nothing today, \(date)" }
+        // Only an optional nudge: the card shows no count either.
+        let count = total == 0 ? "" : "\(done) of \(total) done, "
+        return "Today, \(count)\(Self.friends(friends)), \(date)"
     }
 
     private static func friends(_ count: Int) -> String {

@@ -137,7 +137,7 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 | "What's a star?" | "You get stars for showing up for a friend: 10 for a text, 40 for a call, 80 for meeting up. They don't buy anything yet." |
 | "When will you nudge me about Noah?", a weekly catch-up due Sun, Dec 27 | "Noah's next nudge comes on Fri, Dec 25. The catch-up is due Sun, Dec 27." |
 | The same, with dinner with Noah promised for Sat, Dec 26 | "No nudge for now: your promise on Sat, Dec 26 covers the catch-up due Sun, Dec 27." |
-| "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, under Nudges about Sam." |
+| "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, near the bottom." |
 | "What's Noah's number?", with "Noah's new number is 415 555 0142" noted on Dec 20 | "Noah's number is 415 555 0142.", with the note's day under it |
 | "Can I share a promise with Noah?", which the guide doesn't cover | "I don't know that one. Want to send it as feedback?" |
 | "yes" after that | "Here it is as feedback. Change anything you like, then send it." with the feedback card (item 10), and "Can I share a promise with Noah?" as its words. Code reads a plain yes when that offer is all Nudge last asked. Nothing is sent until you tap Send feedback |
@@ -490,8 +490,9 @@ dates from Claude. Write tools (Next) never change anything: they propose a card
   Code checks the reply: a number in Nudge's words that appears nowhere in what went to Claude or came back from a
   look-up drops the words, as a claimed save does (with cards offered, the server's line over them; with none, can't
   help, logged `bad_answer`). So "You've made 12 promises with Noah" stands when the look-up said 12, and "about 15"
-  never shows. "3 days from now" is checked against today. A suggestion ("Invite 2 or 3 friends") isn't a count. A count
-  of friends in words is checked from six up; up to five, Nudge names each one, so you can count them.
+  never shows. "3 days from now" is checked against today. A suggestion ("Invite 2 or 3 friends") isn't a count, nor
+  is a month ahead ("late April 2027"). A count of friends in words is checked from six up; up to five, Nudge names each
+  one, so you can count them.
 - **Nothing found is said plainly:** "I couldn't find sushi in your notes." Never a guess, never an invented friend
   or count. A question no look-up can answer gets "I can't look that up yet." and, if it helps, what it can do. "What's my
   ratio of girls to guys?" counts friends by the pronouns you set (She/her against He/him) and says how many are
@@ -638,9 +639,9 @@ proposed in the chat, not saved yet, can be changed right there, and all of it h
 where the keyboard lives. The card never changes size. It behaves like the New promise sheet
 (`specs/014-quick-promise`) wherever it can.
 
-- **The card.** Every part is a row of one height, filled or empty: the words, who, the day, the time, Counts as, the
-  reminder (once `specs/012-reminders` I6 adds it to promises) and Details. Long words end in "…". An empty time reads
-  "Add a time" and empty details "Add details", in quiet ink with "Optional"; a part Nudge must have keeps "Needed",
+- **The card.** Every part is a row of one height, filled or empty: the words, who, the day, Counts as and Details.
+  "Time of day" and its reminder line (`specs/012-reminders`, point 7) sit under the day, as on the sheet, with room
+  for two lines from the start. Long words end in "…". Empty details read "Add details", in quiet ink with "Optional"; a part Nudge must have keeps "Needed",
   and Promise it waits for it.
   - **At the accessibility text sizes no words are cut.** The words, each row and the card's heading ("New promise ·
     Noah") wrap, and the card is as tall as they need. "Change", "Optional" or "Needed" goes under a row's words when
@@ -655,6 +656,9 @@ where the keyboard lives. The card never changes size. It behaves like the New p
     the keyboard's place and at its height (the last keyboard's, or 322 pt before one has shown): the day picker, the
     time wheel with "Remove the time", or the faces with their line. The tray rises over the chat, which doesn't
     reflow.
+  - Time of day: Morning, Afternoon and Evening are picked with one tap, with no tray, and come off with another. Pick a
+    time opens the time tray. The reminder line says when it will remind you; it's changed on the sheet, once saved.
+    Nudge isn't told about a part of the day you picked: its next answer keeps it unless it names a time.
   - Counts as: iOS's menu, as on the sheet. Picking is the change. On a promise for just you its row says "Just for
     you", quietly, and can't be changed, as the sheet has no Counts as for Me (Tim, 2026-12-18).
 - **Keep or put back.** On the words and Details, ✓, Return on the words, or a tap or drag on the chat above keeps the
@@ -675,7 +679,7 @@ where the keyboard lives. The card never changes size. It behaves like the New p
   at the bottom. While a part is open nothing is sent to Nudge, and Promise it waits until it's kept or put back;
   while Nudge is answering, no part opens, so its answer can't change a card under your hands. A tray opened with
   the keyboard down takes the keyboard's place all the same.
-- **Helpful, not wordy.** When a promise card has no time, the app adds "Add a time?" after Nudge's line, a link that
+- **Helpful, not wordy.** When a promise card has no time and no part of the day, the app adds "Add a time?" after Nudge's line, a link that
   opens the time tray. At most one offer, and none when every part is filled; a missing part Nudge must have shows
   Needed (item 6). The offer is the app's, so the AI and the API don't change.
 
@@ -827,6 +831,10 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Crisis screen** (full screen, quiet, one button "Close"): "If you or someone you know is thinking about suicide
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
+  From the chat or from a note you've left, it's on screen at once, over whatever is showing. A sheet, a question, a
+  friend's page or an iOS Contacts screen stays as you left it underneath, what you typed included. A recording stops
+  and is thrown away. The flame's full screens and All clear close for it: a colour day counts as seen, and All clear as
+  today's once it has started. None of these opens over it. Only Close puts it away: a tapped notification leaves it up.
 - **Asking who ideas are for:** "Who's it for?", with your friends (most due first) and Just me. After an idea is
   tapped: "Here's a plan. Which day works?" ("Here's a plan for you. Which day works?" for Just me). The app writes
   these, so no AI tag on them; the card under the second has its own.
@@ -937,7 +945,12 @@ is reported to Sentry by name.
   a message with two different days ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
   note, whenever the dates differ; and a "Friday" that follows a "before" or "after" in the user's own messages ("Call
   Noah the day after the party", then "Friday"). This goes for a card's day and a ping's, and pings counted from the
-  card's day follow the server's date. Nudge's own words that name the model's wrong day are dropped for the server's
+  card's day follow the server's date. The model also writes the year that is ending for a day in the next one: a date
+  already past that comes around again within a month counts as that one before the two are compared ("Saturday" on Wed,
+  Dec 30, 2026 written as Jan 2, 2026 is Jan 2, 2027). Any other date gone by stays as it is ("Noah had surgery March 5"),
+  and so does one whose words say its year or that it has been ("Jan 5, 2026", "last January"). "Just" and "only" beside a
+  day change nothing: "just this Tuesday" is this Tuesday.
+  Nudge's own words that name the model's wrong day are dropped for the server's
   line. A time the words can't mean is left off the same way. A promise's day is today or later; a
   ping or a reminder's day already past is left off, and a reminder left with no day, or with a time the user gave lost this way, asks "When do you want the
   reminder?", so one past ping never costs the whole answer (a reminder with a day and no time has no ping and
@@ -967,7 +980,7 @@ is reported to Sentry by name.
   weekend", "next weekend", "in March", "in 2 weeks", "in 4 months"), the day on a promise card is Nudge's guess: it
   shows in a chip with a "?" ("Sat, Dec 26?"), as the Notes date chip does. Words that name one day ("Saturday", "Dec
   26", "tomorrow", "in 3 days") show it plain. A time is a guess only when it's the model's reading of words code can't
-  read ("after 7"); it gets the same chip ("7:30 PM?"). Words that move the time the card has ("an hour later", "back
+  read ("after 7"); the picked choice shows the "?" ("7:30 PM?"). Words that move the time the card has ("an hour later", "back
   30 minutes") take the model's sum. It shows plain when you typed them in this message, they say which way, and code's
   own sum agrees; otherwise, or when the move passes midnight or 3 AM, with the "?". When the model gives no time for the
   move, the card keeps the one it had, with the "?". Tapping the row opens the day or time tray as for any change,

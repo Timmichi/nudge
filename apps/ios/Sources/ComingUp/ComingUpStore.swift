@@ -134,6 +134,20 @@ struct ComingUpMonth: Identifiable, Equatable {
     /// Every reminder ahead that is made.
     var reminders: [ReminderItem] { daysAhead.flatMap(\.reminders) }
 
+    /// What's ahead with one friend, for their page. What repeats has its own part there, so it isn't here too.
+    func with(_ friendId: String) -> [ComingUpDay] {
+        daysAhead.compactMap { day in
+            day.only { row in
+                switch row {
+                case .promise(let item):
+                    item.repeats == nil && item.promise?.friends.contains { $0.id == friendId } == true
+                case .reminder(let reminder): reminder.repeats == nil && reminder.friendId == friendId
+                case .notMade: false
+                }
+            }
+        }
+    }
+
     /// Every contact on it, to read their photos.
     var contactIds: [String] {
         var seen = Set<String>()

@@ -5,7 +5,7 @@
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
 import { birthdaySaid, type BirthdaySaid, type KnownBirthday } from "../../rules/birthday-words.js";
-import { agreedDay, agreedTime, dayFor, dayGuessed, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, inComingYear, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, MORNING, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -263,6 +263,15 @@ const timeRead = (form: { time: string | null; timeWords?: string | null }): str
   return words === null ? timeOf(form.time) : agreedTime(words, timeOf(form.time));
 };
 
+// The card with every date the model wrote in its right year (rules/day-words.ts, inComingYear).
+function inRightYear(card: Exclude<CardForm, { kind: "note" }>, from: string): typeof card {
+  const right = (date: string | null | undefined, words: string | null): string | null => (date == null ? null : inComingYear(date, words ?? "", from));
+  const pings = card.pings.map((p) => ({ ...p, dayAsDate: right(p.dayAsDate, p.day) }));
+  return card.kind === "promise"
+    ? { ...card, dayAsDate: right(card.dayAsDate, card.day), pings }
+    : { ...card, happensOnAsDate: right(card.happensOnAsDate, card.happensOn), pings };
+}
+
 // The model's date for a day, to check code's by: none when it gave none, or when it only miscounted a weekday you typed
 // in this message. A note's words count from its day, so they're always checked.
 function dateToCheck(words: string, asDate: string | null | undefined, from: string, context: Context): string | null {
@@ -466,10 +475,10 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
     if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
-  const dated = withBirthdays(written, context);
   // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
   const countsFrom = ({ dayFromNote }: { dayFromNote?: number | null }) =>
     dayFromNote == null || dayFromNote === 0 ? context.today : (context.noteDays[dayFromNote - 1] ?? null);
+  const dated = withBirthdays(inRightYear(written, countsFrom(written) ?? context.today), context);
   const { card: form, repeats } = withRepeat(dated, countsFrom(dated), context, now);
   const from = countsFrom(form);
   const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context) : form;

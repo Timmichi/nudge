@@ -65,15 +65,15 @@ struct NotificationChoices: View {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
                 SettingsGroup {
                     SettingsSwitchRow(
-                        "Evening review", subtitle: "Tomorrow's promises, while you can still move them",
+                        "Evening review", subtitle: "Tomorrow's promises, and who's due",
                         isOn: on(chosen.reviewOn, Change.reviewOn), time: time(chosen.reviewAt, Change.reviewAt),
                         dimmed: blocked)
                     SettingsSwitchRow(
-                        "Still open", subtitle: "When something on Today isn't answered yet",
+                        "Due today", subtitle: "When you haven't caught up yet",
                         isOn: on(chosen.stillOpenOn, Change.stillOpenOn),
                         time: time(chosen.stillOpenAt, Change.stillOpenAt), dimmed: blocked)
                     SettingsSwitchRow(
-                        "Check-in warning", subtitle: "About an hour before a check-in closes",
+                        "Last day for your flame", subtitle: "The evening before it goes out",
                         isOn: on(chosen.checkInWarningOn, Change.checkInWarningOn), dimmed: blocked)
                 }
                 if saveFailed {
@@ -81,7 +81,7 @@ struct NotificationChoices: View {
                         .foregroundStyle(NudgeColor.danger)
                 }
                 Text(
-                    "If you haven't opened Nudge for 3 days, Evening review and Still open stop until you're back. "
+                    "If you haven't opened Nudge for 3 days, Evening review and Due today stop until you're back. "
                         + "To stop everything from Nudge, use iOS Settings."
                 )
                 .font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.quiet).opacity(blocked ? 0.5 : 1)

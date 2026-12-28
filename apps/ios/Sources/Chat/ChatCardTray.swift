@@ -44,7 +44,7 @@ struct ChatCardTray: View {
     private var title: String {
         switch edit.part {
         case .day: "Changing the day"
-        case .time: edit.before.time == nil ? "Adding a time" : "Changing the time"
+        case .time: edit.before.when == nil ? "Adding a time" : "Changing the time"
         default: "Changing who it's for"
         }
     }
@@ -58,8 +58,8 @@ struct ChatCardTray: View {
             guard let now = card.day, now != before else { return "Was \(Self.dayWords(before))" }
             return "\(Self.dayWords(now)) · was \(Self.dayWords(before))"
         case .time:
-            guard let before = edit.before.time else { return card.time.map(PromiseItem.clock) ?? "Optional" }
-            return "Was \(PromiseItem.clock(before))"
+            guard let before = edit.before.when else { return card.when ?? "Optional" }
+            return "Was \(before)"
         default:
             return Self.whoLine(before: edit.before, now: card, name: store.name)
         }

@@ -19,7 +19,10 @@ import Testing
         .ok,
         StopRepeatingTests.regular.replacingOccurrences(
             of: #""pings":null"#, with: #""pings":[{"daysBefore":0,"time":"17:00"}]"#))
-    private static let reminderSaved = FakeServer.Answer.json(.ok, reminder)
+    private static let reminderSaved = saved(on: true)
+    private static func saved(on: Bool) -> FakeServer.Answer {
+        .json(.ok, reminder.replacingOccurrences(of: #""on":true"#, with: #""on":\#(on)"#))
+    }
     private static let dateSaved = FakeServer.Answer.json(.ok, #"{"bubble":\#(gym),"changeId":null}"#)
 
     private static let atFive = ReminderItem.Ping(day: day, time: "17:00")
@@ -68,6 +71,35 @@ import Testing
         #expect(off == [#"PATCH /v1/reminders/rem1 {"on":false}"#])
     }
 
+    // 3:30 PM picked, then its 6 PM taken off, which turns the usual reminder off: yours stays on. Break: 3:30 PM saved
+    // and switched off, so it never comes.
+    @Test func whatYouPickedStaysOnWithoutATime() async throws {
+        let half3 = #"{"pings":[{"day":"2036-12-28","time":"15:30"}]}"#
+        let sent = try await edit(
+            pings: [.init(day: Self.day, time: "15:30")], time: nil, everyDate: false,
+            [Self.dateSaved, Self.board, Self.saved(on: false), Self.reminderSaved, Self.board, Self.board])
+        #expect(
+            sent == [
+                #"PATCH /v1/bubbles/p1 {"remove":["time"]}"#, "PATCH /v1/reminders/rem1 \(half3)",
+                #"PATCH /v1/reminders/rem1 {"on":true}"#,
+            ])
+    }
+
+    // The time you picked went by before the card closed. The server refuses to switch on a reminder with none to come
+    // (`no_ping`). Break: "Couldn't save your change" once it was saved.
+    @Test func aPickGoneByIsntSwitchedOn() async throws {
+        let none = Self.reminder.replacingOccurrences(of: #""on":true"#, with: #""on":false"#)
+            .replacingOccurrences(of: #"[{"day":"2036-12-28","time":"17:00","sent":false}]"#, with: "[]")
+        let noPing = FakeServer.Answer.json(.badRequest, #"{"error":"no_ping"}"#)
+        let (store, server) = await StopRepeatingTests.store(
+            Self.board, then: [.json(.ok, none), noPing, Self.board], clock: clock)
+        var change = RemindChange(pings: [.init(day: "2020-12-28", time: "12:00")])
+        change.on = true
+        let opened = try #require(store.board?.days.last?.open.first?.promise?.reminder)
+        #expect(await store.changeReminder(of: "p1", to: change, opened) == .saved(changeId: nil))
+        #expect(server.changes == [#"PATCH /v1/reminders/rem1 {"pings":[]}"#])
+    }
+
     // "Every Tuesday from now": the pings go counted in days before, with the switch as it is. The switch alone goes
     // with the repeat's own pings, as leaving them out would put the default back. This date's own follows, as the
     // server leaves it alone when the repeat already said so. Break: times picked and then switched off reminding you
@@ -76,7 +108,7 @@ import Testing
     func everyDateChangesTheRepeats(on: Bool) async throws {
         let pings = try await edit(
             wasOn: on, on: on, pings: [Self.dayBefore, Self.atFive], everyDate: true,
-            [Self.rule, Self.board, Self.reminderSaved, Self.board, Self.board])
+            [Self.rule, Self.board, Self.saved(on: on), Self.board, Self.board])
         #expect(
             pings == [
                 #"PATCH /v1/regulars/r1 {"remind":{"on":\#(on),"pings":[{"daysBefore":1,"time":"09:00"},{"daysBefore":0,"time":"17:00"}]}}"#,

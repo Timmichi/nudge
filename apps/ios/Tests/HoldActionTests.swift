@@ -13,18 +13,26 @@ struct HoldActionTests {
         // A commitment is magenta too, as in the motion prototype; so is Show up now (CLAUDE.md, colour).
         #expect(HoldAction.promise.letGoStyle == .maroon)
         #expect(HoldAction.showUpNow.letGoStyle == .maroon)
-        for action in [HoldAction.skip, .notToday, .callOff] { #expect(action.letGoStyle == .ink) }
+        for action in [HoldAction.skip, .callOff] { #expect(action.letGoStyle == .ink) }
     }
 
     /// Breaks if a drop on Show up now takes the bubble off Today: like Promise, it floats home and its sheet opens, and
     /// the bubble stays until that sheet finishes it (spec F6).
     @Test func showUpNowKeepsTheBubble() {
-        #expect(!HoldAction.showUpNow.leavesTheBoard)
-        #expect(HoldAction.showedUp.leavesTheBoard)
+        #expect(!HoldAction.showUpNow.leavesTheBoard(.promise))
+        #expect(HoldAction.showedUp.leavesTheBoard(.promise))
+    }
+
+    /// Spec 008 "Bubbles": tapping "Catch up with Leo" offers what you did, so Did it can't guess: the bubble floats home
+    /// and its sheet opens. Breaks if a drop there takes it off Today, or a plain nudge's Did it starts asking.
+    @Test func didItOnADueFriendKeepsTheBubble() {
+        #expect(!HoldAction.didIt.leavesTheBoard(.rhythm))
+        #expect(HoldAction.didIt.leavesTheBoard(.justInTime))
+        #expect(HoldAction.didIt.leavesTheBoard(.birthday))
     }
 
     /// Tim, 2026-12-15: on a later day a promise has only Already showed up and Call it off (Show up now is about
-    /// today), and calling it off there is before its day, so the top doesn't say "counts as broken"; a nudge there has
+    /// today), and calling it off there is before its day, so the top doesn't say "counts as a miss"; a nudge there has
     /// nothing to drop on. Breaks if Show up now shows on a later day, a nudge lifts there, or the words go wrong.
     @Test func aLaterDayHasOnlyShowedUpAndCallItOff() {
         let promise = Bubble(
@@ -35,7 +43,7 @@ struct HoldActionTests {
         #expect(HoldAction.actions(for: promise) == [.showedUp, .showUpNow, .callOff])
         #expect(HoldAction.actions(for: rhythm, laterDay: true).isEmpty)
         #expect(HoldAction.callOff.letGo(laterDay: true) == "Let go: call it off")
-        #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as broken")
+        #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as a miss")
         // Tim, 2026-12-16: done early, the bonus ends, said while it's on offer; on its day it's earned. Break: the
         // words missing early, or showing on its day.
         #expect(
@@ -123,11 +131,5 @@ struct HoldActionTests {
         for stage in [CGSize(width: 402, height: 640), CGSize(width: 375, height: 560)] {
             #expect(HoldLayout.friend(in: stage).centre.x == stage.width / 2)
         }
-    }
-
-    /// Breaks if the word under a held friend's photo drifts from their pips (spec F7: 5 Close, 4 Warm, 3 Steady, 2
-    /// Needs care, 1 Drifting; the motion prototype shows it under the name, which is gone, Tim 2026-12-13).
-    @Test func theWordUnderThePhotoFollowsThePips() {
-        #expect((1...5).map(Standing.word) == ["Drifting", "Needs care", "Steady", "Warm", "Close"])
     }
 }

@@ -113,6 +113,22 @@ import Testing
         #expect(try await repeating(gym).reminder?.pings == [.init(day: day, time: at)])
     }
 
+    // A date is made up to 7 days before its day, so it only ever has its usual ping. Break: Evening picked for Jan 5
+    // saying it also reminds you on Dec 29.
+    @Test func aNewTimeOfDayRemindsYouOnTheDayAlone() async throws {
+        let gym = Self.gym.replacingOccurrences(of: #""time":"18:00""#, with: #""time":null"#)
+            .replacingOccurrences(of: #""pings":[{"daysBefore":1,"time":"09:00"}]"#, with: #""pings":null"#)
+        let promise = try #require(
+            try await repeating(gym).card(made: [], friends: [Self.priya], today: "2026-12-22"))
+        let before = PromiseCalls.Fields(promise)
+        var evening = before
+        evening.partOfDay = .evening
+        let now = try #require(ReminderWords.moment(.init(day: "2026-12-22", time: "10:00")))
+        let shown = RemindChange().shown(on: try #require(promise.reminder), from: before, to: evening, now: now)
+        #expect(shown.on)
+        #expect(shown.pings == [.init(day: "2027-01-05", time: "17:00")])
+    }
+
     // A change there means every date, so it goes to the repeat and asks nothing. Break: "Just Tue Jan 5" for a date
     // that has no promise, or a change sent to a promise that isn't there.
     @Test func aChangeGoesToEveryDateWithNoQuestion() async throws {

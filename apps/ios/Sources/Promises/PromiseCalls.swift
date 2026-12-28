@@ -20,6 +20,8 @@ enum PromiseCalls {
         var renewed: [Renewed] = []
         /// A rhythm nudge in your own words that floated off, for "Still want to do this?".
         var stillWant: StillWant? = nil
+        /// What the flame went up to, from an earlier day logged now; nil when it didn't move.
+        var flame: Int? = nil
     }
 
     /// "Rhythm with Noah renewed · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
@@ -44,11 +46,14 @@ enum PromiseCalls {
         let askToEnd: Bool
     }
 
-    /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's).
-    static func keep(_ api: Client, id: String, actionId: String, friendIds: [String]?) async -> Saving.Answer<Kept> {
+    /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's). `day` is an
+    /// earlier one ("I did it earlier", on a late promise); nil is today.
+    static func keep(
+        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil
+    ) async -> Saving.Answer<Kept> {
         do {
             switch try await api.keepBubble(
-                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds)))
+                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds, day: day)))
             {
             case .ok(let ok):
                 let body = try ok.body.json
@@ -63,7 +68,7 @@ enum PromiseCalls {
                         },
                         stillWant: body.stillWant.map {
                             StillWant(bubbleId: $0.bubbleId, friendId: $0.friendId, text: $0.text)
-                        }))
+                        }, flame: day == nil ? nil : body.streak?.wentUp?.to))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -84,6 +89,38 @@ enum PromiseCalls {
             case .ok(let ok):
                 let body = try ok.body.json
                 return .saved(CalledOff(changeId: body.changeId, askToEnd: body.askToEnd == true))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /bubbles/:id/let-go: calling off a promise once its day has passed.
+    static func letGo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<CalledOff> {
+        do {
+            switch try await api.letGoPromise(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok): return .saved(CalledOff(changeId: try ok.body.json.changeId, askToEnd: false))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// "Sam cancelled" once its day has passed is the check-in's answer (POST /check-in/answers), for 6 days.
+    static func cancelledLate(
+        _ api: Client, id: String, day: String, friendId: String, actionId: String
+    ) async -> Saving.Answer<Saving.Saved> {
+        do {
+            let body = Operations.answerCheckIn.Input.Body.jsonPayload(
+                actionId: actionId, bubbleId: id, friendId: friendId, day: day, answer: .cancelled)
+            switch try await api.answerCheckIn(body: .json(body)) {
+            case .ok: return .saved(.init())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -139,6 +176,13 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// The change, then the nudge it answered too. Undone already is answered as it is, so Try again can send both.
+    static func undo(_ api: Client, id: String, _ change: TodayStore.Undo) async -> Saving.Answer<Saving.Saved> {
+        let undone = await undo(api, id: id, changeId: change.changeId)
+        guard case .saved = undone, let nudge = change.nudge else { return undone }
+        return await undo(api, id: nudge.id, changeId: nudge.changeId)
+    }
+
     /// POST /bubbles/:id/take-back: a promise just made goes, and the reminder it replaced comes back, together.
     static func takeBack(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
         do {
@@ -158,8 +202,9 @@ enum PromiseCalls {
         var details: String
         var countsAs: CountsAs
         var day: String
-        /// "18:00", or nil for none.
-        var time: String?
+        /// "18:00", or nil for none. A time takes the place of a part of the day, and a part of a time.
+        var time: String? { didSet { if time != nil { partOfDay = nil } } }
+        var partOfDay: DayPart? { didSet { if partOfDay != nil { time = nil } } }
         /// Only kept for Help and Meet up; empty is none.
         var place: String
         var friendIds: [String]
@@ -191,7 +236,9 @@ enum PromiseCalls {
                     .init(
                         id: id, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
                         details: details.isEmpty ? nil : details, countsAs: kind,
-                        day: fields.day, time: fields.time, place: fields.sentPlace, friendIds: fields.friendIds,
+                        day: fields.day, time: fields.time,
+                        partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
+                        place: fields.sentPlace, friendIds: fields.friendIds,
                         reminder: reminder.map(\.sent), fromReminderId: fromReminderId)))
             {
             case .created: return .saved(true)
@@ -235,7 +282,15 @@ enum PromiseCalls {
         }
         var remove: [Body.removePayloadPayload] = []
         if after.time != before.time {
-            if let time = after.time { body.time = time } else { remove.append(.time) }
+            // A part of the day in its place takes it off by itself, and a time does that to a part.
+            if let time = after.time { body.time = time } else if after.partOfDay == nil { remove.append(.time) }
+        }
+        if after.partOfDay != before.partOfDay {
+            if let part = after.partOfDay {
+                body.partOfDay = .init(rawValue: part.rawValue)
+            } else if after.time == nil {
+                remove.append(.partOfDay)
+            }
         }
         if after.sentPlace != before.sentPlace {
             if let place = after.sentPlace { body.place = place } else { remove.append(.place) }
@@ -301,6 +356,7 @@ enum PromiseCalls {
         /// How many of its last dates were done; nil before its first.
         var recent: Recent?
         var days: [String] = []
+        var partOfDay: DayPart? = nil
 
         struct Recent: Equatable, Sendable {
             let done: Int
@@ -320,7 +376,8 @@ enum PromiseCalls {
         for repeating in body.repeating ?? [] {
             plans.repeats[repeating.id] = RepeatDates(
                 time: repeating.time, pick: .init(repeating._repeat), startsOn: repeating._repeat.startsOn,
-                recent: repeating.recent.map { .init(done: $0.done, of: $0.of) })
+                recent: repeating.recent.map { .init(done: $0.done, of: $0.of) },
+                partOfDay: repeating.partOfDay.flatMap { DayPart(rawValue: $0.rawValue) })
         }
         // The next 14 days, then the months after them: the same items in two shapes. Types this build doesn't know
         // are skipped.
@@ -339,7 +396,8 @@ extension PromiseCalls.Fields {
     init(_ promise: PromiseItem) {
         self.init(
             text: promise.text, details: promise.details, countsAs: promise.countsAs, day: promise.day,
-            time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
+            time: promise.time, partOfDay: promise.partOfDay, place: promise.place ?? "",
+            friendIds: promise.friends.map(\.id))
     }
 }
 
@@ -349,7 +407,7 @@ extension PromiseCalls.Fields {
     func sameAsSent(_ other: PromiseCalls.Fields) -> Bool {
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
         return trim(text) == trim(other.text) && trim(details) == trim(other.details) && countsAs == other.countsAs
-            && day == other.day && time == other.time && sentPlace == other.sentPlace
+            && day == other.day && time == other.time && partOfDay == other.partOfDay && sentPlace == other.sentPlace
             && Set(friendIds) == Set(other.friendIds) && remind == other.remind
     }
 }
@@ -361,9 +419,11 @@ enum NewReminder: Equatable, Sendable {
     case off
     case pings([ReminderItem.Ping])
 
-    /// The switch before it's touched (Tim, 2026-12-21): on with a time, or with a time picked by hand; off with
-    /// neither.
-    static func startsOn(time: String?, picked: [ReminderItem.Ping]?) -> Bool { time != nil || picked != nil }
+    /// The switch before it's touched (Tim, 2026-12-21): on with a time or a part of the day, or with a ping picked by
+    /// hand; off with none of them.
+    static func startsOn(time: String?, partOfDay: DayPart? = nil, picked: [ReminderItem.Ping]?) -> Bool {
+        time != nil || partOfDay != nil || picked != nil
+    }
 
     /// The times picked by hand, and whether the default ones go with them.
     struct Kept: Equatable {
@@ -383,11 +443,10 @@ enum NewReminder: Equatable, Sendable {
         Array(Set(picked + (defaults ?? []))).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
     }
 
-    /// What the New promise card's row sends: what it shows, since on with no time differs from the server's default.
-    static func from(
-        on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?, repeats: Bool = false
-    ) -> NewReminder {
-        guard shownOn(on: on, picked: picked, defaults: defaults, repeats: repeats) else { return .off }
+    /// What the New promise card's row sends: its switch as you left it, since on with no time differs from the server's
+    /// default. On with every default time passed goes as on: the server starts it off, and knows you didn't.
+    static func from(on: Bool, picked: [ReminderItem.Ping]?) -> NewReminder {
+        guard on else { return .off }
         return picked.map { .pings($0) } ?? .on
     }
 

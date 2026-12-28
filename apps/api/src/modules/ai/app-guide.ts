@@ -22,9 +22,9 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     reminders hold your plans. The pages are Today, Coming up, Friends and Notes.
   - Promise: something you'll do with a friend or for one, on a day. Only you see your promises: you can't share one from
     Nudge, so tell the friend yourself. Before its day you can change it, move it or call it off for free, but one you
-    move earns no extra stars. On its day it can't move: "I can't make it" lets it go, which puts the flame out, and a
-    friend cancelling costs nothing. One with a time pings an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before and
-    that morning), unless you switch off its Remind me.
+    move earns no extra stars. On its day it can't move, and one made another kind then (a call to a text) earns no extra
+    stars unless changed back. "I can't make it" lets it go, which puts the flame out, and a friend cancelling costs
+    nothing. Its time of day pings you: the morning at 9 AM, the afternoon at 1 PM, the evening at 5 PM, a set time an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before too), unless you turn that off.
   - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. It earns
     no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up. Promises and reminders
     can repeat daily, on chosen days of the week, every 2 weeks or monthly: say how often, or set Repeats on the card.
@@ -52,9 +52,9 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   - Days end at ${n(DAY_ENDS_AT)} AM. The check-in asks about a missed promise or catch-up; after ${n(ANSWER_DAYS)} days a question goes away.
   - This chat can talk things over, look up what you saved, suggest ideas, and fill in promises, reminders and notes for
     you to save with a tap. It can't change, call off or delete what's saved, save a birthday, or text anyone.
-  - Where things are: a friend's page has their rhythm, Nudges a day, Birthday nudges and Take a break under Nudges
-    about Noah, and their name, birthday and pronouns under ⋯. Tap a promise or a reminder to change it. Settings, in the
-    menu (≡), has Notifications, Let Nudge use AI, and Recently deleted, which keeps what you delete for ${n(KEPT_DAYS)} days.`;
+  - Where things are: a friend's page has their Rhythm, with Nudges a day inside it, and Birthday nudges and Take a
+    break lower down; their name, birthday and pronouns are in Edit, under ⋯. Tap a promise or a reminder to change it.
+    Settings, in the menu (≡), has Notifications, Let Nudge use AI, and Recently deleted, which keeps what you delete for ${n(KEPT_DAYS)} days.`;
 
 // "1, 2 or 3".
 function countTo(most: number): string {

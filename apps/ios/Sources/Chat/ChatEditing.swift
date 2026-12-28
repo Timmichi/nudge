@@ -79,6 +79,18 @@ extension ChatStore {
         }
     }
 
+    /// Morning, Afternoon or Evening tapped on the card: that is the change, with no tray, and the picked one tapped
+    /// again comes off. An open part is left first, as any tap outside it does.
+    func pick(part: DayPart, on id: UUID) {
+        guard !busy, !saving.contains(id) else { return }
+        leave()
+        guard let before = openPromise(id) else { return }
+        var card = before
+        card.partOfDay = before.partOfDay == part ? nil : part
+        card.makeYours(.time)
+        handChanged(id, from: before, to: card)
+    }
+
     /// Who's on the card while the who tray is open, by the New promise sheet's rules.
     var who: WhoPick? {
         guard edit?.part == .friends, let card = editedCard else { return nil }
@@ -161,7 +173,7 @@ extension ChatStore {
     }
 
     /// The card whose missing time Nudge's line `lineId` offers to add ("Add a time?"), if any: the first card of the
-    /// line's answer, right under it, while it's a promise not saved, with no time and nothing Nudge still needs. At
+    /// line's answer, right under it, while it's a promise not saved, with no time of day and nothing Nudge still needs. At
     /// most one offer, and none when every part is filled. Once that card has moved down under a later line, the next
     /// card up here gets no offer of its own; a card that moved down here does, whatever its place was in the answer it
     /// came from (from /code-review).
@@ -169,7 +181,7 @@ extension ChatStore {
         guard let line = todays.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
             items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body,
             items[line + 1].proposed.map({ $0.place == 0 || $0.actionId != items[line].actionId }) ?? true,
-            card.kind == .promise, card.time == nil,
+            card.kind == .promise, card.when == nil,
             // Nudge is already asking for a part it must have: that shows Needed, and no second question.
             card.needed.isEmpty, !card.needsFriend
         else { return nil }

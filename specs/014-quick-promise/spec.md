@@ -32,8 +32,8 @@ why: `docs/history.md`, 2026-12-16.
      "More days…" opens the Day page (`specs/013-edit-in-place`, "Moving the day"), where each day shows who's on
      it and the list under the month says what's on the picked day ("Movie night with Noah · 8 PM").
    - **Time:** the same, with "No time" (lit first), "9 AM", "12 PM", "6 PM", "7 PM" and "Pick a time…", which opens
-     the wheel. The wheel's time is the promise's time: opened with none, it sets the time it shows (6 PM) at once,
-     and "Remove the time" under it is how to have none (Tim, 2026-12-16). Typing "7" shows 7 AM and 7 PM and lights the first one not already past on that day; "7:3" is on
+     the "What time?" page: a wheel on the promise's time, or 6 PM with none, a button that says what it sets
+     ("Choose 6 PM"), and "Remove the time" under it when there is one. Typing "7" shows 7 AM and 7 PM and lights the first one not already past on that day; "7:3" is on
      its way to 7:30. When every time it can mean has passed today, none lights, and Return leaves the time empty.
    - After Time, the keyboard goes and the whole promise shows, with Promise it. One tap makes it. iOS can't name
      the Return key "Promise it", so Return never makes a promise unseen.
@@ -47,6 +47,9 @@ why: `docs/history.md`, 2026-12-16.
    is a short list of words on the phone ("gift", "call", "text", "dinner", "basketball"), never an AI call; words
    that point two ways ("Call Sam about dinner") guess nothing. On a promise that's already made, only once its words
    are changed there, as its kind may have been picked by hand before.
+9. **Promise it asks first when you already promised the same kind for that day** (Tim, 2026-12-27): "You already promised to
+   call Mom on Fri.", with Change that one and Make another, in the sheet's place. Closed, the card is as you left it. The
+   rules are in `specs/008-stars-streak`, "A second promise of the same kind".
 
 Nothing is saved before Promise it, as before. A day past a friend's due day still shows the rhythm warning on the
 card once it's picked.

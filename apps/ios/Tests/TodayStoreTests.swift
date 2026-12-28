@@ -276,6 +276,36 @@ import Testing
         #expect(answered.clears == 1)
     }
 
+    /// Spec 004, step 4: "It plays when the last bubble that counts is done", and Nudge's optional one floats on. Break:
+    /// the moment held back by a bubble nobody has to do, or played by an optional one with a promise still open.
+    @Test func anOptionalBubbleDoesntHoldTheAllClearBack() async throws {
+        let song = #"""
+            {"id":"song","kind":"nudge","nudgeType":"just_in_time","text":"Send a song","details":"","countsAs":"text",
+             "stars":10,"day":"2026-12-08","time":null,"state":"open","label":"Nudge · today only","line":null,"place":null,
+             "firstDay":null,"keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"writtenBy":"nudge",
+             "friends":[{"id":"mom","shortName":"Mom","state":"open","doneOn":null}],"friend":null}
+            """#
+        guard case .json(let status, let body) = Self.today() else { throw CancellationError() }
+        let both = FakeServer.Answer.json(
+            status, body.replacingOccurrences(of: #""bubbles":["#, with: #""bubbles":[\#(song),"#))
+        func opened() async -> TodayStore {
+            let store = TodayStore(
+                api: APIClient.make(
+                    config: config, transport: FakeServer([both, Self.kept, Self.today([])]),
+                    accessToken: { realToken }), clock: clock, retryPause: .seconds(1))
+            await store.load()
+            return store
+        }
+        let promiseFirst = await opened()
+        let promise = try #require(promiseFirst.board?.days.first?.open.first { $0.id == "p1" }?.promise)
+        await promiseFirst.keep(promise)
+        #expect(promiseFirst.clears == 1)
+
+        let songFirst = await opened()
+        await songFirst.save("done", hiding: "song", { .saved(()) }, then: { _ in })
+        #expect(songFirst.clears == 0)
+    }
+
     /// The all-clear moment waits for every answer still on its way when Today is cleared, since any of them can bring
     /// Kept your word, which plays first (spec F3). Break: the moment free to start once the last bubble's own answer
     /// is in while an earlier keep's is still coming, or held back for good after them.
@@ -301,6 +331,28 @@ import Testing
         await first.value
         #expect(!store.clearing)
         #expect(store.moment?.kind == .keptYourWord(40))
+    }
+
+    /// What an answer does to the flame is known once Today has been read after it. Break: "You saved your flame" coming
+    /// after the all-clear moment, or that read failing and the moment held back for good.
+    @Test func theFlameWaitsForTheReadAfterAnAnswer() async throws {
+        let kept = FakeServer.Held(Self.kept)
+        let read = FakeServer.Held(.offline)
+        let transport = FakeServer([Self.today(["p1"]), .held(kept), .held(read)])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock)
+        await store.load()
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        #expect(!store.settling)
+        let answer = Task { await store.keep(promise) }
+        await kept.sent()
+        #expect(store.settling)
+        kept.release()
+        await read.sent()
+        #expect(store.settling && !store.clearing)
+        read.release()
+        await answer.value
+        #expect(!store.settling)
     }
 
     /// The same for a keep that leaves the bubble on Today: "I went anyway" for Sam is still on its way when Priya's
@@ -347,6 +399,42 @@ import Testing
         #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-2"))
         await store.callOff(promise, onItsDay: false)
         #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
+    }
+
+    // specs/008-stars-streak: a late promise is a missed one, and letting go of it puts the flame out, so calling it off
+    // asks first, as on its day. Break: yesterday's promise called off at once, taking the flame with it.
+    @Test func callingOffALatePromiseAsksFirst() async throws {
+        let (store, transport) = await store(then: [])
+        store.startCallOff(try basketball(store), today: "2026-12-09")
+        #expect(store.sheet?.id == "cant-p1")
+        #expect(sent(transport, to: "/v1/bubbles/p1/call-off").isEmpty)
+    }
+
+    // openapi.json: once its day has passed, call-off and friend-cancelled answer 409; letting go is /let-go, and a
+    // friend's cancelling is the check-in's `cancelled`. Break: a late promise neither answer gets rid of.
+    @Test func aLatePromiseIsLetGoAndACancelledOneIsTheCheckInsAnswer() async throws {
+        let letGo = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"changeId":"change-3"}"#)
+        let cancelled = FakeServer.Answer.json(
+            .ok,
+            #"""
+            {"changeId":"c1","row":{"bubbleId":"p1","friendId":"sam","day":"2026-12-07","answer":"cancelled",
+             "after":null,"doneOn":null,"newDay":null},
+             "stars":{"kind":0,"keptYourWord":0,"noneBecause":null,"weekFull":false},
+             "starsNow":{"total":340,"week":240},"closed":[],"dayAnswered":true,"standing":"quiet"}
+            """#)
+        let (store, transport) = await store(then: [letGo, Self.today([]), cancelled, Self.today([])])
+        let today = try basketball(store)
+        let late = PromiseItem(
+            id: today.id, text: today.text, details: "", countsAs: today.countsAs, day: "2026-12-07", time: nil,
+            place: nil, keptYourWord: false, state: "open", friends: today.friends)
+        #expect(await store.callOff(late, onItsDay: true))
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-3"))
+        #expect(sent(transport, to: "/v1/bubbles/p1/let-go").count == 1)
+        #expect(await store.friendCancelled(late, friend: try #require(today.friends.first)))
+        let answer = try #require(sent(transport, to: "/v1/check-in/answers").first)
+        #expect(answer["answer"] as? String == "cancelled")
+        #expect(answer["day"] as? String == "2026-12-07")
+        #expect(answer["friendId"] as? String == "sam")
     }
 
     // specs/012-reminders, spec 8: Make it a reminder instead sends the promise to make-reminder with an action id (a
@@ -488,10 +576,15 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var queued: [Answer]
     private var everyRead: Answer?
+    private var ownAnswers: [String: Answer] = [:]
     private var sent: [(HTTPRequest, String)] = []
 
     /// Adds an answer once the test knows it (a card's ref is its chat item's id).
     func then(_ answer: Answer) { lock.withLock { queued.append(answer) } }
+
+    /// The answer to the next request to `path`, which no other request can take: for a card that reads something of
+    /// its own while the test saves.
+    func then(_ answer: Answer, for path: String) { lock.withLock { ownAnswers[path] = answer } }
 
     init(_ answers: [Answer]) { self.queued = answers }
 
@@ -515,6 +608,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         var answer = lock.withLock {
             sent.append((request, text))
             if let everyRead, request.path == "/v1/today" { return everyRead }
+            if let own = request.path.flatMap({ ownAnswers.removeValue(forKey: $0) }) { return own }
             return queued.isEmpty ? Answer.offline : queued.removeFirst()
         }
         if case .held(let held) = answer { answer = await held.wait() }

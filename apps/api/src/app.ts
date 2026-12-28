@@ -11,6 +11,7 @@ import { answerBadRequests } from "./modules/bad-request.js";
 import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
 import { debugRoutes } from "./modules/debug/routes.js";
 import type { FriendStore } from "./modules/friends/friends.js";
+import { friendHistoryRoutes } from "./modules/friends/history-routes.js";
 import { friendsRoutes } from "./modules/friends/routes.js";
 import type { BubbleStore } from "./modules/today/bubbles.js";
 import { todayRoutes } from "./modules/today/routes.js";
@@ -194,6 +195,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion, config.now)(signedIn);
       friendsRoutes(config.friends, config.users, config.now, readSoon, config.checkIns)(signedIn);
+      friendHistoryRoutes(config.friends, config.users, config.now, config.checkIns)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now, config.checkIns, config.reminders)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);

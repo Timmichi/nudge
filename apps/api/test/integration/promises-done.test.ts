@@ -93,14 +93,26 @@ describe("POST /v1/bubbles/:id/done", () => {
     expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 } });
   });
 
-  // Promised Meet up, did a Text on its day: 10 + 10. Made on its day: no bonus.
-  it("pays the same 10 when the kind changed on its day, and no bonus when made on its day", async () => {
+  // Promised Meet up, changed to a Text on its day: 10, no bonus (Tim, 2026-12-26). Made on its day: no bonus.
+  it("pays no bonus when the kind changed on its day, and none when made on its day", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-12");
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { countsAs: "text" });
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 10 } });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 0 } });
     const sameDay = (await make(a, { day: "2026-12-12", friendIds: [priya] })).json<{ id: string }>().id;
-    expect((await done(a, sameDay)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 }, starTotal: 100 + 20 + 40 });
+    expect((await done(a, sameDay)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 }, starTotal: 100 + 10 + 40 });
+  });
+
+  // Break: the bonus lost for good by a change you took back, or lost by a change made before its day.
+  it("pays the bonus when the kind was changed back, or changed before its day", async () => {
+    const basketball = await madeThursday({ friendIds: [sam] });
+    const lunch = await madeThursday({ friendIds: [priya], text: "Lunch" });
+    await call(a, "PATCH", `/v1/bubbles/${lunch}`, { countsAs: "call" });
+    accounts.clock.now = at("2026-12-12");
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { countsAs: "text" });
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { countsAs: "meet_up" });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 } });
+    expect((await done(a, lunch)).json()).toMatchObject({ stars: { kind: 20, keptYourWord: 10 } });
   });
 
   // Decision 13: "I went anyway" (the follow-up names Sam) earns as if for Sam, bonus included, but isn't a catch-up.
