@@ -118,6 +118,23 @@ import SwiftUI
     static func fitsBar(_ size: DynamicTypeSize) -> Bool { size <= .xLarge }
 }
 
+/// The pill for a fact just marked, with Undo.
+struct WontUsePill: View {
+    let store: WontUse
+
+    var body: some View {
+        if let pill = store.pill {
+            ToastStack(
+                Toast(WontUse.title, detail: WontUse.detail, undo: { Task { await store.undo() } }),
+                message: pill.id.uuidString
+            )
+            // Its own height, also over a lower title, which would press its two lines together.
+            .fixedSize(horizontal: false, vertical: true)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
 extension View {
     /// The pill for a fact just marked, over this view.
     /// - Parameters:
@@ -128,15 +145,7 @@ extension View {
         animation(NudgeMotion.settle) { $0.opacity(inPlace && shown && store.pill != nil ? 0 : 1) }
             .overlay(alignment: inPlace ? .center : .top) {
                 ZStack {
-                    if shown, let pill = store.pill {
-                        ToastStack(
-                            Toast(WontUse.title, detail: WontUse.detail, undo: { Task { await store.undo() } }),
-                            message: pill.id.uuidString
-                        )
-                        // Its own height, also over a lower title, which would press its two lines together.
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                    }
+                    if shown { WontUsePill(store: store) }
                 }
                 .animation(NudgeMotion.settle, value: store.pill)
             }

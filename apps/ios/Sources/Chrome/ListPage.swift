@@ -71,6 +71,22 @@ struct ListPage<Pinned: View, Content: View>: View {
     }
 }
 
+/// The filters at the top of a list. `chrome` keeps their height, so a pill rests under them.
+struct ListFilters<Chips: View>: View {
+    let tab: TabBar.Tab
+    @ViewBuilder let chips: Chips
+    @Environment(ChromeState.self) private var chrome
+
+    var body: some View {
+        HStack(spacing: NudgeSpace.s) { chips }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                chrome.filtersHeight[tab] = $0
+            }
+    }
+}
+
 /// The one header over Friends, Coming up and Notes (spec 009), in their `safeAreaBar`. One bar for every list tab, so
 /// going between them the menu stays put and only the name changes, in the same frame as the page. It frosts over with
 /// the list showing. While Today shows (it has its own header) it's hidden, and at rest with nothing of a list's own (no
@@ -91,6 +107,11 @@ struct ListTabsHeader: View {
                     // In and out with the page, not on the tab bar's spring.
                     .transition(.identity)
             }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            chrome.listHeaderHeight = $0
         }
         // On a tab change the name and the frost come in with the page, not on the tab bar's spring.
         .animation(nil, value: tab)

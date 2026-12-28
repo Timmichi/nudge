@@ -272,7 +272,7 @@ describe("POST /v1/agent/messages", () => {
     expect(await next("When will you nudge me about Leo?")).toBe("on Thu, Aug 21");
 
     const promise = (await make(a, { text: "Dinner", friendIds: [leo, ana], day: "2031-08-20" })).json<{ id: string }>().id;
-    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 stands in for it");
+    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 covers it");
     expect((await call(a, "DELETE", `/v1/bubbles/${promise}`)).statusCode).toBe(204);
     // Last caught up Fri Aug 8, so due today.
     await pool.query("update friends set last_caught_up_on = '2031-08-08' where id = $1", [leo]);

@@ -26,8 +26,8 @@ export interface BoardBubble {
 // Whether an open bubble is on the board for `date`. Today: promises and nudges for today (specs/006-nudges: the job
 // makes a day's nudges before it starts). A later day: its promises. What you didn't get to stays on Today
 // (staysOnToday). "Catch up with Leo" shows less often than this: modules/nudges/due-bubble.ts openToday. A
-// just-in-time nudge with no day (only staging's samples make one) stays on Today until answered. A hidden nudge (a
-// break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made stay
+// just-in-time nudge with no day (a staging sample made before samples had one) stays on Today until answered. A
+// hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made stay
 // (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {
   if (date === today && staysOnToday(bubble, today)) return bubble.kind === "promise" || !nudgeHidden;
@@ -81,3 +81,6 @@ export const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z
 // The local date `days` after `date`.
 export const addDays = (date: string, days: number): string =>
   new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+
+// The 1st of the month after `date`'s.
+export const nextMonth = (date: string): string => `${addDays(`${date.slice(0, 7)}-01`, 31).slice(0, 7)}-01`;

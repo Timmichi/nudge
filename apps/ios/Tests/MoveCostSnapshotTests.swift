@@ -26,12 +26,10 @@ private struct MoveCostLineStates: View {
     }
 
     private static var costs: [MoveCost] {
-        let offered = MoveCost.Promise(day: "2026-11-27", bonusOnOffer: true, bonusStars: 40)
-        let moved = MoveCost.Promise(day: "2026-11-28", bonusOnOffer: false, bonusStars: nil)
+        let offered = MoveCost.Promise(day: "2026-11-27", firstDay: "2026-11-27", bonusOnOffer: true, bonusStars: 10)
         return [
             MoveCost.of(offered, picked: "2026-11-29", today: today),
             MoveCost.of(offered, picked: today, today: today),
-            MoveCost.of(moved, picked: today, today: today),
         ].compactMap { $0 }
     }
 }

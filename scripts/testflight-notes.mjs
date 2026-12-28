@@ -55,9 +55,9 @@ export function noticeOf(body) {
 // "Nothing", "None yet" and "Nothing (server only)", but not "Nothing moves when a friend joins".
 const isNothing = (notice) => /^(nothing|none|n\/a)( yet)?\b(?! \w)/i.test(notice);
 
-/** Apple refuses a note with emoji, "<" or loose accents, so they come out. */
+/** Apple refuses a note with emoji, symbols like "★", "<" or loose accents, so they come out. */
 const plain = (text) =>
-  text.normalize('NFC').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\p{M}\p{Cf}<`]/gu, '').replace(/\s+/g, ' ').trim();
+  text.normalize('NFC').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\p{So}\p{M}\p{Cf}<`]/gu, '').replace(/\s+/g, ' ').trim();
 
 const shorten = (text, width) => (text.length <= width ? text : text.slice(0, width).replace(/\s+\S*$/, '') + '…');
 

@@ -333,6 +333,28 @@ import Testing
         #expect(store.moment?.kind == .keptYourWord(40))
     }
 
+    /// What an answer does to the flame is known once Today has been read after it. Break: "You saved your flame" coming
+    /// after the all-clear moment, or that read failing and the moment held back for good.
+    @Test func theFlameWaitsForTheReadAfterAnAnswer() async throws {
+        let kept = FakeServer.Held(Self.kept)
+        let read = FakeServer.Held(.offline)
+        let transport = FakeServer([Self.today(["p1"]), .held(kept), .held(read)])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock)
+        await store.load()
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        #expect(!store.settling)
+        let answer = Task { await store.keep(promise) }
+        await kept.sent()
+        #expect(store.settling)
+        kept.release()
+        await read.sent()
+        #expect(store.settling && !store.clearing)
+        read.release()
+        await answer.value
+        #expect(!store.settling)
+    }
+
     /// The same for a keep that leaves the bubble on Today: "I went anyway" for Sam is still on its way when Priya's
     /// part, the last thing left, is kept (from CodeRabbit). Break: only answers that took a bubble off Today counted.
     @Test func theAllClearWaitsForAWentAnywayOnItsWay() async throws {
@@ -554,10 +576,15 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var queued: [Answer]
     private var everyRead: Answer?
+    private var ownAnswers: [String: Answer] = [:]
     private var sent: [(HTTPRequest, String)] = []
 
     /// Adds an answer once the test knows it (a card's ref is its chat item's id).
     func then(_ answer: Answer) { lock.withLock { queued.append(answer) } }
+
+    /// The answer to the next request to `path`, which no other request can take: for a card that reads something of
+    /// its own while the test saves.
+    func then(_ answer: Answer, for path: String) { lock.withLock { ownAnswers[path] = answer } }
 
     init(_ answers: [Answer]) { self.queued = answers }
 
@@ -581,6 +608,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         var answer = lock.withLock {
             sent.append((request, text))
             if let everyRead, request.path == "/v1/today" { return everyRead }
+            if let own = request.path.flatMap({ ownAnswers.removeValue(forKey: $0) }) { return own }
             return queued.isEmpty ? Answer.offline : queued.removeFirst()
         }
         if case .held(let held) = answer { answer = await held.wait() }
