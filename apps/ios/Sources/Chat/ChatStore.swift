@@ -889,7 +889,7 @@ import Observation
         if let saved = card.savedPings { return saved }
         // Each date of a repeat has its own, so one passed today still pings on the next.
         if card.repeats?.pick != nil { return pingsOfEachDate(card) }
-        let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
+        let ahead = card.pings.filter(isAhead)
         if !ahead.isEmpty { return ahead }
         guard let day = card.day, let when = card.time ?? card.partOfDay?.rawValue else { return [] }
         // One that has passed since it was read isn't what the save gets any more.
