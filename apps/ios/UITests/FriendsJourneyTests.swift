@@ -16,6 +16,9 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
             "Signing in should land on the empty Today")
+        let emptyToday = app.staticTexts[
+            "Add a friend and Nudge tells you when it's time to catch up. Your first friend gives you 100 stars."]
+        XCTAssertTrue(emptyToday.exists, "The empty Today should say what adding a friend does")
 
         // The empty Today's button opens Friends with the add sheet.
         addAFriendOnToday(app)
@@ -47,7 +50,6 @@ final class FriendsJourneyTests: XCTestCase {
         // Today stays loaded under Friends (spec 009) and reads again after the change: no longer the empty Today.
         // Break: Today kept as it was when you left it, still asking for a first friend.
         tab(app, "Today")
-        let emptyToday = app.staticTexts["Add a friend and Nudge will put a few things to do for them here each day."]
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: emptyToday)
         wait(for: [gone], timeout: 10)
         tab(app, "Friends")

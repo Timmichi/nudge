@@ -828,10 +828,10 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Crisis screen** (full screen, quiet, one button "Close"): "If you or someone you know is thinking about suicide
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
-  From the chat or from a note you've left, it's on screen at once, whatever Today is showing. The flame's full screens
-  and All clear close for it: a colour day counts as seen, and All clear as today's once it has started. A sheet over
-  Today, the check-in included, closes and comes back after. None of these opens over it. Only Close puts it away: a
-  tapped notification leaves it up.
+  From the chat or from a note you've left, it's on screen at once, over whatever is showing. A sheet, a question, a
+  friend's page or an iOS Contacts screen stays as you left it underneath, what you typed included. A recording stops
+  and is thrown away. The flame's full screens and All clear close for it: a colour day counts as seen, and All clear as
+  today's once it has started. None of these opens over it. Only Close puts it away: a tapped notification leaves it up.
 - **Asking who ideas are for:** "Who's it for?", with your friends (most due first) and Just me. After an idea is
   tapped: "Here's a plan. Which day works?" ("Here's a plan for you. Which day works?" for Just me). The app writes
   these, so no AI tag on them; the card under the second has its own.

@@ -38,6 +38,20 @@ import UIKit
         }
     }
 
+    // specs/004-today, "The API". Break: the 100 promised to someone who already had them and then deleted their last
+    // friend, or not mentioned to someone new.
+    @Test(arguments: [(0, " Your first friend gives you 100 stars."), (100, "")])
+    func theEmptyTodayPromisesThe100OnlyBeforeYouHaveThem(stars: Int, promise: String) async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: false, streak: 0, stars: stars)))
+        await store.load()
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
+        try await VoiceOver.onScreen(screen) { view in
+            _ = try await VoiceOver.find(
+                "Add a friend and Nudge tells you when it's time to catch up.\(promise)", in: view)
+        }
+    }
+
     // Break: a tap that leaves the old side there, VoiceOver reading the side nobody sees, or not saying which tile is
     // picked.
     @Test func aTapOnATileSwapsWhatsUnderThem() async throws {
@@ -262,11 +276,11 @@ import UIKit
         }
     }
 
-    private static func today(hasFriends: Bool, streak: Int, flame: String? = nil) -> String {
+    private static func today(hasFriends: Bool, streak: Int, flame: String? = nil, stars: Int = 12_400) -> String {
         let flame = flame.map { #""flame":"\#($0)","late":[],"# } ?? ""
         return
             #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
-            + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":12400,"week":0},"#
+            + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":\#(stars),"week":0},"#
             + #""streak":{\#(flame)"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
             + #""toSettle":null}"#
     }
