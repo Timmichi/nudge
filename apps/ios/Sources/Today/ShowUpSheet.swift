@@ -32,7 +32,7 @@ struct ShowUpSheet: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if store.board?.showUp(id) != nil, let desk = waitingOnConsent {
+        if store.sheetBoard?.showUp(id) != nil, let desk = waitingOnConsent {
             // Before Allow, a Text draft asks first with the chat's consent sheet (spec 010, decision 8), in this
             // sheet's place: a sheet over this one would open tall and hide it. Show up comes back after.
             AgentConsentSheet(
@@ -40,7 +40,7 @@ struct ShowUpSheet: View {
                 notNow: { Task { await desk.notNow() } }
             )
             .onAppear { consentAsked = true }
-        } else if let found = store.board?.showUp(id) {
+        } else if let found = store.sheetBoard?.showUp(id) {
             sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
                 // Back from Settings or Contacts, where access or a number may have changed: read them again.
                 .onChange(of: scenePhase) { _, phase in
@@ -129,8 +129,9 @@ struct ShowUpSheet: View {
             default:
                 NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
                     // "We met up" asks anything to remember; the other kinds just close.
-                    store.sheet = RememberAsk.after(showUp, friendIds: nil).map { .remember($0) }
-                    Task { await store.keep(answering) }
+                    store.logOrAsk(showUp.item, as: showUp.kind, then: RememberAsk.after(showUp, friendIds: nil)) {
+                        await store.keep(answering)
+                    }
                 }
                 if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
                     NudgeButton("Directions", systemImage: "mappin", kind: .soft) {
@@ -234,8 +235,10 @@ struct ShowUpSheet: View {
             if Self.finishesCallHere(contact: contact, found: found) {
                 // Called some other way: the friend called only, when there are several (spec F6).
                 NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
-                    store.sheet = nil
-                    Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+                    let only = showUp.doneFor(friend)
+                    store.logOrAsk(showUp.item, as: showUp.kind, friendIds: only) {
+                        await store.keep(showUp.answering, friendIds: only)
+                    }
                 }
             }
         }

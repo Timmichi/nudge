@@ -270,7 +270,8 @@ extension TodayBoard.Item {
     /// it were a promise on `day` with everyone on it still to do it.
     func answering(on day: String) -> PromiseItem? {
         if let promise { return promise }
-        guard let countsAs else { return nil }
+        // A promise still being made has no card yet: nothing to answer.
+        guard kind != .promise, let countsAs else { return nil }
         return PromiseItem(
             id: id, text: title, details: "", countsAs: countsAs, day: day, time: nil, place: nil, keptYourWord: false,
             state: "open",

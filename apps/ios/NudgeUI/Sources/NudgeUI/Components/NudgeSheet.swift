@@ -425,6 +425,7 @@ private struct SheetTitleField: View {
     let buttons: AnyView?
     @FocusState private var typing: Bool
     @Environment(\.sheetTitleReturn) private var onReturn
+    @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
     @Environment(\.sheetTitleLines) private var lines
     /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
     /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
@@ -487,7 +488,7 @@ private struct SheetTitleField: View {
         if !new.contains("\n") {
             text = WhatField.fitted(new)
         } else if let onReturn, ReturnKey.pressed(old: text, new: new) {
-            onReturn.action()
+            if sheetIsOpen() { onReturn.action() }
         } else if onReturn != nil {
             text = WhatField.fitted(ReturnKey.firstLine(new))
         } else {
@@ -501,7 +502,7 @@ private struct SheetTitleField: View {
     private func typedReminder(_ new: String) {
         let returned = ReminderTextField.returned(old: text, typed: new)
         text = ReminderTextField.fitted(returned ? new.filter { !$0.isNewline } : new, limit: reminderWhatLimit)
-        guard returned else { return }
+        guard returned, sheetIsOpen() else { return }
         if let onReturn { onReturn.action() } else { SheetKeyboard.putAway() }
     }
 
@@ -1010,6 +1011,24 @@ private struct SheetHeight<Sheet: View>: View {
 extension EnvironmentValues {
     /// The screen keeps its sheet open: a swipe down doesn't close it.
     @Entry var nudgeSheetStaysOpen = false
+    /// Whether the sheet a button is on is still open; true on a page. Asked by its buttons and its title's Return.
+    @Entry public var nudgeSheetIsOpen = SheetIsOpen("") { true }
+}
+
+/// Asked at each press: false once the sheet a button is on was answered and is sliding away, still showing what was on
+/// it. A quick second tap is under way before anything drawn can stop it.
+public struct SheetIsOpen: Equatable, Sendable {
+    let sheet: String
+    let isOpen: @MainActor @Sendable () -> Bool
+
+    public init(_ sheet: String, isOpen: @escaping @MainActor @Sendable () -> Bool) {
+        self.sheet = sheet
+        self.isOpen = isOpen
+    }
+
+    @MainActor func callAsFunction() -> Bool { isOpen() }
+
+    public static func == (a: SheetIsOpen, b: SheetIsOpen) -> Bool { a.sheet == b.sheet }
 }
 
 extension View {

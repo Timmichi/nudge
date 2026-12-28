@@ -212,6 +212,7 @@ import Testing
 
     private func wasThatIt(_ promise: PromiseItem) -> TodaySheet {
         .wasThatIt(
-            WasThatIt(promise: promise, friends: promise.openFriends, day: nil, today: "2027-01-02"), log: {})
+            WasThatIt(promise: promise, friends: promise.openFriends, day: nil, today: "2027-01-02", nudgeId: nil),
+            log: {})
     }
 }

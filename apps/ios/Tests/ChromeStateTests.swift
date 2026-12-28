@@ -133,7 +133,9 @@ struct ChromeStateTests {
         let chrome = ChromeState()
         chrome.select(.friends)
         chrome.searchOpen = true
-        let page = FriendsView(store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow()).environment(
+        let page = FriendsView(
+            store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow(), today: offlineToday()
+        ).environment(
             chrome)
         try await VoiceOver.onScreen(page) { view in
             friends.show(.init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80, weekFull: true), with: "Sam")
@@ -156,7 +158,9 @@ struct ChromeStateTests {
         let chrome = ChromeState()
         chrome.select(.friends)
         chrome.searchOpen = true
-        let page = FriendsView(store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow()).environment(
+        let page = FriendsView(
+            store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow(), today: offlineToday()
+        ).environment(
             chrome)
         try await VoiceOver.onScreen(page) { view in
             friends.show(.init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80), with: "Sam")
@@ -186,7 +190,9 @@ struct ChromeStateTests {
         chrome.select(.friends)
         var widths: [[CGFloat]] = []
         let page = Watched(
-            chrome: chrome, page: FriendsView(store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow())
+            chrome: chrome,
+            page: FriendsView(
+                store: friends, photos: ContactPhotos(), repeating: [], flame: FlameNow(), today: offlineToday())
         ) {
             widths.append($0.map { $0.width.rounded() })
         }
@@ -240,6 +246,13 @@ struct ChromeStateTests {
 
     private func offlineFriends() -> FriendsStore {
         FriendsStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: FailingTransport(),
+                accessToken: { realToken }))
+    }
+
+    private func offlineToday() -> TodayStore {
+        TodayStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: FailingTransport(),
                 accessToken: { realToken }))

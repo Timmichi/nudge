@@ -40,6 +40,8 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
+    /// "You already promised to call Mom on Fri.", over the card until it's answered or Back.
+    @State private var already: AlreadyPromised?
     /// I did it earlier's own sheet, in this one's place.
     @State private var pickingEarlier = false
     /// "Who else?" shows over the day, time and counts as, from ＋ Add.
@@ -152,7 +154,7 @@ struct PromiseSheet: View {
     }
 
     /// A promise's changes, saved in place; nil until the first one.
-    private var edits: InPlaceEdits? { promise.flatMap { store.inPlace[$0.id] } }
+    private var edits: InPlaceEdits? { promise.flatMap { store.sheetEdits($0.id) } }
 
     /// What the card shows: a new promise's fields, or a promise's as changed in place, which every change saves.
     private var draft: PromiseCalls.Fields {
@@ -162,6 +164,8 @@ struct PromiseSheet: View {
                 newDraft = newValue
                 return
             }
+            // The time wheel can still be turning as the sheet slides away.
+            guard store.sheet != nil else { return }
             let edits = store.editing(
                 promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
             edits.typing = typing
@@ -196,7 +200,7 @@ struct PromiseSheet: View {
     private var onToday: PromiseItem? { bubble?.promise }
     private var bubble: TodayBoard.Item? {
         guard let promise else { return nil }
-        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
+        return store.sheetBoard?.days.lazy.flatMap(\.open).first { $0.id == promise.id }
     }
 
     /// The days I did it earlier offers: up to 6 back, never before the promise was made. None when it isn't late.
@@ -217,6 +221,17 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if let already {
+                AlreadyPromisedSheet(
+                    asked: already, photos: photos, friends: friendList,
+                    back: SheetBack(draft.text) { ask(nil) }
+                ) {
+                    store.sheet = .card(.edit(already.promise))
+                } another: {
+                    ask(nil)
+                    Task { await make() }
+                }
+                .transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingEarlier, let promise = onToday, let late = bubble?.daysLate, !earlierDays.isEmpty {
                 EarlierPromiseSheet(
                     promise: promise, late: late, days: earlierDays, today: today, store: store, photos: photos,
@@ -722,7 +737,7 @@ struct PromiseSheet: View {
 
     @ViewBuilder private var footer: some View {
         if promise == nil {
-            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
+            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving, action: promiseIt)
                 // Nobody picked is the Who step again: it waits for a friend, even with words kept for What.
                 .disabled(!hasWords || whoPick.choosing || repeatEdit != nil)
                 // A hardware keyboard: Command-Return (spec 014, point 6).
@@ -1033,7 +1048,7 @@ struct PromiseSheet: View {
     /// Coming up; this promise left out.
     private var allPlans: [String: [PromiseItem]] {
         var plans = comingUp
-        for day in store.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
+        for day in store.sheetBoard?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
         return plans.mapValues { $0.filter { $0.id != promise?.id } }
     }
 
@@ -1065,6 +1080,23 @@ struct PromiseSheet: View {
         friends.map {
             Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
         }
+    }
+
+    /// Promise it: a kind you already promised them asks first (specs/008-stars-streak). Not under "You already have
+    /// 'Go for a run' on Tue", which says it, nor on a resend, which may find the promise the first try made.
+    private func promiseIt() {
+        if match == nil, sent == nil,
+            let asked = store.alreadyPromised(
+                draft.countsAs, with: draft.friendIds, on: draft.day, repeats: newRepeat?.pick?.sent(from: draft.day))
+        {
+            ask(asked)
+        } else {
+            Task { await make() }
+        }
+    }
+
+    private func ask(_ asked: AlreadyPromised?) {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { already = asked }
     }
 
     /// Makes the new promise. Once made the card closes and Today reads again. If it can't be made the card stays as
