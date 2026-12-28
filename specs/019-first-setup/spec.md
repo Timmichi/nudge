@@ -13,8 +13,8 @@ It takes about 4 minutes and ends on Today with one real friend in it.
 1. **Meet Nudge.** "Hi, I'm Nudge. I help you keep up with your friends." "I already have an account" goes to Sign in
    with Apple and skips the rest.
 2. **Why it's here.** Four short screens that move, each with "Skip the intro":
-   - "Good friends drift apart": four friends float away. "You think "I should text Sam", then it's three weeks later.
-     I'm here for that."
+   - "Good friends drift apart": four friends float away. "There's rarely a fight. You both get busy, and months go
+     by. I help you stay close."
    - "A reminder gives you a name": a gray card says "Text Priya". "Then you still have to think of what to say." Nudge
      swaps it for a bubble, "Ask how week one went", with "Priya started a new job" under it. "I remember what's new.
      Tell me about your friends and I'll give you something to say." You pop it.
@@ -44,8 +44,10 @@ A friend added today isn't due today, so the setup never says Leo is waiting or 
   counts as finished, and so does being signed in already. Signing out later shows the plain sign-in screen.
 - **What gets saved, in order, after sign-in:** the time zone, the friend, the note, then what you did. If you already
   have a friend from the same contact or with the same full name, that friend is used and their rhythm isn't changed. If
-  one step fails, it says "Couldn't save Leo" with "Try again", which carries on from the step that failed. Trying again
-  never adds Leo twice. A quiet button goes on to Today without saving, so nobody gets stuck there.
+  one step fails, it says "Couldn't save Leo" with "Try again", which carries on from the step that failed. If only the
+  note fails, what you did is still saved. Trying again never adds Leo twice. A quiet button goes on to Today without
+  saving, so nobody gets stuck there. What you did counts on the day you did it, however late it's saved.
+- **Words about suicide or self-harm** in "What's new" show the crisis screen and aren't saved, as in the chat.
 - **A friend in Recently deleted** is brought back, as when you add them from Friends.
 - **Replay the setup** is a row in Settings. It shows every step with "Practice" at the top, saves nothing, asks for no
   sign-in and changes nothing you have. In practice the flame step shows the flame and stars you have now.
