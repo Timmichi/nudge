@@ -40,6 +40,7 @@ struct TodayScreen: View {
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
     @Environment(\.crisisShown) private var crisisShown
+    @State private var built = false
 
     var body: some View {
         Group {
@@ -125,8 +126,9 @@ struct TodayScreen: View {
             flameScreens.close()
             flame.carryOn()
         }
-        // Not even for a moment when Today is built again with one still open.
-        .fullScreenCover(isPresented: .constant(fullScreen && !crisisShown)) {
+        .onAppear { built = true }
+        // One still open when Today is built again ("Try again") doesn't show over the crisis screen even for a moment.
+        .fullScreenCover(isPresented: .constant(fullScreen && (built || !crisisShown))) {
             if let screen = flameScreens.showing {
                 FlameScreen(screen.kind, line: screen.line, button: screen.button) {
                     // One change, or the screen slides away.
