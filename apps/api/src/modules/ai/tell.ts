@@ -9,7 +9,7 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
-import { dayFor, inComingYear, miscounted, saysHowLong } from "../../rules/day-words.js";
+import { dayFor, inComingYear, saysHowLong } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
@@ -39,7 +39,7 @@ import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
 import { sentSoFar, type SentNote } from "./sent-so-far.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
-import { DAY_AFTER } from "./tell-repeats.js";
+import { DAY_AFTER, dayMiscounted } from "./tell-repeats.js";
 
 export interface TellAsk {
   // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
@@ -1153,13 +1153,13 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
 }
 
 // Whether Nudge's words name the day the model miscounted ("Make it a promise for Sat, Jan 2?"), when the card under them
-// says code's, Fri, Jan 1 (rules/day-words.ts, miscounted).
+// says code's, Fri, Jan 1 (dayMiscounted).
 function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
   return cards.some((card) => {
     if (card.kind === "note") return false;
     const [day, written] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
     const asDate = inComingYear(written, day, ask.today);
-    if (!miscounted(asDate, day.replace(/^every /i, ""), yourMessages(ask), ask.today)) return false;
+    if (!dayMiscounted(asDate, day, yourMessages(ask), ask.today)) return false;
     const names = [onDay(asDate, { weekday: "long" }), onDay(asDate, { weekday: "short" }), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
     return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);
   });
