@@ -380,6 +380,9 @@ struct NudgeUISnapshotTests {
     func chatRepeatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatCardsStates([.repeats]), named: "chat-repeat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatCardsStates([.repeatsLong]), named: "chat-repeat-cards-long-\(scheme == .dark ? "dark" : "light")",
+            scheme)
     }
 
     /// The same card while Nudge can't tell how often, then saved. Break: "Repeats?" without "Needed", or Change left on
@@ -393,12 +396,8 @@ struct NudgeUISnapshotTests {
 
     /// The row at the largest text. Break: any "…", or the link beside words it leaves no room for.
     @Test func chatRepeatsLargestText() async throws {
-        let fields = ChatPromiseFields(
-            what: "Gym", details: "", who: "June", day: "Tue, Dec 29", time: .time("6 PM"),
-            repeats: "Every 2 weeks on Mon, Wed, Fri", countsAs: .meetUp,
-            reminder: ReminderLine("Reminds you at 5 PM", isOn: true, canChange: false), editing: .repeats
-        ) { _ in }
-        try await assertSnapshot(fields, named: "chat-repeats-largest-text", .light, typeSize: .accessibility5)
+        let row = FieldGroup { ChatRepeatsRow("Every 2 weeks on Mon, Wed, Fri", editing: true) {} }
+        try await assertSnapshot(row, named: "chat-repeats-largest-text", .light, typeSize: .accessibility5)
     }
 
     /// Talking with Nudge (talk first; board row "talk first, save when you're ready"): a reply with the days of the two
