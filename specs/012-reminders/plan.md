@@ -49,7 +49,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 - `POST /devices` (`token`, `environment`) → 204, upserted by token. `PATCH /me` (the notification settings; the
   first `PATCH /me`, which changes only the fields sent, as the main spec planned).
 - **Changed:** `GET /today` gains `reminders` (the tray, each with `daysLate` from 3 on, for "Still need it?") and
-  each promise's `reminder` (`on`, `pings`); `GET /coming-up` gains items `{ type: "reminder", reminder }` and a
+  each promise's `reminder` (`on`, `pings`, and `byHand`: `{ times, switch }`, which of the two you changed yourself, so
+  the card can say what a new time of day does before it's saved; Tim, 2026-12-27; left out on one made by hand); `GET /coming-up` gains items `{ type: "reminder", reminder }` and a
   `noDayYet` list (a new value in an existing list, so the app build that
   reads it ships first, section 9); `POST /bubbles` takes `reminder` (left out = the default, `{ on: false }`, or
   pings); `PATCH /bubbles/:id` takes `reminder: "move" | "keep"` when the day or time of day changes; done marks it done,

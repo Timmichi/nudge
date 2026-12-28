@@ -107,12 +107,13 @@ enum TimeOfDay {
     }
 
     /// A promise's reminder once its day and time of day go through `fields`, one save each: off when nothing is to come
-    /// after the last.
+    /// after the last. What the server says you changed yourself is about the promise as saved, so only the first of them
+    /// goes by it.
     static func moved(_ reminder: ReminderItem, through fields: [PromiseCalls.Fields], now: Date) -> ReminderItem {
         var (next, moves) = (reminder, false)
-        for (before, after) in zip(fields, fields.dropFirst()) {
-            guard let saved = moved(next, from: before, to: after, now: now) else { continue }
-            (next, moves) = (saved, true)
+        for (before, after) in zip(fields, fields.dropFirst()) where !same(before, after) {
+            if let saved = moved(next, from: before, to: after, now: now) { (next, moves) = (saved, true) }
+            next.byHand = nil
         }
         if moves { next.on = next.on && next.pings.contains { !$0.sent } }
         return next
@@ -125,7 +126,6 @@ enum TimeOfDay {
         _ reminder: ReminderItem, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields, now: Date
     ) -> ReminderItem? {
         let alike = alike(before, after)
-        guard !alike || before.day != after.day || before.time != after.time else { return nil }
         let toCome = PromiseRemindMe.toCome(reminder)
         // A date not made yet is made within the week, so it gets no ping 7 days before.
         let today = reminder.isNotMade ? after.day : NudgeDay.of(now)
@@ -135,7 +135,9 @@ enum TimeOfDay {
             usual(before) + expected(before, today: today, now: now)
             + (before.time.map { [start(before.day, $0)] } ?? [])
         // With none left to come, the ones sent say whether you picked them.
-        let isDefault = (toCome.isEmpty ? reminder.pings : toCome).allSatisfy { has(was, $0) }
+        let isDefault =
+            reminder.byHand.map { !$0.times }
+            ?? (toCome.isEmpty ? reminder.pings : toCome).allSatisfy { has(was, $0) }
         var next = reminder
         next.pings.removeAll { !$0.sent }
         if alike, !(hasPart && isDefault) {
@@ -143,14 +145,21 @@ enum TimeOfDay {
             next.pings += RemindChange.moved(toCome, from: .init(before), to: .init(after))
         } else if isDefault {
             next.pings += expected(after, today: today, now: now)
-            // Unless you switched it. Off with no ping to come may be that or its time gone by, and the server doesn't say
-            // which, so it stays off: no reminder is said that may not come.
-            if reminder.on == before.remindsByDefault { next.on = after.remindsByDefault }
+            // Unless you switched it. Without the server's word, off with no ping to come may be that or its time gone by, so
+            // it stays off: no reminder is said that may not come.
+            if !(reminder.byHand?.switched ?? (reminder.on != before.remindsByDefault)) {
+                next.on = after.remindsByDefault
+            }
         } else {
             return nil
         }
         next.pings.removeAll { !$0.sent && !isAfter($0, now) }
         return next
+    }
+
+    /// The same day and time of day: a save that changes neither.
+    private static func same(_ before: PromiseCalls.Fields, _ after: PromiseCalls.Fields) -> Bool {
+        alike(before, after) && before.day == after.day && before.time == after.time
     }
 
     /// Both at a time, both for the same part of the day, or neither.
