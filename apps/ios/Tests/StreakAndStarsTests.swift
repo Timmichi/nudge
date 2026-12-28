@@ -24,13 +24,15 @@ import UIKit
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
-        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0)
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
         try await VoiceOver.onScreen(screen) { view in
             let pill = try await VoiceOver.find(says, in: view)
             #expect(pill.accessibilityHint == "Opens your streak and stars")
             #expect(pill.accessibilityActivate())
         }
-        guard case .streak = store.sheet else {
+        // One button to VoiceOver, so it opens on the flame, or on the stars while there's no flame.
+        guard case .streak(streak == 0 ? .stars : .streak) = store.sheet else {
             Issue.record("The pill should open the page, not \(String(describing: store.sheet))")
             return
         }
@@ -115,6 +117,15 @@ import UIKit
         }
     }
 
+    // Break: a tap on the pill's star opening the flame's side.
+    @Test func thePageOpensOnTheStarsWhenTheStarWasTapped() async throws {
+        try await VoiceOver.onScreen(sheet(Self.streakAndStars, opensOn: .stars)) { view in
+            _ = try await VoiceOver.find("This week, 320 of 400 stars", in: view)
+            #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
+            #expect(!VoiceOver.read(in: view).contains("Best flame, 41 days"))
+        }
+    }
+
     // Break: a page with a 0 for the stars when only the streak could be read.
     @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
         let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
@@ -148,10 +159,10 @@ import UIKit
         + #""weekLimit":400,"values":{"text":10,"call":20,"think_of_them":10,"play":20,"give":40,"help":40,"#
         + #""meet_up":40},"yourself":10}"#
 
-    private func sheet(_ json: String) -> some View {
+    private func sheet(_ json: String, opensOn side: StreakStarsSide = .streak) -> some View {
         let api = api(json)
         return TodaySheetView(
-            sheet: .streak, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+            sheet: .streak(side), store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
     }
 
     private func api(_ json: String) -> Client {
@@ -193,10 +204,29 @@ import UIKit
         }
     }
 
-    private static func today(hasFriends: Bool, streak: Int) -> String {
-        #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
+    // Your only friend was late and you deleted them, so the flame went out. Break: the empty Today's pill without the
+    // flame the menu shows, or opening on the stars.
+    @Test func anEmptyTodayStillShowsTheFlameThatWentOut() async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: false, streak: 0, flame: "out")))
+        await store.load()
+        let screen = TodayScreen(
+            store: store, photos: ContactPhotos(), refresh: 0, flameScreens: FlameScreens(account: "ana"))
+        try await VoiceOver.onScreen(screen) { view in
+            let pill = try await VoiceOver.find("Your flame is out, 12400 stars", in: view)
+            #expect(pill.accessibilityActivate())
+        }
+        guard case .streak(.streak) = store.sheet else {
+            Issue.record("The pill should open the flame, not \(String(describing: store.sheet))")
+            return
+        }
+    }
+
+    private static func today(hasFriends: Bool, streak: Int, flame: String? = nil) -> String {
+        let flame = flame.map { #""flame":"\#($0)","late":[],"# } ?? ""
+        return
+            #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
             + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":12400,"week":0},"#
-            + #""streak":{"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
+            + #""streak":{\#(flame)"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
             + #""toSettle":null}"#
     }
 }
