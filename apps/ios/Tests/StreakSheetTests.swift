@@ -44,7 +44,7 @@ import Testing
         #expect(grid.days[7...10].map(\.result) == [.grew, .paused, .paused, .out])
         #expect(grid.days[14].result == .notSettled && grid.days[14].isToday)
         #expect(grid.days.count == 31)
-        #expect(read.tiles.map { "\($0.label): \($0.value)" } == ["Best flame: 41 days", "Next milestone: 7 days"])
+        #expect(read.tiles.map { "\($0.label): \($0.value)" } == ["Longest flame: 41 days", "Next milestone: 7 days"])
     }
 
     // December 2026 starts on a Tuesday: two places before it with weeks from Sunday, one from Monday. Break: the 1st
