@@ -92,6 +92,8 @@ import Observation
     var today: () -> String = { ChatDay.of(.now) }
     /// After a card is saved, so Today, Coming up and Friends read again.
     var afterSave: () async -> Void = {}
+    /// After a saved card that leads to a notification: HomeView asks iOS's question (specs/012-reminders, decision 7).
+    var askToNotify: () -> Void = {}
     /// The last message that got no answer, for Try again.
     private(set) var unanswered: Waiting?
 
@@ -876,6 +878,9 @@ import Observation
             }
             keep()
             await afterSave()
+            // A repeating reminder's ping passed today still comes on its next date.
+            let pings = card.kind == .reminder && card.pings.contains { card.repeats?.pick != nil || isAhead($0) }
+            if card.kind == .promise || pings { askToNotify() }
         case .refused("crisis"): crisisShown = true
         case .refused("in_recently_deleted"): problems[id] = ChatWords.todaysPageDeleted
         case .refused("pings_out_of_reach"): problems[id] = InPlaceEdits.why("pings_out_of_reach")

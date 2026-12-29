@@ -44,7 +44,7 @@ iOS
 - [ ] **I6. A promise's reminder**: the row on every promise card, "Reminder moved to … · Keep the old time", "It still pings you
   Sat at 9 AM", Make it a reminder instead, Remind me instead (the card, filled in), and Remind me in the check-in, after a call-off and after
   a rhythm renewal. Shows: a video of each sheet.
-- [ ] **I7. Notifications on the phone**: the capability, the token, iOS's question at the first save that pings,
+- [ ] **I7. Notifications on the phone**: the capability, the token, iOS's question at the first save that leads to one,
   taps opening the tray, tomorrow or the check-in, and Settings › Notifications linked from iOS Settings. Shows: a
   screenshot of each.
 

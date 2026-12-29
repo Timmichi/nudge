@@ -273,8 +273,11 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
    settles the first half.
 6. **Repeats on the reminder card ("Gym, every Tue") comes with regular promises (F12)**, next after this; the card
    leaves out Repeats until then. *Why:* the same repeat rules and code as a regular promise, built once.
-7. **iOS asks to send notifications right after the first save that will ping** (a reminder with a ping, or a promise
-   with its reminder on). If they're off, the tray (when a reminder in it has a ping to come) and a promise's reminder
+7. **iOS asks to send notifications right after the first save that leads to one:** a reminder with a ping, any promise,
+   or a friend saved with a catch-up rhythm, by hand or from a chat card (Tim, 2026-12-28; was only a save with a ping
+   of its own). The evening before and due-day notifications are on for everyone, so a promise or a rhythm sends some
+   even with no reminder, and someone who never set a reminder was never asked. It never asks for a note, a friend
+   with no rhythm, a reminder with no ping, or a save that didn't go through. If they're off, the tray (when a reminder in it has a ping to come) and a promise's reminder
    line show one quiet line, "Notifications are off · Turn on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
 8. **The friend's face on a notification comes later;** for now the title's line names them ("Read bible with Rachel";
    Tim, 2026-12-21, was "Rachel · Read bible"). *Why:* the face needs an extra iOS extension and Apple's

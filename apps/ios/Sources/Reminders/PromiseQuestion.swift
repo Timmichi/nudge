@@ -87,6 +87,7 @@ extension TodayStore {
             var undo = Self.undo(asked.id, asked.id, since: started)
             undo?.reminder = .promised
             self?.show(.note("Promised for \(Self.promisedFor(day, today: today))", detail: nil), undo: undo)
+            self?.askToNotify()
         }
         // Today has the real one now; or it isn't for today, or didn't save, and the bubble leaves.
         if question?.id == asked.id { question = nil }

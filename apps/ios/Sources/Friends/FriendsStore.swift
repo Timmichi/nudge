@@ -115,6 +115,9 @@ struct FriendGroup: Identifiable, Equatable {
     @ObservationIgnored private var undone: Done?
     /// A change from the menu, or an Undo, that didn't go through, said under the chips (from CodeRabbit).
     var problem: String?
+    /// Runs once a friend is saved with a rhythm: their due day's notifications are on for everyone
+    /// (specs/012-reminders, decision 7). HomeView asks iOS's question; a store with nothing set asks nothing.
+    var askToNotify: () -> Void = {}
     private let api: Client
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
     /// list from before midnight never replaces today's (from CodeRabbit).
@@ -220,6 +223,7 @@ struct FriendGroup: Identifiable, Equatable {
                 return false
             }
         }
+        if added == .added, friend.rhythmDays != nil { askToNotify() }
         return added
     }
 
@@ -233,14 +237,18 @@ struct FriendGroup: Identifiable, Equatable {
     /// picked while adding them again is linked when the restored friend has none, so their photo shows.
     func restore(_ id: String, contactId: String? = nil) async -> Bool {
         var unlinked = false
+        var hasRhythm = false
         let restored = await answered("POST /v1/friends/:id/restore") {
             guard case .ok(let ok) = try await api.restoreFriend(path: .init(id: id)) else { return false }
-            unlinked = try ok.body.json.contactId == nil
+            let friend = try ok.body.json
+            unlinked = friend.contactId == nil
+            hasRhythm = friend.rhythmDays != nil
             return true
         }
-        guard restored, unlinked, let contactId else { return restored }
+        guard restored else { return false }
         // Restored either way; a failed link only means no photo until it's linked from Edit.
-        _ = await change(id, .init(contactId: .some(contactId)))
+        if unlinked, let contactId { _ = await change(id, .init(contactId: .some(contactId))) }
+        if hasRhythm { askToNotify() }
         return true
     }
 
@@ -297,10 +305,12 @@ struct FriendGroup: Identifiable, Equatable {
             pronouns: change.pronouns.flatMap { $0 }.flatMap { .init(rawValue: $0.rawValue) },
             remove: removed.isEmpty ? nil : removed, nudgesADay: change.nudgesADay,
             birthdayNudges: change.birthdayNudges)
-        return await answered("PATCH /v1/friends/:id") {
+        let changed = await answered("PATCH /v1/friends/:id") {
             if case .ok = try await api.changeFriend(path: .init(id: id), body: .json(body)) { return true }
             return false
         }
+        if changed, case .some(.some) = change.rhythmDays { askToNotify() }
+        return changed
     }
 
     /// What Save on the rhythm sheet would do with each choice (GET /v1/friends/:id/rhythm-choices). nil when it

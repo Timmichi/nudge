@@ -19,7 +19,7 @@ import Testing
         return try #require(try JSONSerialization.jsonObject(with: body) as? [String: AnyHashable])
     }
 
-    private static let friend =
+    nonisolated private static let friend =
         #"{"id":"f1","firstName":"Noah","shortName":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
         + #""lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true}"#
 
@@ -93,6 +93,52 @@ import Testing
         #expect(transport.requests.first?.method == .post)
         #expect(try sent(transport) == ["firstName": "Noah"])
     }
+
+    // A friend's first rhythm turns on the evening-before and due-day notifications, so iOS asks to allow them
+    // (specs/012-reminders, decision 7; Tim, 2026-12-28). Break: a friend added with a rhythm that never asks, or one
+    // added with none, or not added at all, that does.
+    @Test(
+        arguments: [
+            (14, .created, friend, true), (nil, .created, friendWithNoRhythm, false),
+            (14, .conflict, #"{"error":"in_recently_deleted","id":"f9"}"#, false),
+        ] as [(Int?, HTTPResponse.Status, String, Bool)])
+    func addingAFriendWithARhythmAsksForNotifications(
+        rhythm: Int?, status: HTTPResponse.Status, answer: String, asks: Bool
+    ) async {
+        let friends = store(StubTransport(status: status, json: answer))
+        var asked = false
+        friends.askToNotify = { asked = true }
+        _ = await friends.add(.init(firstName: "Noah", rhythmDays: rhythm))
+        #expect(asked == asks)
+    }
+
+    // The same for a friend who gets a rhythm later, on their page. Break: only new friends asking, or None or a
+    // failed save asking.
+    @Test(
+        arguments: [
+            (14, .ok, true), (nil, .ok, false), (14, .internalServerError, false),
+        ] as [(Int?, HTTPResponse.Status, Bool)])
+    func givingAFriendARhythmAsksForNotifications(rhythm: Int?, status: HTTPResponse.Status, asks: Bool) async {
+        let friends = store(StubTransport(status: status, json: Self.friend))
+        var asked = false
+        friends.askToNotify = { asked = true }
+        _ = await friends.change("f1", .init(rhythmDays: .some(rhythm)))
+        #expect(asked == asks)
+    }
+
+    // The same for Bring back, which returns them with the rhythm they had. Break: Bring back never asking, or asking
+    // for a friend who has no rhythm.
+    @Test(arguments: [(friend, true), (friendWithNoRhythm, false)])
+    func bringingBackAFriendWithARhythmAsksForNotifications(answer: String, asks: Bool) async {
+        let friends = store(StubTransport(json: answer))
+        var asked = false
+        friends.askToNotify = { asked = true }
+        _ = await friends.restore("f1")
+        #expect(asked == asks)
+    }
+
+    nonisolated private static let friendWithNoRhythm = friend.replacingOccurrences(
+        of: #""rhythmDays":14"#, with: #""rhythmDays":null"#)
 
     // Break: treating 409 in_recently_deleted as a failure ("Couldn't add") or always sending startFresh, so the
     // sheet never asks "Bring back your history with Sam?" and their history stays in Recently deleted
