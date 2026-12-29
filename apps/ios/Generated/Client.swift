@@ -416,7 +416,7 @@ internal struct Client: APIProtocol {
     }
     /// Make your account, or update its time zone and what you hope for
     ///
-    /// hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
+    /// hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (the evening review goes quiet after 3 days without one).
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.

@@ -99,7 +99,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null, clo
         schema: {
           operationId: "putMe",
           summary: "Make your account, or update its time zone and what you hope for",
-          description: "hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).",
+          description: "hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (the evening review goes quiet after 3 days without one).",
           security: [{ bearerAuth: [] }],
           body: SaveMe,
           response: { 200: Me, 400: BadRequest, 401: Unauthorized },
