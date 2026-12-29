@@ -19,6 +19,8 @@ struct SetupPage<Picture: View>: View {
     let title: String
     let line: String
     var main: SetupChoice?
+    /// Sign in with Apple, where the main button is.
+    var apple: AppleSignInButton?
     var quiet: SetupChoice?
     /// One more link, under the quiet one.
     var last: SetupChoice?
@@ -79,7 +81,7 @@ struct SetupPage<Picture: View>: View {
 
     private var buttons: some View {
         VStack(spacing: NudgeSpace.xs) {
-            button(main, .main)
+            if let apple { apple } else { button(main, .main) }
             button(quiet, .quiet)
             if let last { button(last, .quiet) }
         }

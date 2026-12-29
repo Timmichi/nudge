@@ -6,7 +6,7 @@ import SwiftUI
 /// you sign in.
 @MainActor @Observable final class SetupFlow {
     enum Step: Int, CaseIterable {
-        case friend, closeness, news, bubble
+        case friend, closeness, news, bubble, signIn, flame
     }
 
     private(set) var step: Step
@@ -21,6 +21,12 @@ import SwiftUI
     private(set) var didOn = NudgeDay.of(.now)
     /// It was asking about what's new, so Nudge can say so.
     private var askedAboutNews = false
+    /// Saving what you picked, from your first sign-in on.
+    private(set) var saving: SetupSaving?
+    /// The friend as they were saved.
+    private(set) var saved: FriendItem?
+    /// Your flame and stars as the server counts them; nil when they couldn't be read.
+    private(set) var board: TodayBoard?
 
     init(at step: Step = .friend) { self.step = step }
 
@@ -98,6 +104,57 @@ import SwiftUI
     var nextDay: String? {
         friend.rhythmDays.map { RhythmLine.day(LocalDay.adding($0, to: didOn)) }
     }
+
+    /// Saves everything you picked, then goes on to the flame. A second call while it runs does nothing, and one after a
+    /// failure sends only what isn't saved yet.
+    func save(to api: Client) async {
+        let saving =
+            saving
+            ?? SetupSaving(.init(friend: friend, news: news?.words ?? "", did: did, didOn: didOn), api: api)
+        self.saving = saving
+        guard saving.state != .saving else { return }
+        await saving.save()
+        guard case .saved(let friend) = saving.state, step == .signIn else { return }
+        var board: TodayBoard?
+        if case .loaded(let read) = await TodayBoard.load(from: api) { board = read }
+        show(friend, board: board)
+    }
+
+    func show(_ friend: FriendItem, board: TodayBoard?) {
+        saved = friend
+        self.board = board
+        step = .flame
+    }
+
+    /// The flame's days, while it burns.
+    var flameDays: Int? {
+        guard let board, board.streak > 0, board.flame?.state == .going else { return nil }
+        return board.streak
+    }
+
+    /// The day their next bubble comes; nil when none is due (no rhythm, or a break). It reads the saved friend: one you
+    /// already had keeps their own rhythm.
+    var dueOn: String? {
+        guard let saved, let due = saved.rhythmDueOn else { return nil }
+        guard did != nil, let days = saved.rhythmDays else { return due }
+        return LocalDay.adding(days, to: didOn)
+    }
+
+    struct Earned: Equatable {
+        let words: String
+        let stars: Int
+    }
+
+    /// What your stars came from, when this setup is all there is; else the total.
+    var earned: [Earned] {
+        guard let total = board?.stars?.total else { return [] }
+        var here = [Earned(words: "First friend", stars: Self.firstFriendStars)]
+        if let did { here.append(.init(words: did.asAnEntry(with: name), stars: did.stars)) }
+        return here.map(\.stars).reduce(0, +) == total ? here : [.init(words: "Your stars", stars: total)]
+    }
+
+    /// Once, for the first friend you add (specs/008-stars-streak, "Stars").
+    private static let firstFriendStars = 100
 
     private static func fitted(_ name: String) -> String {
         TypedLimit.name.fitted(name.trimmingCharacters(in: .whitespacesAndNewlines))

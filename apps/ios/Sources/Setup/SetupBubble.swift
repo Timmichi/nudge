@@ -208,6 +208,12 @@ extension CountsAs {
     /// The most any of them earns, for a bubble's "up to 40".
     static let mostStars = allCases.map(\.stars).max() ?? 0
 
+    /// What you did, by itself: "Texted Leo".
+    func asAnEntry(with name: String) -> String {
+        let words = inASentence(with: name)
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
     /// What you did, in a sentence: "You texted Leo".
     func inASentence(with name: String) -> String {
         switch self {
