@@ -296,20 +296,20 @@ final class FriendsJourneyTests: XCTestCase {
         app.launch()
         app.buttons["test-sign-in-button"].tap()
         addAFriendOnToday(app)
-        app.textFields["First name"].typeText("Jeun\n")
+        app.textFields["First name"].typeText("Jane\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
-        app.buttons["Add Jeun"].tap()
+        app.buttons["Add Jane"].tap()
 
-        let jeun = app.buttons["Jeun"]
-        XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Jeun should be in the list")
-        jeun.tap()
-        let page = app.buttons["More about Jeun"]
+        let jane = app.buttons["Jane"]
+        XCTAssertTrue(jane.waitForExistence(timeout: 10), "Jane should be in the list")
+        jane.tap()
+        let page = app.buttons["More about Jane"]
         XCTAssertTrue(page.waitForExistence(timeout: 5), "Tapping a friend should open their page")
         swipeFromTheLeftEdge(app)
         XCTAssertTrue(page.waitForNonExistence(timeout: 5), "The swipe should leave the friend's page")
-        XCTAssertTrue(jeun.isHittable, "The swipe should land back on Friends")
+        XCTAssertTrue(jane.isHittable, "The swipe should land back on Friends")
         XCTAssertFalse(app.buttons["Settings"].exists, "The swipe should go back, not open the drawer")
         attachScreenshot(named: "9-swiped-back")
 
@@ -328,7 +328,7 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(deleted.isHittable, "The swipe should land back on Settings")
         swipeFromTheLeftEdge(app)
         XCTAssertTrue(deleted.waitForNonExistence(timeout: 5), "The second swipe should leave Settings")
-        XCTAssertTrue(jeun.isHittable, "The second swipe should land back on Friends")
+        XCTAssertTrue(jane.isHittable, "The second swipe should land back on Friends")
     }
 
     /// A swipe in from the screen's left edge, most of the way across, as a thumb does.
