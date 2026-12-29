@@ -1,83 +1,150 @@
 # 019 First setup: spec
 
-Status: Tim said on 2026-12-27, after trying it as a web page: "I'm okay putting into the app and testing it on the
-phone, actually testing it and real." Tim also asked for more on why Nudge exists: it's there to make keeping up with
-friends fun, and it must never feel like a list of chores. Later that evening Tim asked for it to say who it's for, how
-it differs from a reminder app and why not text friends without it, and added: "They should be able to feel the value of
-it too." So the reasons stay short, and the first real text (step 6) carries it.
+Status: Tim approved the story on the try-out page on 2026-12-29. Nothing below is in the app yet. Until it is, the app
+has the earlier setup ("In the app today", at the end). Lines marked **Open** wait for Tim.
 
-On 2026-12-28 Tim asked for it to be finished for testers, then put its opening on hold so the rest isn't held up by it.
-So steps 1 and 2 aren't in the app yet: the setup starts at step 3, and "I already have an account" is there.
+You see a small light, follow it to Earth and find out it's yours: Nudge heard it and came. Then you use it once, on one
+real friend. It takes a few minutes and ends on Today. It shows what Nudge is for, and it must never feel like a list of
+chores.
 
-It takes a few minutes and ends on Today with one real friend in it.
+## The screens
 
-## The steps
+| # | Screen | What happens |
+|---|---|---|
+| 1 | **The light** | "Nudge heard something, very far away." You tap the light. |
+| 2 | **Flight and hello** | "Follow it." Three planets go by ("Not from here."), then Earth ("There."). You tap the light and the UFO dives in. "It's coming from you." Nudge hops out and you talk: five replies to tap, and bubbles to pop. |
+| 3 | **What are you hoping for?** | Six answers, pick any. Then "I can help with that. I'll tell you when it's a good time to reach out, and we'll figure out what to say together." and "Let's start with one friend". |
+| 4 | **Who should we start with?** | One person, from Contacts or typed. "Someone you already talk to is an easy start." |
+| 5 | **What does Leo have coming up?** | A trip, Work or school (an interview, an exam, a new job), A move, Something else, or I'm not sure. Then when: today, one of the next 5 days, or "Later or not sure". |
+| 6 | **The text to Leo** | "Does Leo know you remembered?" (**Open**, was "Does Leo know?") over a text that's ready to send. Then the light moment. |
+| 7 | **What would you like with Leo?** | Get closer, Not drift apart, Get back in touch, Go gently. Pick any. One line under them says how often, with Change. |
+| 8 | **Sign in with Apple** | "Sign in so Nudge remembers Leo, even if you change phones." |
+| 9 | **When Nudge is back** | "Go live your day. I'll be back Friday to hear about Leo's interview." "Tell me on Friday" asks for notifications; "I'll check the app myself" doesn't. |
+| 10 | **Today** | "Want me to show you around? It takes under a minute." |
 
-Steps 1 and 2 are on hold.
+- **Skip** on screens 1 and 2 goes to screen 3, which then starts with "I'm Nudge. I help you stay close to your friends."
+  Screens 5 and 7 can be skipped too.
+- **"I already have an account"** is on screens 1 and 3. It goes to Sign in with Apple, then to Today.
+- The exact words, order and timing are the try-out page's. The app builds them again in SwiftUI.
 
-1. **Meet Nudge.** "Hi, I'm Nudge. I tell you when to say hi to a friend. A quick text counts." "I already have an
-   account" goes to Sign in with Apple and skips the rest.
-2. **Why it's here.** Two short screens:
-   - "I remember what's new": a bubble says "Ask how week one went", with "Priya started a new job" under it. "Tell me
-     Priya has a new job and I'll remind you to ask about it. Tap the bubble." You pop it.
-   - "Can't I text them myself?" "Yes, please do. I'm for the weeks you forget, or don't know what to say."
-3. **Pick a friend.** One person, from Contacts or typed.
-4. **How close.** Inner circle, Close friends, Good friends or Keeping in touch. Under it: "Most people have about 5
-   very close friends, and see them most often." (Robin Dunbar's research.) "Leo never sees your answer."
-5. **What's new with Leo.** A tap ("New job", "Moved") or your own words. It becomes a note on Leo's page. Can be
-   skipped.
-6. **Your first bubble.** It comes straight back with what you said: "Ask about the new job", or "Say hi" if you
-   skipped, and it's marked optional. Tap it to text or call Leo for real, or to say what you did. After a tapped
-   answer the text is ready to send ("Hey Leo, how's the new job going? I want to hear about it."). After your own words
-   it's a plain hello with what you typed shown above it. "Not now" carries on. Nothing is locked. Then: "You asked Leo
-   about the new job. That's what I'm for. I'll bring Leo up again by Sun Jan 10."
-7. **Sign in with Apple.** "Sign in to save Leo." Everything picked so far is held on the phone until here.
-8. **Your flame.** The flame and stars as the server counted them. After "Not now" there's no flame to show, so it says
-   when Leo comes up next: "I'll bring Leo up by Sun Jan 10."
-9. **A promise.** "Want to plan something with Leo?" opens the app's own new-promise sheet. Can be skipped.
-10. **Tell Nudge.** One example of what you can type there, then "Go to Today".
+### Screen 3: hopes
+Get closer to my closest friends · Stop drifting apart from people · Get back in touch with someone · Know what to say ·
+Feel less nervous about reaching out · Something else.
 
-A friend added today isn't due today, so the setup never says Leo is waiting or late.
+"Something else" has no box to type in. The page's box says "The Nudge team reads this", and nothing sends it to the team
+yet.
+
+### Screen 4: someone you miss
+If you picked "Get back in touch with someone", it also asks "Is there someone you miss?" You can save them for later or
+start with them now. Saved for later, they become a friend with no rhythm, so you're never late with them.
+
+### Screen 6: the text
+- It's a fixed text made from your answers, never AI. "Say it differently" shows the next of three. "Write my own" clears
+  the box. At most 400 characters.
+- **Text Leo** opens Messages. Nudge can't see if you sent it, so back in the app it asks "Did you text Leo?" "Yes, I did"
+  plays the light moment. "Not yet" returns to the text.
+- **Not now** asks when to remind you: This evening (from 8 AM to 6 PM), Tomorrow at 10, Pick a time, or No thanks.
+- **From 10 PM to 8 AM** the main button is "Remind me tomorrow at 10" ("this morning at 10" after midnight), with "Send
+  now" under it.
+- **The light moment:** "There it is! That's the light I followed here." The bubble pops and its light goes to Leo: "Look!
+  Leo got some of your light." Stars fly back: "And yours got brighter. Those are your stars." It plays only after "Yes, I
+  did". It shows no number, as the server counts stars after sign-in.
+
+### Screen 7: how often
+- What fits your hopes is picked already. Get closer suggests every 2 weeks, anything else every month. Change offers every
+  week, 2 weeks, month or 3 months.
+- With only Get back in touch, there's no rhythm: "No schedule until you've talked".
+- Skipping it saves every month and nothing else.
+
+### Screen 9: the day Nudge is back
+Always a real day within a week, and always something Nudge then does. The first that fits:
+
+| You | It's back | As a reminder |
+|---|---|---|
+| Asked to be reminded to text Leo | At the time you picked | "Text Leo", with your text in its details |
+| Said Leo has a trip 2 or more days away | The day before | "Wish Leo a good trip" |
+| Said Leo has something on a day | The day after | "Ask Leo how it went" |
+| Said Leo has something, with no day | In 5 days | "Ask Leo about the new job" |
+| Saved someone you miss | In 5 days | "Say hi to Priya" |
+| None of these | In 5 days | "Add a second friend" |
+
+**Open:** it's saved as one ordinary reminder (`specs/012-reminders`), so it needs no new server code. "Tell me on Friday"
+gives it a ping at 10 AM; "I'll check the app myself" leaves it in the tray with none. On the page it's a bubble on
+Today. A bubble on a later day comes with occasions, and this can move to it then.
+
+### Screen 10: the tour
+It's offered once, on Today, and played on practice things that save nothing: hold a bubble and drag it to Did it, swipe to
+another day, open the reminders, then "Stuck? Ask me here." Stop is always there. Settings has "Show me around".
+
+## What gets saved (**Open**: Tim approves the fields before they're built)
+
+| Answer | Where |
+|---|---|
+| What are you hoping for? | New: `users.hopes`, a list of `closer`, `steady`, `back`, `words`, `gentle`, `else`. Empty when never asked. |
+| What would you like with Leo? | New: `friends.hopes`, a list of `closer`, `steady`, `back`, `gentle`. Empty when never asked. |
+| How often | `friends.rhythm_days`, as now. Empty means no rhythm. |
+| What's coming up | A line in your notes, tagged to Leo, as now |
+| When Nudge is back | A reminder, as now |
+
+`PUT /v1/me` takes `hopes`, and adding or changing a friend takes theirs. No new table or endpoint.
+
+**What the answers change:** screen 7 starts from your hopes, and Leo's answers suggest how often. After you tap Allow for
+AI, the overnight ideas get both lists: Go gently means short, easy ideas, and Get closer means more time together. No
+other rules hang on them. You can change Leo's on Leo's page, next to how often.
 
 ## Rules
 
-- **Who sees it:** anyone signed out on a phone that hasn't finished it. Signing in with "I already have an account"
-  counts as finished, and so does being signed in already. Signing out later shows the plain sign-in screen.
-- **What gets saved, in order, after sign-in:** the time zone, the friend, the note, then what you did. If you already
-  have a friend from the same contact or with the same full name, that friend is used and their rhythm isn't changed. If
-  one step fails, it says "Couldn't save Leo" with "Try again", which carries on from the step that failed. If only the
-  note fails, what you did is still saved. Trying again never adds Leo twice. A quiet button goes on to Today without
-  saving, so nobody gets stuck there. What you did counts on the day you did it, however late it's saved.
-- **Words about suicide or self-harm** in "What's new" show the crisis screen as soon as you tap Next, and the setup
-  doesn't go on with them. The phone checks its own copy of the server's word list, as there's no account yet. The
-  server checks again when the note is saved.
-- **A friend in Recently deleted** is brought back, as when you add them from Friends.
-- **Replay the setup** is a row in Settings. It shows every step with "Practice" at the top, saves nothing, asks for no
-  sign-in and changes nothing you have. In practice the flame step shows the flame and stars you have now.
-- **The crisis screen** (its own window) always shows above the setup. The morning check-in and the flame screens wait
-  until the setup is closed.
-- **iOS's notification question** comes up once, on Today, after the setup has closed and with nothing else open. It asks
-  if the friend was saved with a catch-up rhythm, or a catch-up or a promise was saved (Tim, 2026-12-28; see
-  `specs/012-reminders`, decision 7). It never asks in practice or after "I already have an account".
-- Text and call open Messages and the Phone app. Nudge can't see whether you sent it, so it asks: "Did you text Leo?"
-- Phone numbers stay on the phone. No AI is used in the setup.
-- It uses parts the app already has, with no new table, column or endpoint.
+- **Who sees it:** anyone signed out on a phone that hasn't finished it. "I already have an account", or being signed in
+  already, counts as finished. Signing out later shows the plain sign-in screen.
+- **Everything stays on the phone until sign-in.** Phone numbers never leave it. No AI is used in the setup.
+- **Saved in order after sign-in:** the time zone and hopes, the friend, the note, what you did, someone you miss, the
+  reminder. If a step fails it says "Couldn't save Leo" with "Try again", which carries on from that step. Trying again
+  never adds anyone twice. A quiet button goes on to Today, so nobody gets stuck. What you did counts on the day you did
+  it, however late it's saved.
+- **A friend you already have** (same contact or same full name) is used as they are, and their rhythm isn't changed. One in
+  Recently deleted is brought back.
+- **Words about suicide or self-harm** in any box you can type in (what's coming up, the text) show the crisis screen as
+  soon as you go on, and the setup doesn't carry on with them. The phone checks its own copy of the server's list, and the
+  server checks again on saving. The crisis screen always shows above the setup.
+- **You set the pace.** No screen moves on by a timer alone; a tap always does it.
+- **A friend added today isn't due today,** so the setup never says Leo is waiting or late.
+- **Notifications:** iOS asks only after "Tell me on Friday". If you chose to check yourself, what the setup saved
+  doesn't make it ask; the next save that leads to a notification does (`specs/012-reminders`, decision 7).
+  The morning check-in and the flame screens wait until the setup is closed.
+- **Replay the setup** in Settings shows every screen with "Practice" at the top, saves nothing and asks for no sign-in.
 
-## Not in it yet
+## Nudge and the light
 
-These steps are on the web page. Each joins the setup when its feature works in the app: friend links
-(`specs/018-friend-links`), your avatar (`specs/017-photo-avatars`), and the subscription offer with "Not now, ask me in
-a week".
+- It's "it" or "Nudge". Three eyes, violet, no arms, hands or accessories. It stands on the ground and can't fly.
+- Closed eyes are plain low curves. Its smile is small. Only filmed clips move its body; a still picture is never bent.
+  Moving the whole figure is fine.
+- The UFO is metal. Nudge's antennae stay inside the glass in every frame. To get out, the glass pops, Nudge rises straight
+  up behind the hull (92 points, 560 ms), then hops forward and down (760 ms).
+- The light is yours, and stars are your light. There's no second thing to collect, and nobody says "love".
+- **Clips** are HEVC films with a see-through background, 560 by 752. The six used come to 1.8 MB, from 17.7 MB on the page.
+  Still pictures are at most 200 KB each.
+- **Reduce Motion** shows still pictures with the same words. **VoiceOver** reads alien letters as a plain label.
 
 ## Later
 
+- Your avatar (`specs/017-photo-avatars`) and the subscription offer at the end of the tour, once each works in the app.
+- "Something else" with a box, once what you type reaches the team.
 - Carrying on where you left off if the app closes halfway. For now it starts again.
-- Remembering across phones that you finished it.
-- Counting where people stop. It needs an analytics choice first.
+- Remembering across phones that you finished it, and counting where people stop.
 
 ## Checks
 
-- Unit tests: the order of saves, trying again after each failure, an existing friend, a friend in Recently deleted,
-  "Not now", practice sending nothing, and who sees the setup.
-- One journey on the simulator: setup to Today with the test sign-in. The other journeys start with the setup finished.
-- Pictures: light and dark, a short and a long name, largest text size.
+- Unit tests: the order of saves and trying again after each failure; an existing and a recently deleted friend; the day
+  Nudge is back, for each row of the table; the night button at 10 PM and 8 AM; crisis words in each box; practice sending
+  nothing; who sees the setup.
+- Two journeys on the simulator: the whole story, and one that skips it.
+- Pictures: light and dark, a short, a long and a 60-letter name, the largest text, Reduce Motion.
+- By eye, frame by frame, on a small and a large iPhone: the antennae, the hop out and the closed eyes.
+- On a real iPhone, and the app's size before and after.
+
+## In the app today
+
+The earlier setup stays until the story replaces it. Its steps, as the code numbers them (1 and 2 were never built): 3 pick
+a friend, 4 how close, 5 what's new with them, 6 your first bubble, 7 Sign in with Apple, 8 your flame, 9 a promise, 10 Tell
+Nudge. The rules above for who sees it, saving, crisis words and Replay are its rules too. In practice its flame step shows
+the flame and stars you have now, and its promise step says where to make one.
