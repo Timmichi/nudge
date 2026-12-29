@@ -586,13 +586,17 @@ struct BubblePhysics {
         return passes(mover, over: other)
     }
 
-    /// Whether `mover`'s way home, from where it is now, crosses another's words: where they are, or will be at home.
+    /// Whether `mover`'s way home, from where it is now, crosses another's words: where they are, or will be at home. Two
+    /// that rest a little over each other's words (a row on a short board) aren't crossing just by being home, nor by
+    /// floating up to 8 pt nearer.
     private func passes(_ mover: Body, over other: Body) -> Bool {
         let end = headed(mover)
         let start = mover.position
         let way = CGVector(dx: end.x - start.x, dy: end.y - start.y)
-        let words = mover.radius + other.radius - 2 * BubbleView.margin
-        return [other.position, headed(other)].contains { point in
+        let there = headed(other)
+        let atRest = hypot(end.x - there.x, end.y - there.y)
+        let words = min(mover.radius + other.radius - 2 * BubbleView.margin, atRest - 8)
+        return [other.position, there].contains { point in
             let along = (point.x - start.x) * way.dx + (point.y - start.y) * way.dy
             let share = min(max(along / max(way.dx * way.dx + way.dy * way.dy, 1), 0), 1)
             return hypot(point.x - start.x - way.dx * share, point.y - start.y - way.dy * share) < words

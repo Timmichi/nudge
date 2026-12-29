@@ -101,15 +101,18 @@ private struct BubbleChip: View {
     }
 }
 
-/// Draws a `Bubble` as big as its words need: at least `margin` (26 pt) between every line and the edge, with the
+/// Draws a `Bubble` as big as its words need: at least `margin` between every line and the edge, with the
 /// wrapping that gives the smallest circle. The stamp sits on the edge, its centre on
 /// the circle at 45° top right, inside the reported size, so layouts can space bubbles by their frames.
 public struct BubbleView: View {
     let bubble: Bubble
     @Environment(\.colorScheme) private var scheme
 
-    /// The least room between the words and the edge.
-    public static let margin: CGFloat = 26
+    /// The least room between the words and the edge, on screen.
+    public static let margin: CGFloat = 14 * drawn
+    /// The whole bubble is drawn at this much of its size, so four fit across Today's row with a fifth coming in (Tim,
+    /// 2026-12-28).
+    private static let drawn: CGFloat = 0.88
 
     public init(_ bubble: Bubble) {
         self.bubble = bubble
@@ -143,9 +146,15 @@ public struct BubbleView: View {
     }
 
     public var body: some View {
+        Shrunk(by: Self.drawn) { full.scaleEffect(Self.drawn) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityText)
+    }
+
+    private var full: some View {
         // One child per line, so the circle can fit each line where it sits: short lines near the top and bottom need
         // less room than a full-width one in the middle.
-        CircleFit(margin: Self.margin) {
+        CircleFit(margin: Self.margin / Self.drawn) {
             if !bubble.people.isEmpty {
                 // A very long name ends in "…" instead of widening the bubble. Tapping the bubble shows all of it.
                 BubbleChip(people: bubble.people)
@@ -218,8 +227,6 @@ public struct BubbleView: View {
         .animation(NudgeMotion.settle, value: bubble.asking)
         // Text grows with Dynamic Type up to a point; beyond it the bubble would crowd the board.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
     }
 
     private var glass: some View {
@@ -229,6 +236,20 @@ public struct BubbleView: View {
             }
             .nudgeGlass(.bubble, in: Circle())
             .allowsHitTesting(false)
+    }
+}
+
+/// Takes up `by` of its content's size, for content drawn that much smaller.
+private struct Shrunk: Layout {
+    let by: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(.unspecified)
+        return CGSize(width: size.width * by, height: size.height * by)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified)
     }
 }
 

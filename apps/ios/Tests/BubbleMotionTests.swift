@@ -260,6 +260,33 @@ struct BubbleMotionTests {
         #expect(biggestMove { motion.settleStrip() } < 1)
     }
 
+    /// Breaks if a bubble resting a little over its neighbour's words, as in the row on a short board, counts as still
+    /// crossing them: the neighbour stayed see-through for 2 s after a hold (seen on film). A second after the let go,
+    /// all are solid.
+    @Test func aSecondAfterAHoldNoneIsSeeThrough() {
+        // Their ids set the row's order, and in this one two rest that close.
+        let ids = ["due-Leo", "due-Mom", "due-Sam", "due-Priya", "due-Noah", "due-June"]
+        for held in ids.prefix(4) {
+            for drop in [CGPoint(x: 40, y: 200), CGPoint(x: 200, y: 360), CGPoint(x: 360, y: 200)] {
+                let motion = BubbleMotion()
+                let short = BubbleMotion.Room(
+                    spots: room.spots, entry: room.entry, width: 402, floor: 400, fullFloor: 400, inset: 0,
+                    strip: CGSize(width: 402, height: 400))
+                motion.layOut(ids, in: short, fresh: true, teasing: false, inPlace: true)
+                for (id, radius) in zip(ids, [97, 79, 91, 80, 80, 80] as [CGFloat]) {
+                    motion.setRadius(radius, for: id)
+                }
+                for _ in 0..<480 { _ = motion.step(1.0 / 120) }
+                motion.hold(held)
+                motion.move(to: drop, overAction: false)
+                for _ in 0..<60 { _ = motion.step(1.0 / 120) }
+                motion.hold(nil)
+                for _ in 0..<120 { _ = motion.step(1.0 / 120) }
+                #expect(!ids.contains { motion.physics.isFaint($0) }, "\(held) let go at \(drop)")
+            }
+        }
+    }
+
     /// Breaks if a held bubble, let go while the row is still settling, vanishes instead of fading on its way home.
     @Test func letGoWhileTheRowSettlesItDoesntVanish() throws {
         let motion = bigOnes()
