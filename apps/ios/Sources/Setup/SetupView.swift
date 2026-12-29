@@ -14,6 +14,7 @@ struct SetupView: View {
             case .friend: SetupPickFriend(flow: flow, onAccount: onAccount)
             case .closeness: SetupCloseness(flow: flow)
             case .news: SetupWhatsNew(flow: flow)
+            case .bubble: SetupBubble(flow: flow)
             }
         }
         .transition(.opacity)
@@ -35,6 +36,8 @@ struct SetupView: View {
                 guard flow.step != .friend, flow.friend.firstName.isEmpty else { return }
                 let long = CommandLine.arguments.contains("-long")
                 flow.type(first: long ? "Bartholomew-Christopher" : "Leo", last: "Park")
+                flow.answer(rhythmDays: 14)
+                flow.answer(long ? .typed("Got a puppy") : .job)
             }
         }
     }
