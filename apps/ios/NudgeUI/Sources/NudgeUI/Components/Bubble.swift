@@ -166,8 +166,9 @@ public struct BubbleView: View {
                     .foregroundStyle(lines)
                     .nudgeFadesUnderGlass()
             }
-            // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
-            Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
+            // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it, each
+            // word whole.
+            WholeWords(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
                 .opacity(bubble.asking ? 0.8 : 1)
                 .nudgeFadesUnderGlass()
             if let subline = bubble.subline {
@@ -175,11 +176,11 @@ public struct BubbleView: View {
                     NudgeSays(subline).nudgeFadesUnderGlass()
                 } else if bubble.kind == .rhythm {
                     // Your own words: Nudge's line without the alien, and never in blue, which means "from Nudge".
-                    Text(subline).font(NudgeFont.body(12.5, .semibold, relativeTo: .caption2)).lineLimit(2)
+                    WholeWords(subline).font(NudgeFont.body(12.5, .semibold, relativeTo: .caption2)).lineLimit(2)
                         .foregroundStyle(NudgeColor.inkSoft)
                         .nudgeFadesUnderGlass()
                 } else {
-                    Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
+                    WholeWords(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                         .foregroundStyle(lines)
                         .nudgeFadesUnderGlass()
                 }

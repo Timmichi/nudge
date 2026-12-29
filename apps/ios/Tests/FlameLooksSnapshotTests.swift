@@ -36,6 +36,15 @@ extension NudgeUISnapshotTests {
             TodayBubbleStates(.longOptional), named: "today-bubbles-large-text-optional", .light, typeSize: .xLarge)
     }
 
+    /// Break: "Congratulate" split across two lines, or a word too long for any bubble split without a hyphen.
+    @Test(arguments: [DynamicTypeSize.large, .xLarge])
+    func todayBubblesLongWords(_ size: DynamicTypeSize) async throws {
+        try await assertSnapshot(
+            TodayBubbleStates(.longWords), named: "today-bubbles-long-words\(size == .xLarge ? "-large-text" : "")",
+            .light,
+            typeSize: size)
+    }
+
     /// Break: a paused flame grey or as bright as a healthy one, day 2 looking like day 1, its number gone, or no grey flame
     /// and 0 once it's out. The glass isn't drawn here (the system's), so only the flames, the stars and the numbers are.
     @Test(arguments: [ColorScheme.light, .dark])
