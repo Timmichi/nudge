@@ -155,6 +155,11 @@ export function tapDay(user: { timeZone: string; daysAhead?: number }, madeAt: s
   return tapped < addDays(today, -ANSWER_DAYS) ? null : tapped;
 }
 
+// Whether a promise for `day` could still be answered when you tapped (`tapped`), and was missed for good by the day that
+// got here.
+export const missedSince = (day: string, tapped: string, arrivedOn: string): boolean =>
+  day >= addDays(tapped, -ANSWER_DAYS) && day < addDays(arrivedOn, -ANSWER_DAYS);
+
 // The first day you can say you kept a late promise ("I did it earlier", specs/008-stars-streak "Logging an earlier
 // day"): 6 days back, and never before you made it. A date of a repeat written after its day still takes that day.
 export function doneFrom(promise: { day: string; promisedOn: (string | null)[] }, today: string): string {

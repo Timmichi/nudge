@@ -12994,7 +12994,7 @@ internal enum Operations {
     }
     /// Let it go: end a promise whose day has passed, as a miss
     ///
-    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise. madeAt: when it was tapped, for one sent later: it counts for that day. 409 too_old when that was more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
@@ -13032,15 +13032,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
-                    internal init(actionId: Swift.String) {
+                    ///   - madeAt:
+                    internal init(
+                        actionId: Swift.String,
+                        madeAt: Foundation.Date? = nil
+                    ) {
                         self.actionId = actionId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody/content/application\/json`.
@@ -13359,6 +13367,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case not_missed = "not_missed"
                             case not_open = "not_open"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/409/content/json/error`.
                         internal var error: Operations.letGoPromise.Output.Conflict.Body.jsonPayload.errorPayload

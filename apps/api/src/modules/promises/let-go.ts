@@ -11,16 +11,17 @@ export type LetGo =
   | { status: "let_go"; bubble: YourBubble; changeId: string }
   | { status: "not_found" }
   // not_missed: its day hasn't passed, so it's Call it off instead. not_open: kept, cancelled or let go already.
-  | { status: "not_missed" | "not_open" | "bad_request" };
+  | { status: "not_missed" | "not_open" | "bad_request" | "too_old" };
 
 export interface LetGoStore {
   // Let it go (specs/008-stars-streak "Being late"): a promise whose day has passed ends as a miss, and the flame,
   // counted from it (modules/streak/count.ts), goes out today. A resend with the same actionId changes nothing.
-  letGo(userId: string, today: string, now: Date, id: string, actionId: string): Promise<LetGo>;
+  // `today` is the day you tapped it; null when that's too long ago (too_old, unless it's a resend).
+  letGo(userId: string, today: string | null, now: Date, id: string, actionId: string): Promise<LetGo>;
 }
 
 // Whether you've already said no to it for this friend: Let it go, a No in the old check-in, or a call-off on its own day.
-async function isAnswered(db: Db, userId: string, bubbleId: string, friendId: string | null): Promise<boolean> {
+export async function isAnswered(db: Db, userId: string, bubbleId: string, friendId: string | null): Promise<boolean> {
   const answered = await db.query(
     `select 1 from bubble_changes where bubble_id = $1 and user_id = $2 and undone_at is null
        and (kind in ('missed', 'let_go') or (kind = 'cancelled' and new->>'state' = 'missed'))
@@ -41,7 +42,7 @@ async function isOver(db: Db, userId: string, day: string, today: string, friend
 }
 
 // Inside the caller's transaction, under the 'keep:' lock (the check-in's Let it go runs it too).
-export async function letGoIn(db: Db, userId: string, today: string, now: Date, id: string, actionId: string): Promise<LetGo> {
+export async function letGoIn(db: Db, userId: string, today: string | null, now: Date, id: string, actionId: string): Promise<LetGo> {
   const known = await knownAction(db, userId, actionId);
   if (known !== null) {
     if (known.kind !== "let_go" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
@@ -49,6 +50,7 @@ export async function letGoIn(db: Db, userId: string, today: string, now: Date, 
     if (again === null || again.deletedAt !== null) return { status: "not_found" };
     return { status: "let_go", bubble: again, changeId: known.id };
   }
+  if (today === null) return { status: "too_old" };
   const bubble = await lockYours(db, userId, id);
   if (bubble === null) return { status: "not_found" };
   if (bubble.kind !== "promise" || bubble.day === null) return { status: "not_open" };
