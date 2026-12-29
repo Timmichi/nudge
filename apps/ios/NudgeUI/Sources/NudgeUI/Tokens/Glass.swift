@@ -239,28 +239,32 @@ private struct BubbleGlass<S: InsettableShape>: View {
     }
 }
 
-/// The same glass as one picture, made once for each size: the live glass's blurs and inner shadows were redrawn on
-/// every frame a bubble moved, more than half of the time Today took to draw one.
+/// The same glass as one picture, made once for every few sizes and drawn a little smaller to fit: the live glass's
+/// blurs and inner shadows were redrawn on every frame a bubble moved, more than half of the time Today took to draw one.
 private struct BubbleGlassPicture: View {
     let dark: Bool
     @Environment(\.displayScale) private var displayScale
 
     /// Room round the circle for its shadow.
     private static let room: CGFloat = 70
-    /// Kept while there's memory for them; one that's gone is made again.
+    /// A bubble changing size passes through many: it uses one of these, not a new picture on every frame.
+    private static let step: CGFloat = 8
+    /// Kept while there's memory for them, up to 48 MB; one that's gone is made again.
     private static let made: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 24
+        cache.totalCostLimit = 48 << 20
         return cache
     }()
 
     var body: some View {
         GeometryReader { geo in
             let side = geo.size.width
-            if let picture = Self.picture(side: side.rounded(), dark: dark, scale: displayScale) {
+            let made = (side / Self.step).rounded(.up) * Self.step
+            if let picture = Self.picture(side: made, dark: dark, scale: displayScale) {
+                let fit = side / made
                 Image(uiImage: picture).resizable()
-                    .frame(width: side + 2 * Self.room, height: side + 2 * Self.room)
-                    .offset(x: -Self.room, y: -Self.room)
+                    .frame(width: picture.size.width * fit, height: picture.size.height * fit)
+                    .offset(x: -Self.room * fit, y: -Self.room * fit)
             } else {
                 BubbleGlass(shape: Circle(), dark: dark)
             }
@@ -276,7 +280,8 @@ private struct BubbleGlassPicture: View {
             content: BubbleGlass(shape: Circle(), dark: dark).frame(width: side, height: side).padding(room))
         renderer.scale = scale
         guard let picture = renderer.uiImage else { return nil }
-        made.setObject(picture, forKey: key)
+        let pixels = picture.size.width * picture.size.height * scale * scale
+        made.setObject(picture, forKey: key, cost: Int(pixels) * 4)
         return picture
     }
 }

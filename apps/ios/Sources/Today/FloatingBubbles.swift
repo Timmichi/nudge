@@ -529,9 +529,19 @@ private struct Floats: ViewModifier {
     let finger: CGPoint?
     let sentAway: (String) -> Bool
     let reduceMotion: Bool
+    @State private var last = Last()
+
+    /// Where it was last: answered, it's gone from the physics at once, and swells and fades from there.
+    private final class Last {
+        private var node: BubblePhysics.Body?
+        func known(_ now: BubblePhysics.Body?) -> BubblePhysics.Body? {
+            node = now ?? node
+            return node
+        }
+    }
 
     func body(content: Content) -> some View {
-        let node = motion.physics.body(bubble.id)
+        let node = last.known(motion.physics.body(bubble.id))
         let position = node?.position ?? .zero
         let here = CGPoint(x: inset + position.x * scale, y: position.y * scale)
         let lift = isHeld ? NudgeMotion.Hold.liftScale * (overAction ? NudgeMotion.Hold.overAction : 1) : 1
