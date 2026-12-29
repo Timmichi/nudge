@@ -102,7 +102,7 @@ How a gift gets there, more special events beside birthdays (F5b), and the star 
 - The Mac helper and any reading of Messages or WhatsApp.
 - Chat between people, read receipts, a feed. (The chat with Nudge behind the action bar is in v1, F9. The talk inside a shared bubble in v1.1 is the one exception: messages belong to that bubble, with no inbox or chat list of their own.)
 - Shop, closet, buying stars, any payments, and any reward that stars unlock.
-- Widgets, photo moments, recap.
+- Widgets, photo moments.
 - Scoring or ranking friendships, and any tally of who reached out to whom. (Once friends link, from v1.1, Nudge may now and then say something good about a linked friend from what they did with or for you, e.g. "Priya has really shown up for you lately": never a number or a comparison.)
 
 ## 5. Stack (pinned; an agent may not change these without asking)
@@ -409,7 +409,8 @@ The whole of it, with worked examples, is in `specs/008-stars-streak/spec.md` (T
 
 **F11 Reminders**
 - The evening before, one notification lists tomorrow's promises and who is due tomorrow, while moving or calling off still costs nothing.
-- On the day, one notification at 6pm if a friend due today hasn't been caught up with.
+- On the day, one notification at 6pm if a friend due today hasn't been caught up with, or a promise for today with no reminder today is still open (Tim, 2026-12-28).
+- An evening recap you can turn on asks who you talked to today, and fills in the catch-ups and notes for you to save (Tim, 2026-12-28; `specs/019-evening-recap`). The morning check-in stays as it is.
 - No notification for the check-in: it never closes (F7, 2026-12-26). The flame has two (Tim, 2026-12-26; `specs/012-reminders`, spec 9): 6 PM on a friend's second day late, and 10 AM on the third while this month's save is unused. Several friends share one, and a just-in-time nudge never sends any. Besides these, only reminders the user made ping, each one at its time. A reminder with a day and no time never pings: it waits in the reminders tray on its day (Tim, 2026-12-22, replacing Q22 c's 9 AM).
 - After 3 days without the app being opened, the evening-before review stops so Nudge never nags; it starts again the next time the app is opened. The 6 pm one still comes on a friend's due day (Tim, 2026-12-29; Q30 stopped it too), and so do the flame's two and reminders the user made. Nothing is sent to say it stopped.
 - Settings › Notifications has three switches: Evening review, Due today and Last day for your flame (both of the flame's), and the first two have their own time (a reminder you made is set on its card). Defaults: the evening-before review at 8pm, the due-today one at 6pm. Turning Nudge off entirely, sounds and banners stay in iOS Settings; the app registers its own notification settings page so iOS Settings links to it.
