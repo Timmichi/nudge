@@ -11,11 +11,20 @@ public struct NudgeFilm: View {
         var picture: String { self == .listen ? "nudge-film-listen" : "nudge-film-stand" }
     }
 
-    /// How long a trick lasts when it's only a still picture.
-    private static let stillTrick = 1.4
+    /// The longest a trick lasts, in seconds: as a still picture, and as a film (doze takes 12.3). A film ends by itself,
+    /// unless iOS can't play it.
+    private static let stillTrick = 1.4, longestTrick = 15.0
     /// Each film has room around Nudge, as shares of its own height: wide, tall, and below its feet.
     private static let film = CGSize(width: 285.0 / 260, height: 380.0 / 260), belowFeet = 19.0 / 260
     private static let width = 200.0 / 260
+
+    /// Where Nudge itself is in a film that fills `frame`.
+    fileprivate static func nudge(in frame: CGRect) -> CGRect {
+        let height = frame.height / film.height
+        return CGRect(
+            x: frame.midX - height * width / 2, y: frame.maxY - height * (1 + belowFeet), width: height * width,
+            height: height)
+    }
 
     let rest: Move
     @Binding var trick: Move?
@@ -33,23 +42,24 @@ public struct NudgeFilm: View {
     private var isStill: Bool { reduceMotion || moment != nil }
 
     public var body: some View {
+        let playing = trick
         Group {
             if isStill {
                 Image((trick ?? rest).picture, bundle: .module).resizable().scaledToFit()
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .task(id: trick) {
-                        guard trick != nil, (try? await Task.sleep(for: .seconds(Self.stillTrick))) != nil else {
-                            return
-                        }
-                        trick = nil
-                    }
             } else {
-                Films(move: trick ?? rest, repeats: trick == nil) { trick = nil }
+                // A new trick can be asked for just as the last one ends: that one stays.
+                Films(move: trick ?? rest, repeats: trick == nil) { if trick == playing { trick = nil } }
                     .frame(width: height * Self.film.width, height: height * Self.film.height)
                     .offset(y: height * Self.belowFeet)
             }
         }
         .frame(width: height * Self.width, height: height, alignment: .bottom)
+        .task(id: trick) {
+            let most = isStill ? Self.stillTrick : Self.longestTrick
+            guard trick != nil, (try? await Task.sleep(for: .seconds(most))) != nil else { return }
+            trick = nil
+        }
         .accessibilityElement()
         .accessibilityLabel("Nudge")
         .accessibilityAddTraits(.isImage)
@@ -61,7 +71,7 @@ private struct Films: UIViewRepresentable {
     let repeats: Bool
     let onEnd: () -> Void
 
-    func makeUIView(context: Context) -> Screen { Screen() }
+    func makeUIView(context: Context) -> Screen { Screen(picture: move.picture) }
 
     func updateUIView(_ screen: Screen, context: Context) {
         screen.onEnd = onEnd
@@ -74,9 +84,14 @@ private struct Films: UIViewRepresentable {
         var onEnd: () -> Void = {}
         /// The newest one. An older one stays under it until it has faded in.
         private(set) var film: Film?
+        /// Nudge standing still, until the first film has loaded.
+        private let still = CALayer()
 
-        init() {
+        init(picture: String) {
             super.init(frame: .zero)
+            still.contents = UIImage(named: picture, in: .module, with: nil)?.cgImage
+            still.contentsGravity = .resizeAspect
+            layer.addSublayer(still)
             isUserInteractionEnabled = false
             // iOS pauses films when you leave the app and doesn't start them again.
             NotificationCenter.default.addObserver(
@@ -124,6 +139,7 @@ private struct Films: UIViewRepresentable {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             for film in layer.sublayers ?? [] { film.frame = bounds }
+            still.frame = NudgeFilm.nudge(in: bounds)
             CATransaction.commit()
         }
     }
