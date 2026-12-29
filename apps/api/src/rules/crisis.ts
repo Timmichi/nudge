@@ -1,7 +1,7 @@
 // The gate's crisis word list (specs/010-nudge-agent, decision 5): when the gate stops a message before any AI call, or
 // a long paste is saved as a note, this plain list (no AI) still looks for suicide and self-harm, about you or a friend.
 // A match shows the crisis screen and saves nothing. It leans towards matching: a crisis screen shown by mistake costs
-// a tap, one missed costs far more. Pure.
+// a tap, one missed costs far more. Pure. The iPhone's copy is apps/ios/Sources/Chrome/CrisisWords.swift: change both.
 
 // Myself, yourself, himself, herself, themselves, ourselves; also in two words ("him self"), but not "her self-belief"
 // or "her self confidence".

@@ -150,6 +150,7 @@ struct SetupCloseness: View {
 struct SetupWhatsNew: View {
     let flow: SetupFlow
     @State private var words = ""
+    @State private var crisisShown = false
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -191,15 +192,22 @@ struct SetupWhatsNew: View {
             .padding(.horizontal, NudgeSpace.xxl)
         }
         .onAppear { if case .typed(let before) = flow.news { words = before } }
+        .crisisScreen(isPresented: $crisisShown)
     }
 
     private func next() {
-        if !typed.isEmpty { answer(.typed(typed)) }
+        guard !typed.isEmpty else { return }
+        // Right away, not when it's saved: that's after the sign-in, which may never come.
+        if CrisisWords.match(typed) { crisisShown = true } else { answer(.typed(typed)) }
     }
 
-    /// What you typed is kept, and what you deleted is gone.
+    /// What you typed is kept, and what you deleted is gone. Crisis words are never kept.
     private func back() {
-        if !typed.isEmpty { flow.answer(.typed(typed)) } else if case .typed = flow.news { flow.answer(nil) }
+        if !typed.isEmpty, !CrisisWords.match(typed) {
+            flow.answer(.typed(typed))
+        } else if case .typed = flow.news {
+            flow.answer(nil)
+        }
         flow.back()
     }
 
