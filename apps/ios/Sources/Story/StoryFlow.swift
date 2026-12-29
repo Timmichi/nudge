@@ -47,6 +47,8 @@ enum Hope: String, CaseIterable {
             }
         }
     }
+    /// Replayed from Settings: every screen but signing in, and nothing is saved.
+    let practice: Bool
     /// You've talked with Nudge, so it doesn't introduce itself again.
     private(set) var hasMet = false
     private(set) var hopes: Set<Hope> = []
@@ -80,12 +82,13 @@ enum Hope: String, CaseIterable {
     let reminderId = UUID()
     let now: () -> Date
 
-    init(at step: Step = .arrival, now: @escaping () -> Date = { .now }) {
+    init(at step: Step = .arrival, practice: Bool = false, now: @escaping () -> Date = { .now }) {
         self.step = step
+        self.practice = practice
         self.now = now
     }
 
-    func go(to step: Step) { self.step = step }
+    func go(to step: Step) { self.step = practice && step == .signIn ? .goodbye : step }
 
     func meetNudge() {
         hasMet = true

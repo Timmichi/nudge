@@ -119,6 +119,17 @@ import Testing
         #expect(!flow.crisisShown)
     }
 
+    /// Break: replaying it asks you to sign in again, over the account you're in, or saves what you played with.
+    @Test func practiceHasNoSignIn() {
+        let flow = StoryFlow(at: .care, practice: true)
+        flow.go(to: .signIn)
+        #expect(flow.step == .goodbye)
+
+        let skipped = StoryFlow(at: .care, practice: true)
+        skipped.skipCare()
+        #expect(skipped.step == .goodbye)
+    }
+
     private func api(_ server: FakeServer) -> Client {
         APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })

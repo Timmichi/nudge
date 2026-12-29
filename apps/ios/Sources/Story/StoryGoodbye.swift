@@ -38,9 +38,8 @@ struct StorySignIn: View {
             back: goBack
         ) {
         } foot: {
-            if let session {
-                AppleSignInButton(session: session)
-                if let test = SetupChoice.testSignIn(session) { StoryQuietButton(test.title, action: test.action) }
+            if session != nil {
+                StorySignInButtons(session: session)
             } else {
                 StoryButton("Sign in with Apple") { flow.go(to: .goodbye) }
             }
