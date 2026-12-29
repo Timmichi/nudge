@@ -23,12 +23,34 @@ describe("code's tags on a note line", () => {
     expect(codeTags("Pri is moving to Lisbon", friends).friendIds).toEqual(["priya"]);
   });
 
+  // Tim, 2026-12-28: a friend's name typed in lower case wasn't tagged. Break: a capital asked of every name again; or
+  // the second friend missed because the first is tagged.
+  it("tags a name typed in lower case", () => {
+    expect(codeTags("Dinner with Priya on Friday, noah is coming too", friends).friendIds).toEqual(["priya", "noah"]);
+    expect(codeTags("sam k. is moving", friends).friendIds).toEqual(["sam-kim"]);
+    expect(codeTags("lunch with sam", friends).unsure).toEqual([{ said: "Sam", friendIds: ["sam-kim", "sam-ortiz"] }]);
+  });
+
   // From /code-review: first names that are also words. Break: "I will call" tagged to Will, "in may" to May.
-  it("takes a name only when it starts with a capital", () => {
+  it("takes a name that is also a word only when it starts with a capital", () => {
     const will = friend("will", "Will");
     const may = friend("may", "May L.", "May");
     expect(codeTags("Trip is in may, I will book it", [will, may])).toEqual({ friendIds: [], unsure: [] });
     expect(codeTags("Will and May are coming", [will, may]).friendIds).toEqual(["will", "may"]);
+    const mom = friend("mom", "Mom");
+    expect(codeTags("Priya's mom is in hospital", [priya, mom]).friendIds).toEqual(["priya"]);
+    expect(codeTags("Mom is in hospital", [priya, mom]).friendIds).toEqual(["mom"]);
+    // A name learned from a hand tag, too.
+    const callum = friend("callum", "Callum", "Callum", ["Call"]);
+    expect(codeTags("need to call the bank", [callum]).friendIds).toEqual([]);
+    expect(codeTags("Call is coming", [callum]).friendIds).toEqual(["callum"]);
+  });
+
+  // From /code-review. Break: "we don't" tagged to Don, "I'm" to M, or "noah's" no longer Noah's.
+  it("never takes a piece of a word like don't for a name", () => {
+    const named = [noah, friend("don", "Don"), friend("m", "M")];
+    expect(codeTags("we don't eat meat, I’m sure", named).friendIds).toEqual([]);
+    expect(codeTags("noah's bringing don", named).friendIds).toEqual(["noah", "don"]);
   });
 
   // Spec: two Sams give "Sam?". Break: one Sam picked, both tagged as sure, or "Sam K." still unsure.

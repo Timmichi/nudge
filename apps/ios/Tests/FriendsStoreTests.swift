@@ -276,6 +276,15 @@ import Testing
         #expect(try sent(transport) == [:])
     }
 
+    // Break: counting from the phone's date ends a 2-week break on Nudge's own today, and the server refuses it, once
+    // "Next day" on staging has moved Nudge 14 days ahead.
+    @Test func aBreakCountsFromNudgesTodayNotThePhones() throws {
+        let phone = try Date("2026-12-28T20:00:00Z", strategy: .iso8601)
+        #expect(BreakSheet.until(14, today: "2027-01-11", now: phone) == "2027-01-25")
+        #expect(BreakSheet.until(30, today: "2027-01-11", now: phone) == "2027-02-10")
+        #expect(BreakSheet.until(nil, today: "2027-01-11", now: phone) == nil)
+    }
+
     @Test func endingABreakDeletesIt() async {
         let transport = StubTransport(json: Self.friend)
         #expect(await store(transport).endBreak("f1"))

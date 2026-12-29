@@ -254,7 +254,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - **It can't save the flame** (Tim, 2026-12-26: "yes, a break should put the flame out"): taking a break from a friend who is
   due today or late puts the flame out, and the sheet says so before you confirm. It starts again at 1 the next day.
   From a friend who isn't due, a break costs nothing.
-- **Length:** 2 weeks, a month, 3 months, or "Until I'm ready". When it ends, the friend comes back quietly and the
+- **Length:** 2 weeks, a month, 3 months, or "Until I'm ready", counted from Nudge's today. When it ends, the friend comes back quietly and the
   rhythm counts again from that day, so they're not overdue the moment it ends.
 - **A rhythm nudge left open when the break started** comes back as the same nudge, with the words it had, on the new
   stretch: due a whole rhythm after the day they're back, and on Today from the day that stretch shows
