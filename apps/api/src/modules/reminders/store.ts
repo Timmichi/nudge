@@ -366,8 +366,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8,
              switched_off_at = case when $9::boolean is null then switched_off_at when $9 then null
                                     else coalesce(switched_off_at, $10) end,
-             -- Remind me switched by the user: a promise's change of time leaves it as it is from then on.
-             switched_by_hand = switched_by_hand or $9::boolean is not null
+             -- Remind me switched by the user, not turned off here: a promise's change of time leaves it as it is from
+             -- then on.
+             switched_by_hand = switched_by_hand or $13
            where user_id = $1 and id = $2`,
           [
             userId,
@@ -382,6 +383,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             now,
             moved ? now.toISOString() : null,
             undo,
+            sent.on !== undefined && sent.on === on,
           ],
         );
         const reminder = await read(db, userId, id);

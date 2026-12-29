@@ -174,6 +174,17 @@ describe("a promise's Remind me with every ping passed since the tap", () => {
     expect(await s.remindMe(id)).toMatchObject({ on: false, pings: [] });
   });
 
+  // Break: turning it off for you counted as you switching it off, so the promise's next day never pings.
+  it("is on again when the promise moves to a later day", async () => {
+    const s = await monday();
+    const id = await promiseWith(s, { day: "2027-01-02", partOfDay: "evening" });
+    accounts.clock.now = WEDNESDAY;
+    await s.send("PATCH", `/v1/reminders/${(await s.remindMe(id)).id}`, { pings: [PASSED] }, TAPPED);
+    expect(await s.remindMe(id)).toMatchObject({ on: false });
+    expect((await s.send("PATCH", `/v1/bubbles/${id}`, { actionId: randomUUID(), day: "2027-01-05" })).statusCode).toBe(200);
+    expect(await s.remindMe(id)).toMatchObject({ on: true, pings: [expect.stringContaining("2027-01-05")] });
+  });
+
   // Break: a new ping an hour after it was sent, about a promise whose day is over.
   it("is off when the promise moved to a day that's over", async () => {
     const s = await monday();
