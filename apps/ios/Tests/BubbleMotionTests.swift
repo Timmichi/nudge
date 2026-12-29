@@ -88,7 +88,7 @@ struct BubbleMotionTests {
     @Test func theLastOneComesWhollyIntoView() throws {
         for radii: [CGFloat] in [[123, 123, 128], [103, 99, 95, 123]] {
             let start = try #require(board(radii).strip)
-            let end = scroll(start, by: 9)
+            let end = scroll(start, by: 5)
             let last = end.target(radii.count - 1)
             #expect(last.spot.x - radii.last! >= 0 && last.spot.x + radii.last! <= 402)
             #expect(end.atLast && !end.moving)
@@ -127,6 +127,68 @@ struct BubbleMotionTests {
         let motion = board([123, 123, 128])
         motion.layOut(["a", "b"], in: room, fresh: false, teasing: false, inPlace: false)
         #expect(motion.strip == nil)
+    }
+
+    /// Five big bubbles as they stand on Today, at uneven distances, settled.
+    private func bigOnes() -> BubbleMotion {
+        let motion = board([108, 109, 116, 99, 100])
+        for _ in 0..<240 { _ = motion.step(1.0 / 120) }
+        return motion
+    }
+
+    /// Spec F3: big bubbles stay under the finger. Breaks if they spring after it, or go faster or slower as each one
+    /// passes (Tim, 2026-12-28: "the bubbles move weirdly now").
+    @Test func bigBubblesStayUnderTheFinger() throws {
+        let motion = bigOnes()
+        let before = motion.physics.bodies
+        motion.scrollBegan()
+        // A quick swipe: 300 pt to the left in a third of a second.
+        for frame in 1...40 {
+            let travel = CGFloat(frame) * -7.5
+            _ = motion.scroll(travel: travel)
+            _ = motion.step(1.0 / 120)
+            for body in before {
+                let now = try #require(motion.physics.body(body.id)).position.x
+                // Only its own float, 4 pt either way.
+                #expect(abs(now - body.position.x - travel) <= 9)
+            }
+        }
+    }
+
+    /// Breaks if a bubble fades out while it's still in view, or comes in see-through (Tim's recording, 2026-12-28).
+    @Test func aBubbleInViewIsNeverSeeThrough() {
+        let motion = bigOnes()
+        for way in [-1, 1] as [CGFloat] {
+            motion.scrollBegan()
+            for frame in 1...40 {
+                _ = motion.scroll(travel: CGFloat(frame) * 7.5 * way)
+                _ = motion.step(1.0 / 120)
+                for body in motion.physics.bodies
+                where body.position.x + body.radius > 10 && body.position.x - body.radius < 392 {
+                    #expect(body.opacity > 0.95)
+                }
+            }
+        }
+    }
+
+    /// Breaks if a row let go slows down and then darts to the nearest bubble: at most it goes half as fast again as when
+    /// it was let go, and it stops with a bubble at the left or the last one wholly in view.
+    @Test func letGoBigBubblesGlideToOneStop() throws {
+        for speed in stride(from: 240.0, through: 900, by: 60) {
+            var strip = try #require(bigOnes().strip)
+            strip.dragBegan()
+            _ = strip.dragChanged(0.25)
+            strip.dragEnded(velocity: speed / strip.travelPerBubble)
+            for _ in 0..<240 {
+                let before = strip.target(0).spot.x
+                strip.step(1.0 / 120)
+                #expect(abs(strip.target(0).spot.x - before) * 120 <= speed * 1.5)
+            }
+            #expect(!strip.moving)
+            let first = strip.spot(0, at: 0).x - 108
+            let lefts = zip(strip.order.indices, [108, 109, 116, 99, 100]).map { strip.target($0).spot.x - $1 }
+            #expect(strip.atLast || lefts.contains { abs($0 - first) < 0.5 })
+        }
     }
 
     /// Breaks if a bubble arriving mid-swipe, too big for the others to stay as they were, makes the strip jump by all
@@ -273,7 +335,7 @@ struct BubbleMotionTests {
             #expect(spots[0].x - radii[0] >= BubbleStrip.margin && spots[0].x + radii[0] <= 402)
             let isCut = ids.indices.contains { spots[$0].x - radii[$0] <= 402 - 20 && spots[$0].x + radii[$0] > 402 }
             #expect(isCut || spots.indices.allSatisfy { spots[$0].x + radii[$0] <= 402 })
-            let end = scroll(strip, by: 9).target(count - 1).spot.x
+            let end = scroll(strip, by: 20).target(count - 1).spot.x
             #expect(end - radii[count - 1] >= 0 && end + radii[count - 1] <= 402)
         }
     }

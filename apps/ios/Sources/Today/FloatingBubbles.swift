@@ -448,8 +448,9 @@ struct FloatingBubbles: View {
 
     // MARK: Scrolling (spec F3)
 
-    /// A sideways drag anywhere on the board scrolls the strip: 55 pt of finger travel a bubble, free and weightless,
-    /// with momentum and one soft bump at each end. Never while a bubble is held, or just after one was let go.
+    /// A sideways drag anywhere on the board scrolls the strip: big bubbles stay under the finger, and usual ones go one
+    /// along every 55 pt. With momentum and one soft bump at each end. Never while a bubble is held, or just after one
+    /// was let go.
     private var scrollGesture: some Gesture {
         // In screen points: the bubbles move under the finger, so the board's own points would fight the drag.
         // It starts only past the hold's stillness, so a finger still enough to lift a bubble never scrolls first.
@@ -501,7 +502,7 @@ struct FloatingBubbles: View {
                     scrolling = true
                     beganScrolling(at: drag.translation.width)
                 }
-                if motion.scroll(travel: drag.translation.width) { ScrollHaptics.end() }
+                if motion.scroll(travel: onStrip(drag.translation.width)) { ScrollHaptics.end() }
             }
             .updating($swiping) { _, state, _ in state = true }
             .onEnded { drag in
@@ -511,8 +512,13 @@ struct FloatingBubbles: View {
                     onSwipe?(drag.translation.width - pageBase, true)
                     return
                 }
-                endScrolling(velocity: -drag.velocity.width / travelPerBubble)
+                endScrolling(velocity: -onStrip(drag.velocity.width) / travelPerBubble)
             }
+    }
+
+    /// How far the finger went, for the strip. Big bubbles stay under it, on a phone that draws the board smaller too.
+    private func onStrip(_ travel: CGFloat) -> CGFloat {
+        motion.strip?.wide == true ? travel / max(scale, 0.1) : travel
     }
 
     private var travelPerBubble: CGFloat { motion.strip?.travelPerBubble ?? NudgeMotion.travelPerBubble }
@@ -521,7 +527,7 @@ struct FloatingBubbles: View {
     private func beganScrolling(at travel: CGFloat = 0) {
         scrolledOnce = true
         onScroll?()
-        motion.scrollBegan(at: travel)
+        motion.scrollBegan(at: onStrip(travel))
     }
 
     private func endScrolling(velocity: Double) {
@@ -766,7 +772,7 @@ private struct Holdable: ViewModifier {
     /// Returns true the first time the finger pushes past an end, for the soft bump.
     func scroll(by units: Double) -> Bool {
         defer { wake() }
-        return strip?.dragChanged(units) ?? false
+        return moveStrip { $0.dragChanged(units) } ?? false
     }
 
     func scrollEnded(velocity units: Double) {
@@ -780,7 +786,7 @@ private struct Holdable: ViewModifier {
     }
 
     func settleStrip() {
-        strip?.clampToEnds()
+        moveStrip { $0.clampToEnds() }
         wake()
     }
 
@@ -790,11 +796,23 @@ private struct Holdable: ViewModifier {
         wake()
     }
 
-    private func follow() {
+    /// Moves the strip along, and its bubbles with it.
+    @discardableResult private func moveStrip<T>(_ move: (inout BubbleStrip) -> T) -> T? {
+        guard var next = strip else { return nil }
+        let before = next.travelled
+        let result = move(&next)
+        strip = next
+        follow(carriedBy: before - next.travelled)
+        return result
+    }
+
+    private func follow(carriedBy dx: CGFloat = 0) {
         guard let strip else { return }
         physics.follow(
-            Dictionary(strip.order.enumerated().map { ($1, strip.target($0)) }, uniquingKeysWith: { a, _ in a }))
+            Dictionary(strip.order.enumerated().map { ($1, strip.target($0)) }, uniquingKeysWith: { a, _ in a }),
+            carriedBy: dx)
     }
+
     /// Picks a bubble up, or with nil lets go of it.
     func hold(_ id: String?, radius: CGFloat? = nil) {
         physics.hold(id, radius: radius)
@@ -830,11 +848,7 @@ private struct Holdable: ViewModifier {
 
     @objc private func tick(_ link: CADisplayLink) {
         // One frame's time, never more than a 30 fps frame, so a slow frame doesn't make a jump.
-        let dt = min(link.targetTimestamp - link.timestamp, 1.0 / 30)
-        strip?.step(dt)
-        follow()
-        var pace = physics.step(dt)
-        if strip?.moving == true { pace = .full }
+        let pace = step(min(link.targetTimestamp - link.timestamp, 1.0 / 30))
         let range =
             switch pace {
             case .full: CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -842,6 +856,13 @@ private struct Holdable: ViewModifier {
             }
         if link.preferredFrameRateRange != range { link.preferredFrameRateRange = range }
         link.isPaused = pace == .none
+    }
+
+    /// One frame: the strip, its bubbles with it, then each bubble's own movement.
+    func step(_ dt: Double) -> BubblePhysics.Pace {
+        moveStrip { $0.step(dt) }
+        let pace = physics.step(dt)
+        return strip?.moving == true ? .full : pace
     }
 }
 
