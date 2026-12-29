@@ -16,13 +16,22 @@ import Testing
     @Test func goesThroughTheStepsAndBack() {
         let flow = SetupFlow()
         flow.back()
-        #expect(flow.step == .friend)
+        #expect(flow.step == .opening)
         for step in SetupFlow.Step.allCases.dropFirst() {
             flow.next()
             #expect(flow.step == step)
         }
         flow.next()
         #expect(flow.step == SetupFlow.Step.allCases.last)
+    }
+
+    /// Break: the opening plays from the start when you go back to it.
+    @Test func goingBackToTheOpeningDoesNotReplayIt() {
+        let flow = SetupFlow()
+        #expect(!flow.sawOpening)
+        flow.next()
+        flow.back()
+        #expect(flow.step == .opening && flow.sawOpening)
     }
 
     /// Break: Leo's rhythm and news saved for Sam after you go back and pick Sam.

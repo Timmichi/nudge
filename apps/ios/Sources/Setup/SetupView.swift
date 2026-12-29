@@ -15,7 +15,11 @@ struct SetupView: View {
     var body: some View {
         ZStack {
             switch flow.step {
-            case .friend: SetupPickFriend(flow: flow, onAccount: onAccount)
+            case .opening:
+                SetupOpening(
+                    from: flow.sawOpening ? .yourself : .hello, onAccount: onAccount,
+                    onDone: flow.next)
+            case .friend: SetupPickFriend(flow: flow)
             case .closeness: SetupCloseness(flow: flow)
             case .news: SetupWhatsNew(flow: flow)
             case .bubble: SetupBubble(flow: flow)

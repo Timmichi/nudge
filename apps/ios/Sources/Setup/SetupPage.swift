@@ -13,8 +13,8 @@ private enum SetupLook {
     static let tapWait = 0.4
 }
 
-/// One screen of the first setup (specs/019-first-setup): words on top, a picture that takes the room left, and the
-/// buttons. Words and buttons keep their places from one screen to the next, so nothing jumps.
+/// One screen of the first setup (specs/019-first-setup): words on top, a picture that takes the room left, and up to
+/// two buttons. Words and buttons keep their places from one screen to the next, so nothing jumps.
 struct SetupPage<Picture: View>: View {
     let title: String
     let line: String
@@ -22,8 +22,6 @@ struct SetupPage<Picture: View>: View {
     /// Sign in with Apple, where the main button is.
     var apple: AppleSignInButton?
     var quiet: SetupChoice?
-    /// One more link, under the quiet one.
-    var last: SetupChoice?
     /// Goes one screen back; nil shows no way back.
     var back: (() -> Void)?
     @ViewBuilder let picture: Picture
@@ -83,7 +81,6 @@ struct SetupPage<Picture: View>: View {
         VStack(spacing: NudgeSpace.xs) {
             if let apple { apple } else { button(main, .main) }
             button(quiet, .quiet)
-            if let last { button(last, .quiet) }
         }
         .padding(.horizontal, NudgeSpace.xxl)
     }

@@ -5,16 +5,20 @@
     import OpenAPIRuntime
     import SwiftUI
 
-    /// -setup (Xcode builds only): the setup from the start, or from `-step 2` with a made-up friend picked. Add
-    /// `-long` for a friend with a long name, `-later` for nothing done yet, `-planned` for a promise made, `-failed`
-    /// for a friend that couldn't be saved, `-account` for signing in, or `-practice` for replaying it from Settings.
+    /// -setup (Xcode builds only): the setup from the start, or from `-step 3` with a made-up friend picked. Add
+    /// `-beat 2` to open one screen of its opening, `-long` for a friend with a long name, `-later` for nothing done
+    /// yet, `-planned` for a promise made, `-failed` for a friend that couldn't be saved, `-account` for signing in, or
+    /// `-practice` for replaying it from Settings.
     struct SetupSample: View {
         @State private var flow = SetupFlow(
-            at: .init(rawValue: UserDefaults.standard.integer(forKey: "step")) ?? .friend,
+            at: .init(rawValue: UserDefaults.standard.integer(forKey: "step")) ?? .opening,
             practice: CommandLine.arguments.contains("-practice"))
 
         var body: some View {
-            if has("-account") {
+            let beat = UserDefaults.standard.integer(forKey: "beat")
+            if beat > 0 {
+                SetupOpening(from: .init(rawValue: beat) ?? .hello, onAccount: {}, onDone: {})
+            } else if has("-account") {
                 SetupHasAccount(session: nil, onBack: {}, onEnd: {})
             } else if has("-failed") {
                 SetupNotSaved(name: "Leo", parts: [.friend], retry: {}, skip: {})
@@ -22,7 +26,7 @@
                 SetupView(flow: flow, onAccount: flow.practice ? nil : {}, onEnd: {})
                     .overlay(alignment: .top) { if flow.practice { SetupPracticeBar(onClose: {}) } }
                     .onAppear {
-                        guard flow.step != .friend, flow.friend.firstName.isEmpty else { return }
+                        guard flow.step != .opening, flow.friend.firstName.isEmpty else { return }
                         let long = has("-long")
                         let ending = flow.step
                         flow.type(first: long ? "Bartholomew-Christopher" : "Leo", last: "Park")

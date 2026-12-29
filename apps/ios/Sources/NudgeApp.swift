@@ -56,7 +56,7 @@ struct NudgeApp: App {
             // -settings: Settings (add -sheet for the delete sheet);
             // -notes: Notes with made-up notes (add -empty, -many, -one-friend or -failing);
             // -notifications: Settings › Notifications (add -one-off or -blocked);
-            // -setup: the first setup (add -step 2 for What's new).
+            // -setup: the first setup (add -beat 2 for its opening's third screen, or -step 3 for What's new).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
             } else if CommandLine.arguments.contains("-today") {
