@@ -164,7 +164,7 @@ public struct NudgeKnowsStates: View {
         VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
             NudgeKnows(name: "Noah", items: Self.all, lineCount: 12) { _ in }
             NudgeKnows(name: "Noah", items: Self.all.filter { $0.id != "2" }, lineCount: 12) { _ in }
-            NudgeKnows(name: "Jeun", items: [], lineCount: 0) { _ in }
+            NudgeKnows(name: "Jane", items: [], lineCount: 0) { _ in }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

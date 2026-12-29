@@ -45,7 +45,7 @@ public struct NudgeButton: View {
             action: action)
     }
 
-    /// A choice about a friend ("Jeun cancelled"), with their face (contact photo, or their ghost) before the words.
+    /// A choice about a friend ("Jane cancelled"), with their face (contact photo, or their ghost) before the words.
     public init(
         _ title: String, detail: String? = nil, person: Bubble.Person, kind: Kind = .main, isLoading: Bool = false,
         action: @escaping () -> Void
@@ -200,7 +200,7 @@ struct NudgeSheetActions: View {
         NudgeButton("Make it a reminder instead", kind: .quiet) {}
         NudgeSheetActions()
         NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
-        NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+        NudgeButton("Jane cancelled", detail: "Costs nothing", person: .init(name: "Jane"), kind: .setAside) {}
         NudgeButton("Just Tue Nov 24", detail: "Dec 1 and later stay at 6 PM", kind: .choice) {}
         NudgeButton("Stop repeating", kind: .stop) {}
         NudgeButton("Saving", kind: .main, isLoading: true) {}

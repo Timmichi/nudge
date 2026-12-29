@@ -188,7 +188,7 @@ public struct ComponentsGallery: View {
                 }
                 NudgeButton("Keep it as it was", kind: .soft) {}
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
-                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Jane cancelled", detail: "Costs nothing", person: .init(name: "Jane"), kind: .setAside) {}
                 NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
                 Text("A nudge's sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeSheetActions()
@@ -244,12 +244,12 @@ public struct ComponentsGallery: View {
         }
         .nudgeSheet(isPresented: $questionShown) {
             NudgeSheet(
-                eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
+                eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jane · Today",
                 title: "Call off this promise?",
-                message: "It's today, so calling it off puts out your flame. If Jeun cancelled, it doesn't."
+                message: "It's today, so calling it off puts out your flame. If Jane cancelled, it doesn't."
             ) {
                 NudgeButton("Keep the promise") {}
-                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Jane cancelled", detail: "Costs nothing", person: .init(name: "Jane"), kind: .setAside) {}
                 NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
             }
         }
@@ -281,10 +281,10 @@ extension ComponentsGallery {
             // On another day, with all of today answered: today's pill keeps "✓ 4 / 4" on one line.
             DayStrip(
                 date: "Tue, Nov 24",
-                todayFaces: [StripFace(name: "Jeun", count: 2)], done: 4, total: 4,
+                todayFaces: [StripFace(name: "Jane", count: 2)], done: 4, total: 4,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: []),
-                    StripDay(id: "thu", name: "Thu", faces: [face("Jeun")]),
+                    StripDay(id: "thu", name: "Thu", faces: [face("Jane")]),
                     StripDay(id: "fri", name: "Fri", faces: []),
                 ], selected: 1
             ).padding(.horizontal, -NudgeSpace.page)
