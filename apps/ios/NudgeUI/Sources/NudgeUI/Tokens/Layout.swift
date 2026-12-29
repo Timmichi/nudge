@@ -78,8 +78,6 @@ public enum NudgeMotion {
     public static let bonusDelay: Duration = .milliseconds(1500)
     /// How long iOS takes to slide a closed sheet out of sight.
     public static let sheetAway: Duration = .milliseconds(350)
-    /// Finger travel that scrolls past one bubble.
-    public static let travelPerBubble: CGFloat = 55
     /// A page sliding in or back inside a sheet (the Day page, 2026-12-16), with the sheet growing in the same motion:
     /// close to iOS's own push. A plain fade with Reduce Motion.
     public static func page(reduceMotion: Bool) -> Animation {

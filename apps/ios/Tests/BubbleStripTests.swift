@@ -4,7 +4,7 @@ import Testing
 @testable import Nudge
 
 /// Five or more bubbles on Today scroll sideways (spec F3): four in view and the next peeking in half off the right
-/// edge, free scrolling with momentum and soft ends, landing on a bubble.
+/// edge, free scrolling under the finger with soft ends, stopping on a bubble.
 struct BubbleStripTests {
     private let zone = CGSize(width: 402, height: 430)
 
@@ -68,17 +68,36 @@ struct BubbleStripTests {
         #expect(s.scroll == s.minScroll)
     }
 
-    /// Breaks if a flick's speed isn't capped: a hard flick on ten bubbles would glide all the way to the end. It goes a
-    /// few bubbles at most, and lands on one.
-    @Test func aHardFlickGoesAFewBubblesAtMost() {
+    /// Spec F3 (Tim, 2026-12-28: "it feels too easy to swipe"). Breaks if a flick, however hard, throws the row past more
+    /// than one bubble.
+    @Test func aFlickGoesOneBubble() {
+        for speed in [5.0, 20, 100] {
+            var s = strip((0..<10).map { "b\($0)" })
+            s.dragBegan()
+            _ = s.dragChanged(0.2)
+            s.dragEnded(velocity: speed)
+            run(&s, seconds: 4)
+            #expect(s.scroll == 2)
+        }
+    }
+
+    /// Breaks if a light touch moves the row on: let go barely moving, it settles back.
+    @Test func aLightTouchSettlesBack() {
         var s = strip((0..<10).map { "b\($0)" })
         s.dragBegan()
         _ = s.dragChanged(0.2)
-        s.dragEnded(velocity: 100)
+        s.dragEnded(velocity: 1)
         run(&s, seconds: 4)
-        #expect(s.scroll <= 5)
-        #expect(s.scroll < s.maxScroll)
-        #expect(s.scroll == s.scroll.rounded())
+        #expect(s.scroll == s.minScroll)
+    }
+
+    /// Breaks if the row runs ahead of the finger: 100 pt of finger moves every bubble 100 pt.
+    @Test func theRowStaysUnderTheFinger() {
+        var s = strip((0..<10).map { "b\($0)" })
+        let before = (0..<10).map { s.spot($0, at: s.scroll).x }
+        s.dragBegan()
+        _ = s.dragChanged(100 / s.travelPerBubble)
+        for k in 0..<10 { #expect(abs(s.spot(k, at: s.scroll).x - before[k] + 100) < 0.001) }
     }
 
     /// Breaks if the pill's rule changes (spec F3, Tim 2026-12-13): at the start it reads "N more"; scrolled on by one
@@ -172,7 +191,8 @@ struct BubbleStripTests {
         _ = s.dragChanged(3.3)
         s.dragEnded(velocity: 6)
         s.step(1.0 / 60)
-        #expect(s.scroll == 4)
+        // At 4.3, flicked on: the next one.
+        #expect(s.scroll == 5)
         #expect(!s.moving)
         s.glide(to: s.minScroll)
         s.step(1.0 / 60)

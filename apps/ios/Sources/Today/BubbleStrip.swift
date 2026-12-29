@@ -2,19 +2,20 @@ import CoreGraphics
 import Foundation
 import NudgeUI
 
-/// More bubbles than fit on Today scroll sideways (spec F3), ported from the motion prototype's Sim: free and weightless
-/// scrolling with momentum and soft ends, landing on a bubble. Five or more have four in view and the next peeking in
-/// half off the right edge; `scroll` counts bubbles, and at 1 (the start) the first bubble on the strip is the one to
-/// the left of the front one. Bubbles too big for four to fit (`wide`) are each given the room they need instead, the
-/// most important first, and at `scroll` 0 (the start) the first is at the left edge. Plain numbers, with no SwiftUI, so a test can step it; `BubbleMotion` runs it once a frame and hands its spots to
+/// More bubbles than fit on Today scroll sideways (spec F3), ported from the motion prototype's Sim: free and
+/// weightless scrolling under the finger with soft ends, stopping on a bubble. Five or more have four in view and the
+/// next peeking in half off the right edge; `scroll` counts bubbles, and at 1 (the start) the first bubble on the
+/// strip is the one to the left of the front one. Bubbles too big for four to fit (`wide`) are each given the room
+/// they need instead, the most important first, and at `scroll` 0 (the start) the first is at the left edge. Plain
+/// numbers, with no SwiftUI, so a test can step it; `BubbleMotion` runs it once a frame and hands its spots to
 /// `BubblePhysics`, which the bubbles follow.
 struct BubbleStrip {
     /// Where the strip lays bubbles out, in the board's points: its width, and the height above the floor.
-    var zone: CGSize { didSet { pack() } }
+    var zone: CGSize { didSet { if zone != oldValue { resize() } } }
     /// Today's first four don't fit together, so each bubble has the room its own size needs.
     let wide: Bool
     /// Each bubble's measured radius, for `wide`.
-    var radii: [String: CGFloat] = [:] { didSet { if radii != oldValue { pack() } } }
+    var radii: [String: CGFloat] = [:] { didSet { if radii != oldValue { resize() } } }
     /// When `wide`, each bubble's circle with the strip at its start.
     private var circles: [CGRect] = []
     /// The bubbles on the strip, left to right.
@@ -30,14 +31,9 @@ struct BubbleStrip {
     private(set) var dragging = false
     private var dragStart: Double
     private var goal: Double?
-    /// The bubble a landing springs to, kept until it settles: the spring's own speed never restarts the glide.
-    private var landing: Double?
     private var bumped = false
     private var clock: Double = 0
 
-    /// Landing on a bubble after a scroll: a spring of 0.2 s, damping 0.7 (spec F3).
-    static let landResponse = 0.2
-    static let landDamping = 0.7
     /// How far each row is from the middle, as a share of the zone's height.
     static let row: CGFloat = 0.285
 
@@ -52,6 +48,14 @@ struct BubbleStrip {
     static let secondApart: CGFloat = 0.65
     static let uneven: CGFloat = 14
     static let peek: CGFloat = 90
+    /// When `wide`, `scroll` counts lengths of this many points, about one bubble: the bubbles stand unevenly, and
+    /// counted one by one the strip would speed up and slow down as each went by.
+    static let wideUnit: CGFloat = 120
+    /// Let go, how many seconds of its speed it goes on for: a flick reaches the next bubble at most, and a light one
+    /// settles back (Tim, 2026-12-28).
+    static let glideFor: Double = 0.12
+    /// Past an end, the share of the finger's way it moves.
+    static let pastEnd: Double = 0.3
     /// When `wide`, the room a bubble not measured yet is given: about a usual one's.
     static let usualRadius: CGFloat = 100
 
@@ -66,12 +70,7 @@ struct BubbleStrip {
     /// When `wide`, where the last bubble's right edge is in view: often part-way between two bubbles.
     var maxScroll: Double {
         guard wide else { return Double(max(order.count - 3, 1)) }
-        let over = (circles.map(\.maxX).max() ?? 0) + Self.margin - zone.width
-        guard over > 0, let next = circles.indices.dropFirst().first(where: { moved(Double($0)) >= over }) else {
-            return 0
-        }
-        let before = moved(Double(next - 1))
-        return Double(next - 1) + Double((over - before) / (moved(Double(next)) - before))
+        return Double(max((circles.map(\.maxX).max() ?? 0) + Self.margin - zone.width, 0) / Self.wideUnit)
     }
     /// Five or more have a line under them, with the "N more" pill or the hint. Fewer need its room, and the one peeking
     /// in says there's more.
@@ -80,16 +79,24 @@ struct BubbleStrip {
     var more: Int { wide ? circles.count(where: isOut) : max(order.count - 4, 0) }
     /// `wide`: whether a bubble isn't in view at the start. One the edge only trims still is.
     private func isOut(_ circle: CGRect) -> Bool { circle.maxX > zone.width + Self.margin }
-    /// How far the finger goes to scroll one bubble: further when `wide`, whose bubbles are further apart.
-    var travelPerBubble: CGFloat {
-        guard wide, circles.count > 1 else { return NudgeMotion.travelPerBubble }
-        let step = moved(Double(circles.count - 1)) / CGFloat(circles.count - 1)
-        return NudgeMotion.travelPerBubble * step / (zone.width * Self.step)
-    }
+    /// How far the finger goes to move `scroll` by one: the bubbles stay right under it.
+    var travelPerBubble: CGFloat { wide ? Self.wideUnit : zone.width * Self.step }
+    /// How far left the strip has gone, in points: every bubble goes along with it.
+    var travelled: CGFloat { CGFloat(scroll) * travelPerBubble }
     /// The place nearest to where it is now that it can stop at: a bubble, or an end.
-    private var rest: Double {
-        let bubble = min(max(scroll.rounded(), minScroll), maxScroll)
-        return abs(maxScroll - scroll) < abs(bubble - scroll) ? maxScroll : bubble
+    private var rest: Double { rest(near: scroll) }
+
+    private func rest(near place: Double) -> Double {
+        guard !wide else { return Self.nearest(to: place, of: stops) ?? minScroll }
+        let bubble = min(max(place.rounded(), minScroll), maxScroll)
+        return abs(maxScroll - place) < abs(bubble - place) ? maxScroll : bubble
+    }
+    /// `wide`: where it can stop: each bubble at the left, and the last one wholly in view.
+    private var stops: [Double] { circles.indices.map(place).filter { $0 < maxScroll } + [maxScroll] }
+    /// `wide`: how far the strip goes to have bubble `k` at the left.
+    private func place(_ k: Int) -> Double { Double((circles[k].minX - circles[0].minX) / Self.wideUnit) }
+    private static func nearest(to place: Double, of stops: [Double]) -> Double? {
+        stops.min { abs($0 - place) < abs($1 - place) }
     }
     /// Near the start, the pill under the bubbles reads "N more"; scrolled on from it, "Back to start".
     var atStart: Bool { scroll <= minScroll + min(0.4, (maxScroll - minScroll) / 2) }
@@ -100,7 +107,7 @@ struct BubbleStrip {
     var atEnd: Bool { maxScroll > minScroll && scroll >= maxScroll - 0.4 }
     /// Still gliding or landing, or let go between two bubbles: the board needs full frame rate.
     var moving: Bool {
-        dragging || goal != nil || landing != nil || velocity != 0 || scroll != rest
+        dragging || goal != nil || scroll != rest
     }
 
     /// The strip's first order: the most important at the front (second from the left, the biggest), then the 4th on
@@ -146,8 +153,22 @@ struct BubbleStrip {
             // A shorter strip: where it's headed comes within the new ends too.
             scroll = min(max(scroll, minScroll), maxScroll)
             goal = goal.map { min(max($0, minScroll), maxScroll) }
-            landing = landing.map { min(max($0, minScroll), maxScroll) }
         }
+    }
+
+    /// New sizes, or a new height, move the places of a `wide` strip's bubbles: wherever it is or is headed, it stays at the same bubble.
+    private mutating func resize() {
+        let old = circles.indices.map(place)
+        pack()
+        guard wide else { return }
+        func moved(_ to: Double) -> Double {
+            guard let left = old.lastIndex(where: { $0 <= to + 0.01 }) else { return to }
+            return to + place(left) - old[left]
+        }
+        let from = scroll
+        scroll = moved(scroll)
+        dragStart += scroll - from
+        goal = goal.map(moved)
     }
 
     // MARK: Scrolling
@@ -155,9 +176,10 @@ struct BubbleStrip {
     mutating func dragBegan() {
         dragging = true
         teasing = false
-        dragStart = scroll
+        // Caught past an end, where it had moved only part of the finger's way (`dragChanged`): it goes on from there.
+        let end = min(max(scroll, minScroll), maxScroll)
+        dragStart = end + (scroll - end) / Self.pastEnd
         goal = nil
-        landing = nil
         bumped = false
     }
 
@@ -167,31 +189,37 @@ struct BubbleStrip {
         var s = dragStart + units
         var pastEnd = false
         if s < minScroll {
-            s = minScroll - (minScroll - s) * 0.3
+            s = minScroll - (minScroll - s) * Self.pastEnd
             pastEnd = true
         }
         if s > maxScroll {
-            s = maxScroll + (s - maxScroll) * 0.3
+            s = maxScroll + (s - maxScroll) * Self.pastEnd
             pastEnd = true
         }
-        velocity = (s - scroll) * 60
         scroll = s
         guard pastEnd, !bumped else { return false }
         bumped = true
         return true
     }
 
-    /// Let go, moving `units` bubbles a second. A hard flick glides a few bubbles at most, never the whole strip.
+    /// Let go, moving `units` bubbles a second. Where it will stop is settled now, so it slows down once, all the way
+    /// there.
     mutating func dragEnded(velocity units: Double) {
         dragging = false
-        velocity = min(max(units, -6), 6)
+        // Six tenths of a usual bubble, or one of `wide`'s lengths, whose stops stand further apart.
+        let furthest = wide ? 1.0 : 0.6
+        let place = rest(near: scroll + min(max(units * Self.glideFor, -furthest), furthest))
+        goal = place
+        // No faster than it can stop from there.
+        let fastest = abs(place - scroll) * 9
+        let turnsBack = (place - scroll) * units < 0
+        velocity = turnsBack ? 0 : min(max(units, -fastest), fastest)
     }
 
     /// A bubble was lifted: the strip stops where it is, and only settles onto the nearest bubble.
     mutating func stop() {
         velocity = 0
         goal = nil
-        landing = nil
     }
 
     /// A swipe went on to change day: the strip stops right at its end, not past it.
@@ -202,48 +230,27 @@ struct BubbleStrip {
 
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
-        goal = min(max(target, minScroll), maxScroll)
-        landing = nil
+        goal = wide ? rest(near: target) : min(max(target, minScroll), maxScroll)
     }
 
-    /// Moves on by `dt` seconds: momentum that fades, then a soft landing on a bubble; past an end it eases back.
+    /// Moves on by `dt` seconds: a soft glide to where it stops, never past it.
     mutating func step(_ dt: Double) {
         clock += dt
         guard !dragging else { return }
-        // Reduce Motion: no glide, coasting or spring; it's at its place in one frame.
+        // Reduce Motion: no glide; it's at its place in one frame.
         if still { return land(on: goal ?? rest) }
-        if let g = goal {
-            velocity += ((g - scroll) * 30 - velocity * 9) * dt
-            scroll += velocity * dt
-            if abs(g - scroll) < 0.002 && abs(velocity) < 0.01 { land(on: g) }
-        } else if scroll < minScroll || scroll > maxScroll {
-            // Past an end it stops and eases back, with no fling the other way.
-            let end = scroll < minScroll ? minScroll : maxScroll
-            velocity = 0
-            scroll += (end - scroll) * (1 - exp(-10 * dt))
-            if abs(end - scroll) < 0.002 { scroll = end }
-        } else if let rest = landing ?? (abs(velocity) < 1.2 ? self.rest : nil) {
-            // A stiff spring, so it steps in small slices to stay steady at any frame rate.
-            landing = rest
-            let k = pow(2 * .pi / Self.landResponse, 2)
-            let c = 4 * .pi * Self.landDamping / Self.landResponse
-            let h = dt / 4
-            for _ in 0..<4 {
-                velocity += ((rest - scroll) * k - velocity * c) * h
-                scroll += velocity * h
-            }
-            if abs(rest - scroll) < 0.002 && abs(velocity) < 0.01 { land(on: rest) }
-        } else {
-            velocity *= pow(0.12, dt)
-            scroll += velocity * dt
-        }
+        // Stopped between two bubbles (one was lifted, or their sizes changed): the same soft glide.
+        if goal == nil, scroll != rest { goal = rest }
+        guard let goal else { return }
+        velocity += ((goal - scroll) * 81 - velocity * 18) * dt
+        scroll += velocity * dt
+        if abs(goal - scroll) < 0.002 && abs(velocity) < 0.01 { land(on: goal) }
     }
 
     private mutating func land(on place: Double) {
         scroll = place
         velocity = 0
         goal = nil
-        landing = nil
     }
 
     // MARK: Spots
@@ -285,20 +292,11 @@ struct BubbleStrip {
     /// `wide`: every bubble at its own size, faded only once it's off an end.
     private func wideTarget(_ k: Int) -> (spot: CGPoint, size: CGFloat, fade: Double) {
         let circle = circles[k]
-        var x = circle.midX - moved(scroll)
+        var x = circle.midX - travelled
         if teasing, !still, k == circles.firstIndex(where: isOut) { x -= nudgeIn }
         let radius = circle.width / 2
         let inView = min(x + radius, zone.width - x + radius)
         return (CGPoint(x: x, y: circle.midY), 1, Double(min(max(1 + inView / Self.fadeOver, 0), 1)))
-    }
-
-    /// `wide`: how far left the strip has gone at `scroll`, where a whole number has that bubble at the left end. Past
-    /// an end it goes on at the pace of the two bubbles there.
-    private func moved(_ scroll: Double) -> CGFloat {
-        guard circles.count > 1 else { return 0 }
-        let k = min(max(Int(scroll.rounded(.down)), 0), circles.count - 2)
-        let from = circles[k].minX
-        return from - circles[0].minX + (circles[k + 1].minX - from) * CGFloat(scroll - Double(k))
     }
 
     /// `wide`: lays the bubbles out left to right, loosely scattered. Each has its own height, clearly off the one before

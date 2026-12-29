@@ -46,7 +46,7 @@ struct BubbleMotionTests {
     /// Laid out, then measured one by one, as the view does it.
     private func board(_ radii: [CGFloat], inPlace: Bool = false) -> BubbleMotion {
         let motion = BubbleMotion()
-        let ids = Array(["a", "b", "c", "d", "e"].prefix(radii.count))
+        let ids = "abcdefghijkl".prefix(radii.count).map(String.init)
         motion.layOut(ids, in: room, fresh: true, teasing: false, inPlace: inPlace)
         for (id, radius) in zip(ids, radii) { motion.setRadius(radius, for: id) }
         return motion
@@ -88,7 +88,7 @@ struct BubbleMotionTests {
     @Test func theLastOneComesWhollyIntoView() throws {
         for radii: [CGFloat] in [[123, 123, 128], [103, 99, 95, 123]] {
             let start = try #require(board(radii).strip)
-            let end = scroll(start, by: 9)
+            let end = scroll(start, by: 5)
             let last = end.target(radii.count - 1)
             #expect(last.spot.x - radii.last! >= 0 && last.spot.x + radii.last! <= 402)
             #expect(end.atLast && !end.moving)
@@ -127,6 +127,214 @@ struct BubbleMotionTests {
         let motion = board([123, 123, 128])
         motion.layOut(["a", "b"], in: room, fresh: false, teasing: false, inPlace: false)
         #expect(motion.strip == nil)
+    }
+
+    /// Five big bubbles as they stand on Today, at uneven distances, settled.
+    private func bigOnes() -> BubbleMotion {
+        let motion = board([108, 109, 116, 99, 100])
+        for _ in 0..<240 { _ = motion.step(1.0 / 120) }
+        return motion
+    }
+
+    /// Spec F3: big bubbles stay under the finger. Breaks if they spring after it, or go faster or slower as each one
+    /// passes (Tim, 2026-12-28: "the bubbles move weirdly now").
+    @Test func bigBubblesStayUnderTheFinger() throws {
+        let motion = bigOnes()
+        let before = motion.physics.bodies
+        motion.scrollBegan()
+        // A quick swipe: 300 pt to the left in a third of a second.
+        for frame in 1...40 {
+            let travel = CGFloat(frame) * -7.5
+            _ = motion.scroll(travel: travel)
+            _ = motion.step(1.0 / 120)
+            for body in before {
+                let now = try #require(motion.physics.body(body.id)).position.x
+                // Only its own float, 4 pt either way.
+                #expect(abs(now - body.position.x - travel) <= 9)
+            }
+        }
+    }
+
+    /// The same for usual bubbles in two rows, the row on most days. The room they give each other as the front one
+    /// grows takes a bubble up to about 26 pt off its line. Left to spring after the finger, they were 140 to 226 pt off.
+    @Test func usualBubblesStayUnderTheFinger() throws {
+        // Enough of them that the swipe never reaches the end, where the row moves less than the finger.
+        let motion = board([88, 84, 86, 88, 84, 86, 88, 84, 86, 88, 84, 86])
+        #expect(try #require(motion.strip).wide == false)
+        for _ in 0..<240 { _ = motion.step(1.0 / 120) }
+        let before = motion.physics.bodies
+        motion.scrollBegan()
+        for frame in 1...40 {
+            let travel = CGFloat(frame) * -7.5
+            _ = motion.scroll(travel: travel)
+            _ = motion.step(1.0 / 120)
+            for body in before {
+                let now = try #require(motion.physics.body(body.id)).position.x
+                #expect(abs(now - body.position.x - travel) <= 30)
+            }
+        }
+    }
+
+    /// Breaks if a bubble fades out while it's still in view, or comes in see-through (Tim's recording, 2026-12-28).
+    @Test func aBubbleInViewIsNeverSeeThrough() {
+        let motion = bigOnes()
+        for way in [-1, 1] as [CGFloat] {
+            motion.scrollBegan()
+            for frame in 1...40 {
+                _ = motion.scroll(travel: CGFloat(frame) * 7.5 * way)
+                _ = motion.step(1.0 / 120)
+                for body in motion.physics.bodies
+                where body.position.x + body.radius > 10 && body.position.x - body.radius < 392 {
+                    #expect(body.opacity > 0.95)
+                }
+            }
+        }
+    }
+
+    /// Breaks if a row let go slows down and then darts to the nearest bubble: at most it goes half as fast again as when
+    /// it was let go, and it stops with a bubble at the left or the last one wholly in view.
+    @Test func letGoBigBubblesGlideToOneStop() throws {
+        for speed in stride(from: 240.0, through: 900, by: 60) {
+            var strip = try #require(bigOnes().strip)
+            strip.dragBegan()
+            _ = strip.dragChanged(0.25)
+            strip.dragEnded(velocity: speed / strip.travelPerBubble)
+            for _ in 0..<240 {
+                let before = strip.target(0).spot.x
+                strip.step(1.0 / 120)
+                #expect(abs(strip.target(0).spot.x - before) * 120 <= speed * 1.5)
+            }
+            #expect(!strip.moving)
+            let first = strip.spot(0, at: 0).x - 108
+            let lefts = zip(strip.order.indices, [108, 109, 116, 99, 100]).map { strip.target($0).spot.x - $1 }
+            #expect(strip.atLast || lefts.contains { abs($0 - first) < 0.5 })
+        }
+    }
+
+    /// Spec F3 (Tim, 2026-12-28: "it feels too easy to swipe"). Breaks if a light touch moves the big ones on: let go
+    /// barely moving, the row settles back.
+    @Test func aLightTouchSettlesBack() throws {
+        for speed in [0.0, 100, 200] {
+            var strip = try #require(bigOnes().strip)
+            strip.dragBegan()
+            _ = strip.dragChanged(0.1)
+            strip.dragEnded(velocity: speed / strip.travelPerBubble)
+            for _ in 0..<240 { strip.step(1.0 / 120) }
+            #expect(strip.scroll == strip.minScroll)
+        }
+    }
+
+    /// Breaks if a flick, however hard, throws the big ones past more than one: the second is then at the left. It goes
+    /// there without turning back.
+    @Test func aFlickGoesOneBigBubble() throws {
+        for speed in [900.0, 2000, 6000] {
+            var strip = try #require(bigOnes().strip)
+            let left = strip.spot(0, at: 0).x - 108
+            strip.dragBegan()
+            _ = strip.dragChanged(0.25)
+            strip.dragEnded(velocity: speed / strip.travelPerBubble)
+            var furthest = strip.scroll
+            for _ in 0..<240 {
+                strip.step(1.0 / 120)
+                furthest = max(furthest, strip.scroll)
+            }
+            #expect(abs(strip.target(1).spot.x - 109 - left) < 0.5)
+            #expect(furthest - strip.scroll < 0.02)
+        }
+    }
+
+    /// Breaks if a VoiceOver swipe, or a swipe past the end that goes on to change the day, makes the row jump.
+    @Test func withNoFingerOnThemBigBubblesNeverJump() throws {
+        let motion = bigOnes()
+        func biggestMove(_ act: () -> Void) -> CGFloat {
+            let before = motion.physics.bodies.map(\.position.x)
+            act()
+            return zip(before, motion.physics.bodies).map { abs($0 - $1.position.x) }.max() ?? 0
+        }
+        motion.scrollBegan()
+        #expect(biggestMove { motion.page(by: 3) } < 1)
+        for _ in 0..<240 { #expect(biggestMove { _ = motion.step(1.0 / 120) } < 20) }
+        #expect(try #require(motion.strip).scroll > 1)
+        motion.scrollBegan()
+        _ = motion.scroll(by: 20)
+        #expect(biggestMove { motion.settleStrip() } < 1)
+    }
+
+    /// Breaks if a held bubble, let go while the row is still settling, vanishes instead of fading on its way home.
+    @Test func letGoWhileTheRowSettlesItDoesntVanish() throws {
+        let motion = bigOnes()
+        motion.hold("a")
+        for _ in 0..<30 { _ = motion.step(1.0 / 120) }
+        motion.scrollBegan()
+        _ = motion.scroll(by: 3)
+        motion.scrollEnded(velocity: -360)
+        motion.hold(nil)
+        _ = motion.step(1.0 / 120)
+        #expect(try #require(motion.physics.body("a")).opacity > 0.9)
+    }
+
+    /// Breaks if a bubble comes in see-through on a swipe right after another one was let go.
+    @Test func rightAfterAHoldTheOthersComeInSolid() {
+        let motion = bigOnes()
+        motion.hold("a")
+        for _ in 0..<30 { _ = motion.step(1.0 / 120) }
+        motion.hold(nil)
+        for _ in 0..<12 { _ = motion.step(1.0 / 120) }
+        motion.scrollBegan()
+        for frame in 1...40 {
+            _ = motion.scroll(travel: CGFloat(frame) * -7.5)
+            _ = motion.step(1.0 / 120)
+            for body in motion.physics.bodies
+            where body.id != "a" && body.position.x + body.radius > 10 && body.position.x - body.radius < 392 {
+                #expect(body.opacity > 0.95)
+            }
+        }
+    }
+
+    /// Breaks if a row pulled past its end jumps when it's touched again before it has eased back.
+    @Test func touchedAgainPastTheEndItDoesntJump() throws {
+        var strip = try #require(bigOnes().strip)
+        strip.dragBegan()
+        _ = strip.dragChanged(strip.maxScroll + 1)
+        strip.dragEnded(velocity: 0)
+        strip.step(1.0 / 120)
+        let caught = strip.scroll
+        #expect(caught > strip.maxScroll + 0.2)
+        strip.dragBegan()
+        _ = strip.dragChanged(0)
+        #expect(abs(strip.scroll - caught) < 0.001)
+    }
+
+    /// Breaks if the board getting shorter or taller sends the row to another bubble.
+    @Test(arguments: [-60, 60] as [CGFloat]) func whenTheBoardChangesHeightTheOneAtTheLeftStays(by change: CGFloat)
+        throws
+    {
+        var strip = try #require(board([128, 129, 120, 119, 120, 124, 121, 128]).strip)
+        func leftEdge(_ k: Int) -> CGFloat { strip.target(k).spot.x - (strip.radii[strip.order[k]] ?? 0) }
+        let start = leftEdge(0)
+        strip = scroll(strip, by: Double((leftEdge(4) - start) / BubbleStrip.wideUnit))
+        #expect(abs(leftEdge(4) - start) < 1)
+        strip.zone.height += change
+        #expect(abs(leftEdge(4) - start) < 1)
+    }
+
+    /// Breaks if larger text sends the row to another bubble: the one at the left stays there.
+    @Test func whenTheyGrowTheOneAtTheLeftStays() throws {
+        let motion = board([128, 129, 120, 119, 120, 124, 121, 128])
+        func leftEdge(_ k: Int) throws -> CGFloat {
+            let strip = try #require(motion.strip)
+            return strip.target(k).spot.x - (motion.physics.radii[strip.order[k]] ?? 0)
+        }
+        let start = try leftEdge(0)
+        motion.scrollBegan()
+        _ = motion.scroll(by: Double((try leftEdge(4) - start) / BubbleStrip.wideUnit))
+        motion.scrollEnded(velocity: 0)
+        for _ in 0..<240 { _ = motion.step(1.0 / 120) }
+        #expect(abs(try leftEdge(4) - start) < 1)
+        for (id, radius) in motion.physics.radii { motion.setRadius(radius + 20, for: id) }
+        for _ in 0..<240 { _ = motion.step(1.0 / 120) }
+        #expect(abs(try leftEdge(4) - leftEdge(0)) > 200)
+        #expect(abs(try leftEdge(4) - start) < 20)
     }
 
     /// Breaks if a bubble arriving mid-swipe, too big for the others to stay as they were, makes the strip jump by all
@@ -273,7 +481,7 @@ struct BubbleMotionTests {
             #expect(spots[0].x - radii[0] >= BubbleStrip.margin && spots[0].x + radii[0] <= 402)
             let isCut = ids.indices.contains { spots[$0].x - radii[$0] <= 402 - 20 && spots[$0].x + radii[$0] > 402 }
             #expect(isCut || spots.indices.allSatisfy { spots[$0].x + radii[$0] <= 402 })
-            let end = scroll(strip, by: 9).target(count - 1).spot.x
+            let end = scroll(strip, by: 20).target(count - 1).spot.x
             #expect(end - radii[count - 1] >= 0 && end + radii[count - 1] <= 402)
         }
     }

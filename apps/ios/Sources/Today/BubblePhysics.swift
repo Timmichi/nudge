@@ -185,13 +185,22 @@ struct BubblePhysics {
         heldPoint?.x += dx
     }
 
-    /// The strip has moved: each bubble's spot, size and visibility now, by its id.
-    mutating func follow(_ targets: [String: (spot: CGPoint, size: CGFloat, fade: Double)]) {
+    /// The strip has moved: each bubble's spot, size and visibility now, by its id. `dx` is how far the strip carried
+    /// them with it since last time: they go along at once, and fade as they cross its ends. Left to spring after it,
+    /// they trailed the finger by a quarter of a second and faded out while still in view (Tim, 2026-12-28).
+    mutating func follow(_ targets: [String: (spot: CGPoint, size: CGFloat, fade: Double)], carriedBy dx: CGFloat = 0) {
         for i in bodies.indices {
             guard let target = targets[bodies[i].id] else { continue }
             // One going home after a hold goes along with the strip.
             homes[bodies[i].id]?.x += target.spot.x - bodies[i].spot.x
             homes[bodies[i].id]?.y += target.spot.y - bodies[i].spot.y
+            if dx != 0, bodies[i].id != held {
+                bodies[i].position.x += dx
+                // The one just let go is still where the finger left it: it fades as it goes home.
+                if bodies[i].id != landing {
+                    bodies[i].opacity = min(max(bodies[i].opacity + target.fade - bodies[i].fade, 0), 1)
+                }
+            }
             bodies[i].spot = target.spot
             bodies[i].size = target.size
             // The held bubble stays fully visible under the finger, even if the strip moves it off an end meanwhile.
