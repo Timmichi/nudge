@@ -121,6 +121,19 @@ import Testing
         #expect(flow.step == .tell)
     }
 
+    // Spec, "iOS's notification question". Break: asked with nothing saved, or never asked because the text beside Leo
+    // couldn't be saved.
+    @Test func whatGotSavedLeadsToTheNotificationQuestion() async {
+        let unsaved = flow()
+        await unsaved.save(to: api(FakeServer([.offline, .offline, .offline])))
+        #expect(!unsaved.leadsToNotifications)
+        let partly = flow()
+        partly.finish(.text, asked: false)
+        await partly.save(to: api(FakeServer([Self.account, Self.list, .offline, .offline, .offline])))
+        #expect(partly.saving?.state == .failed([.did]))
+        #expect(partly.leadsToNotifications)
+    }
+
     // Break: a day promised for someone with no rhythm, or the old due day after you texted them.
     @Test func theNextBubblesDay() throws {
         let flow = flow()

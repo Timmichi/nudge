@@ -135,6 +135,13 @@ import SwiftUI
     /// Your friend and what you did are saved, while Today may still be loading or the note couldn't be saved.
     var isSaved: Bool { saving?.isKept == true }
 
+    /// Something saved leads to a notification (specs/012-reminders, decision 7): a friend with a rhythm, a catch-up or a
+    /// promise. It counts what did get saved when a part beside it couldn't be.
+    var leadsToNotifications: Bool {
+        guard let saving, let friend = saving.friend else { return false }
+        return friend.rhythmDays != nil || friend.nextRhythm != nil || saving.didSaved || planned
+    }
+
     /// Signed out before it was saved: the next sign-in saves what's picked by then, to whichever account that is.
     func signedOut() { saving = nil }
 

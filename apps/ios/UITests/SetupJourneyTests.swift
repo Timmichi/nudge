@@ -45,10 +45,14 @@ final class SetupJourneyTests: XCTestCase {
         attachScreenshot(named: "6-planned")
         tap(app.buttons["Next"].firstMatch)
         attachScreenshot(named: "7-tell")
+        // Needs a phone that was never asked: erase the simulator first, as iOS remembers the answer after an uninstall.
+        XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask during the setup")
         tap(app.buttons["Go to Today"])
 
         XCTAssertTrue(app.buttons["New promise"].waitForExistence(timeout: 20), "It should end on Today")
-        attachScreenshot(named: "8-today")
+        XCTAssertTrue(dontAllow.waitForExistence(timeout: 15), "iOS should ask once Today is there (erase first)")
+        attachScreenshot(named: "8-today-asks")
+        dontAllow.tap()
         app.buttons["Friends"].firstMatch.tap()
         XCTAssertTrue(button(app, "Leo").waitForExistence(timeout: 5), "Leo should be in Friends")
         attachScreenshot(named: "9-friends")
@@ -72,6 +76,12 @@ final class SetupJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
             "Signing in should land on Today")
+    }
+
+    /// iOS's question is iOS's own, not the app's.
+    @MainActor
+    private var dontAllow: XCUIElement {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
     }
 
     /// Setup buttons ignore a tap in their first moment, so a double tap doesn't skip a screen.
