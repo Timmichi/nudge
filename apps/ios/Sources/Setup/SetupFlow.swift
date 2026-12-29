@@ -132,6 +132,9 @@ import SwiftUI
         show(friend, board: board, api: api)
     }
 
+    /// Your friend and what you did are saved, while Today may still be loading or the note couldn't be saved.
+    var isSaved: Bool { saving?.isKept == true }
+
     /// Signed out before it was saved: the next sign-in saves what's picked by then, to whichever account that is.
     func signedOut() { saving = nil }
 

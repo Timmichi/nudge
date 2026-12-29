@@ -6,14 +6,16 @@
     import SwiftUI
 
     /// -setup (Xcode builds only): the setup from the start, or from `-step 2` with a made-up friend picked. Add
-    /// `-long` for a friend with a long name, `-later` for nothing done yet, `-planned` for a promise made, or
-    /// `-failed` for a friend that couldn't be saved.
+    /// `-long` for a friend with a long name, `-later` for nothing done yet, `-planned` for a promise made, `-failed`
+    /// for a friend that couldn't be saved, or `-account` for signing in.
     struct SetupSample: View {
         @State private var flow = SetupFlow(
             at: .init(rawValue: UserDefaults.standard.integer(forKey: "step")) ?? .friend)
 
         var body: some View {
-            if has("-failed") {
+            if has("-account") {
+                SetupHasAccount(session: nil, onBack: {}, onEnd: {})
+            } else if has("-failed") {
                 SetupNotSaved(name: "Leo", parts: [.friend], retry: {}, skip: {})
             } else {
                 SetupView(flow: flow, onAccount: {}, onEnd: {}).onAppear {
