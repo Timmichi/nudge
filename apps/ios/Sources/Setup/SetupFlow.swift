@@ -177,24 +177,6 @@ import SwiftUI
         return LocalDay.adding(days, to: didOn)
     }
 
-    struct Earned: Equatable {
-        let words: String
-        let stars: Int
-    }
-
-    /// What your stars came from, when this setup is all there is; else the total.
-    var earned: [Earned] {
-        guard let total = board?.stars?.total else { return [] }
-        let all = [Earned(words: "Your stars", stars: total)]
-        guard !practice else { return all }
-        var here = [Earned(words: "First friend", stars: Self.firstFriendStars)]
-        if let did { here.append(.init(words: did.asAnEntry(with: name), stars: did.stars)) }
-        return here.map(\.stars).reduce(0, +) == total ? here : all
-    }
-
-    /// Once, for the first friend you add (specs/008-stars-streak, "Stars").
-    private static let firstFriendStars = 100
-
     private static func fitted(_ name: String) -> String {
         TypedLimit.name.fitted(name.trimmingCharacters(in: .whitespacesAndNewlines))
     }
