@@ -286,19 +286,14 @@ struct BreakSheet: View {
     }
 
     private func save() async -> Bool {
-        guard await store.takeBreak(friend.id, until: Self.until(length)) else { return false }
+        guard await store.takeBreak(friend.id, until: Self.until(length, today: flame.today)) else { return false }
         taken()
         return true
     }
 
-    /// The day the break ends, "YYYY-MM-DD", or nil for "Until I'm ready". Gregorian, like the server's dates, whatever
-    /// calendar the phone uses, in the phone's time zone (from CodeRabbit).
-    static func until(_ days: Int?, from today: Date = .now) -> String? {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = .current
-        guard let days, let end = gregorian.date(byAdding: .day, value: days, to: today) else { return nil }
-        let parts = gregorian.dateComponents([.year, .month, .day], from: end)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    /// The day the break ends, "YYYY-MM-DD", or nil for "Until I'm ready". Counted from Nudge's today, as the server does.
+    static func until(_ days: Int?, today: String?, now: Date = .now) -> String? {
+        days.map { LocalDay.adding($0, to: CheckInStore.today(shown: today, now: now)) }
     }
 }
 
