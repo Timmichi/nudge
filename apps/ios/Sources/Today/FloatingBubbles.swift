@@ -201,8 +201,7 @@ struct FloatingBubbles: View {
         .accessibilityScrollAction { edge in
             guard motion.strip != nil else { return }
             beganScrolling()
-            _ = motion.scroll(by: edge == .leading ? -3 : 3)
-            motion.scrollEnded(velocity: 0)
+            motion.page(by: edge == .leading ? -3 : 3)
         }
         .coordinateSpace(.named(Self.space))
         .onGeometryChange(for: CGSize.self) {
@@ -780,13 +779,23 @@ private struct Holdable: ViewModifier {
         wake()
     }
 
+    /// VoiceOver's swipe. Big bubbles glide there: no finger is moving them.
+    func page(by units: Double) {
+        let from = strip?.scroll ?? 0
+        if strip?.wide != true { _ = scroll(by: units) }
+        scrollEnded(velocity: 0)
+        if strip?.wide == true { strip?.glide(to: from + units) }
+    }
+
     func stopScroll() {
         strip?.stop()
         wake()
     }
 
     func settleStrip() {
-        moveStrip { $0.clampToEnds() }
+        // Not `moveStrip`: past its end, the bubbles spring back.
+        strip?.clampToEnds()
+        follow()
         wake()
     }
 

@@ -14,7 +14,7 @@ struct BubbleStrip {
     /// Today's first four don't fit together, so each bubble has the room its own size needs.
     let wide: Bool
     /// Each bubble's measured radius, for `wide`.
-    var radii: [String: CGFloat] = [:] { didSet { if radii != oldValue { pack() } } }
+    var radii: [String: CGFloat] = [:] { didSet { if radii != oldValue { resize() } } }
     /// When `wide`, each bubble's circle with the strip at its start.
     private var circles: [CGRect] = []
     /// The bubbles on the strip, left to right.
@@ -89,12 +89,16 @@ struct BubbleStrip {
     private var rest: Double { rest(near: scroll) }
 
     private func rest(near place: Double) -> Double {
-        guard !wide else {
-            let bubbles = circles.map { Double(($0.minX - circles[0].minX) / Self.wideUnit) }.filter { $0 < maxScroll }
-            return (bubbles + [maxScroll]).min { abs($0 - place) < abs($1 - place) } ?? minScroll
-        }
+        guard !wide else { return Self.nearest(to: place, of: stops) ?? minScroll }
         let bubble = min(max(place.rounded(), minScroll), maxScroll)
         return abs(maxScroll - place) < abs(bubble - place) ? maxScroll : bubble
+    }
+    /// `wide`: where it can stop: each bubble at the left, and the last one wholly in view.
+    private var stops: [Double] { circles.indices.map(place).filter { $0 < maxScroll } + [maxScroll] }
+    /// `wide`: how far the strip goes to have bubble `k` at the left.
+    private func place(_ k: Int) -> Double { Double((circles[k].minX - circles[0].minX) / Self.wideUnit) }
+    private static func nearest(to place: Double, of stops: [Double]) -> Double? {
+        stops.min { abs($0 - place) < abs($1 - place) }
     }
     /// Near the start, the pill under the bubbles reads "N more"; scrolled on from it, "Back to start".
     var atStart: Bool { scroll <= minScroll + min(0.4, (maxScroll - minScroll) / 2) }
@@ -155,6 +159,21 @@ struct BubbleStrip {
         }
     }
 
+    /// New sizes move the places of a `wide` strip's bubbles: wherever it is or is headed, it stays at the same bubble.
+    private mutating func resize() {
+        let old = circles.indices.map(place)
+        pack()
+        guard wide else { return }
+        func moved(_ to: Double) -> Double {
+            guard let left = old.lastIndex(where: { $0 <= to + 0.01 }) else { return to }
+            return to + place(left) - old[left]
+        }
+        let from = scroll
+        scroll = moved(scroll)
+        dragStart += scroll - from
+        goal = goal.map(moved)
+    }
+
     // MARK: Scrolling
 
     mutating func dragBegan() {
@@ -196,12 +215,14 @@ struct BubbleStrip {
         // Where it will stop is settled now, so it slows down once, all the way there. Coasting first and then being
         // pulled onto the nearest bubble, it slowed, jumped and stopped.
         let glide = min(max(units * Self.glideFor, -Self.furthestGlide), Self.furthestGlide)
-        let place = rest(near: scroll + glide)
+        // A clear flick goes on to a stop ahead, never back to the one it left.
+        let ahead = stops.filter { units > 1 ? $0 > scroll : units < -1 ? $0 < scroll : true }
+        let place = Self.nearest(to: scroll + glide, of: ahead) ?? rest
         goal = place
         // No faster than it can stop from there: a hard flick at an end goes a few points past it.
         let fastest = (abs(place - scroll) + 0.15) * 5
-        let pastEnd = scroll < minScroll || scroll > maxScroll
-        velocity = pastEnd ? 0 : min(max(units, -fastest), fastest)
+        let turnsBack = (place - scroll) * units < 0
+        velocity = turnsBack ? 0 : min(max(units, -fastest), fastest)
     }
 
     /// A bubble was lifted: the strip stops where it is, and only settles onto the nearest bubble.
@@ -219,7 +240,7 @@ struct BubbleStrip {
 
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
-        goal = min(max(target, minScroll), maxScroll)
+        goal = wide ? rest(near: target) : min(max(target, minScroll), maxScroll)
         landing = nil
     }
 
