@@ -447,9 +447,8 @@ struct FloatingBubbles: View {
 
     // MARK: Scrolling (spec F3)
 
-    /// A sideways drag anywhere on the board scrolls the strip: big bubbles stay under the finger, and usual ones go one
-    /// along every 55 pt. With momentum and one soft bump at each end. Never while a bubble is held, or just after one
-    /// was let go.
+    /// A sideways drag anywhere on the board scrolls the strip, which stays under the finger. One soft bump at each end.
+    /// Never while a bubble is held, or just after one was let go.
     private var scrollGesture: some Gesture {
         // In screen points: the bubbles move under the finger, so the board's own points would fight the drag.
         // It starts only past the hold's stillness, so a finger still enough to lift a bubble never scrolls first.
@@ -511,16 +510,12 @@ struct FloatingBubbles: View {
                     onSwipe?(drag.translation.width - pageBase, true)
                     return
                 }
-                endScrolling(velocity: -onStrip(drag.velocity.width) / travelPerBubble)
+                endScrolling(velocity: onStrip(drag.velocity.width))
             }
     }
 
-    /// How far the finger went, for the strip. Big bubbles stay under it, on a phone that draws the board smaller too.
-    private func onStrip(_ travel: CGFloat) -> CGFloat {
-        motion.strip?.wide == true ? travel / max(scale, 0.1) : travel
-    }
-
-    private var travelPerBubble: CGFloat { motion.strip?.travelPerBubble ?? NudgeMotion.travelPerBubble }
+    /// How far the finger went, for the strip, which stays under it on a phone that draws the board smaller too.
+    private func onStrip(_ travel: CGFloat) -> CGFloat { travel / max(scale, 0.1) }
 
     /// A scroll began, by a finger or VoiceOver: someone has scrolled once, and a hint showing ends.
     private func beganScrolling(at travel: CGFloat = 0) {
@@ -529,7 +524,7 @@ struct FloatingBubbles: View {
         motion.scrollBegan(at: onStrip(travel))
     }
 
-    private func endScrolling(velocity: Double) {
+    private func endScrolling(velocity: CGFloat) {
         guard scrolling else { return }
         scrolling = false
         scrollEnded = .now
@@ -774,8 +769,9 @@ private struct Holdable: ViewModifier {
         return moveStrip { $0.dragChanged(units) } ?? false
     }
 
-    func scrollEnded(velocity units: Double) {
-        strip?.dragEnded(velocity: units)
+    /// Let go, the finger moving `velocity` points a second.
+    func scrollEnded(velocity: CGFloat) {
+        if let strip { self.strip?.dragEnded(velocity: -velocity / strip.travelPerBubble) }
         wake()
     }
 

@@ -3,7 +3,7 @@ import Foundation
 import NudgeUI
 
 /// More bubbles than fit on Today scroll sideways (spec F3), ported from the motion prototype's Sim: free and weightless
-/// scrolling with momentum and soft ends, landing on a bubble. Five or more have four in view and the next peeking in
+/// scrolling under the finger with soft ends, stopping on a bubble. Five or more have four in view and the next peeking in
 /// half off the right edge; `scroll` counts bubbles, and at 1 (the start) the first bubble on the strip is the one to
 /// the left of the front one. Bubbles too big for four to fit (`wide`) are each given the room they need instead, the
 /// most important first, and at `scroll` 0 (the start) the first is at the left edge. Plain numbers, with no SwiftUI, so a test can step it; `BubbleMotion` runs it once a frame and hands its spots to
@@ -30,14 +30,9 @@ struct BubbleStrip {
     private(set) var dragging = false
     private var dragStart: Double
     private var goal: Double?
-    /// The bubble a landing springs to, kept until it settles: the spring's own speed never restarts the glide.
-    private var landing: Double?
     private var bumped = false
     private var clock: Double = 0
 
-    /// Landing on a bubble after a scroll: a spring of 0.2 s, damping 0.7 (spec F3).
-    static let landResponse = 0.2
-    static let landDamping = 0.7
     /// How far each row is from the middle, as a share of the zone's height.
     static let row: CGFloat = 0.285
 
@@ -55,9 +50,9 @@ struct BubbleStrip {
     /// When `wide`, `scroll` counts lengths of this many points, about one bubble: the bubbles stand unevenly, and
     /// counted one by one the strip would speed up and slow down as each went by.
     static let wideUnit: CGFloat = 120
-    /// When `wide`, let go: how many seconds of its speed it glides on for, and at most how far.
-    static let glideFor: Double = 0.4
-    static let furthestGlide: Double = 3.5
+    /// Let go, how many seconds of its speed it goes on for: a flick reaches the next bubble at most, and a light one
+    /// settles back (Tim, 2026-12-28).
+    static let glideFor: Double = 0.12
     /// When `wide`, the room a bubble not measured yet is given: about a usual one's.
     static let usualRadius: CGFloat = 100
 
@@ -81,8 +76,8 @@ struct BubbleStrip {
     var more: Int { wide ? circles.count(where: isOut) : max(order.count - 4, 0) }
     /// `wide`: whether a bubble isn't in view at the start. One the edge only trims still is.
     private func isOut(_ circle: CGRect) -> Bool { circle.maxX > zone.width + Self.margin }
-    /// How far the finger goes to move `scroll` by one. When `wide`, the bubbles stay right under it.
-    var travelPerBubble: CGFloat { wide ? Self.wideUnit : NudgeMotion.travelPerBubble }
+    /// How far the finger goes to move `scroll` by one: the bubbles stay right under it.
+    var travelPerBubble: CGFloat { wide ? Self.wideUnit : zone.width * Self.step }
     /// How far left the strip has gone, in points, when `wide`: every bubble goes along with it.
     var travelled: CGFloat { wide ? CGFloat(scroll) * Self.wideUnit : 0 }
     /// The place nearest to where it is now that it can stop at: a bubble, or an end.
@@ -109,7 +104,7 @@ struct BubbleStrip {
     var atEnd: Bool { maxScroll > minScroll && scroll >= maxScroll - 0.4 }
     /// Still gliding or landing, or let go between two bubbles: the board needs full frame rate.
     var moving: Bool {
-        dragging || goal != nil || landing != nil || velocity != 0 || scroll != rest
+        dragging || goal != nil || scroll != rest
     }
 
     /// The strip's first order: the most important at the front (second from the left, the biggest), then the 4th on
@@ -155,7 +150,6 @@ struct BubbleStrip {
             // A shorter strip: where it's headed comes within the new ends too.
             scroll = min(max(scroll, minScroll), maxScroll)
             goal = goal.map { min(max($0, minScroll), maxScroll) }
-            landing = landing.map { min(max($0, minScroll), maxScroll) }
         }
     }
 
@@ -181,7 +175,6 @@ struct BubbleStrip {
         teasing = false
         dragStart = scroll
         goal = nil
-        landing = nil
         bumped = false
     }
 
@@ -198,29 +191,22 @@ struct BubbleStrip {
             s = maxScroll + (s - maxScroll) * 0.3
             pastEnd = true
         }
-        velocity = (s - scroll) * 60
         scroll = s
         guard pastEnd, !bumped else { return false }
         bumped = true
         return true
     }
 
-    /// Let go, moving `units` bubbles a second. A hard flick glides a few bubbles at most, never the whole strip.
+    /// Let go, moving `units` bubbles a second. Where it will stop is settled now, so it slows down once, all the way
+    /// there.
     mutating func dragEnded(velocity units: Double) {
         dragging = false
-        guard wide else {
-            velocity = min(max(units, -6), 6)
-            return
-        }
-        // Where it will stop is settled now, so it slows down once, all the way there. Coasting first and then being
-        // pulled onto the nearest bubble, it slowed, jumped and stopped.
-        let glide = min(max(units * Self.glideFor, -Self.furthestGlide), Self.furthestGlide)
-        // A clear flick goes on to a stop ahead, never back to the one it left.
-        let ahead = stops.filter { units > 1 ? $0 > scroll : units < -1 ? $0 < scroll : true }
-        let place = Self.nearest(to: scroll + glide, of: ahead) ?? rest
+        // Six tenths of a usual bubble, or one of `wide`'s lengths, whose stops stand further apart.
+        let furthest = wide ? 1.0 : 0.6
+        let place = rest(near: scroll + min(max(units * Self.glideFor, -furthest), furthest))
         goal = place
-        // No faster than it can stop from there: a hard flick at an end goes a few points past it.
-        let fastest = (abs(place - scroll) + 0.15) * 5
+        // No faster than it can stop from there.
+        let fastest = abs(place - scroll) * 9
         let turnsBack = (place - scroll) * units < 0
         velocity = turnsBack ? 0 : min(max(units, -fastest), fastest)
     }
@@ -229,7 +215,6 @@ struct BubbleStrip {
     mutating func stop() {
         velocity = 0
         goal = nil
-        landing = nil
     }
 
     /// A swipe went on to change day: the strip stops right at its end, not past it.
@@ -241,51 +226,26 @@ struct BubbleStrip {
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
         goal = wide ? rest(near: target) : min(max(target, minScroll), maxScroll)
-        landing = nil
     }
 
-    /// Moves on by `dt` seconds: momentum that fades, then a soft landing on a bubble; past an end it eases back.
+    /// Moves on by `dt` seconds: a soft glide to where it stops, never past it.
     mutating func step(_ dt: Double) {
         clock += dt
         guard !dragging else { return }
-        // Reduce Motion: no glide, coasting or spring; it's at its place in one frame.
+        // Reduce Motion: no glide; it's at its place in one frame.
         if still { return land(on: goal ?? rest) }
         // Stopped between two bubbles (one was lifted, or their sizes changed): the same soft glide.
-        if wide, goal == nil, scroll != rest { goal = rest }
-        if let g = goal {
-            // When `wide`, a little softer: a row let go hardly ever speeds up on its way there.
-            let (pull, drag) = wide ? (20.0, 8.0) : (30.0, 9.0)
-            velocity += ((g - scroll) * pull - velocity * drag) * dt
-            scroll += velocity * dt
-            if abs(g - scroll) < 0.002 && abs(velocity) < 0.01 { land(on: g) }
-        } else if scroll < minScroll || scroll > maxScroll {
-            // Past an end it stops and eases back, with no fling the other way.
-            let end = scroll < minScroll ? minScroll : maxScroll
-            velocity = 0
-            scroll += (end - scroll) * (1 - exp(-10 * dt))
-            if abs(end - scroll) < 0.002 { scroll = end }
-        } else if let rest = landing ?? (abs(velocity) < 1.2 ? self.rest : nil) {
-            // A stiff spring, so it steps in small slices to stay steady at any frame rate.
-            landing = rest
-            let k = pow(2 * .pi / Self.landResponse, 2)
-            let c = 4 * .pi * Self.landDamping / Self.landResponse
-            let h = dt / 4
-            for _ in 0..<4 {
-                velocity += ((rest - scroll) * k - velocity * c) * h
-                scroll += velocity * h
-            }
-            if abs(rest - scroll) < 0.002 && abs(velocity) < 0.01 { land(on: rest) }
-        } else {
-            velocity *= pow(0.12, dt)
-            scroll += velocity * dt
-        }
+        if goal == nil, scroll != rest { goal = rest }
+        guard let goal else { return }
+        velocity += ((goal - scroll) * 81 - velocity * 18) * dt
+        scroll += velocity * dt
+        if abs(goal - scroll) < 0.002 && abs(velocity) < 0.01 { land(on: goal) }
     }
 
     private mutating func land(on place: Double) {
         scroll = place
         velocity = 0
         goal = nil
-        landing = nil
     }
 
     // MARK: Spots

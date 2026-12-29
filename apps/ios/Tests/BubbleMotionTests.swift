@@ -191,19 +191,35 @@ struct BubbleMotionTests {
         }
     }
 
-    /// Breaks if a gentle flick goes on a little and then slides back to the bubble it left.
-    @Test func aGentleFlickNeverTurnsBack() throws {
-        for speed in stride(from: 130.0, through: 400, by: 10) {
+    /// Spec F3 (Tim, 2026-12-28: "it feels too easy to swipe"). Breaks if a light touch moves the big ones on: let go
+    /// barely moving, the row settles back.
+    @Test func aLightTouchSettlesBack() throws {
+        for speed in [0.0, 100, 200] {
             var strip = try #require(bigOnes().strip)
             strip.dragBegan()
             _ = strip.dragChanged(0.1)
+            strip.dragEnded(velocity: speed / strip.travelPerBubble)
+            for _ in 0..<240 { strip.step(1.0 / 120) }
+            #expect(strip.scroll == strip.minScroll)
+        }
+    }
+
+    /// Breaks if a flick, however hard, throws the big ones past more than one: the second is then at the left. It goes
+    /// there without turning back.
+    @Test func aFlickGoesOneBigBubble() throws {
+        for speed in [900.0, 2000, 6000] {
+            var strip = try #require(bigOnes().strip)
+            let left = strip.spot(0, at: 0).x - 108
+            strip.dragBegan()
+            _ = strip.dragChanged(0.25)
             strip.dragEnded(velocity: speed / strip.travelPerBubble)
             var furthest = strip.scroll
             for _ in 0..<240 {
                 strip.step(1.0 / 120)
                 furthest = max(furthest, strip.scroll)
             }
-            #expect(strip.scroll > 0.1 && furthest - strip.scroll < 0.02)
+            #expect(abs(strip.target(1).spot.x - 109 - left) < 0.5)
+            #expect(furthest - strip.scroll < 0.02)
         }
     }
 
@@ -231,7 +247,7 @@ struct BubbleMotionTests {
         for _ in 0..<30 { _ = motion.step(1.0 / 120) }
         motion.scrollBegan()
         _ = motion.scroll(by: 3)
-        motion.scrollEnded(velocity: 3)
+        motion.scrollEnded(velocity: -360)
         motion.hold(nil)
         _ = motion.step(1.0 / 120)
         #expect(try #require(motion.physics.body("a")).opacity > 0.9)
