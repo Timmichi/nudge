@@ -84,6 +84,18 @@ describe("POST /v1/reminders", () => {
     expect([taken.statusCode, taken.json()]).toEqual([409, { error: "id_taken" }]);
   });
 
+  // The phone sends again when an answer is slow, so two of the same can arrive together (from /code-review). Break: the
+  // lock gone, so the second answers 409 or 500 for a reminder that saved.
+  it("answers two of the same sent at once with one reminder", async () => {
+    const a = await signedUp("America/New_York");
+    for (let i = 0; i < 5; i += 1) {
+      const sent = { id: randomUUID(), actionId: randomUUID(), pings: [] };
+      const both = await Promise.all([make(a, sent), make(a, sent)]);
+      expect(both.map((r) => r.statusCode).sort()).toEqual([200, 201]);
+      expect(both.map((r) => r.json<Read>().id)).toEqual([sent.id, sent.id]);
+    }
+  });
+
   // A day needs no ping now, so a day gone by would land in the tray days late as it's made (from /code-review). Break:
   // a day before today saved, on making or changing.
   it("refuses a day before today", async () => {
