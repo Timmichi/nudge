@@ -98,7 +98,7 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
 ## The words on a bubble (approved by the founder, 2026-12-26)
 
 Board "Today's bubbles, at their longest", phone 2, in `nudge-explore-social.pen`. Clear glass for every kind: no ring
-and no tint. Everything inside starts at one left edge, 26 pt or more from the glass.
+and no tint. Everything inside starts at one left edge, 12 pt or more from the glass.
 
 | Bubble | Small line | Title | Under it | Stars |
 |---|---|---|---|---|
