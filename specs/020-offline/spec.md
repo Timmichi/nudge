@@ -2,6 +2,8 @@
 
 Status: APPROVED by Tim on 2026-12-29, free for everyone. Not built yet.
 
+Made for gaps of up to a day, like the subway or a weak signal. Longer trips work for up to 6 days, without new nudges.
+
 ## What you can do when it's done
 
 You're on the subway at 9:30 PM with no signal.
@@ -20,15 +22,19 @@ You're on the subway at 9:30 PM with no signal.
 | Seeing Today and the next 6 days, Coming up, Friends, Notes, and any friend's page or note you've opened before | Chat, and anything else the AI writes: Text drafts, rerolls, tidied speech |
 | Did it, Promise, Skip, Call it off, Let it go, Pick a new day, "We caught up" | New nudges, which the server makes overnight |
 | Making, changing and deleting a promise or a reminder, and ticking a reminder | Repeating promises and reminders, whose dates the server works out |
-| Writing notes (works today) | Adding or changing a friend, search, Settings, signing in |
+| Writing notes (works today), deleting a note and bringing it back with Undo | Adding or changing a friend, search, Settings, signing in |
 
-Something that needs a connection says "Couldn't reach Nudge · Try again" and keeps what you typed.
+Something that needs a connection says "Couldn't reach Nudge · Try again" and keeps what you typed. So does a friend's
+page or a note you've never opened. A chat message waits for you to tap Try again and never sends itself: you may have
+made the promise by hand by then.
 
 ## Opening
 
 - Each time Nudge opens with a connection, it saves a copy of Today, Coming up, Friends and Notes on the phone.
 - Opening waits up to 2 seconds for the server, then shows the copy. On a good connection it looks as it does now.
 - When the server answers, the fresh screen replaces the copy.
+- The line under the title shows on Today, Coming up, Friends and Notes, in the same place on each.
+- The copy relies on the iPhone's own lock, with no Face ID of its own, and stays out of iCloud backups.
 - **After 3 AM** Today moves to the new day, using the days already in the copy. The morning check-in, overnight nudges
   and anything left from yesterday appear once Nudge is back online.
 - **A copy more than 6 days old** has no Today left to show. It says "Can't reach Nudge. Last updated Tue Dec 22", with
@@ -43,11 +49,16 @@ Something that needs a connection says "Couldn't reach Nudge · Try again" and k
   sends before it reads Today, so you never see a lost flame that a waiting change would have kept.
 - Changes to the same thing go in the order you made them. One that's stuck never holds up the rest.
 - **Undo** on a change still waiting takes it off the list.
+- A waiting change has no mark of its own: the line under the title counts them.
+- **A note deleted offline** leaves the list at once and goes to Recently deleted when it's sent, after any words of it
+  still waiting.
+- **The same thing changed on two phones:** the change that reaches the server last wins.
 - The flame, late counts and star total stay the server's to work out. Until it answers, the flame stays as it was, and
   the stars go up by what the bubble showed.
 - **If the server says no,** the screen goes back to what the server has, and a pill stays until you close it: "Couldn't
   save "Coffee with Leo"", with the reason, such as "It was already answered". Later changes to something
-  that was never saved go with it, in the same pill.
+  that was never saved go with it, in the same pill. Several at once share one pill, "Couldn't save 3 changes": tap it
+  for each one and its reason.
 - **Signing out** sends the list first, for up to 5 seconds, as notes do. Then it asks "2 changes aren't saved yet. Sign
   out anyway?" Signing out or deleting your account removes the copies and the list.
 - If your sign-in ends by itself, the copies go, and the list waits for you to sign in again with the same account.
@@ -67,6 +78,8 @@ No new tables or columns.
 - A time in the future, from a phone with a wrong clock, counts as now.
 
 ## Building it
+
+Both parts come before the first public launch.
 
 1. **Opening** first: app only, useful by itself.
 2. **Saving** next: the server changes, then the list on the phone. The check-in's answers and notes keep the lists they
