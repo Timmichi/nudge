@@ -39,10 +39,11 @@ Needs friend links, which have their own spec.
   then Hanging out on a loop, or shows the still picture when there are none. It never gets the photos or other outfits.
 - **Hanging out is the default whatever the tag says** (Tim, 2026-12-27). A friend who is Far away doesn't look sad; the
   tag says it.
-- **From v1.1, when shared promises come:** when a linked friend keeps a promise you two share, their avatar shows up on
-  your phone: moving if it has a clip, otherwise standing still with hearts or confetti the app draws. The drawing
-  itself is never bent to fake a movement. A private promise shows nothing on your phone (Tim, 2026-12-28), and every
-  promise is private until v1.1, so the first launch has none of this.
+- **When you do what a friend asked:** Leo asks "Coffee on Saturday?", you tap "I'm in" and later mark it done. Your
+  avatar then shows up on Leo's phone: moving if it has a clip, otherwise standing still with hearts or confetti the app
+  draws. The drawing itself is never bent to fake a movement (Tim, 2026-12-28).
+- **Any other promise is private in the first launch,** and doing it shows nothing on your friend's phone (Tim,
+  2026-12-28). From v1.1, keeping a promise you two share shows your avatar in the same way.
 - **Report** is on every friend's avatar and reaches Tim. Its sheet offers Block too. Block belongs to the friend link:
   it ends the link and hides both avatars from each other.
 
