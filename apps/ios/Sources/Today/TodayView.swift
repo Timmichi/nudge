@@ -53,6 +53,8 @@ struct TodayView: View {
     var sheetOpen = false
     /// The all-clear moment started or ended: the flame rolls up after it.
     var onClearPlaying: (Bool) -> Void = { _ in }
+    /// Told when a sheet covers Today, and again once it has slid away.
+    var onBehindSheet: (Bool) -> Void = { _ in }
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
     /// This week's stars and the most a week pays, for the header's pill near the limit ("370 / 400"); nil when not
@@ -361,14 +363,16 @@ struct TodayView: View {
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
-        // The total went down (a save refused or undone, or the server earned fewer than the bubble showed): the stars
-        // still flying are for nothing, so the header shows the store's total at once.
-        .onChange(of: stars) { old, new in if new < old { effects.clear() } }
+        // The total went down: a save refused or undone, or the server earned fewer than the bubble showed.
+        .onChange(of: stars) { old, new in if new < old { effects.fell(by: old - new) } }
         // Before the moment plays (a turn later), so the header doesn't count its stars until they land.
         .onChange(of: moment?.id) { if let moment, shown { effects.owe(moment, reduceMotion: reduceMotion) } }
         // Cleared from a card on another tab, the moment doesn't play out of sight (it plays once a day).
         .onChange(of: clears) { if shown { justCleared = true } }
-        .onChange(of: bubbles.map(\.id)) { old, new in if Self.cameBack(old, new) { notClear() } }
+        .onChange(of: bubbles.map(\.id)) { old, new in
+            if Self.cameBack(old, new) { notClear() }
+            effects.cameBack(Set(new).subtracting(old))
+        }
         .onChange(of: clearPlaying) { onClearPlaying(clearPlaying) }
         .onChange(of: crisisShown) { if crisisShown { FlameMoment.still { clearPlaying = false } } }
         .onChange(of: undos) {
@@ -396,7 +400,9 @@ struct TodayView: View {
         .overlayPreferenceValue(StarAnchor.self) { star in
             GeometryReader { proxy in
                 DoneEffectsLayer(
-                    effects: effects, target: star.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
+                    effects: effects, target: star.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) }
+                )
+                .onChange(of: effects.behindSheet, initial: true) { onBehindSheet(effects.behindSheet) }
             }
         }
         .nudgeSky()

@@ -29,6 +29,8 @@ struct TodayScreen: View {
     @State private var flame = FlameMoment()
     /// The all-clear moment is on the screen: the flame rolls up after it.
     @State private var clearPlaying = false
+    /// A sheet is up or still sliding away: the flame waits for the stars, which wait for the sheet.
+    @State private var behindSheet = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ChromeState.self) private var chrome: ChromeState?
     /// Bumped here to load again (Try again, a new day).
@@ -63,8 +65,9 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing || flameFirst, covered: covered, sheetOpen: store.sheet != nil,
-                    onClearPlaying: { clearPlaying = $0 }, undos: store.undos,
+                    clearing: store.clearing || flameFirst, covered: covered,
+                    sheetOpen: store.sheet != nil || checkInOpen,
+                    onClearPlaying: { clearPlaying = $0 }, onBehindSheet: { behindSheet = $0 }, undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
                     asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) },
                     pastMidnight: NudgeDay.isPastMidnight(.now))
@@ -251,7 +254,7 @@ struct TodayScreen: View {
     }
 
     /// Today shows with no sheet or page over it.
-    private var inSight: Bool { shown && store.sheet == nil && store.friendPage == nil && !checkInOpen }
+    private var inSight: Bool { shown && store.sheet == nil && !behindSheet && store.friendPage == nil && !checkInOpen }
 
     /// Neither the check-in nor a full screen of the flame's is on its way either, nor the sheet its button opens.
     private var flameReady: Bool {
@@ -300,7 +303,7 @@ extension TodayView {
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false, covered: Bool = false, sheetOpen: Bool = false,
-        onClearPlaying: @escaping (Bool) -> Void = { _ in },
+        onClearPlaying: @escaping (Bool) -> Void = { _ in }, onBehindSheet: @escaping (Bool) -> Void = { _ in },
         undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
         sentAway: @escaping (String) -> Bool = { _ in false },
         asking: (item: TodayBoard.Item, promised: Bool)? = nil,
@@ -359,6 +362,7 @@ extension TodayView {
         self.flameAtStake = Set(
             (today?.open ?? []).filter { $0.promise.map(board.flameAtStake) == true }.map(\.id))
         self.sheetOpen = sheetOpen
+        self.onBehindSheet = onBehindSheet
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state

@@ -81,6 +81,60 @@ import Testing
         #expect(effects.bursts.isEmpty && effects.owed == 40)
     }
 
+    /// "Anything to remember?" open past the done pill's time, or the server paying 30 of the 40 shown: once the sheet is
+    /// gone both beats still play, and the header ends on the total. Breaks if the pill timing out drops the gold burst,
+    /// or a smaller payment drops the whole moment.
+    @Test func behindASheetNothingIsLost() async {
+        let effects = DoneEffects()
+        let done = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40), counted: true)
+        let bonus = TodayStore.Moment(bubbleId: "p1", kind: .keptYourWord(20), counted: true)
+        effects.sheet(open: true)
+        for moment in [done, bonus] {
+            effects.owe(moment, reduceMotion: false)
+            effects.play(moment, at: .zero, reduceMotion: false)
+        }
+        effects.fell(by: 10)
+        effects.stop()
+        #expect(effects.owed == 50)
+        effects.sheet(open: false)
+        var big: [Bool] = []
+        for _ in 0..<400 where big.count < 2 {
+            try? await Task.sleep(for: .milliseconds(10))
+            for star in effects.stars { effects.landed(star) }
+            if let burst = effects.bursts.last, big.last != burst.big { big.append(burst.big) }
+        }
+        #expect(big == [false, true])
+        #expect(effects.owed == 0)
+    }
+
+    /// The save was refused while a sheet was open, so the bubble is back: nothing plays for it. Breaks if stars burst
+    /// for something that didn't happen.
+    @Test func aRefusedSaveBehindASheetPlaysNothing() async {
+        let effects = DoneEffects()
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40), counted: true)
+        effects.sheet(open: true)
+        effects.owe(moment, reduceMotion: false)
+        effects.play(moment, at: .zero, reduceMotion: false)
+        effects.fell(by: 40)
+        effects.cameBack(["p1"])
+        effects.sheet(open: false)
+        for _ in 0..<200 where effects.behindSheet { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(!effects.behindSheet && effects.bursts.isEmpty && effects.owed == 0)
+    }
+
+    /// A sheet that stayed open past the time the gold pill slides in: the gold burst plays as the sheet goes. Breaks if
+    /// it starts its wait over, well after its pill.
+    @Test func aLateGoldBurstDoesntWaitAgain() async {
+        let effects = DoneEffects()
+        let bonus = TodayStore.Moment(bubbleId: "p1", kind: .keptYourWord(20), counted: true)
+        effects.sheet(open: true)
+        effects.play(bonus, at: .zero, reduceMotion: false)
+        try? await Task.sleep(for: NudgeMotion.bonusDelay)
+        effects.sheet(open: false)
+        for _ in 0..<200 where effects.behindSheet { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(effects.bonusBeat.map { $0 <= .now } == true)
+    }
+
     /// Two keeps close together, the older answer last: the store keeps the newer total, which doesn't have the older
     /// answer's Kept your word bonus, yet the bonus still plays. Breaks if the header holds back stars the total never
     /// had, so the count drops (150 to 130) and climbs back as they land.
