@@ -48,7 +48,9 @@ A friend added today isn't due today, so the setup never says Leo is waiting or 
   one step fails, it says "Couldn't save Leo" with "Try again", which carries on from the step that failed. If only the
   note fails, what you did is still saved. Trying again never adds Leo twice. A quiet button goes on to Today without
   saving, so nobody gets stuck there. What you did counts on the day you did it, however late it's saved.
-- **Words about suicide or self-harm** in "What's new" show the crisis screen and aren't saved, as in the chat.
+- **Words about suicide or self-harm** in "What's new" show the crisis screen as soon as you tap Next, and the setup
+  doesn't go on with them. The phone checks its own copy of the server's word list, as there's no account yet. The
+  server checks again when the note is saved.
 - **A friend in Recently deleted** is brought back, as when you add them from Friends.
 - **Replay the setup** is a row in Settings. It shows every step with "Practice" at the top, saves nothing, asks for no
   sign-in and changes nothing you have. In practice the flame step shows the flame and stars you have now.
