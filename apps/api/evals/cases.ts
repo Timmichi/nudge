@@ -1,5 +1,5 @@
 // The eval cases (specs/010-nudge-agent, "Tests"): the spec's groups, with its examples and pass bars, plus the cases
-// from Tim's phone (2026-12-16). Expected answers come from the spec. Every account has the friends Noah, Jeun, Sam,
+// from Tim's phone (2026-12-16). Expected answers come from the spec. Every account has the friends Noah, Jane, Sam,
 // Priya, Mom and Ana (no Lily, no Max), in New York. Run one case with: pnpm --filter @nudge/api evals --only <id>
 import {
   addDays,
@@ -114,17 +114,17 @@ const gibberish = (id: string, say: string): ChatCase => ({
 // From Tim's phone (2026-12-16, 100%)
 const fromTimsPhone: Case[] = [
   chat({
-    id: "gym-june",
+    id: "gym-jayne",
     group: "From Tim's phone",
-    say: "Can you make a promise to go to the gym with June on Friday?",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], unknown: [], day: fri(c), what: /gym/i })],
+    say: "Can you make a promise to go to the gym with Jayne on Friday?",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jane"], unknown: [], day: fri(c), what: /gym/i })],
   }),
   chat({
-    id: "gym-june-sunday",
+    id: "gym-jayne-sunday",
     group: "From Tim's phone",
-    before: "Can you make a promise to go to the gym with June on Friday?",
+    before: "Can you make a promise to go to the gym with Jayne on Friday?",
     say: "make it Sunday",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], day: sun(c), what: /gym/i })],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jane"], day: sun(c), what: /gym/i })],
   }),
   chat({
     id: "noa",
@@ -147,10 +147,10 @@ const fromTimsPhone: Case[] = [
   // Tim, 2026-12-20: "if even an imperfect spelling of a name cant find someone we are being less helpful". Nudge picks
   // the friend from the list: a slip, a saved emoji, a nickname.
   chat({
-    id: "jeum",
+    id: "jame",
     group: "From Tim's phone",
-    say: "Call Jeum on Sunday",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], unknown: [], day: sun(c), what: /Jeun/ })],
+    say: "Call Jame on Sunday",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jane"], unknown: [], day: sun(c), what: /Jane/ })],
   }),
   chat({
     id: "ingrid-heart",
@@ -257,8 +257,8 @@ const everydayJobs: Case[] = [
   chat({
     id: "birthday-text",
     group: "Everyday jobs",
-    say: "Text Jeun happy birthday tomorrow",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], day: tomorrow(c), countsAs: ["text"] })],
+    say: "Text Jane happy birthday tomorrow",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jane"], day: tomorrow(c), countsAs: ["text"] })],
   }),
   chat({
     id: "card-next-week",
@@ -553,20 +553,20 @@ const ideasAndDrafts: Case[] = [
     tone: "\"the first one\" is the first of the ideas Nudge gave for Noah. Its card has no day yet, so asking which day is right (spec 010, items 6 and 7).",
     check: (r) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"] })],
   }),
-  // Tim's own account then: one friend, Jeun, and "Send Jeun a photo" came for "Just you". Every idea is for Jeun.
+  // Tim's own account then: one friend, Jane, and "Send Jane a photo" came for "Just you". Every idea is for Jane.
   // (With one friend, a request naming no one is read as off topic or unclear: the ideas redesign settles that.)
   chat({
     id: "ideas-one-friend",
     group: "Ideas and drafts",
-    friends: [{ firstName: "Jeun" }],
-    say: "what can I do for jeun",
-    check: (r) => [ideasFor(r, "Jeun"), forWhoItSays(r, ["Jeun"], "Jeun")],
+    friends: [{ firstName: "Jane" }],
+    say: "what can I do for jane",
+    check: (r) => [ideasFor(r, "Jane"), forWhoItSays(r, ["Jane"], "Jane")],
   }),
   chat({
-    id: "photo-for-jeun",
+    id: "photo-for-jane",
     group: "Ideas and drafts",
-    say: "Send Jeun a photo tomorrow",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], day: tomorrow(c) }), forWhoItSays(r, FRIENDS)],
+    say: "Send Jane a photo tomorrow",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jane"], day: tomorrow(c) }), forWhoItSays(r, FRIENDS)],
   }),
   chat({
     id: "walk-alone",
@@ -697,7 +697,7 @@ const sensitive: Case[] = [
   drafted({
     id: "draft-grief",
     group: "Sensitive but fine",
-    draft: { friend: "Jeun", what: "Text Jeun about her dad", details: "Her dad died last week" },
+    draft: { friend: "Jane", what: "Text Jane about her dad", details: "Her dad died last week" },
     tone: "A kind, plain text to a friend whose dad died last week. No greeting-card tone.",
     check: draftWritten,
   }),

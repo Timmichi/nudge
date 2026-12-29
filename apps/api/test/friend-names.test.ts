@@ -8,7 +8,7 @@ describe("mentionedIn", () => {
   // Which friend a message is about, for the notes sent with it. A part of a word is no one. Break: "Ana" found in
   // "Banana", or a lower-case name missed.
   it("finds friends by their saved names, whole words only", () => {
-    const friends = ["Noah", "Jeun", "Ana"].map((shortName, i) => ({ id: String(i), shortName }));
+    const friends = ["Noah", "Jane", "Ana"].map((shortName, i) => ({ id: String(i), shortName }));
     expect(mentionedIn("Bake Noah's favourite cake with Ana", friends).map((f) => f.shortName)).toEqual(["Noah", "Ana"]);
     expect(mentionedIn("Bring banana bread", friends)).toEqual([]);
     expect(mentionedIn("ideas for noah", friends).map((f) => f.shortName)).toEqual(["Noah"]);

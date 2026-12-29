@@ -30,16 +30,16 @@ interface Line {
 type Item = { type: string; promise?: Line; reminder?: Line };
 
 describe("sentence and shortSentence", () => {
-  // Break: Coming up's old join ("Text them with Jeun", "Hotpot with Ingrid ❤️ +2"), a reminder without its friend, or
+  // Break: Coming up's old join ("Text them with Jane", "Hotpot with Ingrid ❤️ +2"), a reminder without its friend, or
   // a promise's reminder that reads differently from the promise.
   it("are each promise's and reminder's line, with the friends' plain names", async () => {
     const a = await signedUp("America/Los_Angeles");
-    const jeun = await friend(a, "Jeun");
+    const jane = await friend(a, "Jane");
     const ingrid = await friend(a, "Ingrid ❤️");
     const noah = await friend(a, "Noah");
     const sat = "2026-12-12";
-    await make(a, { text: "Text them", countsAs: "text", day: sat, friendIds: [jeun] });
-    await make(a, { text: "Hotpot", day: sat, time: "19:00", friendIds: [ingrid, jeun, noah] });
+    await make(a, { text: "Text them", countsAs: "text", day: sat, friendIds: [jane] });
+    await make(a, { text: "Hotpot", day: sat, time: "19:00", friendIds: [ingrid, jane, noah] });
     const flowers = await make(a, { text: "Flowers", countsAs: "give", day: sat, time: "12:00", friendIds: [ingrid] });
     for (const reminder of [{ friendId: ingrid, what: "Read poems" }, { what: "Book flights" }]) {
       const made = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), ...reminder, pings: [{ day: sat, time: "09:00" }] });
@@ -55,8 +55,8 @@ describe("sentence and shortSentence", () => {
     });
     expect(lines).toEqual(
       expect.arrayContaining([
-        ["Text them", "Text Jeun", "Text Jeun"],
-        ["Hotpot", "Hotpot with Ingrid, Jeun & Noah", "Hotpot with Ingrid +2"],
+        ["Text them", "Text Jane", "Text Jane"],
+        ["Hotpot", "Hotpot with Ingrid, Jane & Noah", "Hotpot with Ingrid +2"],
         ["Flowers", "Flowers for Ingrid", "Flowers for Ingrid"],
         ["Read poems", "Read poems with Ingrid", "Read poems with Ingrid"],
         ["Book flights", "Book flights", "Book flights"],

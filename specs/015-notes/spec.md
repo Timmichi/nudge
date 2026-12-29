@@ -258,8 +258,8 @@ knows about u and ur friends and also answer questions about it and encourage yo
   its source. Nothing noted: "I don't know much about Priya yet."
 - **Asking for more (decision 4):** factual, at natural moments, always skippable, at most one a day (code counts),
   never about feelings (New York's law on unprompted emotional questions): "Anything to remember about Noah?" after a
-  catch-up (F6, built), and in the chat when you ask about a friend with nothing known: "I don't know much about Jeun
-  yet. Tell me something about Jeun and I'll save it as a note." Fixed words, chosen by code.
+  catch-up (F6, built), and in the chat when you ask about a friend with nothing known: "I don't know much about Jane
+  yet. Tell me something about Jane and I'll save it as a note." Fixed words, chosen by code.
 - Needs a design board before building: "What Nudge knows" on a friend's page, tags appearing on lines, and the date
   chip. A follow-up for the designer; nothing is drawn yet.
 

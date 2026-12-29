@@ -792,8 +792,9 @@ way past, and each has a test.
     the pinned card, the open chat's turns and open cards, and for the friends the chat is about (talk first: at
     most 3; was one): their rhythm, the last 10 bubbles with them, their lines and What Nudge knows, chosen as
     `specs/015-notes` says, and since 2026-12-23 what's saved on their page: their next birthday (with the year and the
-    age they turn, if you saved the year), their pronouns, a break and when it ends, how many nudges a day, and the
-    birthday nudges and rhythm nudge still to come, or why none will. Code works out each day, as the nightly job does. Which friends:
+    age they turn, if you saved the year), their pronouns (or that none are saved, so Nudge
+    uses the name or "they"), a break and when it ends, how many nudges a day, and the birthday nudges and rhythm nudge
+    still to come, or why none will. Code works out each day, as the nightly job does. Which friends:
     those you picked with @, then the one your message names (or the one the ideas just before were for), then the
     friends your message names in the order you wrote them, then those named in the turns sent, Nudge's lines included,
     newest first; two friends saved under the same name count as neither unless you picked them. The
@@ -888,16 +889,16 @@ is reported to Sentry by name.
 - Who a card or an idea is for (Tim, 2026-12-20: "yes switch to the ai picking the friend"): Nudge picks it. Your
   friends go with the message, each under a label (above, decision 11), and for each person a card is with, for or
   about Nudge gives the label of the friend they mean, or the 2 or 3 labels it can't choose between, or none. It
-  reads slips, nicknames, sound-alikes, case, accents and emoji itself ("June" and "Jeum" are Jeun, "ingrid" is
+  reads slips, nicknames, sound-alikes, case, accents and emoji itself ("Jayne" and "Jame" are Jane, "ingrid" is
   Ingrid ❤️, "Mikey" is Michael). Code checks what must hold: a label not on the list sent is no friend; a pick
   counts only when the name Nudge copied is in the chat as a whole word, a How you talk word in the chat means that
   friend ("the boys"; spec 015), or the friend is on the chat's cards or the one it's about; and when two listed friends share the first name you wrote, code asks which, because Nudge can
   pick a different Sam from one try to the next, unless your own words give the last name or its first letter ("Sam
   Kim", "Sam K"), the card changed already has that Sam, or you're answering "Which Sam do you mean?" ("Lee"). A
-  kept pick is spelled as saved in the card's words ("Call Jeum" is "Call Jeun"; Tim, 2026-12-16), each of two or more
+  kept pick is spelled as saved in the card's words ("Call Jame" is "Call Jane"; Tim, 2026-12-16), each of two or more
   with their own name ("Dinner with Sam and Sam" is "Dinner with Sam K. and Sam L."); a dropped one is named as you
   wrote it. An idea is for the friend the chat is about ("ideas for Noah") and the friends Nudge gave it
-  whose names are in the chat or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), at most 5. Unsure is
+  whose names are in the chat or the idea ("Send Jane a photo" is for Jane; Tim, 2026-12-18), at most 5. Unsure is
   "Which Sam do you mean, Sam K. or Sam L.?" (no options past three); none is "Who is Lily?" with Needed; both together,
   "Who is Lily, and which Sam do you mean?". A question is asked once per card, not on every message. The card shows
   the friend before Promise it, so a wrong pick is seen and fixed by hand. Nobody picked: the promise is for just

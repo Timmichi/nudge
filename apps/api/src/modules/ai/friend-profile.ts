@@ -49,7 +49,7 @@ function rhythmWords(name: string, { rhythmNudge, onBreak }: FriendProfile, toda
 }
 
 // `name`: the friend's name as sent, with no number or email in it. A field with nothing saved is left out, but the
-// birthday, which Nudge says isn't saved yet.
+// birthday, which Nudge says isn't saved yet, and the pronouns: left out, the chat guessed he or she from the name.
 export function profileSent(name: string, profile: FriendProfile, today: string) {
   const { birthday, pronouns, onBreak, nudgesADay } = profile;
   const next = birthday === null ? null : nextBirthday(birthday, today);
@@ -59,7 +59,7 @@ export function profileSent(name: string, profile: FriendProfile, today: string)
     ...(next === null || born === null ? {} : { born, turns: Number(next.slice(0, 4)) - born }),
     birthdayNudges: nudgesWords(name, profile, next),
     rhythmNudge: rhythmWords(name, profile, today),
-    ...(pronouns === null ? {} : { pronouns: PRONOUNS[pronouns] }),
+    pronouns: pronouns === null ? `none saved: say "${name}" or "they", unless the user or a note says he or she` : PRONOUNS[pronouns],
     ...(onBreak === null ? {} : { break: untilWords(onBreak.until) }),
     nudgesADay,
   };
