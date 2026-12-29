@@ -67,6 +67,7 @@ interface FriendRow {
   birthday_year: number | null;
   birthday_nudges: boolean;
   nudges_a_day: number;
+  hopes: string[];
   cancelled_on: string[];
   rhythm_open: boolean;
   birthday_keys: string[];
@@ -83,7 +84,7 @@ const FRIENDS = `
     f.rhythm_days, f.rhythm_due_on::text as rhythm_due_on, f.next_rhythm_days,
     ${daySql("f.created_at", "u.time_zone")}::text as added_on, f.last_caught_up_on::text as last_caught_up_on,
     f.break_started_on::text as break_started_on, f.break_until::text as break_until,
-    f.birthday_month, f.birthday_day, f.birthday_year, f.birthday_nudges, f.nudges_a_day,
+    f.birthday_month, f.birthday_day, f.birthday_year, f.birthday_nudges, f.nudges_a_day, f.hopes,
     array(select b.day::text from bubble_members p join bubbles b on b.id = p.bubble_id
           where p.user_id = f.user_id and p.friend_id = f.id and p.state = 'friend_cancelled'
             and b.deleted_at is null and b.day is not null) as cancelled_on,
@@ -257,8 +258,8 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
     // Claude writes the words only with Allow on the consent sheet (specs/010-nudge-agent, "What Allow covers"); without
     // it nothing is sent and the words come from the hand-written list. The caps count real days: Claude is told who,
     // never the pretend days.
-    const allowed = await pool.query<{ consent: boolean; paused: boolean }>(
-      `select ${CONSENTED_SQL} as consent, coalesce(agent_paused_until > $2, false) as paused from users where id = $1`,
+    const allowed = await pool.query<{ consent: boolean; paused: boolean; hopes: string[] }>(
+      `select ${CONSENTED_SQL} as consent, coalesce(agent_paused_until > $2, false) as paused, hopes from users where id = $1`,
       [person.id, now],
     );
     const writer = allowed.rows[0]?.consent === true ? ai : null;
@@ -274,6 +275,7 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
           .map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
         // Read only when they'll be sent.
         notes: writer === null ? NO_NOTES : await rhythmNotes(pool, person.id, row.id, day),
+        hopes: row.hopes,
       });
     }
     // Nudges from notes send notes, so only with Allow, and never while Nudge is paused for you (specs/015-notes).
@@ -282,7 +284,7 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
         ? { result: null, nudges: [] }
         : await writeFromNotes(pool, writer, person, day, now);
     if (holdIfFailed && fromNotes.result === "failed") return "failed";
-    const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now);
+    const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now, allowed.rows[0]?.hopes);
     if (holdIfFailed && written.result === "failed") return "failed";
     const toMake = wanted.map(({ row, wanted: w }): ToMake => {
       if (w.nudgeType === "birthday") return { friendId: row.id, wanted: w, text: w.text, details: "", countsAs: w.countsAs };
