@@ -2,11 +2,12 @@ import CoreGraphics
 import Foundation
 import NudgeUI
 
-/// More bubbles than fit on Today scroll sideways (spec F3), ported from the motion prototype's Sim: free and weightless
-/// scrolling under the finger with soft ends, stopping on a bubble. Five or more have four in view and the next peeking in
-/// half off the right edge; `scroll` counts bubbles, and at 1 (the start) the first bubble on the strip is the one to
-/// the left of the front one. Bubbles too big for four to fit (`wide`) are each given the room they need instead, the
-/// most important first, and at `scroll` 0 (the start) the first is at the left edge. Plain numbers, with no SwiftUI, so a test can step it; `BubbleMotion` runs it once a frame and hands its spots to
+/// More bubbles than fit on Today scroll sideways (spec F3), ported from the motion prototype's Sim: free and
+/// weightless scrolling under the finger with soft ends, stopping on a bubble. Five or more have four in view and the
+/// next peeking in half off the right edge; `scroll` counts bubbles, and at 1 (the start) the first bubble on the
+/// strip is the one to the left of the front one. Bubbles too big for four to fit (`wide`) are each given the room
+/// they need instead, the most important first, and at `scroll` 0 (the start) the first is at the left edge. Plain
+/// numbers, with no SwiftUI, so a test can step it; `BubbleMotion` runs it once a frame and hands its spots to
 /// `BubblePhysics`, which the bubbles follow.
 struct BubbleStrip {
     /// Where the strip lays bubbles out, in the board's points: its width, and the height above the floor.
