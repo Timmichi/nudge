@@ -17401,8 +17401,7 @@
                   }
                 },
                 "required": [
-                  "days",
-                  "lostOn"
+                  "days"
                 ]
               }
             }
