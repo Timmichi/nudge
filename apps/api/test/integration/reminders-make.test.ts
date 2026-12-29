@@ -70,6 +70,20 @@ describe("POST /v1/reminders", () => {
     expect([jersey.statusCode, jersey.json()]).toMatchObject([201, { happensOn: "2026-12-17", day: "2026-12-17", pings: [] }]);
   });
 
+  // specs/020-offline: the phone names a reminder made with no signal, so a change to it made before it's sent has an id.
+  // Break: the server naming it anyway, a resend making a second one, or an id that's taken answering another's reminder.
+  it("keeps the id the phone made, and refuses one that's taken", async () => {
+    const a = await signedUp("America/New_York");
+    const b = await signedUp("America/New_York");
+    const sent = { id: randomUUID(), actionId: randomUUID(), pings: [] };
+    const first = await make(a, sent);
+    expect([first.statusCode, first.json<Read>().id]).toEqual([201, sent.id]);
+    const again = await make(a, sent);
+    expect([again.statusCode, again.json<Read>().id]).toEqual([200, sent.id]);
+    const taken = await make(b, { id: sent.id, pings: [], what: "Buy stamps" });
+    expect([taken.statusCode, taken.json()]).toEqual([409, { error: "id_taken" }]);
+  });
+
   // A day needs no ping now, so a day gone by would land in the tray days late as it's made (from /code-review). Break:
   // a day before today saved, on making or changing.
   it("refuses a day before today", async () => {
