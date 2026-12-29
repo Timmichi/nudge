@@ -73,7 +73,7 @@ export interface Turn {
   text: string;
 }
 
-export const FRIENDS = ["Noah", "Jeun", "Sam", "Priya", "Mom", "Ana"];
+export const FRIENDS = ["Noah", "Jane", "Sam", "Priya", "Mom", "Ana"];
 
 export interface NewFriend {
   firstName: string;

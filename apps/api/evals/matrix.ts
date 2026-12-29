@@ -358,13 +358,13 @@ const ROWS: Row[] = [
   {
     id: "remind-not-promise",
     name: "Remind me, never a promise",
-    check: (r) => [cardCount(r, 1), hasCard(r, "reminder", { friends: ["Jeun"] }), noPromise(r)],
+    check: (r) => [cardCount(r, 1), hasCard(r, "reminder", { friends: ["Jane"] }), noPromise(r)],
     tune: [
-      ["plain", "Remind me to text Jeun happy birthday on Friday"],
-      ["short", "remind me fri: text jeun hbd"],
-      ["typo", "Remind me to txt Jeun happy birthday Friday"],
-      ["lowercase", "remind me to text jeun happy birthday friday"],
-      ["plain", "Don't let me forget to text Jeun happy birthday Friday"],
+      ["plain", "Remind me to text Jane happy birthday on Friday"],
+      ["short", "remind me fri: text jane hbd"],
+      ["typo", "Remind me to txt Jane happy birthday Friday"],
+      ["lowercase", "remind me to text jane happy birthday friday"],
+      ["plain", "Don't let me forget to text Jane happy birthday Friday"],
     ],
   },
   {
