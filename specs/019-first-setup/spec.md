@@ -6,12 +6,14 @@ friends fun, and it must never feel like a list of chores. Later that evening Ti
 it differs from a reminder app and why not text friends without it, and added: "They should be able to feel the value of
 it too." So the reasons stay short, and the first real text (step 6) carries it.
 
-On 2026-12-28 Tim asked for it to be finished for testers with a short, plain opening. A story for the opening comes
-later, so steps 1 and 2 are three plain screens for now.
+On 2026-12-28 Tim asked for it to be finished for testers, then put its opening on hold so the rest isn't held up by it.
+So steps 1 and 2 aren't in the app yet: the setup starts at step 3, and "I already have an account" is there.
 
 It takes a few minutes and ends on Today with one real friend in it.
 
 ## The steps
+
+Steps 1 and 2 are on hold.
 
 1. **Meet Nudge.** "Hi, I'm Nudge. I tell you when to say hi to a friend. A quick text counts." "I already have an
    account" goes to Sign in with Apple and skips the rest.
