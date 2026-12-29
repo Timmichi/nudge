@@ -69,6 +69,26 @@ import Testing
         #expect(effects.bursts.count == 1 && !effects.stars.isEmpty && effects.owed == 40)
     }
 
+    /// Leo, first of three, done from a sheet: his bubble stays first until the sheet has slid away, then leaves as his
+    /// stars burst. One skipped from a sheet goes at once. Breaks if the next bubble has moved into Leo's place by the
+    /// time the stars come, so they burst out of that one (seen on film).
+    @Test func aBubbleDoneFromASheetLeavesWithItsStars() async {
+        let effects = DoneEffects()
+        let all = ["Leo", "Mom", "Sam"].map {
+            Bubble(id: $0, kind: .promise, eyebrow: "Promise", title: "Call", stars: 40, people: [.init(name: $0)])
+        }
+        let moment = TodayStore.Moment(bubbleId: "Leo", kind: .done(stars: 40), counted: true)
+        #expect(effects.drawing(all, moment: nil).map(\.id) == ["Leo", "Mom", "Sam"])
+        effects.sheet(open: true)
+        #expect(effects.drawing([all[0], all[1]], moment: nil).map(\.id) == ["Leo", "Mom"])
+        effects.sheet(open: false)
+        #expect(effects.drawing([all[1]], moment: moment).map(\.id) == ["Leo", "Mom"])
+        effects.play(moment, at: .zero, reduceMotion: false)
+        #expect(effects.drawing([all[1]], moment: moment).map(\.id) == ["Leo", "Mom"])
+        for _ in 0..<200 where effects.bursts.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(effects.bursts.count == 1 && effects.drawing([all[1]], moment: moment).map(\.id) == ["Mom"])
+    }
+
     /// "Anything to remember?" takes the first sheet's place and stays open: the stars wait for it too, past the time
     /// stars that never fly are counted after. Breaks if the count climbs early, or the stars play behind it.
     @Test func aSecondSheetKeepsTheStarsWaiting() async {

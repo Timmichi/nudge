@@ -151,7 +151,7 @@ struct TodayView: View {
 
     var body: some View {
         let other = selected > 0 && selected <= nextDays.count ? selected - 1 : nil
-        let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
+        let ordered = effects.drawing(other.map { nextDays[$0].bubbles } ?? bubbles, moment: moment)
         VStack(spacing: 0) {
             TodayHeader(
                 title: name.title, spokenTitle: name.spoken, streak: streak,
@@ -236,12 +236,12 @@ struct TodayView: View {
                     .overlay {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
-                            if other == nil && (bubbles.isEmpty || justCleared) {
+                            if other == nil && (ordered.isEmpty || justCleared) {
                                 // It waits for a bubble in hand to be let go.
                                 AllClearView(
                                     day: day, justCleared: justCleared,
                                     answering: clearing || holding, covered: covered || effects.behindSheet,
-                                    bubblesLeft: !bubbles.isEmpty, playing: $clearPlaying, effects: effects)
+                                    bubblesLeft: !ordered.isEmpty, playing: $clearPlaying, effects: effects)
                             }
                         }
                         .nudgeFadesUnderGlass()

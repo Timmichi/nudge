@@ -272,7 +272,7 @@ Product rules below come from the board. The numbers that do not (time limits, f
   - Pop (about 1.3 s in the light film, 1.7 s in the dark one): the bubble bursts and Nudge hangs there, then drops.
   - Landing (about 2.4 s in the light film, 2.3 s in the dark one): Nudge lands sitting, and "All clear" springs up letter by letter over it, with "That's everyone for today." under it. Nudge lands in the same spot in both. In light mode it's a blue sky and Nudge lands on a cloud (Tim, 2026-12-26: "Maybe the first one could be on a cloud"). In dark mode it's a night sky with small stars, and Nudge lands on a small planet (Tim, 2026-12-26: "like a night with stars in it, I mean, small stars").
   - Fade: about a second after the film ends, over half a second, to Today. A tap goes to Today sooner.
-- Marking a bubble done from a sheet plays the same moment as dropping it on Did it: the burst, the stars flying to the count and the haptic wait until the sheet has slid away, so none of it is hidden behind the sheet (Tim, 2026-12-28).
+- Marking a bubble done from a sheet plays the same moment as dropping it on Did it: the bubble stays until the sheet has slid away, then leaves with its burst, the stars flying to the count and the haptic, so none of it is hidden behind the sheet (Tim, 2026-12-28).
 - Haptics, in starting numbers to tune on a phone:
   - Marking a bubble done plays the system success haptic.
   - The all-clear moment plays one custom Core Haptics pattern, used nowhere else: a soft hum that grows with the bubble, a light crisp tap at the pop, a firm low hit at the landing, and small ticks as the letters come up. A tap that ends the moment ends the haptic.

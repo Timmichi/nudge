@@ -43,6 +43,8 @@ import SwiftUI
     /// The moments waiting for that, in order. `stars` is what each will send, less anything the server didn't pay.
     private var held: [(moment: TodayStore.Moment, point: CGPoint, reduceMotion: Bool, stars: Int, goldAt: Instant)] =
         []
+    /// Today's bubbles as last drawn.
+    @ObservationIgnored private var drawn: [Bubble] = []
     private typealias Instant = ContinuousClock.Instant
     /// When the last done burst played: the gold one that goes with it never lands on top of it.
     private var lastDone: Instant?
@@ -93,6 +95,21 @@ import SwiftUI
                 )
             }
         }
+    }
+
+    /// The bubbles to draw: one marked done from a sheet stays where it was until the sheet has slid away, so it leaves
+    /// as its stars burst out of it. `moment` is the newest, which plays a turn after its bubble leaves the board.
+    func drawing(_ bubbles: [Bubble], moment: TodayStore.Moment?) -> [Bubble] {
+        var all = bubbles
+        if behindSheet {
+            let staying = Set(held.map(\.moment.bubbleId) + [moment?.bubbleId].compactMap(\.self)).subtracting(
+                all.map(\.id))
+            for (at, bubble) in drawn.enumerated() where staying.contains(bubble.id) {
+                all.insert(bubble, at: min(at, all.count))
+            }
+        }
+        drawn = all
+        return all
     }
 
     /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle. Behind a
