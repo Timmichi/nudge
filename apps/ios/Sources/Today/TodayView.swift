@@ -49,8 +49,12 @@ struct TodayView: View {
     var clearing = false
     /// Something is over Today (a sheet, the check-in, the chat, a full screen of the flame's): the all-clear moment waits.
     var covered = false
+    /// A sheet is over Today: the done moment waits until it has slid away.
+    var sheetOpen = false
     /// The all-clear moment started or ended: the flame rolls up after it.
     var onClearPlaying: (Bool) -> Void = { _ in }
+    /// Told when a sheet covers Today, and again once it has slid away.
+    var onBehindSheet: (Bool) -> Void = { _ in }
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
     /// This week's stars and the most a week pays, for the header's pill near the limit ("370 / 400"); nil when not
@@ -147,7 +151,8 @@ struct TodayView: View {
 
     var body: some View {
         let other = selected > 0 && selected <= nextDays.count ? selected - 1 : nil
-        let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
+        let ordered = effects.drawing(
+            other.map { nextDays[$0].bubbles } ?? bubbles, on: other.map { nextDays[$0].date } ?? day, moment: moment)
         VStack(spacing: 0) {
             TodayHeader(
                 title: name.title, spokenTitle: name.spoken, streak: streak,
@@ -182,12 +187,13 @@ struct TodayView: View {
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
                     bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
+                    origin: geo.frame(in: .named(Self.space)).origin,
                     stage: HoldLayout.stage(area: geo.size, below: rowBelow),
                     onOpen: onOpen,
                     // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
                     // 2026-12-15).
                     onDrop: onDrop, laterDay: other != nil, stillPromising: stillPromising, moment: moment,
-                    onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
+                    onMoment: { effects.play($0, at: $1(), reduceMotion: reduceMotion) },
                     onOver: {
                         holdOver = $0
                         heldOver = $1
@@ -232,12 +238,12 @@ struct TodayView: View {
                     .overlay {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
-                            if other == nil && (bubbles.isEmpty || justCleared) {
+                            if other == nil && (ordered.isEmpty || justCleared) {
                                 // It waits for a bubble in hand to be let go.
                                 AllClearView(
                                     day: day, justCleared: justCleared,
-                                    answering: clearing || holding, covered: covered,
-                                    bubblesLeft: !bubbles.isEmpty, playing: $clearPlaying, effects: effects)
+                                    answering: clearing || holding, covered: covered || effects.behindSheet,
+                                    bubblesLeft: !ordered.isEmpty, playing: $clearPlaying, effects: effects)
                             }
                         }
                         .nudgeFadesUnderGlass()
@@ -355,17 +361,20 @@ struct TodayView: View {
         }
         // The all-clear moment's own full screen, or the flame's, covers Today without leaving it.
         .onDisappear { if !clearPlaying && !covered { leave() } }
+        .onChange(of: sheetOpen, initial: true) { effects.sheet(open: sheetOpen) }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
-        // The total went down (a save refused or undone, or the server earned fewer than the bubble showed): the stars
-        // still flying are for nothing, so the header shows the store's total at once.
-        .onChange(of: stars) { old, new in if new < old { effects.clear() } }
+        // The total went down: a save refused or undone, or the server earned fewer than the bubble showed.
+        .onChange(of: stars) { old, new in if new < old { effects.fell(by: old - new) } }
         // Before the moment plays (a turn later), so the header doesn't count its stars until they land.
         .onChange(of: moment?.id) { if let moment, shown { effects.owe(moment, reduceMotion: reduceMotion) } }
         // Cleared from a card on another tab, the moment doesn't play out of sight (it plays once a day).
         .onChange(of: clears) { if shown { justCleared = true } }
-        .onChange(of: bubbles.map(\.id)) { old, new in if Self.cameBack(old, new) { notClear() } }
+        .onChange(of: bubbles.map(\.id)) { old, new in
+            if Self.cameBack(old, new) { notClear() }
+            effects.cameBack(Set(new).subtracting(old))
+        }
         .onChange(of: clearPlaying) { onClearPlaying(clearPlaying) }
         .onChange(of: crisisShown) { if crisisShown { FlameMoment.still { clearPlaying = false } } }
         .onChange(of: undos) {
@@ -393,7 +402,9 @@ struct TodayView: View {
         .overlayPreferenceValue(StarAnchor.self) { star in
             GeometryReader { proxy in
                 DoneEffectsLayer(
-                    effects: effects, target: star.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
+                    effects: effects, target: star.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) }
+                )
+                .onChange(of: effects.behindSheet, initial: true) { onBehindSheet(effects.behindSheet) }
             }
         }
         .nudgeSky()

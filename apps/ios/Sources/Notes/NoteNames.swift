@@ -44,18 +44,33 @@ enum NoteNames {
         plainName(friend.firstName).split(separator: " ").first.map(String.init) ?? ""
     }
 
-    /// Where the name is in the text as a whole word starting with a capital: "I will call" isn't Will. A name with no
-    /// capitals ("李明") is found inside other letters too, as Chinese and Japanese have no spaces between words.
+    /// Names a line needs a capital for: "I will call" isn't Will, and "Priya's mom" isn't your Mom.
+    private static let words = NamedFriend.everydayWords.union([
+        "jan", "mom", "mum", "mama", "mommy", "mummy", "mother", "dad", "daddy", "papa", "pop", "father", "grandma",
+        "grandpa", "granny", "gran", "nan", "nana", "grandad", "aunt", "auntie", "uncle", "cousin", "sis", "sister",
+        "bro", "brother", "babe", "baby", "wife", "husband", "coach", "can", "dot", "he", "kit", "min", "norm", "ran",
+        "won",
+    ])
+
+    /// Where the name is in the text as a whole word, with a capital when it's also an ordinary word. The pieces of
+    /// "don't" and "I'm" aren't words, so neither is Don or M. A name with no capitals ("李明") is found inside other
+    /// letters too, as Chinese and Japanese have no spaces between words.
     private static func place(of name: String, in text: String) -> String.Index? {
         let plain = plainName(name).trimmingCharacters(in: .whitespaces)
         guard !plain.isEmpty else { return nil }
         let caseless = !plain.contains { $0.isUppercase || $0.isLowercase }
+        let anyCase = !words.contains(plain.lowercased())
         var from = text.startIndex
         while let found = text.range(of: plain, options: .caseInsensitive, range: from..<text.endIndex) {
-            let before = found.lowerBound > text.startIndex ? text[text.index(before: found.lowerBound)] : " "
-            let after = found.upperBound < text.endIndex ? text[found.upperBound] : " "
-            let whole = ![before, after].contains { $0.isLetter || $0.isNumber }
-            if caseless || (whole && text[found.lowerBound].isUppercase) { return found.lowerBound }
+            let before = Array(text[..<found.lowerBound].suffix(2))
+            let after = Array(text[found.upperBound...].prefix(3))
+            let touches = [before.last, after.first].contains { $0.map { $0.isLetter || $0.isNumber } ?? false }
+            let endsShortForm = before.count == 2 && before[0].isLetter && "'’".contains(before[1])
+            let startsShortForm =
+                after.count >= 2 && "'’".contains(after[0]) && "tT".contains(after[1])
+                && !(after.count == 3 && after[2].isLetter)
+            let whole = !touches && !endsShortForm && !startsShortForm
+            if caseless || (whole && (anyCase || text[found.lowerBound].isUppercase)) { return found.lowerBound }
             from = text.index(after: found.lowerBound)
         }
         return nil

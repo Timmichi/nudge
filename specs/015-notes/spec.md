@@ -156,8 +156,9 @@ reads a whole note; it reads lines, and each line carries what it needs:
 
 Tim: "im worried it will start to get cumbersome if u have to tag literally everything." Tags appear on the line as
 you write, with no confirm step; one tap removes a wrong one, and a removed tag never comes back on that line.
-- **Code first, with no AI:** a friend's first name or short name as a whole word (the chat's `mentionedIn`), and any
-  other name you've used for them. Tagging a line by hand with a name code didn't know ("Pri") saves "Pri" as another
+- **Code first, with no AI:** a friend's first name or short name as a whole word, in lower case too (Tim, 2026-12-28;
+  a name that is also a word, like Will, May or Mom, needs its capital), and any
+  other name you've used for them, with its capital. Tagging a line by hand with a name code didn't know ("Pri") saves "Pri" as another
   name for Priya. Taking that tag off again keeps the name: only you remove a name, on the friend's card.
 - **Then one AI call reads each new or changed line once (decision 1, C),** a few seconds after you stop typing, every
   new or changed line on the page in one call. For each line it answers: who it's about, for lines code didn't tag

@@ -28,7 +28,7 @@ struct AllClearView: View {
 
     /// What the moment waits on: a change to any starts its wait again.
     private struct Wait: Equatable {
-        let justCleared, answering, covered, active: Bool
+        let justCleared, answering, covered, bubblesLeft, active: Bool
     }
 
     var body: some View {
@@ -45,7 +45,11 @@ struct AllClearView: View {
                 .transition(.opacity)
             }
         }
-        .task(id: Wait(justCleared: justCleared, answering: answering, covered: covered, active: phase == .active)) {
+        .task(
+            id: Wait(
+                justCleared: justCleared, answering: answering, covered: covered, bubblesLeft: bubblesLeft,
+                active: phase == .active)
+        ) {
             await clear()
         }
         .fullScreenCover(isPresented: $playing) {
@@ -64,6 +68,11 @@ struct AllClearView: View {
             // Today opened clear, or the moment already played today: the quiet words fade in, unless this turns out
             // to be the last bubble just answered (which ends this wait). Longer than a bubble takes to fade
             // (`NudgeMotion.Hold.leave`), so the words don't show over the ones in a dismissed question's bubble.
+            // While bubbles are left the wait hasn't begun: it runs from the last one leaving.
+            guard !bubblesLeft else {
+                quiet = false
+                return
+            }
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             withAnimation(NudgeMotion.settle) { quiet = true }
             return

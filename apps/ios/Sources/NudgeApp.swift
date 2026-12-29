@@ -13,7 +13,7 @@ struct NudgeApp: App {
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
         private static var isGalleryLaunch: Bool {
-            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings", "-notes"].contains {
+            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings", "-notes", "-setup"].contains {
                 CommandLine.arguments.contains($0)
             }
         }
@@ -55,7 +55,8 @@ struct NudgeApp: App {
             // -tray: the reminders tray's states on the sky; -mark: Nudge's mark, at rest and cooking;
             // -settings: Settings (add -sheet for the delete sheet);
             // -notes: Notes with made-up notes (add -empty, -many, -one-friend or -failing);
-            // -notifications: Settings › Notifications (add -one-off or -blocked).
+            // -notifications: Settings › Notifications (add -one-off or -blocked);
+            // -setup: the first setup (add -step 2 for What's new).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
             } else if CommandLine.arguments.contains("-today") {
@@ -88,6 +89,8 @@ struct NudgeApp: App {
                 NotificationsSample(
                     oneOff: CommandLine.arguments.contains("-one-off"),
                     blocked: CommandLine.arguments.contains("-blocked"))
+            } else if CommandLine.arguments.contains("-setup") {
+                SetupSample()
             } else if CommandLine.arguments.contains("-components") {
                 ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
             } else {

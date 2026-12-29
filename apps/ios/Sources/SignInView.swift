@@ -1,25 +1,16 @@
-import AuthenticationServices
 import SwiftUI
 
 /// Phase 1's only screen before sign-in.
 /// System styling only: NudgeUI comes with the first feature that draws a screen.
 struct SignInView: View {
     let session: SessionStore?
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 16) {
             Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Nudge")
                 .font(.largeTitle.bold())
             if let session {
-                SignInWithAppleButton(.signIn) { request in
-                    session.prepare(request)
-                } onCompletion: { result in
-                    Task { await session.complete(result) }
-                }
-                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(height: 50)
-                .disabled(session.isSigningIn)
+                AppleSignInButton(session: session)
                 if let message = session.errorMessage {
                     Text(message)
                         .foregroundStyle(.red)
