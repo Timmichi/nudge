@@ -6,20 +6,19 @@ friends fun, and it must never feel like a list of chores. Later that evening Ti
 it differs from a reminder app and why not text friends without it, and added: "They should be able to feel the value of
 it too." So the reasons stay short, and the first real text (step 6) carries it.
 
-It takes about 4 minutes and ends on Today with one real friend in it.
+On 2026-12-28 Tim asked for it to be finished for testers with a short, plain opening. A story for the opening comes
+later, so steps 1 and 2 are three plain screens for now.
+
+It takes a few minutes and ends on Today with one real friend in it.
 
 ## The steps
 
-1. **Meet Nudge.** "Hi, I'm Nudge. I help you keep up with your friends." "I already have an account" goes to Sign in
-   with Apple and skips the rest.
-2. **Why it's here.** Four short screens that move, each with "Skip the intro":
-   - "Good friends drift apart": four friends float away. "There's rarely a fight. You both get busy, and months go
-     by. I help you stay close."
-   - "A reminder gives you a name": a gray card says "Text Priya". "Then you still have to think of what to say." Nudge
-     swaps it for a bubble, "Ask how week one went", with "Priya started a new job" under it. "I remember what's new.
-     Tell me about your friends and I'll give you something to say." You pop it.
+1. **Meet Nudge.** "Hi, I'm Nudge. I tell you when to say hi to a friend. A quick text counts." "I already have an
+   account" goes to Sign in with Apple and skips the rest.
+2. **Why it's here.** Two short screens:
+   - "I remember what's new": a bubble says "Ask how week one went", with "Priya started a new job" under it. "Tell me
+     Priya has a new job and I'll remind you to ask about it. Tap the bubble." You pop it.
    - "Can't I text them myself?" "Yes, please do. I'm for the weeks you forget, or don't know what to say."
-   - "It's meant to be fun": the friends come back. "There's no feed and nobody to impress. A quick text counts."
 3. **Pick a friend.** One person, from Contacts or typed.
 4. **How close.** Inner circle, Close friends, Good friends or Keeping in touch. Under it: "Most people have about 5
    very close friends, and see them most often." (Robin Dunbar's research.) "Leo never sees your answer."
@@ -32,7 +31,7 @@ It takes about 4 minutes and ends on Today with one real friend in it.
    about the new job. That's what I'm for. I'll bring Leo up again by Sun Jan 10."
 7. **Sign in with Apple.** "Sign in to save Leo." Everything picked so far is held on the phone until here.
 8. **Your flame.** The flame and stars as the server counted them. After "Not now" there's no flame to show, so it says
-   when Nudge brings Leo up next: "Nudge brings Leo up by Sun Jan 10."
+   when Leo comes up next: "I'll bring Leo up by Sun Jan 10."
 9. **A promise.** "Want to plan something with Leo?" opens the app's own new-promise sheet. Can be skipped.
 10. **Tell Nudge.** One example of what you can type there, then "Go to Today".
 
@@ -53,6 +52,9 @@ A friend added today isn't due today, so the setup never says Leo is waiting or 
   sign-in and changes nothing you have. In practice the flame step shows the flame and stars you have now.
 - **The crisis screen** (its own window) always shows above the setup. The morning check-in and the flame screens wait
   until the setup is closed.
+- **iOS's notification question** comes up once, on Today, after the setup has closed and with nothing else open. It asks
+  if the friend was saved with a catch-up rhythm, or a catch-up or a promise was saved (Tim, 2026-12-28; see
+  `specs/012-reminders`, decision 7). It never asks in practice or after "I already have an account".
 - Text and call open Messages and the Phone app. Nudge can't see whether you sent it, so it asks: "Did you text Leo?"
 - Phone numbers stay on the phone. No AI is used in the setup.
 - It uses parts the app already has, with no new table, column or endpoint.
