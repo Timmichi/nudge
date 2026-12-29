@@ -155,6 +155,25 @@ struct BubbleMotionTests {
         }
     }
 
+    /// The same for usual bubbles in two rows, the row on most days. Only the room they give each other as the front
+    /// one grows takes a bubble off its line.
+    @Test func usualBubblesStayUnderTheFinger() throws {
+        let motion = board([88, 84, 86, 88, 84, 86])
+        #expect(try #require(motion.strip).wide == false)
+        for _ in 0..<240 { _ = motion.step(1.0 / 120) }
+        let before = motion.physics.bodies
+        motion.scrollBegan()
+        for frame in 1...40 {
+            let travel = CGFloat(frame) * -7.5
+            _ = motion.scroll(travel: travel)
+            _ = motion.step(1.0 / 120)
+            for body in before {
+                let now = try #require(motion.physics.body(body.id)).position.x
+                #expect(abs(now - body.position.x - travel) <= 25)
+            }
+        }
+    }
+
     /// Breaks if a bubble fades out while it's still in view, or comes in see-through (Tim's recording, 2026-12-28).
     @Test func aBubbleInViewIsNeverSeeThrough() {
         let motion = bigOnes()
@@ -251,6 +270,51 @@ struct BubbleMotionTests {
         motion.hold(nil)
         _ = motion.step(1.0 / 120)
         #expect(try #require(motion.physics.body("a")).opacity > 0.9)
+    }
+
+    /// Breaks if a bubble comes in see-through on a swipe right after another one was let go.
+    @Test func rightAfterAHoldTheOthersComeInSolid() {
+        let motion = bigOnes()
+        motion.hold("a")
+        for _ in 0..<30 { _ = motion.step(1.0 / 120) }
+        motion.hold(nil)
+        for _ in 0..<12 { _ = motion.step(1.0 / 120) }
+        motion.scrollBegan()
+        for frame in 1...40 {
+            _ = motion.scroll(travel: CGFloat(frame) * -7.5)
+            _ = motion.step(1.0 / 120)
+            for body in motion.physics.bodies
+            where body.id != "a" && body.position.x + body.radius > 10 && body.position.x - body.radius < 392 {
+                #expect(body.opacity > 0.95)
+            }
+        }
+    }
+
+    /// Breaks if a row pulled past its end jumps when it's touched again before it has eased back.
+    @Test func touchedAgainPastTheEndItDoesntJump() throws {
+        var strip = try #require(bigOnes().strip)
+        strip.dragBegan()
+        _ = strip.dragChanged(strip.maxScroll + 1)
+        strip.dragEnded(velocity: 0)
+        strip.step(1.0 / 120)
+        let caught = strip.scroll
+        #expect(caught > strip.maxScroll + 0.2)
+        strip.dragBegan()
+        _ = strip.dragChanged(0)
+        #expect(abs(strip.scroll - caught) < 0.001)
+    }
+
+    /// Breaks if the board getting shorter or taller sends the row to another bubble.
+    @Test(arguments: [-60, 60] as [CGFloat]) func whenTheBoardChangesHeightTheOneAtTheLeftStays(by change: CGFloat)
+        throws
+    {
+        var strip = try #require(board([128, 129, 120, 119, 120, 124, 121, 128]).strip)
+        func leftEdge(_ k: Int) -> CGFloat { strip.target(k).spot.x - (strip.radii[strip.order[k]] ?? 0) }
+        let start = leftEdge(0)
+        strip = scroll(strip, by: Double((leftEdge(4) - start) / BubbleStrip.wideUnit))
+        #expect(abs(leftEdge(4) - start) < 1)
+        strip.zone.height += change
+        #expect(abs(leftEdge(4) - start) < 1)
     }
 
     /// Breaks if larger text sends the row to another bubble: the one at the left stays there.

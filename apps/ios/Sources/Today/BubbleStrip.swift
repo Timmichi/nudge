@@ -11,7 +11,7 @@ import NudgeUI
 /// `BubblePhysics`, which the bubbles follow.
 struct BubbleStrip {
     /// Where the strip lays bubbles out, in the board's points: its width, and the height above the floor.
-    var zone: CGSize { didSet { pack() } }
+    var zone: CGSize { didSet { if zone != oldValue { resize() } } }
     /// Today's first four don't fit together, so each bubble has the room its own size needs.
     let wide: Bool
     /// Each bubble's measured radius, for `wide`.
@@ -54,6 +54,8 @@ struct BubbleStrip {
     /// Let go, how many seconds of its speed it goes on for: a flick reaches the next bubble at most, and a light one
     /// settles back (Tim, 2026-12-28).
     static let glideFor: Double = 0.12
+    /// Past an end, the share of the finger's way it moves.
+    static let pastEnd: Double = 0.3
     /// When `wide`, the room a bubble not measured yet is given: about a usual one's.
     static let usualRadius: CGFloat = 100
 
@@ -79,8 +81,8 @@ struct BubbleStrip {
     private func isOut(_ circle: CGRect) -> Bool { circle.maxX > zone.width + Self.margin }
     /// How far the finger goes to move `scroll` by one: the bubbles stay right under it.
     var travelPerBubble: CGFloat { wide ? Self.wideUnit : zone.width * Self.step }
-    /// How far left the strip has gone, in points, when `wide`: every bubble goes along with it.
-    var travelled: CGFloat { wide ? CGFloat(scroll) * Self.wideUnit : 0 }
+    /// How far left the strip has gone, in points: every bubble goes along with it.
+    var travelled: CGFloat { CGFloat(scroll) * travelPerBubble }
     /// The place nearest to where it is now that it can stop at: a bubble, or an end.
     private var rest: Double { rest(near: scroll) }
 
@@ -154,7 +156,7 @@ struct BubbleStrip {
         }
     }
 
-    /// New sizes move the places of a `wide` strip's bubbles: wherever it is or is headed, it stays at the same bubble.
+    /// New sizes, or a new height, move the places of a `wide` strip's bubbles: wherever it is or is headed, it stays at the same bubble.
     private mutating func resize() {
         let old = circles.indices.map(place)
         pack()
@@ -174,7 +176,9 @@ struct BubbleStrip {
     mutating func dragBegan() {
         dragging = true
         teasing = false
-        dragStart = scroll
+        // Caught past an end, where it had moved only part of the finger's way (`dragChanged`): it goes on from there.
+        let end = min(max(scroll, minScroll), maxScroll)
+        dragStart = end + (scroll - end) / Self.pastEnd
         goal = nil
         bumped = false
     }
@@ -185,11 +189,11 @@ struct BubbleStrip {
         var s = dragStart + units
         var pastEnd = false
         if s < minScroll {
-            s = minScroll - (minScroll - s) * 0.3
+            s = minScroll - (minScroll - s) * Self.pastEnd
             pastEnd = true
         }
         if s > maxScroll {
-            s = maxScroll + (s - maxScroll) * 0.3
+            s = maxScroll + (s - maxScroll) * Self.pastEnd
             pastEnd = true
         }
         scroll = s

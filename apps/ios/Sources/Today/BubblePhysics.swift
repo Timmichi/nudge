@@ -196,8 +196,8 @@ struct BubblePhysics {
             homes[bodies[i].id]?.y += target.spot.y - bodies[i].spot.y
             if dx != 0, bodies[i].id != held {
                 bodies[i].position.x += dx
-                // One on its way home from a hold is still where it was let go: it fades as it goes.
-                if homes[bodies[i].id] == nil {
+                // The one just let go is still where the finger left it: it fades as it goes home.
+                if bodies[i].id != landing {
                     bodies[i].opacity = min(max(bodies[i].opacity + target.fade - bodies[i].fade, 0), 1)
                 }
             }
