@@ -129,7 +129,7 @@ struct FloatingBubbles: View {
     /// How far in from the left the board starts: it's centred when the space is wider than it (a short phone, or
     /// larger text, scales it to the height). The strip already runs the space's whole width, so it starts at the edge.
     private var inset: CGFloat {
-        motion.strip == nil ? HoldLayout.boardInset(area: area, board: board, scale: scale) : 0
+        motion.scrolls ? 0 : HoldLayout.boardInset(area: area, board: board, scale: scale)
     }
 
     var body: some View {
@@ -139,15 +139,9 @@ struct FloatingBubbles: View {
                 HoldFriend(bubble: held, stage: stage).offset(y: NudgeMotion.Hold.stageTop)
             }
             ForEach(bubbles) { bubble in
-                let node = motion.physics.body(bubble.id)
-                let position = node?.position ?? .zero
                 let isHeld = bubble.id == hold.id
-                let lift =
-                    isHeld ? NudgeMotion.Hold.liftScale * (hold.over == nil ? 1 : NudgeMotion.Hold.overAction) : 1
-                // Picked up, any bubble becomes the same size on screen, whatever its words (the motion prototype).
-                let radius = node?.radius ?? 0
-                let size = isHeld && radius > 0 ? NudgeMotion.Hold.heldSize / (2 * radius) : scale * (node?.scale ?? 1)
                 BubbleView(bubble)
+                    .environment(\.nudgeGlassAsPicture, true)
                     // Its laid-out width, before the board's scale: what it pushes the others away with.
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.width
@@ -157,23 +151,11 @@ struct FloatingBubbles: View {
                     .contentShape(Circle())
                     .modifier(answers(bubble))
                     .modifier(Squash(trigger: squashes[bubble.id] ?? 0, still: reduceMotion))
-                    .scaleEffect(size * lift)
-                    // Only the dimming takes this ease: the held one's size keeps the lift and return springs.
-                    .animation(NudgeMotion.Hold.stagedFade) {
-                        $0.opacity(motion.physics.isFaint(bubble.id) ? NudgeMotion.Hold.stagedOpacity : 1)
-                    }
-                    .opacity(node?.opacity ?? 0)
-                    .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
-                    // The held one over the others (under the stage's pills), and on its way home; the rest by `depth`.
-                    .zIndex(isHeld || motion.physics.landing == bubble.id ? 10_000 : node?.depth ?? 0)
-                    // `position` fills the board, so the bubble's own point on it anchors how it leaves.
-                    .transition(
-                        Leaving(
-                            id: bubble.id, asking: bubble.asking, sentAway: sentAway, at: anchor(onScreen(position)),
-                            reduceMotion: reduceMotion)
-                    )
-                    // Off the strip's ends, faded away: not there to touch.
-                    .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
+                    .modifier(
+                        Floats(
+                            bubble: bubble, motion: motion, scale: scale, inset: inset, bounds: bounds, isHeld: isHeld,
+                            overAction: isHeld && hold.over != nil, finger: isHeld ? hold.point : nil,
+                            sentAway: sentAway, reduceMotion: reduceMotion))
             }
             if let held {
                 HoldStage(actions: actions(for: held), over: hold.over, stage: stage) {
@@ -194,12 +176,17 @@ struct FloatingBubbles: View {
             leaving.contains(where: sentAway) && !reduceMotion ? nil : NudgeMotion.Hold.leave, value: bubbles.map(\.id)
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .overlay(alignment: .bottom) { line.padding(.bottom, NudgeSpace.underBubbles) }
+        .overlay(alignment: .bottom) {
+            UnderBubbles(
+                motion: motion, hint: hint, held: hold.id != nil, height: lineHeight, reduceMotion: reduceMotion
+            )
+            .padding(.bottom, NudgeSpace.underBubbles)
+        }
         .contentShape(Rectangle())
-        .simultaneousGesture(scrollGesture, including: motion.strip == nil && onSwipe == nil ? .subviews : .all)
+        .simultaneousGesture(scrollGesture, including: !motion.scrolls && onSwipe == nil ? .subviews : .all)
         // VoiceOver's three-finger swipe moves the strip along by three bubbles.
         .accessibilityScrollAction { edge in
-            guard motion.strip != nil else { return }
+            guard motion.scrolls else { return }
             beganScrolling()
             motion.page(by: edge == .leading ? -3 : 3)
         }
@@ -279,11 +266,6 @@ struct FloatingBubbles: View {
                 strip: CGSize(width: max(board.width, width / max(scale, 0.1)), height: stripFloor)),
             fresh: fresh, teasing: !scrolledOnce, inPlace: arrivesInPlace && !placed)
         placed = true
-    }
-
-    /// A point in this view as a share of its size, to scale something drawn there about that point.
-    private func anchor(_ point: CGPoint) -> UnitPoint {
-        UnitPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))
     }
 
     /// Where bubble `id` is on screen, in `TodayView.space`, and how big; nil once the board has let it go.
@@ -530,16 +512,84 @@ struct FloatingBubbles: View {
         scrollEnded = .now
         motion.scrollEnded(velocity: velocity)
     }
+}
 
-    /// The one line under the bubbles, centred above the tray (spec F3): the hint while it's on, otherwise the strip's
-    /// pill, "N more ›" and "↺ Back to start" while scrolled. Nothing while a bubble is held. Changes fade.
-    private var line: some View {
+/// Where a bubble is, how big and how clear. This alone is read again each frame while the bubbles move, so their words
+/// and glass aren't built again.
+private struct Floats: ViewModifier {
+    let bubble: Bubble
+    let motion: BubbleMotion
+    let scale: CGFloat
+    let inset: CGFloat
+    /// The bubbles' view's size.
+    let bounds: CGSize
+    let isHeld: Bool
+    let overAction: Bool
+    /// Where the finger has it while it's held.
+    let finger: CGPoint?
+    let sentAway: (String) -> Bool
+    let reduceMotion: Bool
+    @State private var last = Last()
+
+    /// How it was last: answered, it's gone from the physics at once, and swells and fades from there.
+    private final class Last {
+        private var seen: (node: BubblePhysics.Body?, inFront: Bool, faint: Bool) = (nil, false, false)
+        func known(_ id: String, in physics: BubblePhysics) -> (
+            node: BubblePhysics.Body?, inFront: Bool, faint: Bool
+        ) {
+            if let node = physics.body(id) {
+                seen = (node, physics.held == id || physics.landing == id, physics.isFaint(id))
+            }
+            return seen
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let (node, inFront, faint) = last.known(bubble.id, in: motion.physics)
+        let position = node?.position ?? .zero
+        let here = CGPoint(x: inset + position.x * scale, y: position.y * scale)
+        let lift = isHeld ? NudgeMotion.Hold.liftScale * (overAction ? NudgeMotion.Hold.overAction : 1) : 1
+        // Picked up, any bubble becomes the same size on screen, whatever its words (the motion prototype).
+        let radius = node?.radius ?? 0
+        let size = isHeld && radius > 0 ? NudgeMotion.Hold.heldSize / (2 * radius) : scale * (node?.scale ?? 1)
+        content
+            .scaleEffect(size * lift)
+            // Only the dimming takes this ease: the held one's size keeps the lift and return springs.
+            .animation(NudgeMotion.Hold.stagedFade) {
+                $0.opacity(faint ? NudgeMotion.Hold.stagedOpacity : 1)
+            }
+            .opacity(node?.opacity ?? 0)
+            .position(finger ?? here)
+            // The held one over the others (under the stage's pills), and on its way home; the rest by `depth`.
+            .zIndex(isHeld || inFront ? 10_000 : node?.depth ?? 0)
+            // `position` fills the board, so the bubble's own point on it anchors how it leaves.
+            .transition(
+                Leaving(
+                    id: bubble.id, asking: bubble.asking, sentAway: sentAway,
+                    at: UnitPoint(x: here.x / max(bounds.width, 1), y: here.y / max(bounds.height, 1)),
+                    reduceMotion: reduceMotion)
+            )
+            // Off the strip's ends, faded away: not there to touch.
+            .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
+    }
+}
+
+/// The one line under the bubbles, centred above the tray (spec F3): the hint while it's on, otherwise the strip's
+/// pill, "N more ›" and "↺ Back to start" while scrolled. Nothing while a bubble is held. Changes fade.
+private struct UnderBubbles: View {
+    let motion: BubbleMotion
+    let hint: (systemImage: String, text: String)?
+    let held: Bool
+    let height: CGFloat
+    let reduceMotion: Bool
+
+    var body: some View {
         let strip = motion.strip
         let showing = BottomLine.showing(
             hintDue: hint != nil && strip?.hasPill != false, more: strip?.hasPill ?? false,
             scrolled: !(strip?.atStart ?? true),
-            held: hold.id != nil)
-        return ZStack {
+            held: held)
+        ZStack {
             switch showing {
             case .hint:
                 if let hint { HintLine(systemImage: hint.systemImage, text: hint.text).transition(.opacity) }
@@ -556,12 +606,11 @@ struct FloatingBubbles: View {
                 EmptyView()
             }
         }
-        .frame(minHeight: lineHeight)
+        .frame(minHeight: height)
         .padding(.horizontal, NudgeSpace.page)
         .animation(NudgeMotion.settle, value: showing)
         .nudgeFadesUnderGlass()
     }
-
 }
 
 /// What a bubble answers to: the hold, a tap, and the same for VoiceOver, Switch Control and Full Keyboard Access
@@ -652,7 +701,11 @@ struct BoardSeat: Equatable {
     /// Where the board is now. Stars held back by a sheet ask for it when they play, and the board may have moved.
     @ObservationIgnored var seat = BoardSeat()
     /// More bubbles than fit: the strip they scroll on (spec F3); nil while they sit in a cluster.
-    private(set) var strip: BubbleStrip?
+    private(set) var strip: BubbleStrip? {
+        didSet { if scrolls != (strip != nil) { scrolls = strip != nil } }
+    }
+    /// Whether they're on the strip: unlike `strip`, it doesn't change with every frame of a swipe.
+    private(set) var scrolls = false
     /// The ids the strip was last laid out for, in the server's order: the same ids in a new order (one became more
     /// important) rearrange it; the very same list (a rescale) keeps its places and the scroll.
     @ObservationIgnored private var stripIDs: [String] = []

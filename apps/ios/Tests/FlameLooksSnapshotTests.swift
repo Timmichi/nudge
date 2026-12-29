@@ -28,6 +28,15 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(TodayBubbleStates(.longOptional), named: "today-bubbles-long-optional-\(mode)", scheme)
     }
 
+    /// Break: the picture of the glass that Today's bubbles wear stops looking like the glass itself (its rim, its
+    /// shadow or its size). The same approved pictures, drawn that way.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func todayBubblesWearingAPicture(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            TodayBubbleStates().environment(\.nudgeGlassAsPicture, true),
+            named: "today-bubbles-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Break: words touching the glass or cut short at the largest size the bubbles grow to.
     @Test func todayBubblesLargeText() async throws {
         try await assertSnapshot(
