@@ -335,6 +335,19 @@ describe("days on the edges", () => {
       ["Friday", "dinner friday or satuday"],
       ["Friday", "Call Noah tomorrow and dinner with Priya Friday"],
     ] as const) expect([message, typed(said, message)]).toEqual([message, false]);
+    // The other weekdays have cards of their own, each right or a day off the same way (Dec 28's real-AI run).
+    const beside = (message: string, ...cards: [said: string, modelRead: string][]): boolean =>
+      miscounted("2027-01-03", "Saturday", [message], today, cards.map(([said, modelRead]) => ({ said, modelRead })));
+    expect(beside("help Noah move Saturday and Sunday", ["Sunday", "2027-01-04"])).toBe(true);
+    expect(beside("help Noah move Thursday and sat", ["Thursday", "2026-12-31"])).toBe(true);
+    expect(beside("help Noah move Saturday and Sunday")).toBe(false);
+    // The two swapped, a week later, or a day only one of them is for.
+    expect(beside("help Noah move Saturday and Sunday", ["Sunday", "2027-01-02"])).toBe(false);
+    expect(beside("help Noah move Saturday and Sunday", ["Sunday", "2027-01-11"])).toBe(false);
+    expect(beside("help Noah move Friday, Saturday and Sunday", ["Sunday", "2027-01-04"])).toBe(false);
+    for (const message of ["Saturday and next Sunday", "Saturday and the Sunday after", "Saturday, and call Noah before Sunday", "Saturday and a week from Sunday"]) {
+      expect([message, beside(message, ["Sunday", "2027-01-04"])]).toEqual([message, false]);
+    }
     // "When's the party?" "Friday": the call is the day after it, and only the message before says so.
     expect(typed("Friday", "Friday", "2027-01-02", "Call Noah the day after the party")).toBe(false);
     expect(typed("Friday", "Friday", "2027-01-02", "Dinner with Noah")).toBe(true);

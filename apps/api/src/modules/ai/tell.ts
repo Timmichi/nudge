@@ -9,7 +9,7 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome, reminderDay } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
-import { dayFor, inComingYear, saysHowLong } from "../../rules/day-words.js";
+import { dayFor, inComingYear, saysHowLong, weekdaysBeside } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
@@ -38,7 +38,7 @@ import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
 import { sentSoFar, type SentNote } from "./sent-so-far.js";
-import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
+import { cardDays, checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
 import { DAY_AFTER, dayMiscounted } from "./tell-repeats.js";
 
 export interface TellAsk {
@@ -1160,15 +1160,21 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
   }
 }
 
+const weekdayNames = (day: string): string[] => [onDay(day, { weekday: "long" }), onDay(day, { weekday: "short" })];
+
 // Whether Nudge's words name the day the model miscounted ("Make it a promise for Sat, Jan 2?"), when the card under them
 // says code's, Fri, Jan 1 (dayMiscounted).
 function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
+  const days = cardDays(cards, ask.today);
   return cards.some((card) => {
     if (card.kind === "note") return false;
     const [day, written] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
     const asDate = inComingYear(written, day, ask.today);
-    if (!dayMiscounted(asDate, day, yourMessages(ask), ask.today)) return false;
-    const names = [onDay(asDate, { weekday: "long" }), onDay(asDate, { weekday: "short" }), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
+    if (!dayMiscounted(asDate, day, yourMessages(ask), ask.today, days)) return false;
+    // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday". Its date still
+    // counts: "Saturday, Jan 3 and Sunday" would be wrong over a card for Sat, Jan 2.
+    const right = weekdaysBeside({ said: day, modelRead: asDate }, days, ask.today).flatMap((read) => weekdayNames(read.day));
+    const names = [...weekdayNames(asDate).filter((name) => !right.includes(name)), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
     return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);
   });
 }

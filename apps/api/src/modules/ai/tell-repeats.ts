@@ -1,7 +1,7 @@
 // The repeat a chat card's words say (specs/016-repeats, "Tell Nudge"). The answer's form has no room for a field of its
 // own (test/tell-format.test.ts), so the model copies your repeat words as the card's day ("every Tuesday"), with the
 // first date as its reading. Code makes the repeat and works out that first date.
-import { dayFor, isDay, miscounted, pingDayFor, weekdayOf } from "../../rules/day-words.js";
+import { dayFor, isDay, miscounted, pingDayFor, weekdayOf, type CardDay } from "../../rules/day-words.js";
 import { repeatFor, saysRepeat } from "../../rules/repeat-words.js";
 import { nextDate, startingFrom, type Repeat } from "../../rules/repeats.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -38,9 +38,9 @@ const countedOff = (repeat: Repeat, modelDay: string, yours: string[], from: str
 
 // Whether the model miscounted the day a card's words say (rules/day-words.ts, miscounted), also one of a repeat's:
 // "friday", "every other Friday".
-export function dayMiscounted(modelDay: string, words: string, yours: string[], from: string): boolean {
+export function dayMiscounted(modelDay: string, words: string, yours: string[], from: string, cards: CardDay[]): boolean {
   const repeat = saysRepeat(words) ? repeatFor(words, from, from) : null;
-  return repeat === null ? miscounted(modelDay, words, yours, from) : countedOff(repeat, modelDay, yours, from) && !onItsDays(repeat, modelDay);
+  return repeat === null ? miscounted(modelDay, words, yours, from, cards) : countedOff(repeat, modelDay, yours, from) && !onItsDays(repeat, modelDay);
 }
 
 // Whether the model's date is one of the repeat's. A start you said ("starting Monday") has to match too; with none,
