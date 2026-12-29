@@ -71,6 +71,7 @@ struct SetupPickFriend: View {
     }
 
     private func closeName() {
+        flow.closeName()
         focused = false
         withAnimation(NudgeMotion.settle) { typing = false }
     }

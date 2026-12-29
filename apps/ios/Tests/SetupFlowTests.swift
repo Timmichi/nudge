@@ -61,6 +61,17 @@ import Testing
         #expect(flow.friend.firstName == "Sam" && flow.friend.contactId == nil && flow.news == nil)
     }
 
+    /// Break: you give up on a contact with no name, type Sam, and Sam gets that contact's number.
+    @Test func closingTheNameFieldsDropsAContactWithNoName() {
+        let flow = SetupFlow()
+        #expect(!flow.pick(PickedContact(CNMutableContact())))
+        flow.closeName()
+        flow.type(first: "Sam", last: "")
+        #expect(flow.friend.firstName == "Sam" && flow.friend.contactId == nil)
+        flow.closeName()
+        #expect(flow.friend.firstName == "Sam")
+    }
+
     /// Break: a pasted name longer than the server's 60 letters, so saving fails after sign-in.
     @Test func namesFitTheServer() {
         #expect(flow(String(repeating: "a", count: 80), "").friend.firstName.count == 60)
