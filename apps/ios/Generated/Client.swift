@@ -414,9 +414,9 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Make your account, or update its time zone
+    /// Make your account, or update its time zone and what you hope for
     ///
-    /// Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
+    /// hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
@@ -1041,7 +1041,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Change a friend's name, contact, rhythm, birthday, pronouns or nudges
+    /// Change a friend's name, contact, rhythm, birthday, pronouns, hopes or nudges
     ///
     /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName, contactId or pronouns; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday has passed. A birthday change moves that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its nudge at once. 404 for an id that isn't one of your friends.
     ///

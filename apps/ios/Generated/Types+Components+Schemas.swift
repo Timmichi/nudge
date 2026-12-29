@@ -531,6 +531,17 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
             internal var pronouns: Components.Schemas.FriendInput.pronounsPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/hopesPayload`.
+            internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case closer = "closer"
+                case steady = "steady"
+                case back = "back"
+                case gentle = "gentle"
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/hopes`.
+            internal typealias hopesPayload = [Components.Schemas.FriendInput.hopesPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/FriendInput/hopes`.
+            internal var hopes: Components.Schemas.FriendInput.hopesPayload?
             /// - Remark: Generated from `#/components/schemas/FriendInput/pips`.
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
@@ -648,6 +659,7 @@ extension Components {
             ///   - rhythmDays:
             ///   - birthday:
             ///   - pronouns:
+            ///   - hopes:
             ///   - pips:
             ///   - lastCaughtUpOn:
             ///   - onBreak:
@@ -669,6 +681,7 @@ extension Components {
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
                 pronouns: Components.Schemas.FriendInput.pronounsPayload? = nil,
+                hopes: Components.Schemas.FriendInput.hopesPayload? = nil,
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
                 onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
@@ -690,6 +703,7 @@ extension Components {
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
                 self.pronouns = pronouns
+                self.hopes = hopes
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
                 self.onBreak = onBreak
@@ -712,6 +726,7 @@ extension Components {
                 case rhythmDays
                 case birthday
                 case pronouns
+                case hopes
                 case pips
                 case lastCaughtUpOn
                 case onBreak
@@ -2211,6 +2226,17 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
             internal var pronouns: Components.Schemas.Friend.pronounsPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/hopesPayload`.
+            internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case closer = "closer"
+                case steady = "steady"
+                case back = "back"
+                case gentle = "gentle"
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/hopes`.
+            internal typealias hopesPayload = [Components.Schemas.Friend.hopesPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/Friend/hopes`.
+            internal var hopes: Components.Schemas.Friend.hopesPayload?
             /// - Remark: Generated from `#/components/schemas/Friend/pips`.
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
@@ -2328,6 +2354,7 @@ extension Components {
             ///   - rhythmDays:
             ///   - birthday:
             ///   - pronouns:
+            ///   - hopes:
             ///   - pips:
             ///   - lastCaughtUpOn:
             ///   - onBreak:
@@ -2349,6 +2376,7 @@ extension Components {
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.Friend.birthdayPayload? = nil,
                 pronouns: Components.Schemas.Friend.pronounsPayload? = nil,
+                hopes: Components.Schemas.Friend.hopesPayload? = nil,
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
                 onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
@@ -2370,6 +2398,7 @@ extension Components {
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
                 self.pronouns = pronouns
+                self.hopes = hopes
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
                 self.onBreak = onBreak
@@ -2392,6 +2421,7 @@ extension Components {
                 case rhythmDays
                 case birthday
                 case pronouns
+                case hopes
                 case pips
                 case lastCaughtUpOn
                 case onBreak
