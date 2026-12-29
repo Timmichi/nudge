@@ -126,7 +126,7 @@ struct RootView: View {
                     // A new identity per user, so a different user never sees the last one's answer.
                     HomeView(
                         api: session.api, account: userID.uuidString, isTestUser: session.isTestUser,
-                        signOut: session.signOut
+                        asksToNotify: $setup.asksToNotify, signOut: session.signOut
                     )
                     .id(userID)
                     // For Settings › Staging's "Copy sign-in for the chat inspector" (StagingTodayGroup).

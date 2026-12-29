@@ -12,6 +12,8 @@ struct HomeView: View {
     let api: Client
     /// A test user (Mac only) has no Apple ID, so deleting skips confirming with Apple.
     let isTestUser: Bool
+    /// The first setup left iOS's notification question for Today.
+    @Binding private var asksToNotify: Bool
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
@@ -66,9 +68,13 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameter account: who's signed in, so the chat and the note kept on this phone are theirs alone.
-    init(api: Client, account: String, isTestUser: Bool, signOut: @escaping () async -> Void) {
+    init(
+        api: Client, account: String, isTestUser: Bool, asksToNotify: Binding<Bool> = .constant(false),
+        signOut: @escaping () async -> Void
+    ) {
         self.api = api
         self.isTestUser = isTestUser
+        _asksToNotify = asksToNotify
         self.signOut = signOut
         let friends = FriendsStore(api: api)
         let today = TodayStore(api: api)
@@ -312,6 +318,16 @@ struct HomeView: View {
                     friends.askToNotify = askToNotify
                     chat.askToNotify = askToNotify
                 }
+                .task(id: asksNow) {
+                    guard asksNow else { return }
+                    // The flame's number rolls up first.
+                    try? await Task.sleep(for: FlameMoment.beat + FlameMoment.glowFor)
+                    guard !Task.isCancelled else { return }
+                    asksToNotify = false
+                    // Answering it isn't coming back from the background, so it mustn't pop the check-in open.
+                    wentToBackground = false
+                    today.askToNotify()
+                }
                 // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
                     isPresented: Binding {
@@ -492,6 +508,16 @@ struct HomeView: View {
 
     /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
     private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
+
+    /// The first setup's notification question waits until Today shows with nothing over it, or about to open by itself:
+    /// the check-in, a promise's question, the flame's full screens (specs/019-first-setup).
+    private var asksNow: Bool {
+        guard asksToNotify, let board = today.board, chrome.tab == .today, !today.covered, today.sheet == nil,
+            today.friendPage == nil, today.question == nil, !checkIn.goesFirst
+        else { return false }
+        return flameScreens.showing == nil && board.flame?.wentUp?.milestone == nil
+            && flameScreens.due(board, name: { id in friends.all.first { $0.id == id }?.name }) == nil
+    }
 
     /// Opens a blank page, or one that starts with an example's words.
     private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }

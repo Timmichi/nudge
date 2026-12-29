@@ -4,10 +4,10 @@ import SwiftUI
 /// The first setup as a new person gets it, with a way out for someone who already has an account.
 struct FirstSetup: View {
     let session: SessionStore?
-    /// Your friend is saved; a few screens are left.
-    let onSaved: () -> Void
+    /// Your friend is saved; a few screens are left. Both say whether what's saved leads to a notification.
+    let onSaved: (_ asksToNotify: Bool) -> Void
     /// On to Today.
-    let onEnd: () -> Void
+    let onEnd: (_ asksToNotify: Bool) -> Void
     @State private var flow = SetupFlow()
     @State private var hasAccount = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,14 +15,16 @@ struct FirstSetup: View {
     var body: some View {
         ZStack {
             if hasAccount {
-                SetupHasAccount(session: session, onBack: { hasAccount = false }, onEnd: onEnd)
+                SetupHasAccount(session: session, onBack: { hasAccount = false }, onEnd: { onEnd(false) })
             } else {
-                SetupView(flow: flow, session: session, onAccount: signIn, onEnd: onEnd)
+                SetupView(flow: flow, session: session, onAccount: signIn) {
+                    onEnd(flow.leadsToNotifications)
+                }
             }
         }
         .transition(.opacity)
         .animation(NudgeMotion.page(reduceMotion: reduceMotion), value: hasAccount)
-        .onChange(of: flow.isSaved) { _, saved in if saved { onSaved() } }
+        .onChange(of: flow.isSaved) { _, saved in if saved { onSaved(flow.leadsToNotifications) } }
         // One sky under both while they change.
         .nudgeSky()
     }

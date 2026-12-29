@@ -62,6 +62,31 @@ import Testing
         #expect(gate().screen(for: .signedOut) == .signIn)
     }
 
+    // Break: iOS's question never comes after the setup, or comes on every opening of the app after it.
+    @Test func theNotificationQuestionIsLeftForTodayOnce() {
+        let gate = gate()
+        gate.finish()
+        #expect(!gate.asksToNotify)
+        gate.finish(asksToNotify: true)
+        #expect(gate.asksToNotify)
+        gate.asksToNotify = false
+        #expect(!self.gate().asksToNotify)
+    }
+
+    // Break: closing the app on the flame, before Today could ask, means iOS never asks.
+    @Test func theQuestionIsKeptWhenTheAppCloses() {
+        gate().saved(asksToNotify: true)
+        #expect(gate().asksToNotify)
+    }
+
+    // Break: you sign out before Today could ask, and the next person to sign in on this phone is asked.
+    @Test func theQuestionGoesWhenYouSignOut() {
+        let gate = gate()
+        gate.finish(asksToNotify: true)
+        gate.follow(.signedOut)
+        #expect(!gate.asksToNotify && !self.gate().asksToNotify)
+    }
+
     // Break: a build without a server shows a setup that can't sign in, instead of saying what's missing.
     @Test func aBuildWithoutAServerSaysSo() {
         #expect(gate().screen(for: nil) == .signIn)

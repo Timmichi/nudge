@@ -17,19 +17,27 @@ import Observation
     }
     /// Your friend is saved; the last screens still show.
     private var isSaved = false
+    /// What the setup saved leads to a notification, so Today asks iOS's question once nothing covers it. Kept on this
+    /// phone until then: the app may close first.
+    var asksToNotify: Bool {
+        didSet { defaults.set(asksToNotify, forKey: Self.asksToNotifyKey) }
+    }
     private let defaults: UserDefaults
 
     static let finishedKey = "so.trynudge.app.setupFinished"
     static let underWayKey = "so.trynudge.app.setupUnderWay"
+    static let asksToNotifyKey = "so.trynudge.app.setupAsksToNotify"
 
     init(defaults: UserDefaults = .standard, arguments: [String] = CommandLine.arguments) {
         self.defaults = defaults
         isFinished = defaults.bool(forKey: Self.finishedKey)
         isUnderWay = defaults.bool(forKey: Self.underWayKey)
+        asksToNotify = defaults.bool(forKey: Self.asksToNotifyKey)
         #if DEBUG
             // UI tests start signed out, at the plain sign-in unless they ask for the setup.
             if arguments.contains(SessionStore.resetSessionArgument) {
                 isFinished = !arguments.contains(Self.setupArgument)
+                asksToNotify = false
             }
         #endif
     }
@@ -46,8 +54,12 @@ import Observation
 
     /// Follows the sign-in state as it changes.
     func follow(_ state: SessionStore.State?) {
-        // Signed out on the last screens: nothing on them works without an account.
-        if state == .signedOut, isSaved { isFinished = true }
+        if state == .signedOut {
+            // The question was about that account; the next one to sign in may have saved nothing.
+            asksToNotify = false
+            // Signed out on the last screens: nothing on them works without an account.
+            if isSaved { isFinished = true }
+        }
         guard !isFinished else { return }
         switch state {
         case .signedOut: isUnderWay = true
@@ -57,12 +69,14 @@ import Observation
     }
 
     /// Your friend is saved. The last screens still show, but closing the app now doesn't bring the setup back.
-    func saved() {
+    func saved(asksToNotify: Bool = false) {
+        self.asksToNotify = asksToNotify
         isSaved = true
         defaults.set(true, forKey: Self.finishedKey)
     }
 
-    func finish() {
+    func finish(asksToNotify: Bool = false) {
+        self.asksToNotify = asksToNotify
         isFinished = true
         defaults.set(true, forKey: Self.finishedKey)
     }

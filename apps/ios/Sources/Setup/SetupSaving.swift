@@ -37,9 +37,9 @@ struct SetupPicks {
     private let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
-    @ObservationIgnored private var friend: FriendItem?
+    @ObservationIgnored private(set) var friend: FriendItem?
     @ObservationIgnored private var newsSaved = false
-    @ObservationIgnored private var didSaved = false
+    @ObservationIgnored private(set) var didSaved = false
     /// Made once, so a resend of either answers with what was already saved.
     private let newsId = UUID()
     private let didId = UUID()
