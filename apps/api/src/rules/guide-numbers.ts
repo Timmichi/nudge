@@ -71,6 +71,16 @@ const COUNTS = [
 const SAID_ALONE = /^\s*(?:(?:it|that)(?:'s| is|'d be| would be)\s+)?(?:only |just )?$/i;
 const WORTH_IT = /(?:^\s*|(?:\b(?:is|be|worth|not|or|and|of|so)|'s|\bup:)\s+)(?:only |just )?$/i;
 
+// "Promises can repeat every week, every 2 weeks or monthly." says how a repeat works, and so does "Daily, every 2 weeks
+// or monthly." when you asked how one can. "Your gym promise repeats every 2 weeks" says what yours does, and so does
+// "Every 2 weeks." when you asked how often yours do.
+const CAN_REPEAT =
+  /\bcan (?:also |only )?(?:(?:be set|(?:set|make) (?:it|them|one|(?:(?:an?|any|your|the) (?:\w+ )?)?(?:promises?|reminders?))) (?:to )?)?repeat\b(?!.*\b(?:yours?|Friend|he|she|they|his|her|their|is|are|repeats|rhythms?)\b)/i;
+const ASKS_HOW_TO_REPEAT =
+  /^(?!.*\bhow often (?:do |does |is |are )?(?:my|our|the)\b).*(?:\b(?:can|could) (?!you\b|I\b|we\b)(?:\w+ ){1,5}?repeat\b|\b(?:can|could|do) (?:I|you|we) (?:set|make|get)\b.*\brepeat\b|\bhow do (?:promises |reminders )?repeats?\b)/is;
+const SOMEONES = /\b(?:yours?|Friend|he|she|they|his|her|their|rhythms?)\b/i;
+const IT_REPEATS = /(?<!\bhow often (?:\w+ ){1,3})(?<=\w )repeats\b/;
+
 // "asked" is your message, for a short answer to it ("How many stars is a call?", "20, or 30 if you keep a promise.").
 // "soFar" is the answer up to the end of this sentence: "His daughter is 5. Want a reminder?" isn't about Nudge yet, and
 // "all" is the whole answer, for a rule told first ("It's 400 a week. That's the limit on stars."). After a look-up the
@@ -84,12 +94,17 @@ export function fromGuide(guide: string, asked: string, lookedUp: boolean): From
     const counts = COUNTS.some((count) => count.test(told)) || (asksACount && !rule);
     const before = sentence.slice(0, number.index);
     const worth = /\bstars?\b/i.test(`${asked} ${soFar}`) && WORTH_IT.test(before) && (ASKS_WORTH.test(asked) || rule || !SAID_ALONE.test(before));
+    const after = sentence.slice(number.index + number[0].length);
+    // The guide's own words for it, so "every 3 weeks" and "every 2 months", which Nudge can't do, are never its.
+    const howOften = /\bevery $/i.test(before) && /^ weeks\b/i.test(after) && guide.includes(`every ${number[0]} weeks`);
+    const saysYours = SOMEONES.test(sentence) || IT_REPEATS.test(sentence);
+    if (howOften) return CAN_REPEAT.test(before) || (!lookedUp && ASKS_HOW_TO_REPEAT.test(asked) && !saysYours);
     return (
       (ABOUT_NUDGE.test(soFar) || ABOUT_NUDGE.test(asked) || (rule && ABOUT_NUDGE.test(all))) &&
       !counts &&
       (!lookedUp || worth) &&
       its.has(numbersIn(number[0])[0] ?? -1) &&
-      ITS_OWN.test(sentence.slice(number.index + number[0].length))
+      ITS_OWN.test(after)
     );
   };
 }
