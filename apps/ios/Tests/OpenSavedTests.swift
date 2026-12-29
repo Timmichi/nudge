@@ -243,7 +243,7 @@ import Testing
         _ = try await api([.json(.ok, nothing)]).getFriendNotes(path: .init(id: "noah")).ok
         let knows = FriendKnowsStore(api: api([]), friendId: "leo")
         await knows.load()
-        #expect(knows.problem == "Couldn't reach Nudge. Check your connection, then try again.")
+        #expect(knows.problem == "Couldn't reach Nudge.")
     }
 
     // Break: a note opened before not opening from what search found once the signal goes.

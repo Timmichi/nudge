@@ -91,7 +91,7 @@ import os
             Self.log.error("GET /v1/friends/:id/notes failed: \(String(describing: type(of: error)), privacy: .public)")
             // A card already showing stays as it is.
             await openSaved()
-            if known == nil { failure = "Couldn't reach Nudge. Check your connection, then try again." }
+            if known == nil { failure = "Couldn't reach Nudge." }
         }
     }
 

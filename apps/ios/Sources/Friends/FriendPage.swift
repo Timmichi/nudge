@@ -104,8 +104,9 @@ struct FriendPage: View {
             .animation(NudgeMotion.settle, value: today.pill?.id)
         }
         .toolbar(.hidden, for: .navigationBar)
-        // Read again whenever your notes change: back from one, its last words are saved a moment later.
-        .task(id: opened == nil ? notePages?.list.state : nil) {
+        // Read again whenever your notes change: back from one, its last words are saved a moment later. And when Friends
+        // is, so a page left open with no connection catches up.
+        .task(id: opened == nil ? NotesRead(list: notePages?.list.state, friendsRead: store.readShown) : nil) {
             guard opened == nil else { return }
             await knows.load()
             await notes.load()
@@ -161,7 +162,7 @@ struct FriendPage: View {
                 waited = true
             }
             // Read again when Nudge comes back to the front, and when anything about them changed.
-            .task(id: HistoryRead(isActive: scenePhase == .active, friend: friend)) {
+            .task(id: HistoryRead(isActive: scenePhase == .active, friend: friend, friendsRead: store.readShown)) {
                 if scenePhase == .active { await history.load() }
             }
         actions(friend)
@@ -298,6 +299,7 @@ struct FriendPage: View {
             }
             if let problem = knows.problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !knows.hasLoaded {
                     Button("Try again") { Task { await knows.load() } }.font(NudgeFont.button)
                         .foregroundStyle(NudgeColor.ink).frame(minHeight: 44)

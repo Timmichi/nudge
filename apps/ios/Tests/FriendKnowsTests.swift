@@ -70,6 +70,26 @@ import Testing
         #expect(knows.problem == "Couldn't remove that. Check your connection, then try again.")
     }
 
+    // Break: a fact taken off with × back on the page, opened again with no connection.
+    @Test func aFactTakenOffIsntInTheCopy() async {
+        let copy = SavedCopy.temporary()
+        copy.open(for: UUID())
+        func store(_ answers: [FakeServer.Answer]) -> FriendKnowsStore {
+            FriendKnowsStore(
+                api: APIClient.make(
+                    config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(answers),
+                    copy: copy,
+                    accessToken: { realToken }), friendId: "noah")
+        }
+        let online = store([Self.knows(Self.lena, Self.dry), Self.marked])
+        await online.load()
+        await online.remove("l1")
+        #expect(online.problem == nil)
+        let offline = store([])
+        await offline.load()
+        #expect(!offline.items.contains { $0.id == "l1" })
+    }
+
     // Break: the card read again while the pill shows (back from a note), and Undo then bringing nothing back.
     @Test func undoStillBringsItBackAfterTheCardIsReadAgain() async {
         let server = FakeServer([
@@ -126,7 +146,7 @@ import Testing
         let knows = store(FakeServer([.offline, Self.knows(Self.lena), .offline]))
         await knows.load()
         #expect(!knows.hasLoaded)
-        #expect(knows.problem == "Couldn't reach Nudge. Check your connection, then try again.")
+        #expect(knows.problem == "Couldn't reach Nudge.")
         await knows.load()
         await knows.load()
         #expect(knows.items.count == 2)

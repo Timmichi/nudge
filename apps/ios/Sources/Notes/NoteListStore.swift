@@ -248,7 +248,7 @@ struct Note: Codable, Equatable, Identifiable {
             guard !Task.isCancelled else { return nil }
             Self.log.error("GET /v1/notes/one/:id failed: \(String(describing: type(of: error)), privacy: .public)")
             // Opened on this phone before. A deleted one's copy is gone.
-            if let copy = try? await SavedCopy.$reading.withValue(true, operation: read) { return copy }
+            if let copy = try? await SavedCopy.$reading.withValue(true, operation: { try await read() }) { return copy }
             show(.couldntOpen)
             return nil
         }

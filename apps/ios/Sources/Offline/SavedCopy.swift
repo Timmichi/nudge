@@ -72,6 +72,11 @@ final class SavedCopy: ClientMiddleware {
         let (response, answer) = try await next(request, body, baseURL)
         guard let asker, let path = request.path else { return (response, answer) }
         if request.method == .delete, response.status.kind == .successful { forget(deleted: path, for: asker) }
+        if operationID == Operations.changeNoteLine.id, response.status.kind == .successful,
+            let line = path.split(separator: "/").last
+        {
+            forget(factsFrom: String(line), for: asker)
+        }
         // Older pages of a list aren't kept: only what a page opens with.
         guard Self.kept.contains(operationID), !path.contains("before="), !path.contains("after=") else {
             return (response, answer)
@@ -112,15 +117,28 @@ final class SavedCopy: ClientMiddleware {
     private func forget(deleted path: String, for asker: UUID) {
         let parts = path.split(separator: "/").map(String.init)
         guard let id = parts.last(where: { UUID(uuidString: $0) != nil }) else { return }
+        forget(for: asker) { $0.lastPathComponent.contains(id) || id == parts.last && Self.has(id, in: $0) }
+    }
+
+    /// A line of a note changed ("Nudge won't use this", say): what Nudge knows from it goes, until it's read again.
+    private func forget(factsFrom line: String, for asker: UUID) {
+        forget(for: asker) {
+            $0.lastPathComponent.contains("friends") && $0.lastPathComponent.hasSuffix("notes")
+                && Self.has(line, in: $0)
+        }
+    }
+
+    private func forget(for asker: UUID, where gone: (URL) -> Bool) {
         state.withLock {
             $0.lastDelete = $0.started
             let files = try? FileManager.default.contentsOfDirectory(
                 at: folder.appending(path: asker.uuidString), includingPropertiesForKeys: nil)
-            for file in files ?? [] {
-                let inside = id == parts.last && (try? Data(contentsOf: file))?.range(of: Data(id.utf8)) != nil
-                if inside || file.lastPathComponent.contains(id) { try? FileManager.default.removeItem(at: file) }
-            }
+            for file in files ?? [] where gone(file) { try? FileManager.default.removeItem(at: file) }
         }
+    }
+
+    private static func has(_ id: String, in file: URL) -> Bool {
+        (try? Data(contentsOf: file))?.range(of: Data(id.utf8)) != nil
     }
 
     /// Ids keep their dashes, so a deleted one is found in the names.
