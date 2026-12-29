@@ -380,6 +380,19 @@
               "they"
             ]
           },
+          "hopes": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "closer",
+                "steady",
+                "back",
+                "gentle"
+              ]
+            }
+          },
           "pips": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -1500,6 +1513,19 @@
               "they"
             ]
           },
+          "hopes": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "closer",
+                "steady",
+                "back",
+                "gentle"
+              ]
+            }
+          },
           "pips": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2370,6 +2396,21 @@
                     "timeZone": {
                       "type": "string"
                     },
+                    "hopes": {
+                      "maxItems": 6,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "closer",
+                          "steady",
+                          "back",
+                          "words",
+                          "gentle",
+                          "else"
+                        ]
+                      }
+                    },
                     "agentConsent": {
                       "type": "boolean"
                     },
@@ -2467,8 +2508,8 @@
       },
       "put": {
         "operationId": "putMe",
-        "summary": "Make your account, or update its time zone",
-        "description": "Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).",
+        "summary": "Make your account, or update its time zone and what you hope for",
+        "description": "hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2480,6 +2521,21 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "hopes": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "closer",
+                        "steady",
+                        "back",
+                        "words",
+                        "gentle",
+                        "else"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -2507,6 +2563,21 @@
                     },
                     "timeZone": {
                       "type": "string"
+                    },
+                    "hopes": {
+                      "maxItems": 6,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "closer",
+                          "steady",
+                          "back",
+                          "words",
+                          "gentle",
+                          "else"
+                        ]
+                      }
                     },
                     "agentConsent": {
                       "type": "boolean"
@@ -2663,6 +2734,21 @@
                     },
                     "timeZone": {
                       "type": "string"
+                    },
+                    "hopes": {
+                      "maxItems": 6,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "closer",
+                          "steady",
+                          "back",
+                          "words",
+                          "gentle",
+                          "else"
+                        ]
+                      }
                     },
                     "agentConsent": {
                       "type": "boolean"
@@ -3066,6 +3152,19 @@
                       "they"
                     ]
                   },
+                  "hopes": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "closer",
+                        "steady",
+                        "back",
+                        "gentle"
+                      ]
+                    }
+                  },
                   "startFresh": {
                     "type": "boolean"
                   }
@@ -3263,7 +3362,7 @@
       },
       "patch": {
         "operationId": "changeFriend",
-        "summary": "Change a friend's name, contact, rhythm, birthday, pronouns or nudges",
+        "summary": "Change a friend's name, contact, rhythm, birthday, pronouns, hopes or nudges",
         "description": "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName, contactId or pronouns; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday has passed. A birthday change moves that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its nudge at once. 404 for an id that isn't one of your friends.",
         "requestBody": {
           "required": true,
@@ -3339,6 +3438,19 @@
                       "he",
                       "they"
                     ]
+                  },
+                  "hopes": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "closer",
+                        "steady",
+                        "back",
+                        "gentle"
+                      ]
+                    }
                   },
                   "remove": {
                     "type": "array",
@@ -15114,6 +15226,19 @@
                               "he",
                               "they"
                             ]
+                          },
+                          "hopes": {
+                            "maxItems": 4,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "closer",
+                                "steady",
+                                "back",
+                                "gentle"
+                              ]
+                            }
                           },
                           "pips": {
                             "type": "integer",

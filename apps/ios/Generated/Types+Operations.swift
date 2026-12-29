@@ -386,6 +386,19 @@ internal enum Operations {
                         internal var id: Swift.String
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/timeZone`.
                         internal var timeZone: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/hopesPayload`.
+                        internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case closer = "closer"
+                            case steady = "steady"
+                            case back = "back"
+                            case words = "words"
+                            case gentle = "gentle"
+                            case _else = "else"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/hopes`.
+                        internal typealias hopesPayload = [Operations.getMe.Output.Ok.Body.jsonPayload.hopesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/hopes`.
+                        internal var hopes: Operations.getMe.Output.Ok.Body.jsonPayload.hopesPayload?
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/agentConsent`.
                         internal var agentConsent: Swift.Bool
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/searchConsent`.
@@ -440,6 +453,7 @@ internal enum Operations {
                         /// - Parameters:
                         ///   - id:
                         ///   - timeZone:
+                        ///   - hopes:
                         ///   - agentConsent:
                         ///   - searchConsent:
                         ///   - agentPausedUntil:
@@ -447,6 +461,7 @@ internal enum Operations {
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
+                            hopes: Operations.getMe.Output.Ok.Body.jsonPayload.hopesPayload? = nil,
                             agentConsent: Swift.Bool,
                             searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
@@ -454,6 +469,7 @@ internal enum Operations {
                         ) {
                             self.id = id
                             self.timeZone = timeZone
+                            self.hopes = hopes
                             self.agentConsent = agentConsent
                             self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
@@ -462,6 +478,7 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case timeZone
+                            case hopes
                             case agentConsent
                             case searchConsent
                             case agentPausedUntil
@@ -793,6 +810,19 @@ internal enum Operations {
                         internal var id: Swift.String
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/timeZone`.
                         internal var timeZone: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/hopesPayload`.
+                        internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case closer = "closer"
+                            case steady = "steady"
+                            case back = "back"
+                            case words = "words"
+                            case gentle = "gentle"
+                            case _else = "else"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/hopes`.
+                        internal typealias hopesPayload = [Operations.patchMe.Output.Ok.Body.jsonPayload.hopesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/hopes`.
+                        internal var hopes: Operations.patchMe.Output.Ok.Body.jsonPayload.hopesPayload?
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/agentConsent`.
                         internal var agentConsent: Swift.Bool
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/searchConsent`.
@@ -847,6 +877,7 @@ internal enum Operations {
                         /// - Parameters:
                         ///   - id:
                         ///   - timeZone:
+                        ///   - hopes:
                         ///   - agentConsent:
                         ///   - searchConsent:
                         ///   - agentPausedUntil:
@@ -854,6 +885,7 @@ internal enum Operations {
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
+                            hopes: Operations.patchMe.Output.Ok.Body.jsonPayload.hopesPayload? = nil,
                             agentConsent: Swift.Bool,
                             searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
@@ -861,6 +893,7 @@ internal enum Operations {
                         ) {
                             self.id = id
                             self.timeZone = timeZone
+                            self.hopes = hopes
                             self.agentConsent = agentConsent
                             self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
@@ -869,6 +902,7 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case timeZone
+                            case hopes
                             case agentConsent
                             case searchConsent
                             case agentPausedUntil
@@ -1165,9 +1199,9 @@ internal enum Operations {
             }
         }
     }
-    /// Make your account, or update its time zone
+    /// Make your account, or update its time zone and what you hope for
     ///
-    /// Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
+    /// hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
@@ -1192,15 +1226,34 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/me/PUT/requestBody/json/timeZone`.
                     internal var timeZone: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/me/PUT/requestBody/json/hopesPayload`.
+                    internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case closer = "closer"
+                        case steady = "steady"
+                        case back = "back"
+                        case words = "words"
+                        case gentle = "gentle"
+                        case _else = "else"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PUT/requestBody/json/hopes`.
+                    internal typealias hopesPayload = [Operations.putMe.Input.Body.jsonPayload.hopesPayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/me/PUT/requestBody/json/hopes`.
+                    internal var hopes: Operations.putMe.Input.Body.jsonPayload.hopesPayload?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - timeZone:
-                    internal init(timeZone: Swift.String) {
+                    ///   - hopes:
+                    internal init(
+                        timeZone: Swift.String,
+                        hopes: Operations.putMe.Input.Body.jsonPayload.hopesPayload? = nil
+                    ) {
                         self.timeZone = timeZone
+                        self.hopes = hopes
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case timeZone
+                        case hopes
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/me/PUT/requestBody/content/application\/json`.
@@ -1230,6 +1283,19 @@ internal enum Operations {
                         internal var id: Swift.String
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/timeZone`.
                         internal var timeZone: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/hopesPayload`.
+                        internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case closer = "closer"
+                            case steady = "steady"
+                            case back = "back"
+                            case words = "words"
+                            case gentle = "gentle"
+                            case _else = "else"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/hopes`.
+                        internal typealias hopesPayload = [Operations.putMe.Output.Ok.Body.jsonPayload.hopesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/hopes`.
+                        internal var hopes: Operations.putMe.Output.Ok.Body.jsonPayload.hopesPayload?
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/agentConsent`.
                         internal var agentConsent: Swift.Bool
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/searchConsent`.
@@ -1284,6 +1350,7 @@ internal enum Operations {
                         /// - Parameters:
                         ///   - id:
                         ///   - timeZone:
+                        ///   - hopes:
                         ///   - agentConsent:
                         ///   - searchConsent:
                         ///   - agentPausedUntil:
@@ -1291,6 +1358,7 @@ internal enum Operations {
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
+                            hopes: Operations.putMe.Output.Ok.Body.jsonPayload.hopesPayload? = nil,
                             agentConsent: Swift.Bool,
                             searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
@@ -1298,6 +1366,7 @@ internal enum Operations {
                         ) {
                             self.id = id
                             self.timeZone = timeZone
+                            self.hopes = hopes
                             self.agentConsent = agentConsent
                             self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
@@ -1306,6 +1375,7 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case timeZone
+                            case hopes
                             case agentConsent
                             case searchConsent
                             case agentPausedUntil
@@ -2309,6 +2379,17 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/pronouns`.
                     internal var pronouns: Operations.addFriend.Input.Body.jsonPayload.pronounsPayload?
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/hopesPayload`.
+                    internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case closer = "closer"
+                        case steady = "steady"
+                        case back = "back"
+                        case gentle = "gentle"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/hopes`.
+                    internal typealias hopesPayload = [Operations.addFriend.Input.Body.jsonPayload.hopesPayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/hopes`.
+                    internal var hopes: Operations.addFriend.Input.Body.jsonPayload.hopesPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/startFresh`.
                     internal var startFresh: Swift.Bool?
                     /// Creates a new `jsonPayload`.
@@ -2321,6 +2402,7 @@ internal enum Operations {
                     ///   - rhythmDays:
                     ///   - birthday:
                     ///   - pronouns:
+                    ///   - hopes:
                     ///   - startFresh:
                     internal init(
                         firstName: Swift.String,
@@ -2330,6 +2412,7 @@ internal enum Operations {
                         rhythmDays: Swift.Int? = nil,
                         birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
                         pronouns: Operations.addFriend.Input.Body.jsonPayload.pronounsPayload? = nil,
+                        hopes: Operations.addFriend.Input.Body.jsonPayload.hopesPayload? = nil,
                         startFresh: Swift.Bool? = nil
                     ) {
                         self.firstName = firstName
@@ -2339,6 +2422,7 @@ internal enum Operations {
                         self.rhythmDays = rhythmDays
                         self.birthday = birthday
                         self.pronouns = pronouns
+                        self.hopes = hopes
                         self.startFresh = startFresh
                     }
                     internal enum CodingKeys: String, CodingKey {
@@ -2349,6 +2433,7 @@ internal enum Operations {
                         case rhythmDays
                         case birthday
                         case pronouns
+                        case hopes
                         case startFresh
                     }
                 }
@@ -3012,7 +3097,7 @@ internal enum Operations {
             }
         }
     }
-    /// Change a friend's name, contact, rhythm, birthday, pronouns or nudges
+    /// Change a friend's name, contact, rhythm, birthday, pronouns, hopes or nudges
     ///
     /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName, contactId or pronouns; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday has passed. A birthday change moves that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its nudge at once. 404 for an id that isn't one of your friends.
     ///
@@ -3116,6 +3201,17 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/pronouns`.
                     internal var pronouns: Operations.changeFriend.Input.Body.jsonPayload.pronounsPayload?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/hopesPayload`.
+                    internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case closer = "closer"
+                        case steady = "steady"
+                        case back = "back"
+                        case gentle = "gentle"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/hopes`.
+                    internal typealias hopesPayload = [Operations.changeFriend.Input.Body.jsonPayload.hopesPayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/hopes`.
+                    internal var hopes: Operations.changeFriend.Input.Body.jsonPayload.hopesPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/removePayload`.
                     internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case middleName = "middleName"
@@ -3142,6 +3238,7 @@ internal enum Operations {
                     ///   - birthday:
                     ///   - removeBirthday:
                     ///   - pronouns:
+                    ///   - hopes:
                     ///   - remove:
                     ///   - nudgesADay:
                     ///   - birthdayNudges:
@@ -3154,6 +3251,7 @@ internal enum Operations {
                         birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
                         removeBirthday: Swift.Bool? = nil,
                         pronouns: Operations.changeFriend.Input.Body.jsonPayload.pronounsPayload? = nil,
+                        hopes: Operations.changeFriend.Input.Body.jsonPayload.hopesPayload? = nil,
                         remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload? = nil,
                         nudgesADay: Swift.Int? = nil,
                         birthdayNudges: Swift.Bool? = nil
@@ -3166,6 +3264,7 @@ internal enum Operations {
                         self.birthday = birthday
                         self.removeBirthday = removeBirthday
                         self.pronouns = pronouns
+                        self.hopes = hopes
                         self.remove = remove
                         self.nudgesADay = nudgesADay
                         self.birthdayNudges = birthdayNudges
@@ -3179,6 +3278,7 @@ internal enum Operations {
                         case birthday
                         case removeBirthday
                         case pronouns
+                        case hopes
                         case remove
                         case nudgesADay
                         case birthdayNudges
@@ -33262,6 +33362,17 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/pronouns`.
                             internal var pronouns: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.pronounsPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/hopesPayload`.
+                            internal enum hopesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case closer = "closer"
+                                case steady = "steady"
+                                case back = "back"
+                                case gentle = "gentle"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/hopes`.
+                            internal typealias hopesPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.hopesPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/hopes`.
+                            internal var hopes: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.hopesPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/pips`.
                             internal var pips: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/lastCaughtUpOn`.
@@ -33383,6 +33494,7 @@ internal enum Operations {
                             ///   - rhythmDays:
                             ///   - birthday:
                             ///   - pronouns:
+                            ///   - hopes:
                             ///   - pips:
                             ///   - lastCaughtUpOn:
                             ///   - onBreak:
@@ -33406,6 +33518,7 @@ internal enum Operations {
                                 rhythmDays: Swift.Int? = nil,
                                 birthday: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload? = nil,
                                 pronouns: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.pronounsPayload? = nil,
+                                hopes: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.hopesPayload? = nil,
                                 pips: Swift.Int,
                                 lastCaughtUpOn: Swift.String? = nil,
                                 onBreak: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload? = nil,
@@ -33429,6 +33542,7 @@ internal enum Operations {
                                 self.rhythmDays = rhythmDays
                                 self.birthday = birthday
                                 self.pronouns = pronouns
+                                self.hopes = hopes
                                 self.pips = pips
                                 self.lastCaughtUpOn = lastCaughtUpOn
                                 self.onBreak = onBreak
@@ -33453,6 +33567,7 @@ internal enum Operations {
                                 case rhythmDays
                                 case birthday
                                 case pronouns
+                                case hopes
                                 case pips
                                 case lastCaughtUpOn
                                 case onBreak

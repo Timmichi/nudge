@@ -132,6 +132,15 @@ describe("changing a friend", () => {
     expect(await rhythmHistory(a.sam.id)).toEqual([]);
   });
 
+  // Break: PATCH ignoring what you'd like with them, or an empty list not clearing it (specs/019-first-setup).
+  it("changes and clears what you'd like with them, leaving the rest", async () => {
+    const a = await signedUpWithSam();
+    for (const hopes of [["steady"], []]) {
+      expect((await change(a.authorization, a.sam.id, { hopes })).json()).toEqual({ ...a.sam, hopes });
+      expect((await get(a.authorization, a.sam.id)).json()).toMatchObject({ hopes });
+    }
+  });
+
   it.each([
     ["pronouns that aren't one of the three", { pronouns: "her" }, "bad_request"],
     ["pronouns sent as null (remove clears them)", { pronouns: null }, "bad_request"],
