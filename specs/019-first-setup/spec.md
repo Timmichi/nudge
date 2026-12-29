@@ -68,9 +68,11 @@ Always a real day within a week, and always something Nudge then does. The first
 | Saved someone you miss | In 5 days | "Say hi to Priya" |
 | None of these | In 5 days | "Add a second friend" |
 
-It's saved as one ordinary reminder (`specs/012-reminders`), so it needs no new server code (Tim, 2026-12-29). "Tell me on Friday"
-gives it a ping at 10 AM; "I'll check the app myself" leaves it in the tray with none. On the page it's a bubble on
-Today. A bubble on a later day comes with occasions, and this can move to it then.
+It's saved as one ordinary reminder (`specs/012-reminders`), so it needs no new server code (Tim, 2026-12-29). "Tell me on
+Friday" gives it a ping: at the time you picked for a text to Leo, at 10 AM for the rest. "I'll check the app myself" leaves
+it in the tray with none. If the time has passed before it's saved, it's saved for today with no ping, as the server
+refuses one in the past. On the page it's a bubble on Today. A bubble on a later day comes with occasions, and this can
+move to it then.
 
 ### Screen 10: the tour
 It's offered once, on Today, and played on practice things that save nothing: hold a bubble and drag it to Did it, swipe to
@@ -97,15 +99,18 @@ other rules hang on them. You can change Leo's on Leo's page, next to how often.
 - **Who sees it:** anyone signed out on a phone that hasn't finished it. "I already have an account", or being signed in
   already, counts as finished. Signing out later shows the plain sign-in screen.
 - **Everything stays on the phone until sign-in.** Phone numbers never leave it. No AI is used in the setup.
-- **Saved in order after sign-in:** the time zone and hopes, the friend, the note, what you did, someone you miss, the
-  reminder. If a step fails it says "Couldn't save Leo" with "Try again", which carries on from that step. Trying again
-  never adds anyone twice. A quiet button goes on to Today, so nobody gets stuck. What you did counts on the day you did
-  it, however late it's saved.
+- **Saved in order after sign-in:** the time zone and hopes, the friend, the note, what you did, someone you miss, then,
+  after screen 9, the reminder. Without the friend nothing after it is saved. Past that, one failing doesn't stop the
+  others: what you did is saved even when the note can't be.
+- **If something fails** it says "Couldn't save Leo" with "Try again", which sends only what isn't saved yet and never adds
+  anyone twice. A quiet button goes on to Today, so nobody gets stuck. What you did counts on the day you did it, however
+  late it's saved.
 - **A friend you already have** (same contact or same full name) is used as they are, and their rhythm isn't changed. One in
   Recently deleted is brought back.
 - **Words about suicide or self-harm** in any box you can type in (what's coming up, the text) show the crisis screen as
-  soon as you go on, and the setup doesn't carry on with them. The phone checks its own copy of the server's list, and the
-  server checks again on saving. The crisis screen always shows above the setup.
+  soon as you go on, and the setup doesn't carry on with them. The phone checks its own copy of the server's list. The
+  server checks what's coming up again when it saves the note; the text to Leo is checked only on the phone, as reminders
+  have no such check. The crisis screen always shows above the setup.
 - **You set the pace.** No screen moves on by a timer alone; a tap always does it.
 - **A friend added today isn't due today,** so the setup never says Leo is waiting or late.
 - **Notifications:** iOS asks only after "Tell me on Friday". If you chose to check yourself, what the setup saved
@@ -134,7 +139,7 @@ other rules hang on them. You can change Leo's on Leo's page, next to how often.
 
 ## Checks
 
-- Unit tests: the order of saves and trying again after each failure; an existing and a recently deleted friend; the day
+- Unit tests: the order of saves and trying again after each failure; a reminder whose time has passed; an existing and a recently deleted friend; the day
   Nudge is back, for each row of the table; the night button at 10 PM and 8 AM; crisis words in each box; practice sending
   nothing; who sees the setup.
 - Two journeys on the simulator: the whole story, and one that skips it.
