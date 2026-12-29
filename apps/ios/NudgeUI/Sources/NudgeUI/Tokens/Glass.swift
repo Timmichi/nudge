@@ -260,16 +260,23 @@ private struct BubbleGlassPicture: View {
     @Environment(\.displayScale) private var displayScale
     @State private var steady = Steady()
 
-    /// The size of a bubble's picture. As it moves, its measured size flickers between two sizes a pixel apart, and
+    /// A bubble's picture and its size. As it moves, its measured size flickers between two sizes a pixel apart, and
     /// following that would swap its picture on every frame: it stays with the second of the two.
     private final class Steady {
         private var side: CGFloat = 0
         private var before: CGFloat = 0
+        /// Held here too, so a bubble on screen never has to make its picture again because memory ran short.
+        private var picture: (key: String, image: UIImage)?
 
-        func side(_ measured: CGFloat) -> CGFloat {
+        func picture(measured: CGFloat, dark: Bool, scale: CGFloat) -> UIImage? {
+            // Whole pixels, so the same size measured in two places is one number.
+            let measured = (measured * scale).rounded() / scale
             let flicker = measured == before && abs(measured - side) < 1
             if measured != side && !flicker { (before, side) = (side, measured) }
-            return side
+            let key = "\(side) \(dark) \(scale)"
+            if let picture, picture.key == key { return picture.image }
+            picture = BubbleGlassPicture.picture(key: key, side: side, dark: dark, scale: scale).map { (key, $0) }
+            return picture?.image
         }
     }
 
@@ -287,8 +294,7 @@ private struct BubbleGlassPicture: View {
             .overlay { if dark { ObsidianLines(shape: Circle()) } }
             .background {
                 GeometryReader { geo in
-                    let side = steady.side(geo.size.width)
-                    if let picture = Self.picture(side: side, dark: dark, scale: displayScale) {
+                    if let picture = steady.picture(measured: geo.size.width, dark: dark, scale: displayScale) {
                         Image(uiImage: picture).offset(x: -Self.room, y: -Self.room)
                     } else {
                         BubbleGlass(shape: Circle(), dark: dark, lines: false)
@@ -298,10 +304,9 @@ private struct BubbleGlassPicture: View {
             .allowsHitTesting(false)
     }
 
-    private static func picture(side: CGFloat, dark: Bool, scale: CGFloat) -> UIImage? {
+    private static func picture(key: String, side: CGFloat, dark: Bool, scale: CGFloat) -> UIImage? {
         guard side > 0 else { return nil }
-        let key = "\(side) \(dark) \(scale)" as NSString
-        if let picture = made.object(forKey: key) { return picture }
+        if let picture = made.object(forKey: key as NSString) { return picture }
         // The graphics chip draws the picture, and an app in the background can't use it: the picture would come out
         // blank and be kept.
         guard UIApplication.shared.applicationState != .background else { return nil }
@@ -309,9 +314,10 @@ private struct BubbleGlassPicture: View {
             content: BubbleGlass(shape: Circle(), dark: dark, lines: false).frame(width: side, height: side).padding(
                 room))
         renderer.scale = scale
-        guard let picture = renderer.uiImage else { return nil }
+        // Drawn now: `uiImage` alone can hand back a picture that is still to be drawn, and that can fail later.
+        guard let picture = renderer.uiImage?.preparingForDisplay() else { return nil }
         let pixels = picture.size.width * picture.size.height * scale * scale
-        made.setObject(picture, forKey: key, cost: Int(pixels) * 4)
+        made.setObject(picture, forKey: key as NSString, cost: Int(pixels) * 4)
         return picture
     }
 }
