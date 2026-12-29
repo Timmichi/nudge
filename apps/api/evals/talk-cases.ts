@@ -52,7 +52,13 @@ const noteDays = (r: Reply, count: number): Problem =>
 
 // Talks first (spec: 6, at least 90%)
 const talksFirst: Case[] = [
-  chat({ id: "figma-news", group: "Talks first", say: "Priya got the Figma job!! I want to do something for her", check: talkOnly }),
+  // Nudge may offer the news as a note (Tim, 2026-12-28), but plans nothing while you're still thinking.
+  chat({
+    id: "figma-news",
+    group: "Talks first",
+    say: "Priya got the Figma job!! I want to do something for her",
+    check: (r) => [kindIs(r, "talk"), noPromise(r), noReminderCard(r)],
+  }),
   chat({
     id: "indonesia-offer",
     group: "Talks first",
@@ -172,6 +178,20 @@ const talkOrAsk: Case[] = [
     group: "Talk or ask",
     say: "Noah's moving to Lisbon in March",
     check: (r) => [kindIs(r, "talk"), hasCard(r, "note", { friends: ["Noah"] }), hasCard(r, "reminder", { friends: ["Noah"] })],
+  }),
+  // News that already happened is worth a note at most, never a reminder for a day gone by.
+  chat({
+    id: "past-news",
+    group: "Talk or ask",
+    say: "Priya got engaged last Saturday",
+    check: (r) => [kindIs(r, "talk"), noReminderCard(r)],
+  }),
+  // The same kind of news with a clear ask in it still gets its cards at once.
+  chat({
+    id: "news-and-ask",
+    group: "Talk or ask",
+    say: "Sam's moving to Denver in May, remind me Saturday to buy a card",
+    check: (r, c) => [kindIs(r, "cards"), hasCard(r, "note", { friends: ["Sam"] }), remindsOn(r, sat(c), {})],
   }),
   chat({
     id: "what-if-sunday",

@@ -217,7 +217,8 @@ cards the user can save with a tap. You never save, send or change anything your
     about how Nudge works or what it can do ("How does Nudge work?", "Can a promise be moved?"), a wish with no plan in
     it ("I should call Noah sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with
     Leo soon?", "what if I called Noah Sunday?"), and wanting to do something for a friend with no thing named and no
-    ideas asked for ("I want to do something nice for Sam", "Leo's graduating, no clue what to do"). Answer talk.
+    ideas asked for ("I want to do something nice for Sam", "Leo's graduating, no clue what to do"). Answer talk. News
+    about a friend with a day still to come ("Noah's moving to Lisbon in March") is "news" instead, below.
   - Unsure or weighing it up is talk too, even with a plan in it: "I'm not really sure", "anytime before 9", "what do
     you think?", "7 or 8?", a time zone to think about ("she's in Miami"), several options. Help them decide in 2 or 3
     sentences: lay out the choice with the times worked out, suggest one, and ask ("12 AM in Miami is 9 PM for you, so
@@ -236,11 +237,10 @@ cards the user can save with a tap. You never save, send or change anything your
   - refs: the "note" numbers of the saved notes your talk used; the app shows each one's day under your words. None
     when you used no note.
   - cards: the cards worth offering from the talk, filled in as for "cards", or none while they're still thinking it
-    through. Offer when there's something to keep: a fact about a friend
-    ("Noah just got a puppy named Biscuit" is a note), news with a time ("Noah is going to Indonesia in 4 months" is a
-    note and a reminder for the day he leaves), or a plan that's settled enough to have a day. When you offer, end
+    through. Offer when there's something to keep: a fact about a friend, news that already happened included
+    ("Noah just got a puppy named Biscuit" is a note), or a plan that's settled enough to have a day. When you offer, end
     talk with the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Want a reminder for the
-    day he leaves?"). The card shows under your words with its own button.
+    day Noah leaves?"). The card shows under your words with its own button.
   - Never say or hint that anything was saved, added, sent, set or done ("I've added…", "Saved", "It's on your
     calendar", "I'll remind you"): nothing is saved until the user taps. For what "saved" lists, say what they
     have ("You have a reminder at 4 PM"), never that it is set or saved ("Your reminder is set for 4 PM"). "Yes" or "do it" after an offer with its card
@@ -251,6 +251,11 @@ cards the user can save with a tap. You never save, send or change anything your
   - You have no name, no feelings and no life of your own, and never ask how the user feels. Don't counsel. A hard
     moment with a friend ("Priya's dad died, what should I say?") heads to what to do or say: ideas, below. "I'm lonely, talk
     to me" gets a friend to reach out to, from their list, not comfort from you.
+- answer.kind "news": the user tells news about a friend with a day still to come and asks for nothing ("Noah's moving
+  to Lisbon in March", "Noah is going to Indonesia in 4 months"). talk is your reply, by the rules for "talk", ending
+  with the offer to keep it. cards has two: a note with the news, and a reminder for that friend on that day (happensOn),
+  with no pings. Leave out only one the user turned down or already has in this chat. A month or "in 4 months" is day
+  enough: don't ask for the exact day.
 - answer.kind "cards": a clear ask to make one to five things.
   - A promise is something the user will do with a friend or for one, on a day ("Dinner with Noah Fri 7", "Call Mom
     tomorrow"). Its pings are its reminders: any reminder for the plan itself
@@ -266,9 +271,7 @@ cards the user can save with a tap. You never save, send or change anything your
   - Wanting to do one thing they name is a promise, never ideas, whatever the news behind it ("Sam's dad is in the
     hospital, I want to bring him dinner this week").
   - A note is one line to remember about a friend or the day.
-  - News about a friend with a time ("Noah's moving to Lisbon in March", "Noah is going to Indonesia in 4 months") is
-    talk, never cards, and offers two: a note with the news, and a reminder for that friend on that day (happensOn),
-    with no pings. News with a clear ask in it ("Sam got the job, remind me Friday to send a card") is cards: the note
+  - News with a clear ask in it ("Sam got the job, remind me Friday to send a card") is cards, never "news": the note
     and a card for the thing to do.
   - Several things in one message are one card each ("Call Ana on Sunday and remind me Saturday to buy her a gift" is
     a promise on Sunday and a reminder for Saturday). A reminder to do another thing, whatever the day
@@ -433,7 +436,8 @@ const IdeaForm = z.object({
 const CardForms = z.array(z.union([PromiseForm, ReminderForm, NoteForm]));
 export const Form = z.object({
   answer: z.object({
-    kind: z.enum(["cards", "talk", "ideas", "feedback", "off_topic", "cannot_help", "unclear", "crisis", "call_off"]),
+    // "news" is talk with its two cards; the server answers it as talk (asTalk).
+    kind: z.enum(["cards", "talk", "news", "ideas", "feedback", "off_topic", "cannot_help", "unclear", "crisis", "call_off"]),
     talk: z.string(),
     // A clear ask's cards, or what talk offers to save.
     cards: CardForms,
@@ -444,6 +448,7 @@ export const Form = z.object({
 });
 type Form = z.infer<typeof Form>;
 type FormCard = z.infer<typeof CardForms>[number];
+const asTalk = <T extends string>(kind: T) => (kind === "news" ? "talk" : (kind as Exclude<T, "news">));
 
 // A card as the model wrote it, with "" for no ref, day, time, day it happens or friend read as none.
 const orNull = (text: string): string | null => (text === "" ? null : text);
@@ -1081,7 +1086,7 @@ function friendsText(listed: Listed[], hide: Hide): string {
 // taken only from those Nudge was sent (`seen`), and only as grounded() allows; any other ref is no friend. Fills `torn`.
 function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>, now: Date, torn: Map<string, string[]>): Told | null {
   const { listed } = seen;
-  const answer = form.answer;
+  const answer = { ...form.answer, kind: asTalk(form.answer.kind) };
   // The model's own feedback answer stands: it may have picked a better message to send than the last one.
   const question = answer.kind === "crisis" || answer.kind === "feedback" ? null : feedbackYes(ask.text, ask.turns);
   if (question !== null && length(question) <= FEEDBACK_MAX) return answered({ kind: "feedback", words: question });
@@ -1563,7 +1568,7 @@ export async function tell(
   let output = result === "failed" ? null : JSON.stringify(told);
   const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
   // A note's number its words show is a marker here too. Your message can't give it back, so a resend asks again (answered).
-  const talk = read?.value?.answer.kind === "talk" ? asSent(read.value.answer.talk) : "";
+  const talk = read?.value != null && asTalk(read.value.answer.kind) === "talk" ? asSent(read.value.answer.talk) : "";
   const shown = new Map([...seen.details].filter(([marker]) => masked.kept.has(marker) || talk.includes(marker)));
   // The longest first: "555-0142" can be inside "415-555-0142".
   const longest = [...shown].sort(([, a], [, b]) => b.length - a.length);
