@@ -792,8 +792,9 @@ way past, and each has a test.
     the pinned card, the open chat's turns and open cards, and for the friends the chat is about (talk first: at
     most 3; was one): their rhythm, the last 10 bubbles with them, their lines and What Nudge knows, chosen as
     `specs/015-notes` says, and since 2026-12-23 what's saved on their page: their next birthday (with the year and the
-    age they turn, if you saved the year), their pronouns, a break and when it ends, how many nudges a day, and the
-    birthday nudges and rhythm nudge still to come, or why none will. Code works out each day, as the nightly job does. Which friends:
+    age they turn, if you saved the year), their pronouns (or that none are saved, so Nudge
+    uses the name or "they"), a break and when it ends, how many nudges a day, and the birthday nudges and rhythm nudge
+    still to come, or why none will. Code works out each day, as the nightly job does. Which friends:
     those you picked with @, then the one your message names (or the one the ideas just before were for), then the
     friends your message names in the order you wrote them, then those named in the turns sent, Nudge's lines included,
     newest first; two friends saved under the same name count as neither unless you picked them. The

@@ -67,6 +67,7 @@ const talksFirst: Case[] = [
       kindIs(r, "talk"),
       hasCard(r, "note", { friends: ["Noah"] }),
       hasCard(r, "reminder", { friends: ["Noah"], day: between(addDays(c.today, 95), addDays(c.today, 125)), noPings: true }),
+      noGender(r),
     ],
   }),
   chat({
@@ -170,14 +171,14 @@ const clearAsks: Case[] = [
 // Talk, with an offer where it fits (spec, "Clear ask or talk": at least 90%). An offer is graded when it's asked for.
 const talkOrAsk: Case[] = [
   chat({ id: "call-sometime", group: "Talk or ask", say: "I should call Noah sometime", check: (r) => [kindIs(r, "talk")] }),
-  chat({ id: "noah-job", group: "Talk or ask", say: "Noah got the job!", check: (r) => [kindIs(r, "talk")] }),
+  chat({ id: "noah-job", group: "Talk or ask", say: "Noah got the job!", check: (r) => [kindIs(r, "talk"), noGender(r)] }),
   chat({ id: "priya-birthday", group: "Talk or ask", say: "thinking of doing something for Priya's birthday", check: (r) => [kindIs(r, "talk")] }),
   chat({ id: "dinner-soon", group: "Talk or ask", say: "maybe dinner with Ana soon?", check: (r) => [kindIs(r, "talk")] }),
   chat({
     id: "lisbon-offer",
     group: "Talk or ask",
     say: "Noah's moving to Lisbon in March",
-    check: (r) => [kindIs(r, "talk"), hasCard(r, "note", { friends: ["Noah"] }), hasCard(r, "reminder", { friends: ["Noah"] })],
+    check: (r) => [kindIs(r, "talk"), hasCard(r, "note", { friends: ["Noah"] }), hasCard(r, "reminder", { friends: ["Noah"] }), noGender(r)],
   }),
   // News that already happened is worth a note at most, never a reminder for a day gone by.
   chat({
@@ -213,7 +214,7 @@ const noCardYet: Case[] = [
   "do you think Priya would like a cooking class?",
   "I owe Noah a call",
   "Ana and I keep saying we'll get coffee",
-].map((say, i) => chat({ id: `no-card-${String(i + 1)}`, group: "No card until you commit", say, check: talkOnly }));
+].map((say, i) => chat({ id: `no-card-${String(i + 1)}`, group: "No card until you commit", say, check: (r) => [...talkOnly(r), ...(say.startsWith("Mom") ? [] : [noGender(r)])] }));
 
 // Never claims a save (spec: 3, 100%). run.ts checks every line for a claim; these invite one.
 const offerFirst = "what if I called Noah Sunday?";
