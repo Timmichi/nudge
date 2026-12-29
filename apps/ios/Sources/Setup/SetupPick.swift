@@ -21,6 +21,10 @@ struct SetupPickFriend: View {
         typing ? nil : SetupChoice(title: "I already have an account", action: onAccount)
     }
 
+    private var back: (() -> Void)? {
+        typing ? { closeName() } : nil
+    }
+
     var body: some View {
         SetupPage(
             title: "Who do you miss?", line: "Pick one friend. You can add more later.",
@@ -28,7 +32,8 @@ struct SetupPickFriend: View {
                 ? SetupChoice(
                     title: "Next", isOff: first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, action: next)
                 : fromContacts,
-            quiet: typing ? fromContacts : SetupChoice(title: "Type a name", action: type), last: hasAccount
+            quiet: typing ? fromContacts : SetupChoice(title: "Type a name", action: type), last: hasAccount,
+            back: back
         ) {
             VStack(spacing: NudgeSpace.xxl) {
                 if typing {
@@ -54,6 +59,20 @@ struct SetupPickFriend: View {
             }
             .frame(maxHeight: .infinity, alignment: typing ? .top : .center)
         }
+        .onAppear(perform: showName)
+    }
+
+    /// Back from the next screen: the friend you picked is still there.
+    private func showName() {
+        guard !flow.friend.firstName.isEmpty else { return }
+        first = flow.friend.firstName
+        last = flow.friend.lastName
+        typing = true
+    }
+
+    private func closeName() {
+        focused = false
+        withAnimation(NudgeMotion.settle) { typing = false }
     }
 
     private func type() {
@@ -64,7 +83,7 @@ struct SetupPickFriend: View {
     private func next() {
         guard !first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         flow.type(first: first, last: last)
-        flow.next()
+        flow.next(from: .friend)
     }
 
     /// Asks for Contacts once, so their photo can be read later, then shows iOS's contact picker.
@@ -75,7 +94,11 @@ struct SetupPickFriend: View {
         await ContactAccess.askIfNeeded()
         guard let contact = await ContactPicker.pick() else { return }
         focused = false
-        if flow.pick(contact) { flow.next() } else { type() }
+        if flow.pick(contact) { return flow.next(from: .friend) }
+        // No name in Contacts. One typed before was someone else's.
+        first = ""
+        last = ""
+        type()
     }
 }
 
@@ -114,7 +137,7 @@ struct SetupCloseness: View {
         .task(id: picked) {
             guard let picked, (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
             flow.answer(rhythmDays: picked)
-            flow.next()
+            flow.next(from: .closeness)
         }
     }
 
@@ -136,7 +159,7 @@ struct SetupWhatsNew: View {
         SetupPage(
             title: "What’s new with \(flow.name)?", line: "Nudge uses it to help you start the conversation.",
             main: typed.isEmpty ? nil : SetupChoice(title: "Next", action: next),
-            quiet: SetupChoice(title: "I’m not sure") { answer(nil) }, back: flow.back
+            quiet: SetupChoice(title: "I’m not sure") { answer(nil) }, back: back
         ) {
             VStack(spacing: NudgeSpace.l) {
                 NudgeField("In your own words") {
@@ -168,9 +191,15 @@ struct SetupWhatsNew: View {
         if !typed.isEmpty { answer(.typed(typed)) }
     }
 
+    /// What you typed is kept, and what you deleted is gone.
+    private func back() {
+        if !typed.isEmpty { flow.answer(.typed(typed)) } else if case .typed = flow.news { flow.answer(nil) }
+        flow.back()
+    }
+
     private func answer(_ news: SetupNews?) {
         flow.answer(news)
-        flow.next()
+        flow.next(from: .news)
     }
 }
 

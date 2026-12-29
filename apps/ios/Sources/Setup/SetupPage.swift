@@ -27,6 +27,8 @@ struct SetupPage<Picture: View>: View {
     @ViewBuilder let picture: Picture
     /// When this screen came up.
     @State private var shownAt = Date.now
+    /// What's in the picture takes taps, like the buttons after `tapWait`.
+    @State private var takesTaps = false
     @State private var scroll = ScrollPosition()
     @AccessibilityFocusState private var onTitle: Bool
     @Environment(\.dynamicTypeSize) private var textSize
@@ -39,7 +41,9 @@ struct SetupPage<Picture: View>: View {
                     picture.frame(
                         maxWidth: .infinity,
                         minHeight: textSize.isAccessibilitySize ? SetupLook.pictureAtLargestText : SetupLook.picture,
-                        maxHeight: .infinity)
+                        maxHeight: .infinity
+                    )
+                    .allowsHitTesting(takesTaps)
                     // Pinned, the largest text's buttons would cover the picture.
                     if textSize.isAccessibilitySize { buttons }
                 }
@@ -63,8 +67,13 @@ struct SetupPage<Picture: View>: View {
         // A new screen: it starts at its title, for VoiceOver too.
         .onChange(of: title) {
             scroll.scrollTo(edge: .top)
-            onTitle = true
             shownAt = .now
+        }
+        .task(id: title) {
+            takesTaps = false
+            guard (try? await Task.sleep(for: .seconds(SetupLook.tapWait))) != nil else { return }
+            takesTaps = true
+            onTitle = true
         }
     }
 

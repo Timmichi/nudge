@@ -1,3 +1,4 @@
+import Contacts
 import Testing
 
 @testable import Nudge
@@ -32,6 +33,31 @@ import Testing
         #expect(flow.friend.rhythmDays == 14 && flow.news == .job)
         flow.type(first: "Sam", last: "")
         #expect(flow.friend.firstName == "Sam" && flow.friend.rhythmDays == nil && flow.news == nil)
+    }
+
+    /// Break: a card's delayed move, or a second Return, skipping the screen after its own.
+    @Test func aScreenMovesOnOnlyFromItself() {
+        let flow = flow()
+        flow.next(from: .friend)
+        flow.next(from: .friend)
+        #expect(flow.step == .closeness)
+        flow.back()
+        flow.next(from: .closeness)
+        #expect(flow.step == .friend)
+    }
+
+    /// A contact with only a number, its name typed. Break: going back drops the contact, or Sam gets Leo's number.
+    @Test func aContactKeepsItsNumberUntilTheNameChanges() {
+        let contact = CNMutableContact()
+        let flow = SetupFlow()
+        #expect(!flow.pick(PickedContact(contact)))
+        for _ in 1...2 {
+            flow.type(first: "Leo", last: "")
+            #expect(flow.friend.firstName == "Leo" && flow.friend.contactId == contact.identifier)
+        }
+        flow.answer(.job)
+        flow.type(first: "Sam", last: "")
+        #expect(flow.friend.firstName == "Sam" && flow.friend.contactId == nil && flow.news == nil)
     }
 
     /// Break: a pasted name longer than the server's 60 letters, so saving fails after sign-in.
