@@ -241,11 +241,14 @@ struct Note: Codable, Equatable, Identifiable {
         if let here = open.first(where: { $0.id == id })?.note ?? list?.notes.first(where: { $0.id == id }) {
             return here
         }
+        let read = { [api] in try Note(await api.getOneNote(path: .init(id: id)).ok.body.json) }
         do {
-            return try Note(await api.getOneNote(path: .init(id: id)).ok.body.json)
+            return try await read()
         } catch {
             guard !Task.isCancelled else { return nil }
             Self.log.error("GET /v1/notes/one/:id failed: \(String(describing: type(of: error)), privacy: .public)")
+            // Opened on this phone before. A deleted one's copy is gone.
+            if let copy = try? await SavedCopy.$reading.withValue(true, operation: read) { return copy }
             show(.couldntOpen)
             return nil
         }
@@ -272,7 +275,12 @@ struct Note: Codable, Equatable, Identifiable {
     private func openPage(_ note: Note) -> NotePageStore { open.first { $0.id == note.id } ?? make(note) }
 
     private func make(_ note: Note, isNew: Bool = false) -> NotePageStore {
-        NotePageStore(api: api, note: note, isNew: isNew, kept: kept, friends: friends, clock: clock)
+        let page = NotePageStore(api: api, note: note, isNew: isNew, kept: kept, friends: friends, clock: clock)
+        // Once it's left, the list reads itself again.
+        page.onReread = { [weak self, weak page] in
+            if let self, let page, self.showing === page { await self.load() }
+        }
+        return page
     }
 
     /// Back from a note: the list shows its words at once, while the last of them are sent. One left with no words is

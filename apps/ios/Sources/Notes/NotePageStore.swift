@@ -81,6 +81,8 @@ import os
     /// and in the next minute for later ones (READ_LINES_JOB).
     static let rereads: [Duration] = [.seconds(5), .seconds(60)]
 
+    /// The list is read again too: closed from here and opened with no connection, Nudge shows its saved copy.
+    var onReread: () async -> Void = {}
     private let api: Client
     private let clock: any Clock<Duration>
     /// Where the words wait on this phone until they're saved.
@@ -578,6 +580,7 @@ import os
                 try? await clock.sleep(for: wait)
                 guard !Task.isCancelled else { return }
                 await self.load()
+                await self.onReread()
             }
         }
     }

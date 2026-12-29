@@ -190,6 +190,24 @@ import Testing
             })
     }
 
+    // Break: the app closed from a note's page, then opened with no connection, showing the list without that note:
+    // offline it shows the list as it was last read (specs/020-offline, "Opening").
+    @Test func theListIsReadAgainWhileANoteStaysOpen() async {
+        let server = FakeServer([Self.list([])])
+        let notes = store(server)
+        await notes.load()
+        let page = notes.newPage()
+        page.type("She got the job")
+        server.then(.json(.ok, Self.answer(page)))
+        await clock.waitForSleepers(1, dueWithin: NotePageStore.pause)
+        clock.advance(by: NotePageStore.pause)
+        await clock.waitForSleepers(1, dueWithin: NotePageStore.rereads[0])
+        server.then(.json(.ok, Self.note(page.id)))
+        server.then(Self.list([Self.note(page.id)]))
+        clock.advance(by: NotePageStore.rereads[0])
+        #expect(await eventually { self.ids(notes) == [page.id] })
+    }
+
     // Break: a deleted note coming back from Undo in the wrong place.
     @Test func aNotePutBackGoesWhereItWas() async throws {
         let notes = store(FakeServer([Self.list(["c", "b", "a"].map { Self.note($0) })]))

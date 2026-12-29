@@ -24,8 +24,20 @@ import os
 
     /// The newest ones again. Older ones read before go, and "Show more" reads them back.
     func load() async {
-        if let page = await page(before: nil) { (notes, more, problem) = (page.notes, page.more, nil) }
+        if let page = await page(before: nil) {
+            (notes, more, problem) = (page.notes, page.more, nil)
+        } else {
+            await openSaved()
+        }
         if !Task.isCancelled { isAnswered = true }
+    }
+
+    /// Shows the notes this phone last read, until the server's first answer (specs/020-offline, "Opening").
+    func openSaved() async {
+        guard !isAnswered, let copy = await SavedCopy.$reading.withValue(true, operation: { await page(before: nil) }),
+            !isAnswered
+        else { return }
+        (notes, more, isAnswered) = (copy.notes, copy.more, true)
     }
 
     func loadMore() async {

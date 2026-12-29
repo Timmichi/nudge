@@ -155,6 +155,9 @@ struct FriendPage: View {
             }
             .task {
                 try? await Task.sleep(for: .seconds(2))
+                await knows.openSaved()
+                await notes.openSaved()
+                await history.openSaved()
                 waited = true
             }
             // Read again when Nudge comes back to the front, and when anything about them changed.

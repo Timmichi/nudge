@@ -206,4 +206,54 @@ import Testing
         await friends.load()
         #expect(friends.state == .loaded([]))
     }
+
+    // Spec: a friend's page you've opened before opens offline. Break: its notes, facts or "With Leo" empty or saying
+    // "Couldn't reach Nudge", or a tap on a fact not finding its note.
+    @Test func aFriendsPageOpensOnTheCopy() async throws {
+        let line =
+            #"{"id":"l1","text":"Lena","writtenOn":"2026-11-24","tags":[],"unsure":[],"me":null,"#
+            + #""known":"nudge","dates":[]}"#
+        let fact = #"{"lineId":"l1","day":"2026-11-24","text":"Noah's sister is Lena","by":"nudge"}"#
+        let reading = api([
+            .json(.ok, #"{"lines":[],"more":false,"knows":{"facts":[\#(fact)],"patterns":[],"replaced":[]}}"#),
+            .json(
+                .ok, #"{"notes":[{"id":"n1","day":"2026-11-24","version":"1","lines":[\#(line)]}],"more":false}"#),
+            FriendHistoryTests.page(#"{"id":"b1","kind":"did","day":"2026-12-16","countsAs":"call","stars":20}"#),
+        ])
+        _ = try await reading.getFriendNotes(path: .init(id: "noah")).ok
+        _ = try await reading.listNotesByNote(query: .init(friendId: "noah")).ok
+        _ = try await reading.getFriendHistory(path: .init(id: "noah")).ok
+
+        let knows = FriendKnowsStore(api: api([]), friendId: "noah")
+        await knows.load()
+        #expect(knows.items.map(\.text) == ["Noah's sister is Lena"])
+        #expect(knows.problem == nil)
+        #expect(await knows.note(of: "l1")?.id == "n1")
+        let notes = FriendNotesStore(api: api([]), friendId: "noah")
+        await notes.load()
+        #expect(notes.notes.map(\.id) == ["n1"])
+        let history = FriendHistoryStore(api: api([]), friendId: "noah")
+        await history.load()
+        #expect(history.items.count == 1)
+    }
+
+    // Spec: a friend's page never opened says "Couldn't reach Nudge". Break: another friend's copy shown on it.
+    @Test func aFriendsPageNeverOpenedSaysSo() async throws {
+        let nothing = #"{"lines":[],"more":false,"knows":{"facts":[],"patterns":[],"replaced":[]}}"#
+        _ = try await api([.json(.ok, nothing)]).getFriendNotes(path: .init(id: "noah")).ok
+        let knows = FriendKnowsStore(api: api([]), friendId: "leo")
+        await knows.load()
+        #expect(knows.problem == "Couldn't reach Nudge. Check your connection, then try again.")
+    }
+
+    // Break: a note opened before not opening from what search found once the signal goes.
+    @Test func aNoteOpenedBeforeOpensOnTheCopy() async throws {
+        _ = try await api([.json(.ok, #"{"id":"n1","day":"2026-12-28","version":"1","lines":[]}"#)])
+            .getOneNote(path: .init(id: "n1")).ok
+        let notes = NoteListStore(api: api([]), account: UUID().uuidString, friends: { [] })
+        #expect(await notes.note("n1")?.id == "n1")
+        #expect(notes.message == nil)
+        #expect(await notes.note("n2") == nil)
+        #expect(notes.message?.kind == .couldntOpen)
+    }
 }
