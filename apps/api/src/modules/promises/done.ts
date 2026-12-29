@@ -2,7 +2,7 @@ import type pg from "pg";
 import { doneFrom } from "../../rules/late.js";
 import { starsOf } from "../../rules/promises.js";
 import { staysOnToday } from "../../rules/today.js";
-import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
+import { answerable, fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
@@ -19,7 +19,7 @@ type Renewed = ReturnType<typeof renewedAnswer>;
 export type Kept =
   | ({ status: "done"; bubble: YourBubble; stars: Paid; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
-  | { status: "not_open" | "in_check_in" | "bad_request" | "bad_day" };
+  | { status: "not_open" | "in_check_in" | "bad_request" | "bad_day" | "too_old" };
 
 export interface DoneStore {
   // Your open answers on it (or only `friendIds`'s) become done today, each earning its stars, and each of those
@@ -27,7 +27,19 @@ export interface DoneStore {
   // and "Still want to do this?" asks about one in your own words (stillWant). A friend named in `friendIds` who cancelled is "I went anyway": done today, stars and
   // all, but no catch-up. A resend with the same `actionId` changes nothing. `now` is the moment, for Undo's window.
   // `on` is "I did it earlier" on a late promise: done on that day instead, one of the 6 before today (else bad_day).
-  done(userId: string, today: string, now: Date, id: string, actionId: string, friendIds?: string[], on?: string): Promise<Kept>;
+  // `today` is the day you tapped it and `arrivedOn` the day it got here, later when it was tapped offline
+  // (specs/020-offline): the rules go by the first, and what it renews by the second, as for an earlier day. null: too
+  // long ago to count (too_old), unless it's a resend.
+  done(
+    userId: string,
+    today: string | null,
+    now: Date,
+    id: string,
+    actionId: string,
+    friendIds?: string[],
+    on?: string,
+    arrivedOn?: string,
+  ): Promise<Kept>;
 }
 
 // Your star total: what the ledger paid, wiped rows' stars included (specs/008-stars-streak, "Sums"). Never read from
@@ -57,12 +69,14 @@ async function again(db: Db, userId: string, change: { id: string; bubbleId: str
 
 export function doneStore(pool: pg.Pool): DoneStore {
   return {
-    done(userId, today, now, id, actionId, friendIds, on = today) {
+    done(userId, today, now, id, actionId, friendIds, day, arrivedOn = today ?? undefined) {
       return inTransaction(pool, async (db) => {
         // One keep at a time for you, so what another keep pays at the same moment is seen.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const known = await knownAction(db, userId, actionId);
         if (known !== null) return known.bubbleId === id.toLowerCase() ? again(db, userId, known) : { status: "bad_request" };
+        if (today === null || arrivedOn === undefined) return { status: "too_old" };
+        const on = day ?? today;
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         const named = friendIds?.map((f) => f.toLowerCase());
@@ -71,8 +85,8 @@ export function doneStore(pool: pg.Pool): DoneStore {
         // The rows to keep: your open ones, or only those named, open or cancelled by that friend ("I went anyway").
         const rows = bubble.rows.filter((r) =>
           named === undefined
-            ? r.state === "open"
-            : r.friend !== null && named.includes(r.friend.id) && (r.state === "open" || (r.state === "friend_cancelled" && r.doneOn === null)),
+            ? answerable(bubble, r, today)
+            : r.friend !== null && named.includes(r.friend.id) && (answerable(bubble, r, today) || (r.state === "friend_cancelled" && r.doneOn === null)),
         );
         if (rows.length === 0 || (named !== undefined && rows.length !== named.length)) return { status: "not_open" };
         // "I went anyway" isn't for a part Pick a new day made up: the make-up is the one to keep.
@@ -85,7 +99,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
         const lateFrom = bubble.kind === "promise" && staysOnToday(bubble, today) && rows.every((r) => r.state === "open") ? bubble.day : null;
         const from = lateFrom === null ? today : doneFrom({ day: lateFrom, promisedOn: rows.map((r) => r.promisedOn) }, today);
         if (on !== today && (on > today || on < from)) return { status: "bad_day" };
-        const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, on, today);
+        const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, on, arrivedOn, today);
         const stars = paidInAll(awards);
         const renewed = renewedAnswer(floated);
         // Its reminder is done too once nothing is left to ping (specs/012-reminders).
@@ -111,7 +125,8 @@ export function doneStore(pool: pg.Pool): DoneStore {
 // Keeps `rows` of `bubble` as done on `day`: today, or the earlier day you say you did it. Each row is paid within
 // the limits (specs/008-stars-streak "The rules") on that day, from what it's worth before them: its kind's stars and
 // Kept your word. Keeping it is a catch-up that day with each friend kept with, which renews
-// their rhythm; "I went anyway" isn't (decision 13). Runs inside the caller's transaction, after its 'keep:' lock.
+// their rhythm; "I went anyway" isn't (decision 13). `tapped`: the day you said so, when that got here later. Runs
+// inside the caller's transaction, after its 'keep:' lock.
 export async function keepRows(
   db: Db,
   userId: string,
@@ -119,12 +134,13 @@ export async function keepRows(
   rows: YourRow[],
   day: string,
   today: string,
+  tapped = today,
 ): Promise<{ awards: Award[]; caughtUp: string[]; rhythm: RhythmBefore[]; floated: Floated[] }> {
   const week = await weekParts(db, userId, day);
   const awards = [];
   for (const row of rows) {
     await db.query(
-      `update bubble_members set state = case when state = 'open' then 'done' else state end, done_on = $4
+      `update bubble_members set state = case when state in ('open', 'expired') then 'done' else state end, done_on = $4
        where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
       [bubble.id, userId, row.friend?.id ?? null, day],
     );
@@ -139,12 +155,12 @@ export async function keepRows(
      where id = $1 and (draft_friend_id is null or draft_friend_id = any($2::uuid[]))`,
     [bubble.id, kept],
   );
-  const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
-  const missedPromise = bubble.kind === "promise" && bubble.day !== null && bubble.day < today;
+  const caughtUp = rows.flatMap((r) => ((r.state === "open" || r.state === "expired") && r.friend !== null ? [r.friend.id] : []));
+  const missedPromise = bubble.kind === "promise" && bubble.day !== null && bubble.day < tapped;
   // "Catch up with Mom" after you let go of a promise has no due day.
   const heldIdeas = missedPromise || (bubble.nudgeType === "rhythm" && bubble.dueOn === null);
   // Read before last_caught_up_on moves, so the rules see each friend as they were.
-  const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, day, "catch_up", today, heldIdeas);
+  const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, day, "catch_up", today, heldIdeas, tapped);
   await db.query(
     `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
      where user_id = $1 and id = any($2::uuid[])`,

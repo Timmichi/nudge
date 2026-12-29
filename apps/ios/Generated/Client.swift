@@ -2567,7 +2567,7 @@ internal struct Client: APIProtocol {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done. madeAt, on every answer: when it was tapped, for one sent later. It counts for that moment's day (now when left out or still to come); 409 too_old when that was more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -4029,7 +4029,7 @@ internal struct Client: APIProtocol {
     }
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from); 409 too_old when madeAt is more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
