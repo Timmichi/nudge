@@ -7,10 +7,11 @@
 
     /// -setup (Xcode builds only): the setup from the start, or from `-step 2` with a made-up friend picked. Add
     /// `-long` for a friend with a long name, `-later` for nothing done yet, `-planned` for a promise made, `-failed`
-    /// for a friend that couldn't be saved, or `-account` for signing in.
+    /// for a friend that couldn't be saved, `-account` for signing in, or `-practice` for replaying it from Settings.
     struct SetupSample: View {
         @State private var flow = SetupFlow(
-            at: .init(rawValue: UserDefaults.standard.integer(forKey: "step")) ?? .friend)
+            at: .init(rawValue: UserDefaults.standard.integer(forKey: "step")) ?? .friend,
+            practice: CommandLine.arguments.contains("-practice"))
 
         var body: some View {
             if has("-account") {
@@ -18,19 +19,25 @@
             } else if has("-failed") {
                 SetupNotSaved(name: "Leo", parts: [.friend], retry: {}, skip: {})
             } else {
-                SetupView(flow: flow, onAccount: {}, onEnd: {}).onAppear {
-                    guard flow.step != .friend, flow.friend.firstName.isEmpty else { return }
-                    let long = has("-long")
-                    let ending = flow.step
-                    flow.type(first: long ? "Bartholomew-Christopher" : "Leo", last: "Park")
-                    flow.answer(rhythmDays: 14)
-                    flow.answer(long ? .typed("Got a puppy") : .job)
-                    if ending.rawValue >= SetupFlow.Step.flame.rawValue {
-                        showEnd(later: has("-later"))
-                        while flow.step != ending { flow.next() }
-                        flow.planned = has("-planned")
+                SetupView(flow: flow, onAccount: flow.practice ? nil : {}, onEnd: {})
+                    .overlay(alignment: .top) { if flow.practice { SetupPracticeBar(onClose: {}) } }
+                    .onAppear {
+                        guard flow.step != .friend, flow.friend.firstName.isEmpty else { return }
+                        let long = has("-long")
+                        let ending = flow.step
+                        flow.type(first: long ? "Bartholomew-Christopher" : "Leo", last: "Park")
+                        flow.answer(rhythmDays: 14)
+                        flow.answer(long ? .typed("Got a puppy") : .job)
+                        if ending.rawValue >= SetupFlow.Step.flame.rawValue {
+                            if flow.practice {
+                                flow.practise(with: board(later: has("-later")))
+                            } else {
+                                showEnd(later: has("-later"))
+                            }
+                            while flow.step != ending { flow.next() }
+                            flow.planned = has("-planned")
+                        }
                     }
-                }
             }
         }
 
@@ -45,10 +52,14 @@
                     id: "leo", name: flow.friend.firstName, firstName: flow.friend.firstName, middleName: nil,
                     lastName: "Park", contactId: nil, rhythmDays: 14, rhythmDueOn: LocalDay.adding(14, to: today),
                     birthday: nil, pips: 3, onBreak: nil, status: ""),
-                board: TodayBoard(
-                    hasFriends: true, days: [], stars: .init(total: later ? 100 : 110, week: 10, weekLimit: 400),
-                    streak: later ? 0 : 1, flame: Flame(state: later ? .paused : .going, late: [])),
+                board: board(later: later),
                 api: Client(serverURL: URL(filePath: "/sample"), transport: NoServer()))
+        }
+
+        private func board(later: Bool) -> TodayBoard {
+            TodayBoard(
+                hasFriends: true, days: [], stars: .init(total: later ? 100 : 110, week: 10, weekLimit: 400),
+                streak: later ? 0 : 1, flame: Flame(state: later ? .paused : .going, late: []))
         }
 
         /// The sample has no server: nothing it asks for is answered.

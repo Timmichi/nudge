@@ -18,8 +18,12 @@ struct SettingsView: View {
     var notificationsShown: Binding<Bool> = .constant(false)
     /// Settings › Privacy's "Let Nudge use AI" switch; nil in the -settings preview, which has no server.
     var aiConsent: AIConsentStore?
+    /// Replay the setup is open; HomeView holds the check-in back while it is.
+    var setupShown: Binding<Bool> = .constant(false)
     @State private var recentlyDeletedShown = false
     @State private var deleteSheetShown = false
+    /// Nil in the -settings preview, which has no server.
+    @Environment(SessionStore.self) private var session: SessionStore?
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.dismiss) private var dismiss
 
@@ -52,6 +56,13 @@ struct SettingsView: View {
                         SettingsRow("Recently deleted", subtitle: "Friends, promises, reminders and notes, for 30 days")
                         {
                             recentlyDeletedShown = true
+                        }
+                    }
+                }
+                if session != nil {
+                    SettingsGroup {
+                        SettingsRow("Replay the setup", subtitle: "Practice. Nothing is saved.") {
+                            setupShown.wrappedValue = true
                         }
                     }
                 }
@@ -93,6 +104,9 @@ struct SettingsView: View {
                 AgentConsentSheet(
                     allowing: aiConsent.allowing, allow: { Task { await aiConsent.allow() } }, notNow: aiConsent.notNow)
             }
+        }
+        .fullScreenCover(isPresented: setupShown) {
+            if let session { SetupReplay(api: session.api) { setupShown.wrappedValue = false } }
         }
         .navigationDestination(isPresented: notificationsShown) {
             if let notifications { NotificationsView(store: notifications) }

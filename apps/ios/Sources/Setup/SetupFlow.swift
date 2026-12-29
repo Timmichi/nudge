@@ -10,6 +10,8 @@ import SwiftUI
     }
 
     private(set) var step: Step
+    /// Replayed from Settings: every step but signing in, and nothing is saved.
+    let practice: Bool
     private(set) var friend = FriendsStore.NewFriend(firstName: "")
     /// Their photo and numbers as Contacts handed them over, for the setup's own screens. Neither is ever sent.
     private(set) var photo: Image?
@@ -32,7 +34,10 @@ import SwiftUI
     /// You made a promise with them on the plan step.
     var planned = false
 
-    init(at step: Step = .friend) { self.step = step }
+    init(at step: Step = .friend, practice: Bool = false) {
+        self.step = step
+        self.practice = practice
+    }
 
     /// What they're called inside a sentence.
     var name: String { plainName(friend.firstName) }
@@ -46,7 +51,7 @@ import SwiftUI
 
     private func move(by steps: Int) {
         guard let moved = Step(rawValue: step.rawValue + steps) else { return }
-        step = moved
+        step = practice && moved == .signIn ? .flame : moved
     }
 
     /// Someone from Contacts. False when their contact has no name: it has to be typed first.
@@ -112,9 +117,9 @@ import SwiftUI
         return did.inASentence(with: name)
     }
 
-    /// The day Nudge brings them up by: a full stretch after what you did ("Sun Jan 10").
+    /// The day Nudge brings them up by: a full stretch after what you did ("Sun Jan 10"). Practice saves nobody to bring up.
     var nextDay: String? {
-        friend.rhythmDays.map { RhythmLine.day(LocalDay.adding($0, to: didOn)) }
+        practice ? nil : friend.rhythmDays.map { RhythmLine.day(LocalDay.adding($0, to: didOn)) }
     }
 
     /// Saves everything you picked, then goes on to the flame. A second call while it runs does nothing, and one after a
@@ -152,11 +157,16 @@ import SwiftUI
         step = .flame
     }
 
-    /// The flame's days, while it burns.
+    /// The flame and stars you have now, for practice.
+    func practise(with board: TodayBoard?) { self.board = board }
+
+    /// The flame's days, while it burns. Practice shows a paused one too: it's the one on your Today.
     var flameDays: Int? {
-        guard let board, board.streak > 0, board.flame?.state == .going else { return nil }
+        guard let board, board.streak > 0, board.flame?.state == .going || flamePaused else { return nil }
         return board.streak
     }
+
+    var flamePaused: Bool { practice && board?.flame?.state == .paused }
 
     /// The day their next bubble comes; nil when none is due (no rhythm, or a break). It reads the saved friend: one you
     /// already had keeps their own rhythm.
@@ -175,9 +185,11 @@ import SwiftUI
     /// What your stars came from, when this setup is all there is; else the total.
     var earned: [Earned] {
         guard let total = board?.stars?.total else { return [] }
+        let all = [Earned(words: "Your stars", stars: total)]
+        guard !practice else { return all }
         var here = [Earned(words: "First friend", stars: Self.firstFriendStars)]
         if let did { here.append(.init(words: did.asAnEntry(with: name), stars: did.stars)) }
-        return here.map(\.stars).reduce(0, +) == total ? here : [.init(words: "Your stars", stars: total)]
+        return here.map(\.stars).reduce(0, +) == total ? here : all
     }
 
     /// Once, for the first friend you add (specs/008-stars-streak, "Stars").

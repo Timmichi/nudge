@@ -152,4 +152,25 @@ import Testing
         flow.show(waiting, board: nil)
         #expect(flow.dueOn == "2027-01-26")
     }
+
+    // Spec: practice "saves nothing, asks for no sign-in and changes nothing you have". Break: a sign-in page in the
+    // middle, a friend to plan with, or stars that say "First friend" to someone with five.
+    @Test func practiceSavesNothing() {
+        let flow = SetupFlow(at: .news, practice: true)
+        flow.type(first: "Leo", last: "Park")
+        flow.answer(rhythmDays: 14)
+        flow.practise(with: board(streak: 12, state: .going, stars: 110))
+        flow.next()
+        flow.finish(.text, asked: false)
+        // Nobody is saved, so there's no day Nudge would bring them up.
+        #expect(flow.nextDay == nil)
+        flow.next()
+        #expect(flow.step == .flame)
+        #expect(flow.flameDays == 12)
+        #expect(flow.earned == [.init(words: "Your stars", stars: 110)])
+        #expect(flow.saving == nil && flow.saved == nil && flow.api == nil)
+        // Break: "Your flame shows here" to someone whose 12-day flame is paused.
+        flow.practise(with: board(streak: 12, state: .paused, stars: 110))
+        #expect(flow.flameDays == 12 && flow.flamePaused)
+    }
 }
