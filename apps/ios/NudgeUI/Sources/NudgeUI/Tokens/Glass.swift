@@ -201,6 +201,8 @@ private struct GlassBackground<S: InsettableShape>: View {
 private struct BubbleGlass<S: InsettableShape>: View {
     let shape: S
     let dark: Bool
+    /// Off for the picture of the glass, which has them drawn on top.
+    var lines = true
 
     var body: some View {
         if dark {
@@ -218,17 +220,27 @@ private struct BubbleGlass<S: InsettableShape>: View {
                     )
                     .shadow(.inner(color: .white.opacity(0.18), radius: 2, x: 4, y: 6))
                 )
-                .overlay { ObsidianSpecular().clipShape(shape) }
-                .overlay(shape.strokeBorder(obsidianRim, lineWidth: 1))
+                .overlay { if lines { ObsidianLines(shape: shape) } }
                 .background(OutsideShadow(shape: shape, color: .black.opacity(0.7), radius: 15, y: 14))
         } else {
             PrototypeBubble(shape: shape)
                 .background(OutsideShadow(shape: shape, color: Color(hex: 0x295999).opacity(0.18), radius: 18, y: 14))
         }
     }
+}
+
+/// Obsidian's thin lines: the crescent of light and the rim. Cheap to draw, and soft at the edges once a picture of them
+/// is resized.
+private struct ObsidianLines<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        ObsidianSpecular().clipShape(shape)
+            .overlay(shape.strokeBorder(rim, lineWidth: 1))
+    }
 
     /// Obsidian's bubble rim: faint at the top left, catching the light at the bottom right.
-    private var obsidianRim: LinearGradient {
+    private var rim: LinearGradient {
         LinearGradient(
             stops: [
                 .init(color: .white.opacity(0.08), location: 0),
@@ -239,8 +251,9 @@ private struct BubbleGlass<S: InsettableShape>: View {
     }
 }
 
-/// The same glass as one picture, made once for every few sizes and drawn a little smaller to fit: the live glass's
-/// blurs and inner shadows were redrawn on every frame a bubble moved, more than half of the time Today took to draw one.
+/// The same glass as one picture, made once for every few sizes and drawn a little smaller to fit, with the dark one's
+/// thin lines drawn live on top: the live glass's blurs and inner shadows were redrawn on every frame a bubble moved,
+/// more than half of the time Today took to draw one.
 private struct BubbleGlassPicture: View {
     let dark: Bool
     @Environment(\.displayScale) private var displayScale
@@ -257,19 +270,23 @@ private struct BubbleGlassPicture: View {
     }()
 
     var body: some View {
-        GeometryReader { geo in
-            let side = geo.size.width
-            let made = (side / Self.step).rounded(.up) * Self.step
-            if let picture = Self.picture(side: made, dark: dark, scale: displayScale) {
-                let fit = side / made
-                Image(uiImage: picture).resizable()
-                    .frame(width: picture.size.width * fit, height: picture.size.height * fit)
-                    .offset(x: -Self.room * fit, y: -Self.room * fit)
-            } else {
-                BubbleGlass(shape: Circle(), dark: dark)
+        Circle().fill(.clear)
+            .overlay { if dark { ObsidianLines(shape: Circle()) } }
+            .background {
+                GeometryReader { geo in
+                    let side = geo.size.width
+                    let made = (side / Self.step).rounded(.up) * Self.step
+                    if let picture = Self.picture(side: made, dark: dark, scale: displayScale) {
+                        let fit = side / made
+                        Image(uiImage: picture).resizable()
+                            .frame(width: picture.size.width * fit, height: picture.size.height * fit)
+                            .offset(x: -Self.room * fit, y: -Self.room * fit)
+                    } else {
+                        BubbleGlass(shape: Circle(), dark: dark, lines: false)
+                    }
+                }
             }
-        }
-        .allowsHitTesting(false)
+            .allowsHitTesting(false)
     }
 
     private static func picture(side: CGFloat, dark: Bool, scale: CGFloat) -> UIImage? {
@@ -277,7 +294,8 @@ private struct BubbleGlassPicture: View {
         let key = "\(side) \(dark) \(scale)" as NSString
         if let picture = made.object(forKey: key) { return picture }
         let renderer = ImageRenderer(
-            content: BubbleGlass(shape: Circle(), dark: dark).frame(width: side, height: side).padding(room))
+            content: BubbleGlass(shape: Circle(), dark: dark, lines: false).frame(width: side, height: side).padding(
+                room))
         renderer.scale = scale
         guard let picture = renderer.uiImage else { return nil }
         let pixels = picture.size.width * picture.size.height * scale * scale
