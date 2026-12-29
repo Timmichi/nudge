@@ -179,7 +179,7 @@ async function wantedOn(db: Db, userId: string, day: string, notes: WrittenNote[
 
 // Tonight's lines that could be a nudge, for each friend not on a break, with What Nudge knows about them (every fact:
 // a nudge is the user's own suggestion, factsFor's "you"), and the nudges the AI wrote from them.
-async function writeFromNotes(pool: pg.Pool, ai: Ai, person: Person, day: string, now: Date) {
+async function writeFromNotes(pool: pg.Pool, ai: Ai, person: Person, day: string, now: Date, hopes: string[]) {
   const friends = (await pool.query<FriendRow>(FRIENDS, [person.id, day])).rows;
   const candidates = await noteCandidates(pool, person.id, day);
   const toWrite: FriendNotesToWrite[] = [];
@@ -192,9 +192,10 @@ async function writeFromNotes(pool: pg.Pool, ai: Ai, person: Person, day: string
       shortName: shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.first_name_shared),
       lines: lines.map((c) => ({ key: c.key, lineId: c.lineId, dated: c.on !== null, written: c.writtenOn, text: c.text, on: c.on })),
       ...known,
+      hopes: row.hopes,
     });
   }
-  return writeNoteNudges(ai, pool, { id: person.id, timeZone: person.timeZone }, day, toWrite, now);
+  return writeNoteNudges(ai, pool, { id: person.id, timeZone: person.timeZone }, day, toWrite, now, hopes);
 }
 
 // Saves the nudges in one transaction holding the person's advisory 'keep:' lock, which every change to their
@@ -263,6 +264,7 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
       [person.id, now],
     );
     const writer = allowed.rows[0]?.consent === true ? ai : null;
+    const hopes = allowed.rows[0]?.hopes ?? [];
     const toWrite: FriendToWrite[] = [];
     for (const { row, wanted: w } of rhythm) {
       toWrite.push({
@@ -282,9 +284,9 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
     const fromNotes =
       writer === null || allowed.rows[0]?.paused !== false
         ? { result: null, nudges: [] }
-        : await writeFromNotes(pool, writer, person, day, now);
+        : await writeFromNotes(pool, writer, person, day, now, hopes);
     if (holdIfFailed && fromNotes.result === "failed") return "failed";
-    const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now, allowed.rows[0]?.hopes);
+    const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now, hopes);
     if (holdIfFailed && written.result === "failed") return "failed";
     const toMake = wanted.map(({ row, wanted: w }): ToMake => {
       if (w.nudgeType === "birthday") return { friendId: row.id, wanted: w, text: w.text, details: "", countsAs: w.countsAs };

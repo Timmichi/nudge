@@ -132,7 +132,7 @@ describe("preparing a day", () => {
       ]) as unknown },
       { friends: [{ friend: 1, name: "Noah", ...about }] },
     ]);
-    expect(sent.map(({ system }) => String(system).includes("gentle: short"))).toEqual([true, false]);
+    expect(sent.map(({ system }) => String(system).includes("hopes are"))).toEqual([true, false]);
   });
 
   // 6b: by hand (run-nudges, Next day), a failed call isn't tried again later. Break: an Anthropic outage leaving
