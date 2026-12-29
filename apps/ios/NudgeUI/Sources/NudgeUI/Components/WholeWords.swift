@@ -16,7 +16,8 @@ struct WholeWords: View {
     }
 
     var body: some View {
-        LongestWord {
+        // Room for 16 letters of a bubble's title at the largest text a bubble uses. Words that can't split get all theirs.
+        LongestWord(most: words.map { $0.contains("\u{AD}") ? 200 : .infinity }) {
             Text(text)
             // Never seen: they're there to be measured in the same font.
             ForEach(Array(words.enumerated()), id: \.offset) { Text($0.element).lineLimit(1).hidden() }
@@ -39,21 +40,26 @@ struct WholeWords: View {
                 guard at > 0 else { break }
                 broken.insert("\u{AD}", at: String.Index(utf16Offset: at, in: broken))
             }
+            if broken == string {
+                // No syllables found ("Yaaaaaaaaaaaaaaaaaaay"): it may split after every 8 letters.
+                for at in stride(from: 8, to: string.count, by: 8).reversed() {
+                    broken.insert("\u{AD}", at: broken.index(broken.startIndex, offsetBy: at))
+                }
+            }
             result.replaceSubrange(word.startIndex..<word.endIndex, with: broken)
         }
         return result
     }
 }
 
-/// Lays out its first view at least as wide as the widest of the others, up to `most`.
+/// Lays out its first view at least as wide as the widest of the others, each counted up to its own `most`.
 private struct LongestWord: Layout {
-    /// Room for 16 letters of a bubble's title at the largest text a bubble uses.
-    private let most: CGFloat = 200
+    let most: [CGFloat]
 
     private func offer(_ width: CGFloat?, _ subviews: Subviews) -> ProposedViewSize {
         guard let width else { return .unspecified }
-        let word = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        return ProposedViewSize(width: max(width, min(word, most)), height: nil)
+        let word = zip(subviews.dropFirst(), most).map { min($0.sizeThatFits(.unspecified).width, $1) }.max() ?? 0
+        return ProposedViewSize(width: max(width, word), height: nil)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
