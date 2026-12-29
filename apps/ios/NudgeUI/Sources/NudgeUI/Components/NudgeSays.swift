@@ -36,7 +36,7 @@ struct NudgeSays: View {
         HStack(spacing: 5) {
             LittleNudge(height: 22)
             TwoLines {
-                Text(words).font(NudgeFont.body(12.5, .semibold, relativeTo: .caption2))
+                WholeWords(words).font(NudgeFont.body(12.5, .semibold, relativeTo: .caption2))
                     .foregroundStyle(NudgeColor.inkSoft)
             }
         }
@@ -68,7 +68,7 @@ private struct TwoLines: Layout {
 
 /// Today's bubbles as approved on 2026-12-26: due, promised and optional; what's late; and each at its longest.
 public struct TodayBubbleStates: View {
-    public enum Part: Sendable { case usual, late, long, longOptional }
+    public enum Part: Sendable { case usual, late, long, longOptional, longWords }
     let part: Part
 
     public init(_ part: Part = .usual) { self.part = part }
@@ -108,6 +108,11 @@ public struct TodayBubbleStates: View {
                     Self.optional(
                         "Send the photos from the birthday dinner",
                         for: .init(name: "Bartholomew-James", photo: SampleFace.named("sam"))))
+            case .longWords:
+                BubbleView(Self.optional("Congratulate Priya on the job", for: .priya))
+                BubbleView(Self.catchUp("Leo", face: "leo", label: "Due today", says: "Say congratulations"))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                BubbleView(Self.optional("Practise antidisestablishmentarianism", for: .sam))
             }
         }
     }
@@ -146,4 +151,5 @@ public struct TodayBubbleStates: View {
 }
 #Preview("Late") { TodayBubbleStates(.late).padding(40).background(NudgeColor.sky) }
 #Preview("At their longest") { TodayBubbleStates(.long).padding(40).background(NudgeColor.sky) }
+#Preview("Long words") { TodayBubbleStates(.longWords).padding(40).background(NudgeColor.sky) }
 #Preview("Optional, at its longest") { TodayBubbleStates(.longOptional).padding(40).background(NudgeColor.sky) }
