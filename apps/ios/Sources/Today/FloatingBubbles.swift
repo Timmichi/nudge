@@ -531,17 +531,21 @@ private struct Floats: ViewModifier {
     let reduceMotion: Bool
     @State private var last = Last()
 
-    /// Where it was last: answered, it's gone from the physics at once, and swells and fades from there.
+    /// How it was last: answered, it's gone from the physics at once, and swells and fades from there.
     private final class Last {
-        private var node: BubblePhysics.Body?
-        func known(_ now: BubblePhysics.Body?) -> BubblePhysics.Body? {
-            node = now ?? node
-            return node
+        private var seen: (node: BubblePhysics.Body?, inFront: Bool, faint: Bool) = (nil, false, false)
+        func known(_ id: String, in physics: BubblePhysics) -> (
+            node: BubblePhysics.Body?, inFront: Bool, faint: Bool
+        ) {
+            if let node = physics.body(id) {
+                seen = (node, physics.held == id || physics.landing == id, physics.isFaint(id))
+            }
+            return seen
         }
     }
 
     func body(content: Content) -> some View {
-        let node = last.known(motion.physics.body(bubble.id))
+        let (node, inFront, faint) = last.known(bubble.id, in: motion.physics)
         let position = node?.position ?? .zero
         let here = CGPoint(x: inset + position.x * scale, y: position.y * scale)
         let lift = isHeld ? NudgeMotion.Hold.liftScale * (overAction ? NudgeMotion.Hold.overAction : 1) : 1
@@ -552,12 +556,12 @@ private struct Floats: ViewModifier {
             .scaleEffect(size * lift)
             // Only the dimming takes this ease: the held one's size keeps the lift and return springs.
             .animation(NudgeMotion.Hold.stagedFade) {
-                $0.opacity(motion.physics.isFaint(bubble.id) ? NudgeMotion.Hold.stagedOpacity : 1)
+                $0.opacity(faint ? NudgeMotion.Hold.stagedOpacity : 1)
             }
             .opacity(node?.opacity ?? 0)
             .position(finger ?? here)
             // The held one over the others (under the stage's pills), and on its way home; the rest by `depth`.
-            .zIndex(isHeld || motion.physics.landing == bubble.id ? 10_000 : node?.depth ?? 0)
+            .zIndex(isHeld || inFront ? 10_000 : node?.depth ?? 0)
             // `position` fills the board, so the bubble's own point on it anchors how it leaves.
             .transition(
                 Leaving(

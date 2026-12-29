@@ -297,7 +297,21 @@ private struct BubbleGlassPicture: View {
             content: BubbleGlass(shape: Circle(), dark: dark, lines: false).frame(width: side, height: side).padding(
                 room))
         renderer.scale = scale
-        guard let picture = renderer.uiImage else { return nil }
+        // Drawn here and now: `uiImage` can hand back a picture that is still to be drawn, and one that came out blank
+        // would be kept, leaving every bubble this size without its glass.
+        var drawn: UIImage?
+        renderer.render(rasterizationScale: scale) { size, draw in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = scale
+            format.preferredRange = .standard
+            drawn = UIGraphicsImageRenderer(size: size, format: format).image { bitmap in
+                // SwiftUI draws with y going up, a bitmap with y going down.
+                bitmap.cgContext.translateBy(x: 0, y: size.height)
+                bitmap.cgContext.scaleBy(x: 1, y: -1)
+                draw(bitmap.cgContext)
+            }
+        }
+        guard let picture = drawn else { return nil }
         let pixels = picture.size.width * picture.size.height * scale * scale
         made.setObject(picture, forKey: key, cost: Int(pixels) * 4)
         return picture
