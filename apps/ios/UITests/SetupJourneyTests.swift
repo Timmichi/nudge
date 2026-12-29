@@ -12,6 +12,9 @@ final class SetupJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session", "--first-setup", "-appearance", "light"]
         app.launch()
 
+        tap(app.buttons["Hi, Nudge"])
+        tap(button(app, "Ask how week one went"))
+        tap(app.buttons["Pick a friend"])
         tap(app.buttons["Type a name"])
         app.typeText("Leo")
         tap(app.buttons["Next"].firstMatch)
@@ -66,8 +69,6 @@ final class SetupJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session", "--first-setup", "-appearance", "light"]
         app.launch()
 
-        tap(app.buttons["Type a name"])
-        tap(app.buttons["Back"])
         tap(app.buttons["I already have an account"])
         tap(app.buttons["Back"])
         tap(app.buttons["I already have an account"])
@@ -95,9 +96,12 @@ final class SetupJourneyTests: XCTestCase {
         tap(app.buttons["Menu"].firstMatch)
         tap(app.buttons["Settings"].firstMatch)
         tap(button(app, "Replay the setup"))
-        XCTAssertTrue(app.buttons["Type a name"].waitForExistence(timeout: 15), "It should start from the beginning")
-        attachScreenshot(named: "1-pick")
+        XCTAssertTrue(app.buttons["Hi, Nudge"].waitForExistence(timeout: 15), "It should start from the beginning")
+        attachScreenshot(named: "1-hello")
         XCTAssertFalse(app.buttons["I already have an account"].exists, "You're signed in already")
+        tap(app.buttons["Hi, Nudge"])
+        tap(button(app, "Ask how week one went"))
+        tap(app.buttons["Pick a friend"])
         tap(app.buttons["Type a name"])
         app.typeText("Leo")
         tap(app.buttons["Next"].firstMatch)

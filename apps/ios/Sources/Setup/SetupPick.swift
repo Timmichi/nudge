@@ -4,8 +4,6 @@ import SwiftUI
 /// Step 3: one friend, from Contacts or typed.
 struct SetupPickFriend: View {
     let flow: SetupFlow
-    /// "I already have an account"; nil in practice, where you're signed in.
-    let onAccount: (() -> Void)?
     @State private var typing = false
     @State private var first = ""
     @State private var last = ""
@@ -17,13 +15,8 @@ struct SetupPickFriend: View {
         SetupChoice(title: "Pick from Contacts", isOff: picking) { Task { await pick() } }
     }
 
-    private var hasAccount: SetupChoice? {
-        guard !typing else { return nil }
-        return onAccount.map { SetupChoice(title: "I already have an account", action: $0) }
-    }
-
     private var back: (() -> Void)? {
-        typing ? { closeName() } : nil
+        typing ? { closeName() } : { flow.back() }
     }
 
     var body: some View {
@@ -33,7 +26,7 @@ struct SetupPickFriend: View {
                 ? SetupChoice(
                     title: "Next", isOff: first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, action: next)
                 : fromContacts,
-            quiet: typing ? fromContacts : SetupChoice(title: "Type a name", action: type), last: hasAccount,
+            quiet: typing ? fromContacts : SetupChoice(title: "Type a name", action: type),
             back: back
         ) {
             VStack(spacing: NudgeSpace.xxl) {

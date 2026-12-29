@@ -6,12 +6,14 @@ import SwiftUI
 /// you sign in.
 @MainActor @Observable final class SetupFlow {
     enum Step: Int, CaseIterable {
-        case friend, closeness, news, bubble, signIn, flame, plan, tell
+        case opening, friend, closeness, news, bubble, signIn, flame, plan, tell
     }
 
     private(set) var step: Step
     /// Replayed from Settings: every step but signing in, and nothing is saved.
     let practice: Bool
+    /// The opening played already, so going back to it lands on its last screen.
+    private(set) var sawOpening = false
     private(set) var friend = FriendsStore.NewFriend(firstName: "")
     /// Their photo and numbers as Contacts handed them over, for the setup's own screens. Neither is ever sent.
     private(set) var photo: Image?
@@ -34,7 +36,7 @@ import SwiftUI
     /// You made a promise with them on the plan step.
     var planned = false
 
-    init(at step: Step = .friend, practice: Bool = false) {
+    init(at step: Step = .opening, practice: Bool = false) {
         self.step = step
         self.practice = practice
     }
@@ -51,6 +53,7 @@ import SwiftUI
 
     private func move(by steps: Int) {
         guard let moved = Step(rawValue: step.rawValue + steps) else { return }
+        if step == .opening { sawOpening = true }
         step = practice && moved == .signIn ? .flame : moved
     }
 

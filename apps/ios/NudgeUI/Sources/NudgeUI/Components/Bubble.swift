@@ -454,7 +454,7 @@ public struct Face: View {
     }
 }
 
-/// Sample faces from the designs, for previews and the debug gallery only.
+/// Sample faces from the designs: made-up friends, for previews, the debug gallery and the first setup.
 public enum SampleFace {
     public static func named(_ name: String) -> Image { Image("head-\(name)", bundle: .module) }
 }
