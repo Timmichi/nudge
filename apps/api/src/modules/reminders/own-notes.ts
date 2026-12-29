@@ -18,7 +18,7 @@ import {
   type WaitingFor,
 } from "../../rules/notifications.js";
 import { plainName } from "../../rules/friend-names.js";
-import { localAt } from "../../rules/reminders.js";
+import { localAt, pingNudgeDay } from "../../rules/reminders.js";
 import { standsIn, stretchOf } from "../../rules/rhythm.js";
 import { addDays } from "../../rules/today.js";
 import { inTransaction } from "../../db.js";
@@ -89,28 +89,38 @@ async function dueOn(db: Db, userId: string, today: string, tomorrow: string, pr
   return namesOf(db, userId, due.map((r) => r.id));
 }
 
-// Tomorrow's open promises, soonest first (those with no time last), and who is due.
+// Promises as a notification lists them: soonest first, those with no time last.
+const linesOf = (promises: YourBubble[]): Lines | null =>
+  nonEmpty([...promises].sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99")).map((b) => bubbleSentences(b).shortSentence));
+
+// Tomorrow's open promises, and who is due.
 async function review(db: Db, person: Person, today: string): Promise<OwnNote | null> {
   const tomorrow = addDays(today, 1);
   const promises = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind = 'promise' and b.day in ($2, $3)", [
     today,
     tomorrow,
   ]);
-  const listed = promises.filter((b) => b.day === tomorrow).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
   const due = await dueOn(db, person.id, today, tomorrow, promises);
-  return reviewNote(nonEmpty(listed.map((b) => bubbleSentences(b).shortSentence)), nonEmpty(due));
+  return reviewNote(linesOf(promises.filter((b) => b.day === tomorrow)), nonEmpty(due));
 }
 
-// Whose "Catch up with Leo" is on Today on its due day. Not a friend who is already late, from a missed promise: a call
+// Whether a promise's own reminder speaks for it today: one came or is still to come, or you turned it off yourself.
+const hasItsOwn = ({ reminder }: YourBubble, today: string): boolean =>
+  reminder !== null &&
+  (reminder.pings.some((ping) => (ping.sent || reminder.on) && pingNudgeDay(ping) === today) || (!reminder.on && reminder.byHand?.switch === true));
+
+// Today's open promises with no reminder of their own today, and whose "Catch up with Leo" is on Today on its due day. Not a friend who is already late, from a missed promise: a call
 // isn't enough for them, and the flame's two are about them.
 async function dueToday(db: Db, person: Person, today: string): Promise<OwnNote | null> {
   const open = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day <= $2", [
     today,
   ]);
-  const due = openToday(open, today).filter((b) => b.kind === "nudge" && b.nudgeType === "rhythm" && b.dueOn === today);
+  const board = openToday(open, today);
+  const promises = board.filter((b) => b.kind === "promise" && b.day === today && !hasItsOwn(b, today));
+  const due = board.filter((b) => b.kind === "nudge" && b.nudgeType === "rhythm" && b.dueOn === today);
   const late = new Set(lateOn(await countFriends(db, person.id, today), today).map((l) => l.friendId));
   const names = nonEmpty(due.flatMap((b) => friendsOf(b).flatMap((f) => (late.has(f.id) ? [] : [plainName(f.shortName)]))));
-  return names === null ? null : dueTodayNote(names);
+  return dueTodayNote(linesOf(promises), names);
 }
 
 // A flame note for the day someone is `daysLate` days late, about everyone late by that or more, while the flame is still

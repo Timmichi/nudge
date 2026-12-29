@@ -43,23 +43,38 @@ const areDue = (names: Lines): string => `${shortened(names)} ${names.length ===
 const plans = ([first, ...more]: Lines): Lines =>
   more.length === 0 ? [first] : [first, `${String(more.length)} more ${more.length === 1 ? "plan" : "plans"}`];
 
+// "Tomorrow: Basketball with Sam, and Leo is due": the promises, then who is due.
+function promisesFirst(start: string, promises: Lines, due: Lines | null): string {
+  const listed = [...plans(promises), ...(due === null ? [] : [areDue(due)])];
+  const last = listed.pop() ?? "";
+  return `${start}: ${listed.length === 0 ? last : `${listed.join(", ")}, and ${last}`}`;
+}
+
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you, and who is
 // due tomorrow. null with neither. With only people due it opens Today: a later day shows its promises alone.
 export function reviewNote(promises: Lines | null, due: Lines | null): OwnNote | null {
   if (promises === null) {
     return due === null ? null : { title: `${areDue(due)} tomorrow`, body: `Anything you do for ${joined(due)} counts.`, open: "today" };
   }
-  const listed = [...plans(promises), ...(due === null ? [] : [areDue(due)])];
-  const last = listed.pop() ?? "";
   return {
-    title: `Tomorrow: ${listed.length === 0 ? last : `${listed.join(", ")}, and ${last}`}`,
+    title: promisesFirst("Tomorrow", promises, due),
     body: "Moving or calling off a promise tonight won't count against you.",
     open: "tomorrow",
   };
 }
 
-// 6 PM on the due day, for friends you haven't caught up with.
-export const dueTodayNote = (due: Lines): OwnNote => ({ title: `${areDue(due)} today`, body: "A call or a text is enough.", open: "today" });
+// 6 PM: today's promises still open with no reminder today, and friends due today you haven't caught up with. null with
+// neither.
+export function dueTodayNote(promises: Lines | null, due: Lines | null): OwnNote | null {
+  if (promises === null) {
+    return due === null ? null : { title: `${areDue(due)} today`, body: "A call or a text is enough.", open: "today" };
+  }
+  return {
+    title: promisesFirst("Promised for today", promises, due),
+    body: `If you've done ${promises.length === 1 ? "it" : "one"}, tap Did it in Nudge.`,
+    open: "today",
+  };
+}
 
 // The flame's two come at set times, with one switch in Settings, and after 3 days without an open too: those are the
 // days it goes out.

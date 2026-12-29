@@ -343,7 +343,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
     you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts."
   - 6 PM: "Leo is due today" / "A call or a text is enough."
   - 6 PM, with a promise still open: "Promised for today: Call Leo" / "If you've done it, tap Did it in Nudge."; with a
-    friend due too, "Promised for today: Call Leo, and Mom is due" (Tim, 2026-12-28).
+    friend due too, "Promised for today: Call Leo, and Mom is due" (Tim, 2026-12-28). Several are counted as in the 8 PM
+    one, "Promised for today: Call Leo, and 1 more plan" / "If you've done one, tap Did it in Nudge."
   - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "A call or a text to Leo is enough."
   - 10 AM, third day late: "Your flame is going out" / "Catch up with Leo today and it stays at 22."
   - Both of the flame's, for a friend with a missed promise still to answer, which a call doesn't end (Tim, 2026-12-26),

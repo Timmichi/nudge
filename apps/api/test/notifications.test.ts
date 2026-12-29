@@ -45,9 +45,24 @@ describe("the words", () => {
 
   // Spec 9: several friends share one. Break: "Leo & Mom is due".
   it("says who is due today, one friend or several", () => {
-    expect([dueTodayNote(["Leo"]), dueTodayNote(["Leo", "Mom"]).title]).toEqual([
+    expect([dueTodayNote(null, ["Leo"]), dueTodayNote(null, ["Leo", "Mom"])?.title, dueTodayNote(null, null)]).toEqual([
       { title: "Leo is due today", body: "A call or a text is enough.", open: "today" },
       "Leo & Mom are due today",
+      null,
+    ]);
+  });
+
+  // The words Tim approved on 2026-12-28 (spec "The words"). Break: "a call or a text is enough" for a promise to meet, or
+  // a friend who is due left out beside one.
+  it("names today's open promises first", () => {
+    expect(dueTodayNote(["Call Leo"], null)).toEqual({
+      title: "Promised for today: Call Leo",
+      body: "If you've done it, tap Did it in Nudge.",
+      open: "today",
+    });
+    expect([dueTodayNote(["Call Leo"], ["Mom"])?.title, dueTodayNote(["Call Leo", "Gym with Sam"], null)]).toEqual([
+      "Promised for today: Call Leo, and Mom is due",
+      { title: "Promised for today: Call Leo, and 1 more plan", body: "If you've done one, tap Did it in Nudge.", open: "today" },
     ]);
   });
 

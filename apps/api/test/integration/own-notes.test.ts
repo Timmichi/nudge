@@ -130,8 +130,8 @@ describe("who is due", () => {
   });
 
   // Spec 9: at 6 PM on the due day, if you haven't caught up. Leo due today; Mom due today and called; Sam due today with
-  // a promise for today, which is what Today shows; Noah late since Sunday. Break: sent for a friend you've caught up
-  // with, for a late one, or for one whose bubble isn't on Today.
+  // a promise for today, so the promise is named and Sam isn't; Noah late since Sunday. Break: sent for a friend you've
+  // caught up with, for a late one, or for one whose bubble isn't on Today.
   it("comes at 6 PM on the day, only for those you haven't caught up with", async () => {
     const { who, got } = await person();
     const [leo, mom, sam, noah] = [await friend(who, "Leo"), await friend(who, "Mom"), await friend(who, "Sam"), await friend(who, "Noah")];
@@ -141,7 +141,9 @@ describe("who is due", () => {
     await make(who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
     await notes(at("2026-12-14T23:00:20Z"));
     await notes(at("2026-12-14T23:01:20Z"));
-    expect(got()).toEqual([{ title: "Leo is due today", body: "A call or a text is enough.", open: "today" }]);
+    expect(got()).toEqual([
+      { title: "Promised for today: Basketball with Sam, and Leo is due", body: "If you've done it, tap Did it in Nudge.", open: "today" },
+    ]);
   });
 
   // From /code-review: Leo and Mom are both due today, and Leo is already late because of a promise for Saturday. Break:
@@ -160,12 +162,55 @@ describe("who is due", () => {
     ]);
   });
 
-  // Spec 9 changed what 6 PM is about. Break: a promise of today's, or an empty day, still sending one.
-  it("says nothing at 6 PM with nobody due", async () => {
+  // Spec 9 (Tim, 2026-12-28): 6 PM names today's open promises with no reminder today. Call Leo has no time of day, and
+  // Swim's only reminder was yesterday's; Gym's comes at 8 PM, Dinner's was turned off by hand, Lunch is kept, and Run is
+  // tomorrow's. Break: two notifications about one promise, one you silenced, or one kept or not for today.
+  it("names today's open promises with no reminder today", async () => {
     const { who, got } = await person();
-    await make(who, { text: "Basketball", friendIds: [await friend(who, "Sam")], day: "2026-12-14" });
+    const sam = await friend(who, "Sam");
+    const today = { friendIds: [sam], day: "2026-12-14" };
+    accounts.clock.now = new Date("2026-12-13T15:00:00Z");
+    await make(who, { ...today, text: "Swim", time: "07:00", reminder: { pings: [{ day: "2026-12-13", time: "20:00" }] } });
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    await make(who, { ...today, text: "Call", friendIds: [await friend(who, "Leo")], countsAs: "call" });
+    await make(who, { ...today, text: "Gym", time: "21:00" });
+    const dinner = (await make(who, { ...today, text: "Dinner", time: "20:00" })).json<{ reminder: { id: string } }>();
+    await call(who, "PATCH", `/v1/reminders/${dinner.reminder.id}`, { on: false });
+    const lunch = (await make(who, { ...today, text: "Lunch" })).json<{ id: string }>();
+    await call(who, "POST", `/v1/bubbles/${lunch.id}/done`, { actionId: randomUUID() });
+    await make(who, { ...today, text: "Run", day: "2026-12-15" });
     await notes(at("2026-12-14T23:00:20Z"));
-    expect(got()).toEqual([]);
+    expect(got()).toEqual([
+      { title: "Promised for today: Swim with Sam, and 1 more plan", body: "If you've done one, tap Did it in Nudge.", open: "today" },
+    ]);
+  });
+
+  // The same promises one at a time, so each is seen to be named or left out by itself. "Evening" pinged at 5 PM already.
+  // Break: a reminder that has come counted as none, so 6 PM repeats it.
+  it("leaves out a promise whose reminder has already come today", async () => {
+    const reminded = await person();
+    const evening = (
+      await make(reminded.who, { text: "Dinner", friendIds: [await friend(reminded.who, "Sam")], day: "2026-12-14", partOfDay: "evening" })
+    ).json<{ reminder: { id: string } }>();
+    await pool.query("update reminder_pings set sent_at = '2026-12-14T22:00:00Z' where reminder_id = $1", [evening.reminder.id]);
+    const plain = await person();
+    await make(plain.who, { text: "Call", friendIds: [await friend(plain.who, "Leo")], day: "2026-12-14", countsAs: "call" });
+    await notes(at("2026-12-14T23:00:20Z"));
+    expect([reminded.got(), plain.got()]).toEqual([
+      [],
+      [{ title: "Promised for today: Call Leo", body: "If you've done it, tap Did it in Nudge.", open: "today" }],
+    ]);
+  });
+
+  // Spec 10: it shares Due today's switch, and an empty day sends nothing. Break: a promise named with the switch off, or
+  // an empty "Promised for today:".
+  it("follows Due today's switch, and says nothing on an empty day", async () => {
+    const off = await person();
+    const empty = await person();
+    await make(off.who, { text: "Gym", friendIds: [await friend(off.who, "Sam")], day: "2026-12-14" });
+    await settings(off.who, { stillOpenOn: false });
+    await notes(at("2026-12-14T23:00:20Z"));
+    expect([off.got(), empty.got()]).toEqual([[], []]);
   });
 });
 
