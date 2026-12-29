@@ -61,6 +61,21 @@ import Testing
         #expect(flow.saving?.state == .failed([.friend]))
     }
 
+    // Break: signed out after a failed save, you pick Sam instead, and the next sign-in still saves Leo.
+    @Test func aNewSignInSavesWhatsPickedNow() async {
+        let flow = flow()
+        await flow.save(to: api(FakeServer([.json(.badRequest, #"{"error":"bad_request"}"#)])))
+        #expect(flow.saving?.state == .failed([.friend]))
+        flow.signedOut()
+        while flow.step != .friend { flow.back() }
+        flow.type(first: "Sam", last: "")
+        while flow.step != .signIn { flow.next() }
+        // Only Leo is on this account's list, so finding Leo there would mean the old pick was used.
+        await flow.save(to: api(FakeServer([Self.account, Self.list, .offline, .offline, .offline])))
+        #expect(flow.saved == nil)
+        #expect(flow.saving?.state == .failed([.friend]))
+    }
+
     // Spec: the server counts the flame. Break: "Day 1" shown while it's paused or hasn't started.
     @Test func theFlameShowsOnlyWhileItBurns() {
         let flow = flow()
@@ -82,6 +97,17 @@ import Testing
         #expect(flow.earned == [.init(words: "Your stars", stars: 2340)])
     }
 
+    // Spec, step 9: "opens the app's own new-promise sheet". Break: no account to make it with, so the step is blank.
+    @Test func planningHasTheirIdAndYourAccount() async {
+        let flow = flow()
+        await flow.save(to: api(FakeServer([Self.account, Self.list, .offline, .offline, .offline])))
+        flow.next()
+        #expect(flow.step == .plan)
+        #expect(flow.saved?.id == "leo" && flow.api != nil)
+        flow.next()
+        #expect(flow.step == .tell)
+    }
+
     // Break: a day promised for someone with no rhythm, or the old due day after you texted them.
     @Test func theNextBubblesDay() throws {
         let flow = flow()
@@ -94,5 +120,10 @@ import Testing
         flow.finish(.text, asked: false, now: sunday)
         flow.show(saved(dueOn: "2026-12-28"), board: nil)
         #expect(flow.dueOn == "2027-01-10")
+        // A monthly rhythm was waiting for the next catch-up, and this is it.
+        var waiting = saved(dueOn: "2026-12-28")
+        waiting.nextRhythm = 30
+        flow.show(waiting, board: nil)
+        #expect(flow.dueOn == "2027-01-26")
     }
 }

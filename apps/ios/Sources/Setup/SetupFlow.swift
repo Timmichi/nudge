@@ -6,7 +6,7 @@ import SwiftUI
 /// you sign in.
 @MainActor @Observable final class SetupFlow {
     enum Step: Int, CaseIterable {
-        case friend, closeness, news, bubble, signIn, flame
+        case friend, closeness, news, bubble, signIn, flame, plan, tell
     }
 
     private(set) var step: Step
@@ -27,6 +27,10 @@ import SwiftUI
     private(set) var saved: FriendItem?
     /// Your flame and stars as the server counts them; nil when they couldn't be read.
     private(set) var board: TodayBoard?
+    /// Your account, once the friend is saved: planning something needs it.
+    private(set) var api: Client?
+    /// You made a promise with them on the plan step.
+    var planned = false
 
     init(at step: Step = .friend) { self.step = step }
 
@@ -117,12 +121,16 @@ import SwiftUI
         guard case .saved(let friend) = saving.state, step == .signIn else { return }
         var board: TodayBoard?
         if case .loaded(let read) = await TodayBoard.load(from: api) { board = read }
-        show(friend, board: board)
+        show(friend, board: board, api: api)
     }
 
-    func show(_ friend: FriendItem, board: TodayBoard?) {
+    /// Signed out before it was saved: the next sign-in saves what's picked by then, to whichever account that is.
+    func signedOut() { saving = nil }
+
+    func show(_ friend: FriendItem, board: TodayBoard?, api: Client? = nil) {
         saved = friend
         self.board = board
+        self.api = api
         step = .flame
     }
 
@@ -136,7 +144,8 @@ import SwiftUI
     /// already had keeps their own rhythm.
     var dueOn: String? {
         guard let saved, let due = saved.rhythmDueOn else { return nil }
-        guard did != nil, let days = saved.rhythmDays else { return due }
+        // What you did starts a rhythm that was waiting for the next catch-up.
+        guard did != nil, let days = saved.nextRhythm ?? saved.rhythmDays else { return due }
         return LocalDay.adding(days, to: didOn)
     }
 
