@@ -24,6 +24,8 @@ import SwiftUI
     var fullName: String { [friend.firstName, friend.lastName].filter { !$0.isEmpty }.joined(separator: " ") }
 
     func next() { move(by: 1) }
+    /// From one screen only: a late tap or timer of the screen that's fading out moves nothing.
+    func next(from here: Step) { if step == here { next() } }
     func back() { move(by: -1) }
 
     private func move(by steps: Int) {
@@ -42,13 +44,16 @@ import SwiftUI
         return !friend.firstName.isEmpty
     }
 
-    /// A typed name. For a contact without one, it's still that contact.
+    /// A typed name. For a contact without one, or with this same one, it's still that contact. Any other name is
+    /// someone else, who mustn't get the contact's number.
     func type(first: String, last: String) {
-        if friend.contactId != nil, friend.firstName.isEmpty {
-            friend.firstName = Self.fitted(first)
-            friend.lastName = Self.fitted(last)
+        let (first, last) = (Self.fitted(first), Self.fitted(last))
+        let same = friend.firstName == first && friend.lastName == last
+        if friend.contactId != nil, same || friend.firstName.isEmpty {
+            friend.firstName = first
+            friend.lastName = last
         } else {
-            meet(.init(firstName: Self.fitted(first), lastName: Self.fitted(last)))
+            meet(.init(firstName: first, lastName: last))
             photo = nil
             numbers = []
         }
