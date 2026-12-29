@@ -279,8 +279,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
    even with no reminder, and someone who never set a reminder was never asked. It never asks for a note, a friend
    with no rhythm, a reminder with no ping, or a save that didn't go through. If they're off, the tray (when a reminder in it has a ping to come) and a promise's reminder
    line show one quiet line, "Notifications are off · Turn on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
-8. **The friend's face on a notification comes later;** for now the title's line names them ("Read bible with Rachel";
-   Tim, 2026-12-21, was "Rachel · Read bible"). *Why:* the face needs an extra iOS extension and Apple's
+8. **The friend's face on a notification comes later;** for now the title's line names them ("Read poems with Ingrid";
+   Tim, 2026-12-21, was "Ingrid · Read poems"). *Why:* the face needs an extra iOS extension and Apple's
    messaging-notification setup; the name already says who.
 
 ## Smaller rules, approved with the spec
