@@ -52,6 +52,19 @@ import Testing
         #expect(flow.earned == [])
     }
 
+    // Break: closing the app while Today loads bringing the whole setup back, so Leo's text is saved twice.
+    @Test func savedCountsBeforeTodayHasLoaded() async {
+        let flow = flow()
+        let today = FakeServer.Held(.offline)
+        let server = FakeServer([Self.account, Self.list, .held(today), .offline, .offline])
+        let saving = Task { await flow.save(to: api(server)) }
+        await today.sent()
+        #expect(flow.isSaved && flow.saved == nil)
+        today.release()
+        await saving.value
+        #expect(flow.saved?.id == "leo")
+    }
+
     // Break: moving on as if Leo was saved, or Try again starting from an empty friend.
     @Test func notSavedStaysAndTriesAgain() async {
         let flow = flow()

@@ -119,6 +119,8 @@ import Testing
         await saving.save()
         #expect(calls(server).last == "POST /v1/friends/leo/caught-up")
         #expect(saving.state == .failed([.news]))
+        // Break: closing the app now brings the setup back, and the text is saved again.
+        #expect(saving.isKept)
     }
 
     // Break: only the note named when the text you sent isn't saved either.
@@ -130,6 +132,7 @@ import Testing
         let saving = saving(server)
         await saving.save()
         #expect(saving.state == .failed([.news, .did]))
+        #expect(!saving.isKept)
     }
 
     // Break: "Couldn't save Leo" when Leo was added and only the list couldn't be read after it.

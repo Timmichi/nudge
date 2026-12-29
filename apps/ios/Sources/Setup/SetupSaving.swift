@@ -54,6 +54,14 @@ struct SetupPicks {
         self.retryPause = retryPause
     }
 
+    /// Closing the app now loses the note at most. Going through the setup again could save what you did twice.
+    var isKept: Bool {
+        switch state {
+        case .saved, .failed([.news]): true
+        default: false
+        }
+    }
+
     /// Saves what isn't saved yet. A second tap while it runs does nothing.
     func save(timeZone: String = TimeZone.current.identifier) async {
         guard state != .saving else { return }

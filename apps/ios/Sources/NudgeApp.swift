@@ -106,19 +106,22 @@ struct NudgeApp: App {
     }
 }
 
-/// Signed out: the sign-in screen. Signed in: Today.
+/// Signed out: the first setup, or the sign-in screen once that's finished. Signed in: Today.
 struct RootView: View {
     let session: SessionStore?
+    @State private var setup = SetupGate()
     @Environment(PushNotifications.self) private var push
 
     var body: some View {
         Group {
-            switch session?.state {
-            case nil, .signedOut:
+            switch setup.screen(for: session?.state) {
+            case .setup:
+                FirstSetup(session: session, onSaved: setup.saved, onEnd: setup.finish)
+            case .signIn:
                 SignInView(session: session)
             case .loading:
                 ProgressView()
-            case .signedIn(let userID):
+            case .home(let userID):
                 if let session {
                     // A new identity per user, so a different user never sees the last one's answer.
                     HomeView(
@@ -135,6 +138,7 @@ struct RootView: View {
         .task { await session?.watch() }
         // Signed out (by hand, expired or the account deleted): this phone stops getting that account's pings.
         .onChange(of: session?.state) { _, state in
+            setup.follow(state)
             if state == .signedOut { push.signedOut() }
         }
     }
