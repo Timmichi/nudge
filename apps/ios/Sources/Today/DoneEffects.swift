@@ -36,6 +36,12 @@ import SwiftUI
     /// When the last Kept your word beat set going plays its gold burst and stars: the all-clear moment waits for it
     /// (spec F3). Nil once called off.
     private(set) var bonusBeat: ContinuousClock.Instant?
+    /// A sheet is over Today, or still sliding away: a moment waits, so its burst isn't hidden behind the sheet that
+    /// was answered.
+    private(set) var behindSheet = false
+    private var sliding: Task<Void, Never>?
+    /// The moments waiting for that, in order.
+    private var held: [(moment: TodayStore.Moment, point: CGPoint, reduceMotion: Bool)] = []
 
     /// Stars already in the store's total that haven't landed in the chip yet: the header leaves them out.
     var owed: Int { unsent + stars.reduce(0) { $0 + $1.share } }
@@ -50,16 +56,39 @@ import SwiftUI
         case .done(let earned): unsent += max(earned, 0)
         case .keptYourWord(let bonus): unsent += max(bonus, 0)
         }
+        countSoon()
+    }
+
+    /// Stars that haven't set off a while from now never will: the header counts them. Not while a moment waits for its
+    /// sheet, which starts this again as it plays.
+    private func countSoon() {
         owing += 1
         let turn = owing
         Task {
             try? await Task.sleep(for: NudgeMotion.bonusDelay + .seconds(1))
-            if owing == turn { unsent = 0 }
+            if owing == turn, held.isEmpty { unsent = 0 }
         }
     }
 
-    /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle.
+    /// A sheet opened over Today or closed. What waited for it plays once it has slid out of sight.
+    func sheet(open: Bool) {
+        sliding?.cancel()
+        if open { behindSheet = true }
+        guard !open, behindSheet else { return }
+        sliding = Task {
+            do { try await Task.sleep(for: NudgeMotion.sheetAway) } catch { return }
+            behindSheet = false
+            let ready = held
+            held = []
+            if !ready.isEmpty { countSoon() }
+            for next in ready { play(next.moment, at: next.point, reduceMotion: next.reduceMotion) }
+        }
+    }
+
+    /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle. Behind a
+    /// sheet it waits.
     func play(_ moment: TodayStore.Moment, at point: CGPoint, reduceMotion: Bool) {
+        guard !behindSheet else { return held.append((moment, point, reduceMotion)) }
         switch moment.kind {
         case .done(let earned):
             DoneHaptics.shared.play(.didIt)
@@ -91,8 +120,15 @@ import SwiftUI
     /// play, and its stars count in the header at once.
     func stop() {
         for beat in waiting.values { beat.task.cancel() }
-        unsent = max(unsent - waiting.values.reduce(0) { $0 + $1.stars }, 0)
+        var calledOff = waiting.values.reduce(0) { $0 + $1.stars }
         waiting = [:]
+        // The same for a beat behind a sheet; a done waiting there still plays.
+        held.removeAll {
+            guard case .keptYourWord(let bonus) = $0.moment.kind else { return false }
+            if $0.moment.counted { calledOff += bonus }
+            return true
+        }
+        unsent = max(unsent - calledOff, 0)
         bonusBeat = nil
     }
 
@@ -101,6 +137,7 @@ import SwiftUI
     /// header shows the store's total. Today stays mounted under the other tabs (spec 009).
     func clear() {
         stop()
+        held = []
         stars = []
         bursts = []
         unsent = 0

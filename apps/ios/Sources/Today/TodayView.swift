@@ -49,6 +49,8 @@ struct TodayView: View {
     var clearing = false
     /// Something is over Today (a sheet, the check-in, the chat, a full screen of the flame's): the all-clear moment waits.
     var covered = false
+    /// A sheet is over Today: the done moment waits until it has slid away.
+    var sheetOpen = false
     /// The all-clear moment started or ended: the flame rolls up after it.
     var onClearPlaying: (Bool) -> Void = { _ in }
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
@@ -236,7 +238,7 @@ struct TodayView: View {
                                 // It waits for a bubble in hand to be let go.
                                 AllClearView(
                                     day: day, justCleared: justCleared,
-                                    answering: clearing || holding, covered: covered,
+                                    answering: clearing || holding, covered: covered || effects.behindSheet,
                                     bubblesLeft: !bubbles.isEmpty, playing: $clearPlaying, effects: effects)
                             }
                         }
@@ -355,6 +357,7 @@ struct TodayView: View {
         }
         // The all-clear moment's own full screen, or the flame's, covers Today without leaving it.
         .onDisappear { if !clearPlaying && !covered { leave() } }
+        .onChange(of: sheetOpen, initial: true) { effects.sheet(open: sheetOpen) }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }

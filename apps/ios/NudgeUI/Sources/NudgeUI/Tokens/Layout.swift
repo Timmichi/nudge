@@ -76,6 +76,8 @@ public enum NudgeMotion {
     public static let undoWindow: Duration = .seconds(6)
     /// The Kept your word pill slides in this long after the done pill (spec F4, Tim 2026-12-14).
     public static let bonusDelay: Duration = .milliseconds(1500)
+    /// How long iOS takes to slide a closed sheet out of sight.
+    public static let sheetAway: Duration = .milliseconds(350)
     /// Finger travel that scrolls past one bubble.
     public static let travelPerBubble: CGFloat = 55
     /// A page sliding in or back inside a sheet (the Day page, 2026-12-16), with the sheet growing in the same motion:

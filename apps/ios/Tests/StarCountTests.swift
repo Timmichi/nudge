@@ -1,4 +1,5 @@
 import CoreGraphics
+import NudgeUI
 import Testing
 
 @testable import Nudge
@@ -52,6 +53,32 @@ import Testing
         #expect(effects.owed == 20)
         effects.stop()
         #expect(effects.owed == 0)
+    }
+
+    /// Did it on a sheet: the stars burst once the sheet has slid away, and the header leaves them out until then. Breaks
+    /// if they burst behind it, are lost, or count early.
+    @Test func behindASheetTheStarsWaitUntilItsGone() async {
+        let effects = DoneEffects()
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40), counted: true)
+        effects.sheet(open: true)
+        effects.owe(moment, reduceMotion: false)
+        effects.sheet(open: false)
+        effects.play(moment, at: CGPoint(x: 100, y: 300), reduceMotion: false)
+        #expect(effects.bursts.isEmpty && effects.stars.isEmpty && effects.owed == 40)
+        for _ in 0..<200 where effects.bursts.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(effects.bursts.count == 1 && !effects.stars.isEmpty && effects.owed == 40)
+    }
+
+    /// "Anything to remember?" takes the first sheet's place and stays open: the stars wait for it too, past the time
+    /// stars that never fly are counted after. Breaks if the count climbs early, or the stars play behind it.
+    @Test func aSecondSheetKeepsTheStarsWaiting() async {
+        let effects = DoneEffects()
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40), counted: true)
+        effects.sheet(open: true)
+        effects.owe(moment, reduceMotion: false)
+        effects.play(moment, at: .zero, reduceMotion: false)
+        try? await Task.sleep(for: NudgeMotion.bonusDelay + .milliseconds(1200))
+        #expect(effects.bursts.isEmpty && effects.owed == 40)
     }
 
     /// Two keeps close together, the older answer last: the store keeps the newer total, which doesn't have the older

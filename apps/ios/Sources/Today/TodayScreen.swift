@@ -63,7 +63,7 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing || flameFirst, covered: covered,
+                    clearing: store.clearing || flameFirst, covered: covered, sheetOpen: store.sheet != nil,
                     onClearPlaying: { clearPlaying = $0 }, undos: store.undos,
                     streak: flame.days(board), streakGlow: flame.glow, sentAway: store.isSentAway,
                     asking: store.question.map { ($0.item(today: board.days.first?.date ?? ""), $0.promised) },
@@ -299,7 +299,7 @@ extension TodayView {
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
-        clears: Int = 0, clearing: Bool = false, covered: Bool = false,
+        clears: Int = 0, clearing: Bool = false, covered: Bool = false, sheetOpen: Bool = false,
         onClearPlaying: @escaping (Bool) -> Void = { _ in },
         undos: Int = 0, streak: Int? = nil, streakGlow: Bool = false,
         sentAway: @escaping (String) -> Bool = { _ in false },
@@ -358,6 +358,7 @@ extension TodayView {
             board.days.flatMap(\.open).filter { $0.kind == .promise && $0.promise == nil }.map(\.id))
         self.flameAtStake = Set(
             (today?.open ?? []).filter { $0.promise.map(board.flameAtStake) == true }.map(\.id))
+        self.sheetOpen = sheetOpen
         self.week = week
         self.weekLimit = weekLimit
         self.flame = board.flame?.state
