@@ -149,14 +149,29 @@ struct FriendGroup: Identifiable, Equatable {
         return groups.flatMap(\.friends)
     }
 
+    /// Shows the list as this phone last read it, when none is showing (specs/020-offline, "Opening"). The server's
+    /// answer replaces it. False with nothing to show.
+    @discardableResult func openSaved() async -> Bool {
+        if case .loaded = state { return true }
+        let copy = try? await SavedCopy.$reading.withValue(true) { try await groups() }
+        if case .loaded = state { return true }
+        guard let copy else { return false }
+        state = .loaded(copy)
+        return true
+    }
+
+    private func groups() async throws -> [FriendGroup] {
+        try await api.listFriends().ok.body.json.groups.map { group in
+            FriendGroup(kind: Self.kind(group.group), friends: group.friends.map(Self.item))
+        }
+    }
+
     /// Reads the list. A failed read keeps a list already showing, so going offline doesn't empty the screen.
     func load() async {
         readsStarted += 1
         let read = readsStarted
         do {
-            let groups = try await api.listFriends().ok.body.json.groups.map { group in
-                FriendGroup(kind: Self.kind(group.group), friends: group.friends.map(Self.item))
-            }
+            let groups = try await groups()
             guard read > readShown else { return }
             readShown = read
             state = .loaded(groups)
@@ -164,8 +179,8 @@ struct FriendGroup: Identifiable, Equatable {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
             guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
-            if case .loaded = state { return }
-            state = .failed
+            let opened = await openSaved()
+            if !opened { state = .failed }
         }
     }
 

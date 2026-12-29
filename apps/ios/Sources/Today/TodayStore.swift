@@ -84,6 +84,8 @@ import SwiftUI
     }
 
     private(set) var result: TodayBoard.Result?
+    /// The day of a saved copy too old to show ("2026-12-22"), for "Last updated Tue Dec 22".
+    private(set) var lastReadOn: String?
     private(set) var pill: Pill?
     /// The promise a one-tap Promise just made, for Add a time before Today has read it again.
     private var promised: PromiseItem?
@@ -346,7 +348,36 @@ import SwiftUI
         return board
     }
 
-    /// Reads Today. A failed read keeps the board already showing; the next one tries again.
+    /// Shows Today as this phone last read it, when nothing is showing or only days that are over (specs/020-offline,
+    /// "Opening"). The server's answer replaces it. False when that leaves nothing to show.
+    @discardableResult func openSaved() async -> Bool {
+        let today = NudgeDay.of(.now)
+        func showsToday() -> Bool { board != nil && serverBoard?.days.first.map { $0.date >= today } == true }
+        guard !showsToday() else { return true }
+        let copy = await TodayBoard.saved(api, from: today)
+        // The server answered meanwhile.
+        guard !showsToday() else { return true }
+        guard let copy else { return board != nil }
+        guard !copy.board.days.isEmpty else {
+            lastReadOn = copy.readOn
+            return false
+        }
+        if starTotal == nil, let stars = copy.board.stars {
+            starTotal = stars.total
+            weekStars = stars.week
+            weekLimit = stars.weekLimit
+        } else if TodayBoard.isNewWeek(today, since: copy.readOn) {
+            weekStars = 0
+        }
+        closeAnsweredSheet(on: copy.board)
+        // The flame's screens wait for the server's board.
+        fresh = false
+        serverBoard = copy.board
+        redraw()
+        return true
+    }
+
+    /// Reads Today. A failed read keeps the board already showing, or opens the saved one; the next one tries again.
     func load() async {
         let settled = saved
         readsStarted += 1
@@ -357,11 +388,12 @@ import SwiftUI
         // the one that counts.
         guard !Task.isCancelled, read > readShown else { return }
         readShown = read
-        if case .loaded = result, loaded == .failed { return }
         guard case .loaded(let board) = loaded else {
-            result = loaded
+            let opened = await openSaved()
+            if !opened { result = .failed }
             return
         }
+        lastReadOn = nil
         // Saved before this read began, so this board already has them answered.
         saved.subtract(settled)
         turning = turning.filter { $0.value.made == nil }
@@ -373,6 +405,15 @@ import SwiftUI
         }
         if let limit = board.stars?.weekLimit { weekLimit = limit }
         fresh = true
+        closeAnsweredSheet(on: board)
+        // After those, so a sheet that closes keeps the board that still has its bubble.
+        serverBoard = board
+        redraw()
+        askWelcomeBack()
+    }
+
+    /// Closes a sheet about something that isn't on `board` anymore.
+    private func closeAnsweredSheet(on board: TodayBoard) {
         // A nudge answered elsewhere (Did it on another device) has left today's list, the one its sheet reads: the sheet
         // would be empty, so it closes.
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
@@ -388,10 +429,6 @@ import SwiftUI
         }
         // And a question about a promise that has been answered or moved.
         if let promise = sheet?.askedAbout, !stillOpen(promise, on: board) { sheet = nil }
-        // After those, so a sheet that closes keeps the board that still has its bubble.
-        serverBoard = board
-        redraw()
-        askWelcomeBack()
     }
 
     /// One for a day further off than Today has isn't known to have changed.

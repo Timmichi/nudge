@@ -76,7 +76,8 @@ struct TodayScreen: View {
                 // signing out, deleting or Friends.
                 VStack(spacing: NudgeSpace.m) {
                     Spacer()
-                    Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                    Text(couldntReach).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                        .multilineTextAlignment(.center)
                     NudgeButton("Try again", kind: .outlined) {
                         store.forget()
                         attempt += 1
@@ -157,6 +158,13 @@ struct TodayScreen: View {
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 2))
             if !Task.isCancelled { attempt += 1 }
         }
+    }
+
+    /// What Today says with nothing to show: a saved copy too old to use says when it was read (specs/020-offline).
+    private var couldntReach: String {
+        guard let day = store.lastReadOn else { return "Couldn't reach Nudge." }
+        let words = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return "Can't reach Nudge. Last updated \(words.replacing(",", with: ""))"
     }
 
     private func follow(shown: Bool) {
