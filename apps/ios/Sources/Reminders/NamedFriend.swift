@@ -102,8 +102,8 @@ struct NamedFriend: Equatable {
         "mid", "late", "every",
     ]
 
-    /// First names that are also ordinary words.
-    private static let everydayWords: Set<String> = months.union([
+    /// First names that are also ordinary words. The server has the same list for notes (apps/api/src/rules/note-tags.ts).
+    static let everydayWords: Set<String> = months.union([
         "ace", "amber", "an", "angel", "art", "ash", "autumn", "baker", "basil", "bay", "bill", "bliss", "blue", "bob",
         "bud", "buddy", "candy", "case", "cash", "chance", "charity", "chase", "chip", "christian", "clay", "cliff",
         "cooper", "coral", "crystal", "daisy", "dale", "dawn", "dean", "destiny", "do", "drew", "duke", "eve", "faith",
