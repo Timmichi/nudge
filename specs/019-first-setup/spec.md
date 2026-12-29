@@ -1,7 +1,7 @@
 # 019 First setup: spec
 
 Status: Tim approved the story on the try-out page on 2026-12-29. Nothing below is in the app yet. Until it is, the app
-has the earlier setup ("In the app today", at the end). Lines marked **Open** wait for Tim.
+has the earlier setup ("In the app today", at the end).
 
 You see a small light, follow it to Earth and find out it's yours: Nudge heard it and came. Then you use it once, on one
 real friend. It takes a few minutes and ends on Today. It shows what Nudge is for, and it must never feel like a list of
@@ -16,7 +16,7 @@ chores.
 | 3 | **What are you hoping for?** | Six answers, pick any. Then "I can help with that. I'll tell you when it's a good time to reach out, and we'll figure out what to say together." and "Let's start with one friend". |
 | 4 | **Who should we start with?** | One person, from Contacts or typed. "Someone you already talk to is an easy start." |
 | 5 | **What does Leo have coming up?** | A trip, Work or school (an interview, an exam, a new job), A move, Something else, or I'm not sure. Then when: today, one of the next 5 days, or "Later or not sure". |
-| 6 | **The text to Leo** | "Does Leo know you remembered?" (**Open**, was "Does Leo know?") over a text that's ready to send. Then the light moment. |
+| 6 | **The text to Leo** | "Does Leo know you remembered?" over a text that's ready to send. Then the light moment. |
 | 7 | **What would you like with Leo?** | Get closer, Not drift apart, Get back in touch, Go gently. Pick any. One line under them says how often, with Change. |
 | 8 | **Sign in with Apple** | "Sign in so Nudge remembers Leo, even if you change phones." |
 | 9 | **When Nudge is back** | "Go live your day. I'll be back Friday to hear about Leo's interview." "Tell me on Friday" asks for notifications; "I'll check the app myself" doesn't. |
@@ -68,7 +68,7 @@ Always a real day within a week, and always something Nudge then does. The first
 | Saved someone you miss | In 5 days | "Say hi to Priya" |
 | None of these | In 5 days | "Add a second friend" |
 
-**Open:** it's saved as one ordinary reminder (`specs/012-reminders`), so it needs no new server code. "Tell me on Friday"
+It's saved as one ordinary reminder (`specs/012-reminders`), so it needs no new server code (Tim, 2026-12-29). "Tell me on Friday"
 gives it a ping at 10 AM; "I'll check the app myself" leaves it in the tray with none. On the page it's a bubble on
 Today. A bubble on a later day comes with occasions, and this can move to it then.
 
@@ -76,7 +76,7 @@ Today. A bubble on a later day comes with occasions, and this can move to it the
 It's offered once, on Today, and played on practice things that save nothing: hold a bubble and drag it to Did it, swipe to
 another day, open the reminders, then "Stuck? Ask me here." Stop is always there. Settings has "Show me around".
 
-## What gets saved (**Open**: Tim approves the fields before they're built)
+## What gets saved (Tim, 2026-12-29)
 
 | Answer | Where |
 |---|---|
