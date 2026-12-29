@@ -25,6 +25,8 @@ final class SessionStore {
     let auth: AuthClient
     /// Our API, called with this session's access token (the SDK refreshes it before it expires).
     let api: Client
+    /// What the pages last read, for opening with no connection. It goes whenever the sign-in ends.
+    private let copy: SavedCopy
     /// The random value behind the Apple request in flight. Apple only sees its SHA-256, and Supabase
     /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
     private var nonce: String?
@@ -43,11 +45,13 @@ final class SessionStore {
         defaults: UserDefaults = .standard,
         forgetSavedSession: @escaping () throws -> Void = SessionStore.deleteKeychainSession,
         keepsTestSessions: Bool = SessionStore.buildKeepsTestSessions,
+        copy: SavedCopy = SavedCopy(),
         fetch: @escaping AuthClient.FetchHandler = { try await URLSession.shared.data(for: $0) }
     ) {
         self.defaults = defaults
         self.forgetSavedSession = forgetSavedSession
         self.keepsTestSessions = keepsTestSessions
+        self.copy = copy
         let auth = AuthClient(
             url: config.supabaseURL.appending(path: "auth/v1"),
             headers: ["apikey": config.supabasePublishableKey],
@@ -58,7 +62,7 @@ final class SessionStore {
             emitLocalSessionAsInitialSession: true
         )
         self.auth = auth
-        api = APIClient.make(config: config) {
+        api = APIClient.make(config: config, copy: copy) {
             do {
                 let session = try await auth.session
                 return SessionToken(value: session.accessToken, isTestUser: session.user.isAnonymous)
@@ -89,6 +93,7 @@ final class SessionStore {
                 await forgetTestSession()
                 continue
             }
+            if let session { copy.open(for: session.user.id) } else { copy.forget() }
             state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
         }
     }
