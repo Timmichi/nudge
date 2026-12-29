@@ -82,7 +82,7 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 - **Screens:** "Soon" tags and "Reminders are coming soon" go (promise sheet, nudge sheet, check-in, call-off,
   rhythm-kept sheet, Coming up, the tray, ＋ Reminder); Coming up's Reminders chip, "No day yet" and search; Settings › Notifications.
 - **Notifications:** the Push Notifications capability (`aps-environment` in `project.yml`), the token to
-  `POST /devices` on each open, iOS's question at the first save that pings (spec, decision 7), a tap opening the tray,
+  `POST /devices` on each open, iOS's question at the first save that leads to one (spec, decision 7), a tap opening the tray,
   tomorrow or the check-in, and `providesAppNotificationSettings` so iOS Settings links to ours.
 
 ## Setup only the founder can do

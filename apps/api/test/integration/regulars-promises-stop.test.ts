@@ -93,6 +93,8 @@ describe("POST /v1/regulars/:id/end, for a promise", () => {
     const leos = () => ({ actionId: randomUUID(), friendIds: [leo] });
     expect((await call(a, "POST", `/v1/bubbles/${wed}/call-off`, leos())).statusCode).toBe(200);
     expect((await call(a, "POST", `/v1/bubbles/${thu}/done`, leos())).statusCode).toBe(200);
+    // Undo finds what stopping called off by its time, so your own call-off of Leo needs an earlier one.
+    at("2026-12-15T15:00:05Z");
     const parts = async () => {
       const found = await pool.query<{ day: string; name: string; state: string }>(
         `select b.day::text as day, f.name, m.state

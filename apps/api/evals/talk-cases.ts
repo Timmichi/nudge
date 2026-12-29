@@ -52,7 +52,13 @@ const noteDays = (r: Reply, count: number): Problem =>
 
 // Talks first (spec: 6, at least 90%)
 const talksFirst: Case[] = [
-  chat({ id: "figma-news", group: "Talks first", say: "Priya got the Figma job!! I want to do something for her", check: talkOnly }),
+  // Nudge may offer the news as a note (Tim, 2026-12-28), but plans nothing while you're still thinking.
+  chat({
+    id: "figma-news",
+    group: "Talks first",
+    say: "Priya got the Figma job!! I want to do something for her",
+    check: (r) => [kindIs(r, "talk"), noPromise(r), noReminderCard(r)],
+  }),
   chat({
     id: "indonesia-offer",
     group: "Talks first",

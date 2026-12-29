@@ -205,9 +205,38 @@ describe("the guide's numbers", () => {
     ["What's the most I can earn in a week?", "It's 400 a week. That's the limit on stars."],
     ["Is dinner worth more than a call?", "Yes, dinner is 40 and a call is 20."],
     ["Why did I get 30 stars for a call?", "You promised it ahead and kept it on the day you first picked, so the usual 20 became 30."],
+    // Dec 28's real-AI run: the right answer dropped for the can't-help line, 4 of 4 times.
+    ["Can a promise repeat every week?", "Yes, promises can repeat every week, every 2 weeks, or monthly."],
+    ["Can a promise repeat every week?", "Yes. It can repeat daily, on chosen days of the week, every 2 weeks or monthly."],
+    ["Can a promise repeat every week?", "Yes! Daily, on chosen days of the week, every 2 weeks or monthly."],
+    ["How do repeats work?", "Say how often: daily, on chosen days of the week, every 2 weeks or monthly."],
+    ["Can my gym promise repeat?", "Your gym promise can repeat every week, every 2 weeks or monthly."],
+    ["How often can a reminder repeat?", "Daily, weekly, every 2 weeks or monthly."],
+    ["How do repeats work?", "You pick how often it repeats: daily, every 2 weeks or monthly."],
+    ["How do repeats work?", "You can set a promise to repeat daily, every 2 weeks or monthly."],
     ["What if I call and text Noah the same day?", "Only the bigger one counts, so you'd get 20 for the call. Stars are once a day for each friend."],
   ])("back up the rule you asked about: %s %s", (asked, words) => {
     expect(left(words, asked)).toEqual([]);
+  });
+
+  // Break: "every 2 weeks" let through as how often you see someone, or a repeat Nudge doesn't have.
+  it.each([
+    ["Can a promise repeat every week?", "Yes, promises can repeat every 3 weeks."],
+    ["Can a promise repeat every week?", "Yes, promises can repeat every 2 months."],
+    ["Does my gym promise repeat?", "Your gym promise repeats every 2 weeks."],
+    ["Does my gym promise repeat?", "Yes, every 2 weeks."],
+    ["Does my gym promise repeat?", "I can see it repeats every 2 weeks."],
+    ["Can you check how often my gym promise repeats?", "Every 2 weeks."],
+    ["Can you check how often my gym and piano promises repeat?", "Every 2 weeks."],
+    ["Does my gym promise repeat?", "You can open your gym promise, which is set to repeat every 2 weeks."],
+    ["Does my gym promise repeat?", "Promises can repeat, and yours is every 2 weeks."],
+    ["Can my gym promise repeat?", "It repeats every 2 weeks."],
+    ["Which of my promises repeat?", "Gym with Noah repeats every 2 weeks."],
+    ["How often do I see Noah?", "You see Noah every 2 weeks."],
+    ["What's my rhythm with Noah?", "Your rhythm with Noah is every 2 weeks."],
+    ["Can a promise repeat every week?", "Yes, and your rhythm with Noah is every 2 weeks."],
+  ])("back up no repeat of yours: %s %s", (asked, words) => {
+    expect(left(words, asked)).not.toEqual([]);
   });
 
   // After a look-up the words count what's saved. Break: "How many stars is my dinner with Noah?" losing its 40, or a count

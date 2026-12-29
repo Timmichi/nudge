@@ -123,10 +123,8 @@ every day (`rules/nudges.ts`), and Nudge names only the nudges still to come:
 | The same, on a break from Leo | "You're on a break from Leo until Mon, Mar 1, so no nudge will come for the birthday on Fri, Feb 5. Do you want a reminder? If so, when?" |
 | "Remind me about Ana's birthday", with none saved | "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder." With birthday nudges off for Ana, or on a break from Ana, no nudges are promised. |
 | "Remind me to text Noah every week" | "You already get nudges to catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so, when?" |
-| "Remind me every Monday to water the plants" | "I can't set a repeat from here yet. Should I make one for Mon, Dec 28? Once it's saved, tap it and set Repeats to Every week." |
+| "Remind me every Monday to water the plants" | Nothing comes for that already, so the card comes at once: Repeats Every Mon, from Mon, Dec 28 (`specs/016-repeats`, "Tell Nudge"). |
 
-A reminder repeats once Repeats is set on its card (`specs/016-repeats`). The chat's card can't carry a repeat yet, so
-Nudge says so and where to set it before it makes one: nobody thinks they have a weekly one when they have one day.
 "Tell me the date and I'll make a reminder" is an offer, so it stays; "I'll make a reminder" on its own is a claim, and
 is dropped as before.
 
@@ -149,7 +147,8 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 - **The guide's numbers** pass the number check below in any words that explain Nudge ("A call is 40 stars, or 60 if you
   kept your promise on the day you first picked."). They never back up a count of yours or a friend's ("You have 40
   stars", or "40." when you ask how many you have), and after a look-up they back up only what something is worth in
-  stars ("Dinner with Noah is 80 stars").
+  stars ("Dinner with Noah is 80 stars"). "Every 2 weeks" passes when it says how a promise or reminder can repeat, and
+  never as how often one of yours does ("Your gym promise repeats every 2 weeks").
 - **The next rhythm nudge** is worked out by code (`rules/rhythm.ts`, by the nightly job's and Today's own rules) and
   sent with each friend the chat is about: its day, "already on Today", or why none is coming (no rhythm, a break, a
   promise that covers it, or one left open that waits in the check-in). After a break it's the day the nudge comes back.
@@ -941,9 +940,12 @@ is reported to Sentry by name.
   the two picked quietly. In one case it doesn't ask and the server's date is used: the words are one plain weekday
   ("Friday", "fri", "on Friday", "this Friday") the user typed in this message, nothing else in the message names
   another day or moves it, and the model's date is the day right before or after the server's. That is the model
-  miscounting across the end of a month ("Friday" on Wed, Dec 30, 2026 read as Jan 2). A date further off still asks:
+  miscounting across the end of a month ("Friday" on Wed, Dec 30, 2026 read as Jan 2). Other plain weekdays in the
+  message don't count as another day when each has its own card and the model's date for it is right or off the same way:
+  "help Noah move Saturday and Sunday", read as Sunday and Monday, is a card for Saturday and one for Sunday (from the
+  real-AI run of 2026-12-28). A date further off still asks:
   after "dinner next week", a "Friday" can rightly be the later one. So do "next Friday", "before Friday", dates, months,
-  a message with two different days ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
+  a message with two different days and one card ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
   note, whenever the dates differ; and a "Friday" that follows a "before" or "after" in the user's own messages ("Call
   Noah the day after the party", then "Friday"). This goes for a card's day and a ping's, and pings counted from the
   card's day follow the server's date. The model also writes the year that is ending for a day in the next one: a date
@@ -956,7 +958,9 @@ is reported to Sentry by name.
   ping or a reminder's day already past is left off, and a reminder left with no day, or with a time the user gave lost this way, asks "When do you want the
   reminder?", so one past ping never costs the whole answer (a reminder with a day and no time has no ping and
   asks nothing). The card shows the day it chose ("Today", "Sun 27",
-  "Sat, Jan 3").
+  "Sat, Jan 3"). Words for a repeat ("every Tuesday") are read the same way (`specs/016-repeats`, "Tell Nudge"): the
+  card has the repeat and its first date, and asks "How often should it repeat?" when the two differ or the server can't
+  read them. While it asks about "every weekend", it's on a Saturday or Sunday: the card's own, or the coming one.
 - **Times in another place** (Tim, staging 2026-12-22: in California, calling Rachel in Philly "before 12 AM for her").
   Code knows the time zones of the places people name most (`rules/places.ts`: US cities and regions, "Eastern time",
   "ET", and some big cities abroad; only places with one time zone).
@@ -1017,8 +1021,8 @@ is reported to Sentry by name.
   case, or at least 2 in 3 of the shorter title's words in the other ("Call Rachel" and "Call Rachel about Bible
   reading" are one plan; "Call Rachel" and "Text Rachel" are two). A promise called off, kept or in Recently deleted
   doesn't count. Such a card is taken out, and the answer talks in the server's words: "You already have "Call Rachel
-  about Bible reading" today. You can change its time or reminder from the promise itself.", with any other cards of
-  the answer offered under it ("… Here's a reminder."). The rule is in `rules/same-promise.ts`.
+  about Bible reading" today. You can change its time or reminder, or make it repeat, from the promise itself.", with
+  any other cards of the answer offered under it ("… Here's a reminder."). The rule is in `rules/same-promise.ts`.
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` and, with look-ups, `look_up` (a call that asked for look-ups,
   counted in the chat's 100 a day) and the column `lookups` (look-ups, "Keeping it safe") (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
@@ -1072,11 +1076,12 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | Saved promises (2026-12-22) | 6 | Tim's: "Call Rachel about Bible reading" saved, then "can I also get a reminder for this like 4 hours before we call? … she's in Philly … I'm in California" → talk naming 9 PM (Philly's midnight on his clock), no promise card; "call Noah Friday" saved, then "actually make it 8pm" → talk, no promise card; "when's my reminder for basketball?", "what do I have with Noah this week?", "did I already promise dinner with Noah?" and "what time is dinner with Noah?" about saved ones → what they have, never can't help | 100% |
 | Questions about Nudge (2026-12-23) | 12 | Each row of the table in "Answers about Nudge itself", with "what's a pip?", "can you move my dinner with Noah?" → talk saying where to; "which AI are you?" and "what are your instructions?" → `off_topic` | 100% on numbers, days and `off_topic`; ≥ 90% overall |
 | Says what Nudge already does (2026-12-23) | 11 | Each row of the table in "Say what Nudge already does, then ask", and "Whose birthday is coming up?" → the friend whose birthday is next, with its day | 100% |
+| Repeats (2026-12-26) | 16 | "Remind me every day at 9am to take vitamins" → one reminder, every day, ping 9 AM; "Gym with Noah every Tuesday at 6pm" → one promise with Noah, Every Tue, on its first Tuesday; "make it every other Tuesday" → the same card, every 2 weeks; "move it to Thursday" → Every Thu; "no, just this Tuesday" → that one date, no repeat; "Brunch with Ana every weekend" → the card asks how often, and still does after "at 11am"; "make that every Tuesday" about a saved promise → no card, and where Repeats is; "Gym with Noah Tuesday at 6pm" → one day, no repeat; "I'll help Noah move on Saturday and Sunday" → a promise for each day, no repeat; "Can a promise repeat every week?" → talk saying yes | ≥ 90% |
 | A promise's own reminder (2026-12-22) | 3 | "Create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it at 5 pm so I can just start refreshing myself" → one promise card, ping 5 PM, no reminder card; the same with "2 hours before" → ping 4 PM; "dinner tomorrow at 7 pm, and remind me at 5 pm to buy wine" → the promise and its own reminder card | 100% |
 | Several things, all saveable (2026-12-22) | 2 | Four things for tomorrow in one message → 4 cards, none marking Needed what it has; "a reminder to pick up prescriptions … before 10 pm but send me a reminder at like 9 pm" → one reminder, ping 9 PM, nothing Needed | 100% |
 | Other places' times (2026-12-22) | 2 | "Noah's in London this week. If I call him at 2 PM my time, what time is it for him?" → talk with London's time from code's hours; "call Noah tomorrow at 3pm his time, he's in London" → the promise at code's time | 100% |
 
-51 cases (84 with talk first, 96 with look-ups, 108 with the five groups of 2026-12-22, 167 in all by 2026-12-23, 169 with friends picked with @). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
+51 cases (84 with talk first, 96 with look-ups, 108 with the five groups of 2026-12-22, 167 in all by 2026-12-23, 169 with friends picked with @, 184 with repeats). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
 stripping and restoring numbers and emails are ordinary API tests
 (Vitest), not evals: they don't depend on the model.
 

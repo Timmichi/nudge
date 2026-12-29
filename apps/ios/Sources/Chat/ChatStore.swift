@@ -92,6 +92,8 @@ import Observation
     var today: () -> String = { ChatDay.of(.now) }
     /// After a card is saved, so Today, Coming up and Friends read again.
     var afterSave: () async -> Void = {}
+    /// After a saved card that leads to a notification: HomeView asks iOS's question (specs/012-reminders, decision 7).
+    var askToNotify: () -> Void = {}
     /// The last message that got no answer, for Try again.
     private(set) var unanswered: Waiting?
 
@@ -650,7 +652,17 @@ import Observation
             }
             claimed.insert(items[found].id)
             // Nudge never sees a part of the day you picked, so its answer can't mean to take it off; a time replaces it.
+            // Before the repeat's check, which asks what else this answer changed.
             if card.time == nil { card.partOfDay = before.partOfDay }
+            if before.repeatsRow != nil, card.repeatsRow == nil {
+                if before.needsRepeat, parts(changedFrom: before, to: card) != [.repeats] {
+                    // "At 7" doesn't answer "Repeats?", so it still asks; "only once" changes nothing else, and does.
+                    card.needed.append("repeats")
+                } else {
+                    // No longer repeating: its row stays and says Never, so the card doesn't jump.
+                    card.repeats = .init(pick: nil)
+                }
+            }
             let changed = parts(changedFrom: before, to: card)
             // An unchanged card's earlier line goes with it (the new line says it again); a changed card's stays, so the
             // chat still shows how the card got here, and its turn still goes back (from /code-review).
@@ -866,8 +878,12 @@ import Observation
             }
             keep()
             await afterSave()
+            // A repeating reminder's ping passed today still comes on its next date.
+            let pings = card.kind == .reminder && card.pings.contains { card.repeats?.pick != nil || isAhead($0) }
+            if card.kind == .promise || pings { askToNotify() }
         case .refused("crisis"): crisisShown = true
         case .refused("in_recently_deleted"): problems[id] = ChatWords.todaysPageDeleted
+        case .refused("pings_out_of_reach"): problems[id] = InPlaceEdits.why("pings_out_of_reach")
         case .refused, .failed: problems[id] = ChatWords.couldntSave
         }
     }
@@ -876,7 +892,9 @@ import Observation
     /// ones, and none with no time of day. nil while the usual ones aren't read, or once one of them has passed.
     func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
         if let saved = card.savedPings { return saved }
-        let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
+        // Each date of a repeat has its own, so one passed today still pings on the next.
+        if card.repeats?.pick != nil { return pingsOfEachDate(card) }
+        let ahead = card.pings.filter(isAhead)
         if !ahead.isEmpty { return ahead }
         guard let day = card.day, let when = card.time ?? card.partOfDay?.rawValue else { return [] }
         // One that has passed since it was read isn't what the save gets any more.
@@ -886,17 +904,30 @@ import Observation
         return usual
     }
 
+    /// The pings each date of a repeating promise gets, said from the card's day: its own, else the usual ones for its
+    /// time of day.
+    func pingsOfEachDate(_ card: ProposedCard) -> [ProposedCard.Ping] {
+        guard card.pings.isEmpty, card.when != nil, let day = card.day else { return card.pings }
+        return TimeOfDay.usual(
+            .init(
+                text: "", details: "", countsAs: .meetUp, day: day, time: card.time, partOfDay: card.partOfDay,
+                place: "", friendIds: [])
+        ).map { .init(day: $0.day, time: $0.time) }
+    }
+
     /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
-    /// the next time the card shows.
+    /// the next time the card shows. A card that repeats reads them too, for when it's changed back to one day.
     func readUsualPings(_ card: ProposedCard) async {
         guard card.kind == .promise, let day = card.day, let when = card.time ?? card.partOfDay?.rawValue,
-            remindMe(card) == nil,
+            card.repeats?.pick != nil || remindMe(card) == nil,
             let read = await ReminderCalls.promiseDefaults(
                 api, day: day, time: card.time, partOfDay: card.partOfDay)
         else { return }
         usualPings["\(day) \(when)"] = read.map { .init(day: $0.day, time: $0.time) }
             .filter { Self.isAhead($0, of: now()) }
     }
+
+    func isAhead(_ ping: ProposedCard.Ping) -> Bool { Self.isAhead(ping, of: now()) }
 
     private nonisolated static func isAhead(_ ping: ProposedCard.Ping, of now: Date) -> Bool {
         ReminderWords.moment(ReminderItem.Ping(day: ping.day, time: ping.time)).map { $0 > now } ?? false
@@ -914,7 +945,8 @@ import Observation
     }
 
     /// A promise is made as by hand, with the pings Nudge read from what was said ("remind me at 6") still to come, or
-    /// else the server's default; a reminder and a note line go to their own routes.
+    /// else the server's default; a reminder and a note line go to their own routes. One that repeats is made as a
+    /// repeat (specs/016-repeats), its pings counted from each of its dates.
     private nonisolated static func saveOnce(_ api: Client, _ card: ProposedCard, id: String) async
         -> Saving.Answer<Saving.Saved>
     {
@@ -922,12 +954,28 @@ import Observation
         case .note:
             return await ChatCalls.addLines(api, [(actionId: id, text: card.what, friendIds: card.friendIds)])
         case .reminder:
+            if let day = card.day, let pick = card.repeats?.pick {
+                let draft = ReminderDraft(
+                    what: card.what, details: card.details, friendId: card.friendIds.first, happensOn: day,
+                    pings: card.pings.map { .init(day: $0.day, time: $0.time) })
+                return await RegularCalls.makeReminder(
+                    api, actionId: id, draft, repeats: pick.sent(from: day), again: false
+                ).map { _ in Saving.Saved() }
+            }
             return await ChatCalls.makeReminder(api, actionId: id, card)
         case .promise:
             guard let day = card.day else { return .refused("no_day") }
             let fields = PromiseCalls.Fields(
                 text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
                 partOfDay: card.partOfDay, place: "", friendIds: card.friendIds)
+            if let pick = card.repeats?.pick {
+                let pings = card.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
+                return await RegularCalls.makeNew(
+                    api, actionId: id, fields, first: nil, repeats: pick.sent(from: day),
+                    // With no time of day there's no usual one, as on a new promise.
+                    reminder: pings.isEmpty ? (card.when == nil ? .off : .on) : .pings(pings)
+                ).map { _ in Saving.Saved() }
+            }
             // A ping passed since Nudge answered is left out: the server refuses a ping in the past.
             let pings = card.pings.filter { isAhead($0, of: .now) }
                 .map { ReminderItem.Ping(day: $0.day, time: $0.time) }
@@ -971,6 +1019,7 @@ import Observation
             // Sent just now, so the bar opens the whole chat.
             lastSent = now()
             if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
+            if CommandLine.arguments.contains("-sample-repeats") { return showSampleRepeats() }
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
                 countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
@@ -1014,6 +1063,37 @@ import Observation
                 ChatItem(body: .card(card(.reminder, "Get Priya a card"), saved: nil)),
             ]
             keep()
+        }
+
+        /// `-sample-repeats` too: a promise and a reminder that repeat, and one Nudge can't tell about (specs/016-repeats,
+        /// rule 10). The promises are for nobody, so the journey test picks a friend it made.
+        private func showSampleRepeats() {
+            let tomorrow = LocalDay.adding(1, to: today())
+            let card = { (kind: ProposedCard.Kind, what: String, time: String?, pick: RepeatPick?) in
+                let day = pick?.first(from: tomorrow) ?? tomorrow
+                return ProposedCard(
+                    kind: kind, what: what, details: "", day: day, time: time, countsAs: "meet_up", friendIds: [],
+                    unknownNames: [], pings: kind == .reminder ? [.init(day: day, time: "09:00")] : [],
+                    needed: pick == nil ? ["repeats"] : [], repeats: pick.map { .init(pick: $0) })
+            }
+            let said = [
+                (
+                    "Gym with June every Tuesday at 6",
+                    card(.promise, "Gym with June", "18:00", .init(every: .week, weekdays: [2]))
+                ),
+                (
+                    "Remind me to take my vitamins every day at 9",
+                    card(.reminder, "Take vitamins", nil, .init(every: .day))
+                ),
+                ("Call June more often", card(.promise, "Call June", nil, nil)),
+            ]
+            items = said.flatMap { words, card in
+                [
+                    ChatItem(body: .you(text: words, answered: true, change: nil)),
+                    ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
+                    ChatItem(body: .card(card, saved: nil)),
+                ]
+            }
         }
 
         /// `-sample-ideas` too: "3 ideas for Noah" under a message, so the journey test can pick one without the AI. Noah
@@ -1073,6 +1153,7 @@ import Observation
         if before.friendIds != after.friendIds || before.unknownNames != after.unknownNames { parts.insert(.friends) }
         if before.day != after.day { parts.insert(.day) }
         if before.when != after.when { parts.insert(.time) }
+        if !before.repeatsAs(after) { parts.insert(.repeats) }
         if before.countsAs != after.countsAs { parts.insert(.countsAs) }
         if before.pings != after.pings { parts.insert(.reminder) }
         return parts
@@ -1080,7 +1161,8 @@ import Observation
 
     /// Field names once each, in the server's order.
     nonisolated static func ordered(_ fields: [String]) -> [String] {
-        ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"].filter(fields.contains)
+        ["what", "details", "line", "day", "time", "happensOn", "repeat", "friends", "countsAs", "pings"]
+            .filter(fields.contains)
     }
 
     /// The fields changed by hand since Nudge filled the card in, as the server names them (`edited`).
@@ -1093,6 +1175,7 @@ import Observation
         }
         if proposed.day != saved.day { fields.append(saved.kind == .reminder ? "happensOn" : "day") }
         if proposed.when != saved.when { fields.append("time") }
+        if !proposed.repeatsAs(saved) { fields.append("repeat") }
         if proposed.countsAs != saved.countsAs { fields.append("countsAs") }
         if proposed.pings != saved.pings { fields.append("pings") }
         return fields

@@ -116,6 +116,9 @@ import SwiftUI
     private var starMoves = 0
     /// Runs after every save that went through, once Today has been read again: Coming up reads again too.
     var afterSave: (() async -> Void)?
+    /// Runs once a promise is made: its notifications are on for everyone (specs/012-reminders, decision 7). HomeView
+    /// asks iOS's question; a store with nothing set asks nothing.
+    var askToNotify: () -> Void = {}
     /// The promises after today that Coming up has.
     var comingUpPromises: () -> [PromiseItem] = { [] }
     /// Who has a promise on each day after today, as Coming up last read it.
@@ -671,6 +674,7 @@ import SwiftUI
             self?.show(
                 .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id),
                 undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: tap.sentAt) })
+            self?.askToNotify()
         }
     }
 
@@ -753,6 +757,7 @@ import SwiftUI
             let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
             // The new promise is for the friends whose part didn't happen, not always all of them: its words only.
             self.show(.note("Promised for \(when)", detail: promise.text))
+            self.askToNotify()
         }
     }
 

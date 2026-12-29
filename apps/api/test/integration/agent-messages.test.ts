@@ -681,6 +681,69 @@ describe("POST /v1/agent/messages", () => {
     expect((await tell(a, { text: "make it 8", cards: [busy] })).statusCode).toBe(200);
   });
 
+  // specs/016-repeats, "Tell Nudge": the card carries the repeat and its first date, and goes back to the model as the
+  // words it writes itself, its pings counted from each date. Said on Fri Aug 15 2031. Break: the repeat lost on its way
+  // out or back in, a changed repeat keeping the old day's ping, or one Nudge can't read saved without asking.
+  it("answers a card that repeats, changes it, and asks how often when it can't tell", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    const gym = {
+      kind: "promise", ref: "", what: "Gym with Noah", details: "", day: "every Tuesday", dayAsDate: "2031-08-19", dayFromNote: 0, time: "", timeWords: "",
+      friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [{ day: "the day before", time: "18:00", timeWords: "6 PM", dayAsDate: "" }], needed: [],
+    };
+    type Shown = { line: string; answer: { cards: Record<string, unknown>[] } };
+    const answered = async (card: Record<string, unknown>, body: Record<string, unknown>) => {
+      fake.cards = [{ ...gym, ...card }];
+      const response = await tell(a, body);
+      fake.cards = null;
+      expect(response.statusCode).toBe(200);
+      const { line, answer } = response.json<Shown>();
+      return { line, card: answer.cards[0] };
+    };
+
+    const first = await answered({}, { text: "gym with Noah every Tuesday" });
+    const tuesdays = { every: "week", interval: 1, weekdays: [2], startsOn: "2031-08-19" };
+    expect(first.card).toMatchObject({ day: "2031-08-19", pings: [{ day: "2031-08-18", time: "18:00" }], needed: [], friendIds: [noah] });
+    expect(first.card?.repeat).toEqual(tuesdays);
+
+    const open = { ref: "card-1", kind: "promise", what: "Gym with Noah", day: "2031-08-19", repeat: tuesdays, countsAs: "meet_up", friendIds: [noah], pings: [{ day: "2031-08-18", time: "18:00" }, { day: "2031-08-20", time: "01:00" }] };
+    const late = { day: "the day after", time: "01:00", timeWords: "1 AM", dayAsDate: "" };
+    const moved = await answered({ ref: "1", day: "every Thursday", dayAsDate: "2031-08-21", pings: [...gym.pings, late] }, { text: "make it Thursdays", cards: [open] });
+    const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+    const read = JSON.parse((request?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: unknown[] };
+    expect(read.cards).toMatchObject([{ day: "every tue from 2031-08-19", pings: [{ day: "the day before", time: "18:00" }, { day: "the day after", time: "01:00" }] }]);
+    expect(moved.line).toBe("Here's the updated plan.");
+    expect(moved.card).toMatchObject({ ref: "card-1", day: "2031-08-21", repeat: { weekdays: [4] }, pings: [{ day: "2031-08-20", time: "18:00" }, { day: "2031-08-22", time: "01:00" }] });
+
+    const longer = await answered({ ref: "1", day: "every tue from 2031-08-19", dayAsDate: "", time: "19:00", timeWords: "7 PM", pings: [...gym.pings, late] }, { text: "at 7 PM", cards: [open] });
+    expect(longer.line).toBe("Here's the plan at 7 PM.");
+    expect(longer.card?.repeat).toEqual(tuesdays);
+
+    const unread = await answered({ day: "every weekend", dayAsDate: "2031-08-16" }, { text: "gym with Noah every weekend" });
+    expect(unread).toMatchObject({ line: "How often should it repeat?", card: { day: "2031-08-16", needed: ["repeats"] } });
+    expect(unread.card).not.toHaveProperty("repeat");
+
+    const noWeekdays = { ...open, repeat: { every: "week", startsOn: "2031-08-19" } };
+    expect((await tell(a, { text: "at 8 PM", cards: [noWeekdays] })).statusCode).toBe(400);
+  });
+
+  // Said on Fri Aug 15 2031 about a reminder whose day is its last ping's, Tue Aug 19, as in Today's tray. Break: it
+  // starts from today, from the first ping's day, or on the Wednesday of a ping at 1 AM on Tuesday night.
+  it.each([
+    { kept: [{ day: "2031-08-19", time: "09:00" }] },
+    { kept: [{ day: "2031-08-18", time: "09:00" }, { day: "2031-08-19", time: "09:00" }] },
+    { kept: [{ day: "2031-08-20", time: "01:00" }] },
+  ])("makes an open reminder with only pings repeat from its last ping's day: $kept", async ({ kept }) => {
+    const a = await consented();
+    const pings = kept.map(({ day, time }) => ({ day, time, timeWords: time, dayAsDate: day }));
+    fake.cards = [{ kind: "reminder", ref: "1", what: "Water the plants", details: "", friend: null, happensOn: "every week", happensOnAsDate: "", dayFromNote: 0, pings, needed: [] }];
+    const open = { ref: "card-1", kind: "reminder", what: "Water the plants", friendIds: [], pings: kept };
+    const response = await tell(a, { text: "make it weekly", cards: [open] });
+    fake.cards = null;
+    const weekly = { every: "week", interval: 1, weekdays: [2], startsOn: "2031-08-19" };
+    expect(response.json()).toMatchObject({ answer: { cards: [{ happensOn: "2031-08-19", repeat: weekly, pings: kept }] } });
+  });
+
   // Talk first: the model reads the chat's last 20 turns (was 10), so the app sends 20. Break: the old limit of 10
   // refusing a long conversation's next message.
   it("takes the chat's last 20 turns, and refuses 21", async () => {

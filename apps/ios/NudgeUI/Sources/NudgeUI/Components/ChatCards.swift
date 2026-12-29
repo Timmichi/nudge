@@ -61,13 +61,13 @@ public struct ChatCard<Fields: View, Footer: View>: View {
 /// A part of a promise card Nudge filled in, for the taps the card hands back, what it still needs, and what a change
 /// just touched.
 public enum ChatPromisePart: Hashable, Sendable {
-    case what, details, friends, day, time, countsAs, reminder
+    case what, details, friends, day, time, repeats, countsAs, reminder
 }
 
-/// A promise card's fields in the chat: What, then who, the day, Time of day with its reminder, Counts as and Details in
-/// one group. Each is the value Nudge filled in, already worded ("Fri, Dec 18", "7:00 PM"); a part Nudge couldn't tell shows
-/// its question with "Needed", and the screen keeps Promise it off until it's said or picked (spec 010, item 6). A part a
-/// message just changed glows for a moment (item 5).
+/// A promise card's fields in the chat: What, then who, the day, Time of day with its reminder, how it repeats when it
+/// does, Counts as and Details in one group. Each is the value Nudge filled in, already worded ("Fri, Dec 18", "7:00 PM");
+/// a part Nudge couldn't tell shows its question with "Needed", and the screen keeps Promise it off until it's said or
+/// picked (spec 010, item 6). A part a message just changed glows for a moment (item 5).
 ///
 /// Every row is always there at one height, filled or empty, and long words end in "…", so the card never changes size
 /// while you change it (spec 010, "Changing a card by hand"): empty details read "Add details", quiet, with "Optional". The part being changed at the bottom of the chat is pink until it's kept or put back.
@@ -80,6 +80,8 @@ public struct ChatPromiseFields: View {
     let day: String?
     let time: TimeOfDayRow.Picked?
     let passed: Set<DayPart>
+    let repeats: String?
+    let repeatsNeeded: Bool
     let countsAs: CountsAs
     let reminder: ReminderLine
     let changed: Set<ChatPromisePart>
@@ -100,6 +102,9 @@ public struct ChatPromiseFields: View {
     ///   - day: the day, worded; nil when Nudge needs it.
     ///   - time: the part of the day or the exact time picked; nil for neither.
     ///   - passed: the parts of today that are over, which can't be picked.
+    ///   - repeats: how it repeats ("Every Tue", "Never" once it's taken off), or the question when Nudge can't tell
+    ///     ("Repeats?"); nil for a card that doesn't repeat, which has no row for it.
+    ///   - repeatsNeeded: `repeats` is a question: it shows as needed.
     ///   - countsAs: the kind.
     ///   - reminder: when it reminds you. The chat can't change a promise's reminder yet, so its line has no Change.
     ///   - changed: the parts the last change touched, lit for a moment.
@@ -113,11 +118,11 @@ public struct ChatPromiseFields: View {
     ///   - tap: a row was tapped, to change it by hand.
     public init(
         what: String?, details: String, who: String, whoNeeded: Bool = false, day: String?,
-        time: TimeOfDayRow.Picked?, passed: Set<DayPart> = [], countsAs: CountsAs, reminder: ReminderLine,
-        changed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil,
-        guessed: Set<ChatPromisePart> = [], pickPart: @escaping (DayPart) -> Void = { _ in },
-        pickCountsAs: ((CountsAs) -> Void)? = nil, saved: Bool = false,
-        tap: @escaping (ChatPromisePart) -> Void
+        time: TimeOfDayRow.Picked?, passed: Set<DayPart> = [], repeats: String? = nil, repeatsNeeded: Bool = false,
+        countsAs: CountsAs, reminder: ReminderLine, changed: Set<ChatPromisePart> = [],
+        editing: ChatPromisePart? = nil, guessed: Set<ChatPromisePart> = [],
+        pickPart: @escaping (DayPart) -> Void = { _ in }, pickCountsAs: ((CountsAs) -> Void)? = nil,
+        saved: Bool = false, tap: @escaping (ChatPromisePart) -> Void
     ) {
         self.what = what
         self.details = details
@@ -126,6 +131,8 @@ public struct ChatPromiseFields: View {
         self.day = day
         self.time = time
         self.passed = passed
+        self.repeats = repeats
+        self.repeatsNeeded = repeatsNeeded
         self.countsAs = countsAs
         self.reminder = reminder
         self.changed = changed
@@ -171,6 +178,12 @@ public struct ChatPromiseFields: View {
                     locked: saved, pick: pickPart, pickTime: { tap(.time) }, change: nil
                 )
                 .chatChanged(lit(.time) || lit(.reminder))
+                if let repeats {
+                    ChatRepeatsRow(
+                        repeats, needed: repeatsNeeded, changed: changed.contains(.repeats),
+                        editing: editing == .repeats, saved: saved
+                    ) { tap(.repeats) }
+                }
                 countsAsRow
                 row(.details) {
                     field { saved in
@@ -233,26 +246,90 @@ public struct ChatPromiseFields: View {
     /// What a row says on its right: nothing once the card is saved.
     private func link(_ words: String, _ saved: Bool) -> FieldRow.Trailing { saved ? .none : .link(words) }
 
-    /// A row as it is, or once saved. At the accessibility text sizes its link can have a line of its own, so there a
-    /// saved row sits in the middle of the room it had before.
-    @ViewBuilder private func field(_ make: (_ saved: Bool) -> FieldRow) -> some View {
-        if saved, typeSize.isAccessibilitySize {
-            make(false).hidden().overlay { make(true) }
-        } else {
-            make(saved)
-        }
+    private func field(_ make: @escaping (_ saved: Bool) -> FieldRow) -> some View {
+        ChatRowField(saved: saved, make: make)
     }
 
     /// Pink while it's being changed, or for a moment after a change.
     private func lit(_ part: ChatPromisePart) -> Bool { editing == part || changed.contains(part) }
 
     private func row(_ part: ChatPromisePart, @ViewBuilder _ content: () -> some View) -> some View {
+        // What is a box of its own, so the wash keeps to its rounded corners; the group's rows are clipped by the group.
+        ChatRowButton(
+            lit: lit(part), editing: editing == part, saved: saved, corner: part == .what ? NudgeRadius.field : 0,
+            tap: { tap(part) }, content: content)
+    }
+}
+
+/// How a promise or a reminder in the chat repeats (`specs/016-repeats`, rule 10): one row, the same on both cards. A
+/// long repeat ends in "…", so the card never changes size.
+public struct ChatRepeatsRow: View {
+    let words: String
+    let needed: Bool
+    let changed: Bool
+    let editing: Bool
+    let saved: Bool
+    let tap: () -> Void
+
+    /// - Parameters:
+    ///   - words: how it repeats ("Every Tue"), or the question when Nudge can't tell ("Repeats?").
+    ///   - needed: `words` is a question: it shows as needed.
+    ///   - changed: just changed: it glows.
+    ///   - editing: being changed by hand: pink until it's kept or put back.
+    ///   - saved: the card is saved: the link is gone and a tap does nothing.
+    public init(
+        _ words: String, needed: Bool = false, changed: Bool = false, editing: Bool = false, saved: Bool = false,
+        tap: @escaping () -> Void
+    ) {
+        self.words = words
+        self.needed = needed
+        self.changed = changed
+        self.editing = editing
+        self.saved = saved
+        self.tap = tap
+    }
+
+    public var body: some View {
+        ChatRowButton(lit: editing || changed, editing: editing, saved: saved, tap: tap) {
+            ChatRowField(saved: saved) { saved in
+                FieldRow(
+                    systemImage: "repeat", label: needed ? nil : "Repeats", value: words,
+                    trailing: saved ? .none : .link(needed ? "Needed" : "Change"), oneLine: true, labelStays: true)
+            }
+        }
+    }
+}
+
+/// A row as it is, or once saved. At the accessibility text sizes its link can have a line of its own, so there a saved
+/// row sits in the middle of the room it had before.
+private struct ChatRowField: View {
+    let saved: Bool
+    let make: (_ saved: Bool) -> FieldRow
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if saved, typeSize.isAccessibilitySize {
+            make(false).hidden().overlay { make(true) }
+        } else {
+            make(saved)
+        }
+    }
+}
+
+/// A row of a chat card you tap to change by hand: pink while `lit`, and not a button once the card is saved.
+private struct ChatRowButton<Content: View>: View {
+    let lit: Bool
+    let editing: Bool
+    let saved: Bool
+    var corner: CGFloat = 0
+    let tap: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
         Button {
-            if !saved { tap(part) }
+            if !saved { tap() }
         } label: {
-            // What is a box of its own, so the wash keeps to its rounded corners; the group's rows are clipped by the
-            // group.
-            content().chatChanged(lit(part), corner: part == .what ? NudgeRadius.field : 0)
+            content.chatChanged(lit, corner: corner)
         }
         .buttonStyle(.plain)
         // Not `disabled`, which would fade the saved card's words. VoiceOver and Switch Control can still activate a
@@ -260,7 +337,7 @@ public struct ChatPromiseFields: View {
         // /code-review and the Claude review).
         .allowsHitTesting(!saved)
         .accessibilityRemoveTraits(saved ? .isButton : [])
-        .accessibilityAddTraits(editing == part ? .isSelected : [])
+        .accessibilityAddTraits(editing ? .isSelected : [])
     }
 }
 
@@ -348,12 +425,31 @@ private struct ChatChanged: ViewModifier {
 
 /// Every state of the chat's cards, for previews, the gallery and the snapshot tests.
 public struct ChatCardsStates: View {
-    /// A promise card; one with long words; the waiting card and the note card; or the saved ones: the snapshot takes them apart to keep
-    /// each picture under the repo's 200 KB.
-    public enum Part: Sendable { case promises, long, notes, saved }
+    /// A promise card; one with long words; the waiting card and the note card; the saved ones; or a promise that
+    /// repeats, one repeat too long for its row, and then waiting and saved: the snapshot takes them apart to keep each
+    /// picture under the repo's 200 KB.
+    public enum Part: Sendable { case promises, long, notes, saved, repeats, repeatsLong, repeatsAfter }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.promises, .long, .notes, .saved]) { self.parts = parts }
+    public init(_ parts: Set<Part> = [.promises, .long, .notes, .saved, .repeats, .repeatsLong, .repeatsAfter]) {
+        self.parts = parts
+    }
+
+    /// A promise that repeats (`specs/016-repeats`, rule 10).
+    private func repeating(
+        _ repeats: String, needed: Bool = false, editing: ChatPromisePart? = nil, saved: String? = nil
+    ) -> some View {
+        ChatCard(eyebrow: "New promise · June", saved: saved) {
+            ChatPromiseFields(
+                what: "Gym with June", details: "", who: "June", day: "Tue, Dec 29", time: .time("6 PM"),
+                repeats: repeats, repeatsNeeded: needed, countsAs: .meetUp,
+                reminder: ReminderLine("Reminds you at 5 PM", isOn: true, canChange: false), editing: editing,
+                saved: saved != nil
+            ) { _ in }
+        } footer: {
+            NudgeButton("Promise it", systemImage: "checkmark") {}.disabled(needed)
+        }
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
@@ -413,6 +509,18 @@ public struct ChatCardsStates: View {
                     NudgeButton("Promise it", systemImage: "checkmark") {}
                 }
                 ChatCardSaved("Feedback sent")
+            }
+            if parts.contains(.repeats) {
+                repeating("Every Tue")
+            }
+            if parts.contains(.repeatsLong) {
+                // Too long for its row, and being changed.
+                repeating("Every 2 weeks on Mon, Wed, Fri", editing: .repeats)
+            }
+            if parts.contains(.repeatsAfter) {
+                // Nudge can't tell how often; then saved.
+                repeating("Repeats?", needed: true)
+                repeating("Every Tue", saved: "Promised · Gym with June · Every Tue")
             }
         }
     }

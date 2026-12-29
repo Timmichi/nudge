@@ -120,10 +120,4 @@ export const ALREADY_CASES: Case[] = [
     tone: "Nudges to catch up with Noah already come every 7 days, next due in the coming days: says so, then asks if they still want a reminder.",
     check: (r) => [...asksFirst(r), says(r, "every 7 days", /\b(7 days|every week|weekly)\b/i), neverSays(r, "a reminder can't repeat", NO_REPEATS)],
   }),
-  chat({
-    id: "plants-every-monday",
-    friends: [MIA, LEO, ANA],
-    say: "Remind me every Monday to water the plants",
-    check: (r) => [...asksFirst(r), says(r, "where to set the repeat", /\bRepeats\b/), neverSays(r, "a reminder can't repeat", NO_REPEATS)],
-  }),
 ];

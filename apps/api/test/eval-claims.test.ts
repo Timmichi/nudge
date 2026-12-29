@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALREADY_CASES } from "../evals/already-cases.js";
 import type { ChatCase, Context } from "../evals/cases.js";
 import { claimsDone } from "../evals/checks.js";
-import type { Reply } from "../evals/client.js";
+import { stillAsking, type Card, type Reply } from "../evals/client.js";
 
 // Nudge's own words from the real-model runs of 2026-12-22, each wrongly failed as a claim of saving.
 const TRUE_WORDS = [
@@ -219,5 +219,23 @@ describe("birthday-tomorrow, the evals' check for the nudge on the day", () => {
     "You'll get a nudge a week before, and one the day of Mia's birthday. Do you still want a reminder?",
   ])("still catches: %s", (line) => {
     expect(problems(line)).not.toEqual([]);
+  });
+});
+
+// The AI test reads a changed card as the app shows it (ChatStore.place, spec 016 rule 10: the Repeats row asks instead
+// of picking). Break: "only once" on a card that lost its repeat for no reason passes as still asking.
+describe("a card that asks how often", () => {
+  const brunch: Card = { kind: "promise", ref: "a", what: "Brunch with Ana", day: "2027-01-02", friendIds: ["ana"], unknownNames: [], friends: ["Ana"] };
+  const open = [{ ...brunch, needed: ["repeats"] }];
+  const needed = (card: Card) => stillAsking(open, { cards: [card] } as unknown as Reply).cards[0]?.needed;
+
+  it("goes on asking when only its time changes", () => {
+    expect(needed({ ...brunch, time: "11:00" })).toEqual(["repeats"]);
+    expect(needed({ ...brunch, time: "11:00", needed: ["repeats"] })).toEqual(["repeats"]);
+  });
+
+  it("stops once it repeats, comes back as it was, or is another card", () => {
+    const every = { every: "week", startsOn: "2027-01-02", weekdays: [6] };
+    for (const card of [{ ...brunch, time: "11:00", repeat: every }, brunch, { ...brunch, ref: "b", time: "11:00" }]) expect(needed(card)).toBeUndefined();
   });
 });

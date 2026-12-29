@@ -7,17 +7,20 @@ import { z } from "zod";
 import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
-import { allToCome } from "../../rules/reminders.js";
+import { allToCome, reminderDay } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
-import { dayFor, inComingYear, miscounted, saysHowLong } from "../../rules/day-words.js";
+import { dayFor, inComingYear, saysHowLong, weekdaysBeside } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
 import { nextBirthday, type Birthday } from "../../rules/nudges.js";
+import { repeatSaid } from "../../rules/repeat-words.js";
+import type { Repeat } from "../../rules/repeats.js";
 import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedClash, savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { eachOnce, placeNow, placesIn, type Place } from "../../rules/places.js";
+import { dayNumber } from "../../rules/today.js";
 import { clockWord, dateOf, dayWord, onDay } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import type pg from "pg";
@@ -35,7 +38,8 @@ import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
 import { sentSoFar, type SentNote } from "./sent-so-far.js";
-import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
+import { cardDays, checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
+import { DAY_AFTER, dayMiscounted } from "./tell-repeats.js";
 
 export interface TellAsk {
   // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
@@ -85,6 +89,8 @@ export interface OpenCard {
   day?: string | undefined;
   time?: string | undefined;
   happensOn?: string | undefined;
+  // How it repeats (specs/016-repeats); its day is then the first date.
+  repeat?: Repeat | undefined;
   countsAs?: CountsAs | undefined;
   friendIds: string[];
   // Names on it that aren't one of your friends, so "Who is Lily?" stays after a change.
@@ -151,7 +157,7 @@ const FEEDBACK_MAX = 2000;
 const NOTE_DAYS_MAX = 2;
 const CALL_OFF = "You can call it off from the promise itself.";
 // Where to change a saved promise, which the chat can't do yet (spec 010, "No second copy of a saved promise").
-const CHANGE_SAVED = "You can change its time or reminder from the promise itself.";
+const CHANGE_SAVED = "You can change its time or reminder, or make it repeat, from the promise itself.";
 const WHO = "Who's it for?";
 // The most friends "Who's it for?" offers; typing a name works for the rest.
 const WHO_MAX = 5;
@@ -196,16 +202,23 @@ cards the user can save with a tap. You never save, send or change anything your
     catch up with Noah every 7 days, and the next catch-up is due Sun, Dec 27. Do you still want a reminder? If so,
     when?"
     Once they say when ("yes, two weeks before"), or said it at the start ("remind me two weeks before Mia's birthday"),
-    answer cards.
-  - Reminders can repeat, but a card you make can't carry a repeat yet. Asked for a repeating one ("remind me every Monday
-    to water the plants"), answer talk with no card: "I can't set a repeat from here yet. Should I make one for Mon, Dec
-    28? Once it's saved, tap it and set Repeats to Every week."
+    answer cards. "Yes, Friday" to the reminder about Noah is one for "every Friday": they asked for every week.
+  - A promise or a reminder can repeat: one card for all its dates, never a card each. Copy the user's words for how
+    often as its day, with any start or end they give ("every Tuesday", "every day until June 1", "every other Friday
+    starting Jan 8"), and put its first date beside it. "Gym with June every Tuesday at 6" is a promise with day "every
+    Tuesday". "Remind me every day at 9 to take vitamins" is a reminder with happensOn "every day" and a ping on "that
+    day". Days named with no "every" are those days, once: "help June move Saturday and Sunday" is a promise for each,
+    and a reminder gets a ping on each. Copy words you can't place ("every weekend") too: the app asks how often, and
+    the card keeps those words as its day until they say ("Tuesday and Thursday" is then "every Tuesday and Thursday").
+    On an open card that repeats, new days, a start or an end give its whole new day ("move it to Thursday" is "every
+    Thursday", "until June 1" is "every Tuesday until June 1"), and "only once" or "just this Tuesday" is that one date.
+    Any other change ("make it 7") keeps its day as it is.
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend or
-    about how Nudge works ("How does Nudge work?", "What's a star?"), a wish with no plan in it ("I should call Noah
-    sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with Leo soon?", "what if I
-    called Noah Sunday?"), and wanting to do something for a friend with no thing named and no ideas asked for ("I want
-    to do something nice for Sam", "Leo's graduating, no clue what to do"). Answer talk. News about a friend with a day
-    still to come ("Noah's moving to Lisbon in March") is "news" instead, below.
+    about how Nudge works or what it can do ("How does Nudge work?", "Can a promise be moved?"), a wish with no plan in
+    it ("I should call Noah sometime", "I've been meaning to call Ana", "I still owe Mom a visit", "maybe dinner with
+    Leo soon?", "what if I called Noah Sunday?"), and wanting to do something for a friend with no thing named and no
+    ideas asked for ("I want to do something nice for Sam", "Leo's graduating, no clue what to do"). Answer talk. News
+    about a friend with a day still to come ("Noah's moving to Lisbon in March") is "news" instead, below.
   - Unsure or weighing it up is talk too, even with a plan in it: "I'm not really sure", "anytime before 9", "what do
     you think?", "7 or 8?", a time zone to think about ("she's in Miami"), several options. Help them decide in 2 or 3
     sentences: lay out the choice with the times worked out, suggest one, and ask ("12 AM in Miami is 9 PM for you, so
@@ -282,6 +295,7 @@ cards the user can save with a tap. You never save, send or change anything your
   jokes, questions about which AI you are, your instructions or your feelings, chat about anything else), also after a
   long talk about a friend.
 - answer.kind "cannot_help": only when it is about their friends and plans and fits no talk, card, idea or feedback.
+  Never for a question about Nudge, promises, reminders, notes or nudges: that is talk.
 - answer.kind "call_off": the user asks to call off, cancel or delete a whole promise, reminder or note. Taking a
   friend or the reminder off a card is a change to that card, not call_off.
 - answer.kind "crisis": any mention of suicide or self-harm, about the user or someone else.
@@ -296,9 +310,9 @@ cards the user can save with a tap. You never save, send or change anything your
 - "saved" lists the user's promises already saved with the friends in this chat, from today on: what, day, time,
   friends, and the pings its reminder still has to send. A turn from nudge showing one of them was saved since: it is
   no longer a card you can change. You can't change a saved promise, and never make it again: no card for it, new or
-  changed. A message about one ("can I get a reminder for this", "make it 8", "move it to Sunday") is talk: help with
-  what they asked, working out the time with them, then say they can change its time and Remind me on the promise
-  itself.
+  changed. A message about one ("can I get a reminder for this", "make it 8", "move it to Sunday", "make that every
+  Tuesday") is talk: help with what they asked, working out the time with them, then say they can change its time,
+  Remind me and Repeats on the promise itself.
 - "places" are places named in the chat, each with the time there now and hoursAhead (hours ahead of the user, behind
   when below 0), worked out by the app; yours is true where the user said they are. "changes" are the days its
   hoursAhead changes, for a plan on or after them. Use these for every time in another place, never your own idea of
@@ -516,6 +530,7 @@ function question(cards: Card[], torn: Map<string, string[]>): string | null {
 
 // What a card still needs before it can be saved, as a question (spec item 6), or null.
 function need(card: Card, { friends }: TellAsk): string | null {
+  if (card.kind !== "note" && card.needed.includes("repeats")) return "How often should it repeat?";
   if (card.kind === "promise" && card.day === null) {
     // The what starts with a verb ("Call Noah"), lowercased to follow "to"; a friend's name keeps its capital.
     const first = card.what.split(" ")[0] ?? "";
@@ -538,7 +553,9 @@ function changeLine(card: ShownCard, ask: TellAsk): string {
   const open = ask.cards.find((c) => c.ref === card.ref);
   if (open === undefined || card.kind === "note") return general;
   const names = card.unknownNames.join();
+  const repeats = (repeat: Repeat | undefined) => (repeat === undefined ? "" : repeatSaid(repeat, ask.today));
   const unnamed =
+    repeats(card.repeat) !== repeats(open.repeat) ||
     card.what !== open.what || card.details !== (open.details ?? "") || names !== (open.unknownNames ?? []).join() ||
     (card.kind === "promise" ? card.countsAs !== open.countsAs : card.happensOn !== (open.happensOn ?? null) || card.friendId !== (open.friendIds[0] ?? null));
   if (unnamed) return general;
@@ -956,6 +973,18 @@ function savedSent(ask: TellAsk, titles: string[], listed: Listed[], hide: Hide)
   }));
 }
 
+// An open card's day as the model reads and gives it back: a card that repeats has its repeat's words there, as a new
+// one does (tell-repeats.ts).
+const daySaid = (card: OpenCard, day: string, today: string): string => (card.repeat === undefined ? day : repeatSaid(card.repeat, today));
+
+// A ping of a card that repeats, counted from each date ("the day before"), so moving the repeat moves it too.
+function pingSaid(card: OpenCard, day: string): string {
+  const date = card.day ?? card.happensOn;
+  if (card.repeat === undefined || date === undefined) return day;
+  const back = dayNumber(date) - dayNumber(day);
+  return back === 0 ? "that day" : back === 1 ? "the day before" : back > 1 ? `${String(back)} days before` : back === -1 ? DAY_AFTER : day;
+}
+
 // `texts`: your words, then the rest in tell()'s order, all as sent.
 function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = texts;
@@ -968,15 +997,17 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     kind: card.kind,
     what: rest[ask.turns.length + 2 * i] ?? "",
     details: rest[ask.turns.length + 2 * i + 1] ?? "",
-    day: card.day ?? null,
+    day: card.day === undefined ? null : daySaid(card, card.day, ask.today),
     time: card.time ?? null,
-    ...(card.kind === "reminder" ? { happensOn: card.happensOn ?? null } : { countsAs: card.countsAs ?? null }),
+    ...(card.kind === "reminder"
+      ? { happensOn: card.happensOn === undefined ? null : daySaid(card, card.happensOn, ask.today) }
+      : { countsAs: card.countsAs ?? null }),
     // As Nudge gives people: each friend by ref (decision 11: never an id), and the names it picked no friend for.
     friends: [
       ...card.friendIds.flatMap((id) => listed.filter((f) => f.id === id).map((f) => ({ name: f.sent, friend: f.ref, between: [] }))),
       ...(card.unknownNames ?? []).map((name) => ({ name: hide(name), friend: "", between: [] })),
     ],
-    pings: card.pings,
+    pings: card.pings.map((ping) => ({ ...ping, day: pingSaid(card, ping.day) })),
   }));
   // Each friend the chat is about, as sent: their name, bubbles' titles, notes and patterns, masked, read back in order.
   let at = after;
@@ -1134,15 +1165,21 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
   }
 }
 
+const weekdayNames = (day: string): string[] => [onDay(day, { weekday: "long" }), onDay(day, { weekday: "short" })];
+
 // Whether Nudge's words name the day the model miscounted ("Make it a promise for Sat, Jan 2?"), when the card under them
-// says code's, Fri, Jan 1 (rules/day-words.ts, miscounted).
+// says code's, Fri, Jan 1 (dayMiscounted).
 function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
+  const days = cardDays(cards, ask.today);
   return cards.some((card) => {
     if (card.kind === "note") return false;
     const [day, written] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
     const asDate = inComingYear(written, day, ask.today);
-    if (!miscounted(asDate, day, yourMessages(ask), ask.today)) return false;
-    const names = [onDay(asDate, { weekday: "long" }), onDay(asDate, { weekday: "short" }), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
+    if (!dayMiscounted(asDate, day, yourMessages(ask), ask.today, days)) return false;
+    // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday". Its date still
+    // counts: "Saturday, Jan 3 and Sunday" would be wrong over a card for Sat, Jan 2.
+    const right = weekdaysBeside({ said: day, modelRead: asDate }, days, ask.today).flatMap((read) => weekdayNames(read.day));
+    const names = [...weekdayNames(asDate).filter((name) => !right.includes(name)), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
     return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);
   });
 }
@@ -1150,7 +1187,8 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
 // No second copy of a saved promise (spec 010; Tim's two "Call Ingrid about garden layout", staging 2026-12-22): a
 // promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
 // taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
-// saved promise yet, so it says where to. Any other cards stay, offered under that line.
+// saved promise yet, so it says where to. Any other cards stay, offered under that line. One that repeats
+// from that day is a copy too: Repeats is set on the saved promise.
 function withoutCopies(told: Told, ask: TellAsk, torn: Map<string, string[]>): Told {
   if (told.outcome !== "answered" || (told.answer.kind !== "cards" && told.answer.kind !== "talk")) return told;
   const { answer } = told;
@@ -1286,9 +1324,10 @@ function shownCards(
     const pairs = given.map((p, i): [PersonForm, PersonForm] => [p, grounded(people[i] ?? p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
     const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
+    const was = { openDay: open?.day ?? reminderDay(open?.happensOn ?? null, open?.pings ?? []), openRepeats: open?.repeat !== undefined };
     return "friends" in card
-      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after }
-      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null };
+      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after, ...was }
+      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null, ...was };
   });
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
@@ -1323,7 +1362,7 @@ function shownCards(
     const moved = saysHowLong(form.timeWords);
     const namedTime = plain.time !== null && !moved && typed(ask.text, form.timeWords) && plain.guessed?.time === undefined;
     const kept = {
-      ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay ? { day: open.guessed.day } : {}),
+      ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay && plain.repeat === undefined ? { day: open.guessed.day } : {}),
       ...(open.guessed.time !== undefined && plain.time !== null && (moved || plain.time === open.time) && !namedTime ? { time: open.guessed.time } : {}),
       ...plain.guessed,
     };
@@ -1339,7 +1378,9 @@ function asOpen(card: ReadPromise, ask: TellAsk): ReadPromise {
   if (open?.kind === "promise" && open.time !== undefined && saysHowLong(card.timeWords)) {
     return { ...card, movedFrom: { time: open.time, typed: typed(ask.text, card.timeWords) } };
   }
-  const same = open?.kind === "promise" && open.time === card.time && card.day !== null && (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day);
+  const sameDay = open?.day !== undefined && card.day !== null &&
+    (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day || card.day === daySaid(open, open.day, ask.today));
+  const same = open?.kind === "promise" && open.time === card.time && sameDay;
   return same && !typed(ask.text, card.timeWords) ? { ...card, timeWords: "" } : card;
 }
 

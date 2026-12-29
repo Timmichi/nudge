@@ -21,7 +21,7 @@ import type { TellTrace } from "../src/modules/ai/tell.js";
 import { keepAnswers, type SavedCase } from "./answers.js";
 import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
-import { signUp, turnsAfter, type Account, type Draft, type Reply } from "./client.js";
+import { signUp, stillAsking, turnsAfter, type Account, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, evalKey, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, keyProblem, type Verdict } from "./judge.js";
@@ -129,7 +129,7 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
   }
   // Saved cards are no longer open: the app sends only unsaved ones (ChatStore.openCards).
   const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []).filter((card) => c.savesBefore !== true || card.kind !== "promise") : [];
-  const got = await account.tell(say, turns, open, c.picks);
+  const got = stillAsking(open, await account.tell(say, turns, open, c.picks));
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line, c.savesBefore === true), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const failed = problems.filter((p) => p !== null);
