@@ -72,6 +72,8 @@ private struct FadesUnderGlass: ViewModifier {
 extension EnvironmentValues {
     /// Off while something covers the glass: it lights up under a finger even with another view in between.
     @Entry public var nudgeGlassReacts = true
+    /// Bubbles wear a picture of their glass instead of drawing it live: for a board where they move all the time.
+    @Entry public var nudgeGlassAsPicture = false
     /// This is on the chat's hazy glass (`NudgeChatPage`).
     @Entry public var nudgeOnGlass = false
     /// The chat's hazy glass is over this (`nudgeFadesUnderGlass`).
@@ -158,33 +160,16 @@ private struct GlassBackground<S: InsettableShape>: View {
     let shape: S
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.nudgeGlassAsPicture) private var asPicture
 
     var body: some View {
         let dark = scheme == .dark
         switch glass {
         case .bubble:
-            if dark {
-                // Obsidian: clear glass you can barely see, a hairline rim lit on one side, a thin crescent of light at
-                // the top left, a deep shadow. No frosting: it greys the glass on black.
-                shape
-                    .fill(
-                        EllipticalGradient(
-                            stops: [
-                                .init(color: .white.opacity(0.11), location: 0),
-                                .init(color: .white.opacity(0.024), location: 0.6),
-                                .init(color: .white.opacity(0.063), location: 1),
-                            ],
-                            center: UnitPoint(x: 0.3, y: 0.24), startRadiusFraction: 0, endRadiusFraction: 0.83
-                        )
-                        .shadow(.inner(color: .white.opacity(0.18), radius: 2, x: 4, y: 6))
-                    )
-                    .overlay { ObsidianSpecular().clipShape(shape) }
-                    .overlay(shape.strokeBorder(obsidianRim, lineWidth: 1))
-                    .background(OutsideShadow(shape: shape, color: .black.opacity(0.7), radius: 15, y: 14))
+            if asPicture {
+                BubbleGlassPicture(dark: dark)
             } else {
-                PrototypeBubble(shape: shape)
-                    .background(
-                        OutsideShadow(shape: shape, color: Color(hex: 0x295999).opacity(0.18), radius: 18, y: 14))
+                BubbleGlass(shape: shape, dark: dark)
             }
         case .chip:
             if dark {
@@ -210,6 +195,37 @@ private struct GlassBackground<S: InsettableShape>: View {
                         radius: 15, y: 8))
         }
     }
+}
+
+/// The bubble's glass itself, drawn live.
+private struct BubbleGlass<S: InsettableShape>: View {
+    let shape: S
+    let dark: Bool
+
+    var body: some View {
+        if dark {
+            // Obsidian: clear glass you can barely see, a hairline rim lit on one side, a thin crescent of light at
+            // the top left, a deep shadow. No frosting: it greys the glass on black.
+            shape
+                .fill(
+                    EllipticalGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.11), location: 0),
+                            .init(color: .white.opacity(0.024), location: 0.6),
+                            .init(color: .white.opacity(0.063), location: 1),
+                        ],
+                        center: UnitPoint(x: 0.3, y: 0.24), startRadiusFraction: 0, endRadiusFraction: 0.83
+                    )
+                    .shadow(.inner(color: .white.opacity(0.18), radius: 2, x: 4, y: 6))
+                )
+                .overlay { ObsidianSpecular().clipShape(shape) }
+                .overlay(shape.strokeBorder(obsidianRim, lineWidth: 1))
+                .background(OutsideShadow(shape: shape, color: .black.opacity(0.7), radius: 15, y: 14))
+        } else {
+            PrototypeBubble(shape: shape)
+                .background(OutsideShadow(shape: shape, color: Color(hex: 0x295999).opacity(0.18), radius: 18, y: 14))
+        }
+    }
 
     /// Obsidian's bubble rim: faint at the top left, catching the light at the bottom right.
     private var obsidianRim: LinearGradient {
@@ -220,6 +236,48 @@ private struct GlassBackground<S: InsettableShape>: View {
                 .init(color: .white.opacity(0.65), location: 1),
             ],
             startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// The same glass as one picture, made once for each size: the live glass's blurs and inner shadows were redrawn on
+/// every frame a bubble moved, more than half of the time Today took to draw one.
+private struct BubbleGlassPicture: View {
+    let dark: Bool
+    @Environment(\.displayScale) private var displayScale
+
+    /// Room round the circle for its shadow.
+    private static let room: CGFloat = 70
+    /// Kept while there's memory for them; one that's gone is made again.
+    private static let made: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 24
+        return cache
+    }()
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = geo.size.width
+            if let picture = Self.picture(side: side.rounded(), dark: dark, scale: displayScale) {
+                Image(uiImage: picture).resizable()
+                    .frame(width: side + 2 * Self.room, height: side + 2 * Self.room)
+                    .offset(x: -Self.room, y: -Self.room)
+            } else {
+                BubbleGlass(shape: Circle(), dark: dark)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func picture(side: CGFloat, dark: Bool, scale: CGFloat) -> UIImage? {
+        guard side > 0 else { return nil }
+        let key = "\(side) \(dark) \(scale)" as NSString
+        if let picture = made.object(forKey: key) { return picture }
+        let renderer = ImageRenderer(
+            content: BubbleGlass(shape: Circle(), dark: dark).frame(width: side, height: side).padding(room))
+        renderer.scale = scale
+        guard let picture = renderer.uiImage else { return nil }
+        made.setObject(picture, forKey: key)
+        return picture
     }
 }
 

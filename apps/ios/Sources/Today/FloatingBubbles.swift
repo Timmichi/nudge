@@ -141,6 +141,7 @@ struct FloatingBubbles: View {
             ForEach(bubbles) { bubble in
                 let isHeld = bubble.id == hold.id
                 BubbleView(bubble)
+                    .environment(\.nudgeGlassAsPicture, true)
                     // Its laid-out width, before the board's scale: what it pushes the others away with.
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.width
