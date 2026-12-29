@@ -84,6 +84,43 @@ final class SetupJourneyTests: XCTestCase {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
     }
 
+    /// Settings › Replay the setup goes all the way through and leaves the account as it was. Break: it asks you to sign
+    /// in again, or the practice friend is saved.
+    @MainActor
+    func testReplayingItChangesNothing() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        tap(app.buttons["Test sign-in"])
+        tap(app.buttons["Menu"].firstMatch)
+        tap(app.buttons["Settings"].firstMatch)
+        tap(button(app, "Replay the setup"))
+        XCTAssertTrue(app.buttons["Type a name"].waitForExistence(timeout: 15), "It should start from the beginning")
+        attachScreenshot(named: "1-pick")
+        XCTAssertFalse(app.buttons["I already have an account"].exists, "You're signed in already")
+        tap(app.buttons["Type a name"])
+        app.typeText("Leo")
+        tap(app.buttons["Next"].firstMatch)
+        tap(button(app, "Close friends"))
+        attachScreenshot(named: "2-news")
+        tap(button(app, "New job"))
+        tap(button(app, "Ask about the new job"))
+        attachScreenshot(named: "3-say-hi")
+        tap(button(app, "Gave"))
+        attachScreenshot(named: "3-did")
+        tap(app.buttons["Next"].firstMatch)
+        attachScreenshot(named: "4-flame")
+        tap(app.buttons["Next"].firstMatch)
+        attachScreenshot(named: "5-plan")
+        tap(app.buttons["Next"].firstMatch)
+        tap(app.buttons["Done"])
+        attachScreenshot(named: "6-settings")
+        tap(app.buttons["Back"])
+        XCTAssertTrue(
+            app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 10),
+            "Today should still have no friends")
+    }
+
     /// Setup buttons ignore a tap in their first moment, so a double tap doesn't skip a screen.
     @MainActor
     private func tap(_ element: XCUIElement, line: UInt = #line) {

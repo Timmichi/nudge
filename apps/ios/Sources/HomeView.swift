@@ -18,6 +18,8 @@ struct HomeView: View {
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
     @State private var settingsShown = false
+    /// Replay the setup, over Settings.
+    @State private var setupShown = false
     /// The tabs, the drawer and the bottom (spec 009).
     @State private var chrome = ChromeState()
     @State private var friends: FriendsStore
@@ -268,7 +270,7 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
-                            notificationsShown: $notificationsShown, aiConsent: aiConsent
+                            notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }
@@ -331,7 +333,7 @@ struct HomeView: View {
                 // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
                     isPresented: Binding {
-                        checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
+                        checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown && !setupShown
                             && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
@@ -592,6 +594,7 @@ struct HomeView: View {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         let onSettings = settingsShown
         settingsShown = false
+        setupShown = false
         notificationsShown = false
         notificationsWaitForSettings = false
         chatShown = false

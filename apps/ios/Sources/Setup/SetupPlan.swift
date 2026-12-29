@@ -52,6 +52,19 @@ struct SetupPlan: View {
     }
 }
 
+/// Step 9 in practice: where to make a plan. The promise sheet would save a real one.
+struct SetupPlanPractice: View {
+    let flow: SetupFlow
+
+    var body: some View {
+        SetupPage(
+            title: "Plan something with \(flow.name)",
+            line: "Tap + Promise on Today and pick a day. I’ll bring it up when the day comes.",
+            main: SetupChoice(title: "Next") { flow.next() }
+        ) { SetupAlien() }
+    }
+}
+
 /// Step 10: what Tell Nudge is for, then Today.
 struct SetupTell: View {
     let flow: SetupFlow
@@ -61,7 +74,7 @@ struct SetupTell: View {
     var body: some View {
         SetupPage(
             title: "Tell me things", line: "I’ll remember them and bring them up on the right day.",
-            main: SetupChoice(title: "Go to Today", action: onEnd)
+            main: SetupChoice(title: flow.practice ? "Done" : "Go to Today", action: onEnd)
         ) {
             VStack(spacing: NudgeSpace.xl) {
                 YouSaid("\(flow.name) has an exam on Friday")

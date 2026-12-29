@@ -12,7 +12,8 @@ struct SetupFlame: View {
             VStack(spacing: NudgeSpace.xl) {
                 if let days = flow.flameDays {
                     // A small one first, then yours.
-                    StreakFlame(days: lit ? days : 0, size: 170).scaleEffect(lit ? 1 : 0.6, anchor: .bottom)
+                    StreakFlame(days: lit ? days : 0, size: 170, daysLate: flow.board?.flame?.daysLate ?? 0)
+                        .scaleEffect(lit ? 1 : 0.6, anchor: .bottom)
                         // A picture here: grown with the text it's wider than the screen.
                         .dynamicTypeSize(.large)
                 } else {
@@ -47,12 +48,18 @@ struct SetupFlame: View {
 
     private var title: String {
         if let days = flow.flameDays { return "Day \(days)" }
+        if flow.practice { return "Your flame shows here" }
         guard let due = flow.dueOn else { return "\(flow.name) is saved" }
         return isDue(due) ? "\(flow.name) is on Today" : "I’ll bring \(flow.name) up by \(day(due))"
     }
 
     private var line: String {
-        if flow.flameDays != nil { return "Your flame grows each day, as long as you’re not late for a friend." }
+        if flow.flamePaused, flow.flameDays != nil {
+            return "Your flame is paused. It grows again when nobody is late."
+        }
+        if flow.flameDays != nil || flow.practice {
+            return "Your flame grows each day, as long as you’re not late for a friend."
+        }
         guard let due = flow.dueOn else { return "You’ll find \(flow.name) in Friends." }
         return isDue(due)
             ? "There’s a bubble for \(flow.name) there now." : "You’ll see a bubble for \(flow.name) on Today."
