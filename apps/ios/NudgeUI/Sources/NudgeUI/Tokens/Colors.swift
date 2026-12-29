@@ -206,6 +206,12 @@ enum MilestoneColor {
     static let night = [Color(hex: 0x2B3A66), Color(hex: 0x141C33), Color(hex: 0x0D1324)]
 }
 
+/// The first setup's story (specs/019-first-setup), at dawn whatever mode the phone is in.
+public enum StoryColor {
+    static let night = Color(hex: 0x0C0E28)
+    static let form = Color(hex: 0x0E102C).opacity(0.44)
+}
+
 extension StreakFlame.Tier {
     /// The colour's sparks: the embers round the flame it grows out of, and the swirl as it changes.
     var spark: Color {
