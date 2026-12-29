@@ -36,6 +36,25 @@ import SwiftUI
     /// When the last Kept your word beat set going plays its gold burst and stars: the all-clear moment waits for it
     /// (spec F3). Nil once called off.
     private(set) var bonusBeat: ContinuousClock.Instant?
+    /// A sheet is over Today, or still sliding away: a moment waits, so its burst isn't hidden behind the sheet that
+    /// was answered.
+    private(set) var behindSheet = false
+    private var sliding: Task<Void, Never>?
+    /// The moments waiting for that, in order. `stars` is what each will send, less anything the server didn't pay.
+    /// `point` is asked for as it plays: the board may move the bubble meanwhile.
+    private var held:
+        [(
+            moment: TodayStore.Moment, point: () -> CGPoint, reduceMotion: Bool, stars: Int, goldAt: Instant
+        )] = []
+    /// The bubbles as last drawn, and the day they were on.
+    @ObservationIgnored private var drawn: (day: String?, bubbles: [Bubble]) = (nil, [])
+    /// The newest moment `drawing` was given.
+    @ObservationIgnored private var newest: UUID?
+    /// The bubble of a moment that came in behind a sheet, for the turn before it's played (and so held).
+    @ObservationIgnored private var arriving: String?
+    private typealias Instant = ContinuousClock.Instant
+    /// When the last done burst played: the gold one that goes with it never lands on top of it.
+    private var lastDone: Instant?
 
     /// Stars already in the store's total that haven't landed in the chip yet: the header leaves them out.
     var owed: Int { unsent + stars.reduce(0) { $0 + $1.share } }
@@ -50,50 +69,134 @@ import SwiftUI
         case .done(let earned): unsent += max(earned, 0)
         case .keptYourWord(let bonus): unsent += max(bonus, 0)
         }
+        countSoon()
+    }
+
+    /// Stars that haven't set off a while from now never will: the header counts them. Not while a moment waits for its
+    /// sheet, which starts this again as it plays.
+    private func countSoon() {
         owing += 1
         let turn = owing
         Task {
             try? await Task.sleep(for: NudgeMotion.bonusDelay + .seconds(1))
-            if owing == turn { unsent = 0 }
+            if owing == turn, held.isEmpty { unsent = 0 }
         }
     }
 
-    /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle.
-    func play(_ moment: TodayStore.Moment, at point: CGPoint, reduceMotion: Bool) {
+    /// A sheet opened over Today or closed. What waited for it plays once it has slid out of sight.
+    func sheet(open: Bool) {
+        sliding?.cancel()
+        if open { behindSheet = true }
+        guard !open, behindSheet else { return }
+        sliding = Task {
+            try? await Task.sleep(for: NudgeMotion.sheetAway)
+            // Another sheet opened, even as this wait ended.
+            guard !Task.isCancelled else { return }
+            behindSheet = false
+            arriving = nil
+            let ready = held
+            held = []
+            if !ready.isEmpty { countSoon() }
+            for next in ready {
+                play(
+                    next.moment, stars: next.stars, goldAt: next.goldAt, at: next.point(),
+                    reduceMotion: next.reduceMotion
+                )
+            }
+        }
+    }
+
+    /// The bubbles to draw: one marked done from a sheet stays where it was until the sheet has slid away, so it leaves
+    /// as its stars burst out of it. `moment` is the store's newest, which plays a turn after its bubble leaves the
+    /// board; the store keeps it, so an old one doesn't count.
+    func drawing(_ bubbles: [Bubble], on day: String, moment: TodayStore.Moment?) -> [Bubble] {
+        if moment?.id != newest {
+            newest = moment?.id
+            arriving = behindSheet ? moment?.bubbleId : nil
+        }
+        var all = bubbles
+        if behindSheet, drawn.day == day {
+            let staying = Set(held.map(\.moment.bubbleId) + [arriving].compactMap(\.self)).subtracting(all.map(\.id))
+            for (at, bubble) in drawn.bubbles.enumerated() where staying.contains(bubble.id) {
+                all.insert(bubble, at: min(at, all.count))
+            }
+        }
+        drawn = (day, all)
+        return all
+    }
+
+    /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle. Behind a
+    /// sheet it waits.
+    func play(_ moment: TodayStore.Moment, at point: @autoclosure @escaping () -> CGPoint, reduceMotion: Bool) {
+        arriving = nil
+        let stars =
+            switch moment.kind {
+            case .done(let earned): earned
+            case .keptYourWord(let bonus): bonus
+            }
+        // In step with the gold pill, which slides in this long after the done pill.
+        let goldAt = Instant.now + NudgeMotion.bonusDelay
+        guard !behindSheet else { return held.append((moment, point, reduceMotion, stars, goldAt)) }
+        play(moment, stars: stars, goldAt: goldAt, at: point(), reduceMotion: reduceMotion)
+    }
+
+    private func play(
+        _ moment: TodayStore.Moment, stars: Int, goldAt: Instant, at point: CGPoint, reduceMotion: Bool
+    ) {
         switch moment.kind {
-        case .done(let earned):
+        case .done:
+            lastDone = .now
             DoneHaptics.shared.play(.didIt)
             guard !reduceMotion else { return }
             burst(at: point, big: false)
             send(
-                earned, counted: moment.counted, from: point, pieces: StarFlight.pieces(for: earned),
+                stars, counted: moment.counted, from: point, pieces: StarFlight.pieces(for: stars),
                 delay: NudgeMotion.Done.starDelay)
-        case .keptYourWord(let bonus):
-            // In step with the gold pill, which slides in this long after the done pill.
+        case .keptYourWord:
             let beat = UUID()
-            bonusBeat = .now + NudgeMotion.bonusDelay
+            let at = max(goldAt, lastDone.map { $0 + NudgeMotion.bonusDelay } ?? goldAt)
+            bonusBeat = at
             waiting[beat] = (
                 Task {
-                    do { try await Task.sleep(for: NudgeMotion.bonusDelay) } catch { return }
+                    do { try await Task.sleep(until: at, clock: .continuous) } catch { return }
                     waiting[beat] = nil
                     DoneHaptics.shared.play(.keptYourWord)
                     guard !reduceMotion else { return }
                     burst(at: point, big: true)
                     send(
-                        bonus, counted: moment.counted, from: point, pieces: NudgeMotion.Done.bonusPieces,
+                        stars, counted: moment.counted, from: point, pieces: NudgeMotion.Done.bonusPieces,
                         delay: NudgeMotion.Done.bonusStarDelay)
-                }, moment.counted ? bonus : 0
+                }, moment.counted ? stars : 0
             )
         }
     }
 
     /// Today has closed, or another pill took the place of the one a Kept your word beat waits for: that beat doesn't
-    /// play, and its stars count in the header at once.
+    /// play, and its stars count in the header at once. One behind a sheet still plays: its pill can time out there.
     func stop() {
         for beat in waiting.values { beat.task.cancel() }
-        unsent = max(unsent - waiting.values.reduce(0) { $0 + $1.stars }, 0)
+        let calledOff = waiting.values.reduce(0) { $0 + $1.stars }
         waiting = [:]
+        unsent = max(unsent - calledOff, 0)
         bonusBeat = nil
+    }
+
+    /// The store's total went down. Behind a sheet that's the server paying less than the bubble showed: the moment still
+    /// plays, with the stars it was paid. Otherwise the stars still flying are for nothing.
+    func fell(by drop: Int) {
+        guard let last = held.lastIndex(where: { $0.moment.counted && $0.stars > 0 }) else { return clear() }
+        let less = min(drop, held[last].stars)
+        held[last].stars -= less
+        unsent = max(unsent - less, 0)
+    }
+
+    /// Bubbles back on the board (a save refused): what waits behind the sheet for them doesn't play.
+    func cameBack(_ bubbles: Set<String>) {
+        held.removeAll {
+            guard bubbles.contains($0.moment.bubbleId) else { return false }
+            if $0.moment.counted { unsent = max(unsent - $0.stars, 0) }
+            return true
+        }
     }
 
     /// Today has closed or another tab took its place, or the stars went back (Undo, a refused save): nothing still
@@ -101,6 +204,7 @@ import SwiftUI
     /// header shows the store's total. Today stays mounted under the other tabs (spec 009).
     func clear() {
         stop()
+        held = []
         stars = []
         bursts = []
         unsent = 0

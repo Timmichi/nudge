@@ -23,11 +23,29 @@ struct NoteNamesTests {
         #expect(NoteNames.found(in: "Learning the samba", friends: friends) == .init())
     }
 
+    // Tim, 2026-12-28: a friend's name typed in lower case showed no face. Break: a capital asked of every name again.
+    @Test func aNameCountsInLowerCase() {
+        let dinner = "Dinner with Priya on Friday, noah is coming too"
+        #expect(NoteNames.found(in: dinner, friends: friends).friendIds == ["priya", "noah"])
+        #expect(NoteNames.found(in: "sam k. brings it", friends: friends).friendIds == ["sam-kim"])
+        let sam = NoteNames.found(in: "lunch with sam", friends: friends)
+        #expect(sam == .init(friendIds: [], unsure: [.init(said: "Sam", friendIds: ["sam-kim", "sam-ortiz"])]))
+    }
+
     // Break: "I will call" shows Will's face.
-    @Test func aNameCountsOnlyWithACapital() {
+    @Test func aNameThatIsAlsoAWordNeedsItsCapital() {
         let named = [Self.friend("will", "Will"), Self.friend("may", "May L.", "May")]
         #expect(NoteNames.found(in: "Trip is in may, I will book it", friends: named) == .init())
         #expect(NoteNames.found(in: "Will and May are coming", friends: named).friendIds == ["will", "may"])
+        let family = [priya, Self.friend("mom", "Mom")]
+        #expect(NoteNames.found(in: "Priya's mom is in hospital", friends: family).friendIds == ["priya"])
+    }
+
+    // Break: "we don't" shows Don's face, or "noah's" no longer Noah's.
+    @Test func aPieceOfAWordLikeDontIsNoName() {
+        let named = friends + [Self.friend("don", "Don"), Self.friend("m", "M")]
+        #expect(NoteNames.found(in: "we don't eat meat, I’m sure", friends: named) == .init())
+        #expect(NoteNames.found(in: "noah's bringing don", friends: named).friendIds == ["noah", "don"])
     }
 
     // Break: one Sam picked for you, or "Sam K." still asked about.

@@ -762,7 +762,7 @@ describe("readLines", () => {
     await read(a);
     expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual([
       [[], [{ said: "Lena", friendIds: [lena, other] }]],
-      [[], [{ said: "lena", friendIds: [lena, other] }]],
+      [[], [{ said: "Lena", friendIds: [lena, other] }]],
     ]);
   });
 

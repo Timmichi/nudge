@@ -16,6 +16,8 @@ struct FloatingBubbles: View {
     let scale: CGFloat
     /// The space the board is drawn in, on screen: the board sits across its middle.
     let area: CGSize
+    /// That space's top left in `TodayView.space`, leaving out the slide between days.
+    let origin: CGPoint
     /// The hold stage on screen (`HoldLayout`): from `stageTop` below the board's top down to the tab bar.
     let stage: CGSize
     var onOpen: ((String) -> Void)?
@@ -29,7 +31,7 @@ struct FloatingBubbles: View {
     /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
     /// word the board's middle.
     var moment: TodayStore.Moment?
-    var onMoment: ((TodayStore.Moment, CGPoint) -> Void)?
+    var onMoment: ((TodayStore.Moment, @escaping () -> CGPoint) -> Void)?
     /// The live action the held bubble is over, or nil, and which bubble: Today shows its words at the top of the screen.
     var onOver: ((_ action: HoldAction?, _ held: String?) -> Void)?
     /// A bubble was picked up (true) or let go (false): Today hides the tray and dims the strip while one is held.
@@ -53,8 +55,6 @@ struct FloatingBubbles: View {
     @State private var motion = BubbleMotion()
     /// Today is the tab showing (spec 009).
     @Environment(\.tabShown) private var shown
-    /// The board's top left in `TodayView.space`.
-    @State private var origin = CGPoint.zero
     @State private var hold = Hold()
     /// Scrolling the strip with a finger now.
     @State private var scrolling = false
@@ -197,11 +197,7 @@ struct FloatingBubbles: View {
             bounds = $0
             width = $0.width
         }
-        .onGeometryChange(for: CGPoint.self) {
-            $0.frame(in: .named(TodayView.space)).origin
-        } action: {
-            origin = $0
-        }
+        .onChange(of: seat, initial: true) { motion.seat = seat }
         .onChange(of: moment?.id) {
             // A Task, so the bubble's leaving (the same change) is arranged first and its last place is known. Kept
             // from a card on another tab, it doesn't play out of sight.
@@ -284,14 +280,18 @@ struct FloatingBubbles: View {
     /// A point on the board, in the board's points, on screen in this view.
     private func onScreen(_ point: CGPoint) -> CGPoint { CGPoint(x: inset + point.x * scale, y: point.y * scale) }
 
+    private var seat: BoardSeat { BoardSeat(origin: origin, area: area, board: board, scale: scale) }
+
     private func play(_ moment: TodayStore.Moment) {
-        let middle = CGPoint(x: board.width / 2, y: board.height * 0.42)
-        let at =
-            switch moment.kind {
-            case .done: motion.physics.position(of: moment.bubbleId) ?? middle
-            case .keptYourWord: middle
-            }
-        onMoment?(moment, CGPoint(x: origin.x + inset + at.x * scale, y: origin.y + at.y * scale))
+        onMoment?(moment) {
+            let middle = CGPoint(x: board.width / 2, y: board.height * 0.42)
+            let at =
+                switch moment.kind {
+                case .done: motion.physics.position(of: moment.bubbleId) ?? middle
+                case .keptYourWord: middle
+                }
+            return motion.seat.onScreen(at, onStrip: motion.strip != nil)
+        }
     }
 
     // MARK: Hold and drop (spec F6)
@@ -680,10 +680,26 @@ private struct Holdable: ViewModifier {
     static func end() { DoneHaptics.shared.play(.bump) }
 }
 
+/// Where the board sits in `TodayView.space` once it's still (not the slide between days), and how much it's scaled.
+struct BoardSeat: Equatable {
+    var origin = CGPoint.zero
+    var area = CGSize.zero
+    var board = CGSize.zero
+    var scale: CGFloat = 1
+
+    /// A point on the board, in the board's points, in `TodayView.space`. The strip starts at the screen's edge.
+    func onScreen(_ point: CGPoint, onStrip: Bool) -> CGPoint {
+        let inset = onStrip ? 0 : HoldLayout.boardInset(area: area, board: board, scale: scale)
+        return CGPoint(x: origin.x + inset + point.x * scale, y: origin.y + point.y * scale)
+    }
+}
+
 /// Runs `BubblePhysics` (and, for more than fit, `BubbleStrip`) once a frame while Today shows: at up to 120 fps while
 /// bubbles move, 30 fps while they only float, and not at all while nothing moves (Reduce Motion).
 @MainActor @Observable final class BubbleMotion: NSObject {
     private(set) var physics = BubblePhysics()
+    /// Where the board is now. Stars held back by a sheet ask for it when they play, and the board may have moved.
+    @ObservationIgnored var seat = BoardSeat()
     /// More bubbles than fit: the strip they scroll on (spec F3); nil while they sit in a cluster.
     private(set) var strip: BubbleStrip? {
         didSet { if scrolls != (strip != nil) { scrolls = strip != nil } }
