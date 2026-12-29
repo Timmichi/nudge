@@ -38,16 +38,17 @@ describe("the words", () => {
       "Tomorrow: Basketball with Sam",
       "Tomorrow: Basketball with Sam, and 1 more plan",
       "Tomorrow: Basketball with Sam, 2 more plans, and Leo & Mom are due",
-      { title: "Leo +2 are due tomorrow", body: "Anything you do for Leo, Mom & Noah counts.", open: "today" },
+      { title: "Leo +2 are due tomorrow", body: "Do something for Leo, Mom & Noah. Anything counts.", open: "today" },
       null,
     ]);
   });
 
-  // Spec 9: several friends share one. Break: "Leo & Mom is due".
+  // Spec 9: several friends share one. Break: "Leo & Mom is due", or words that sound as if a text to Leo covers Mom too
+  // (from /code-review).
   it("says who is due today, one friend or several", () => {
-    expect([dueTodayNote(null, ["Leo"]), dueTodayNote(null, ["Leo", "Mom"])?.title, dueTodayNote(null, null)]).toEqual([
+    expect([dueTodayNote(null, ["Leo"]), dueTodayNote(null, ["Leo", "Mom"]), dueTodayNote(null, null)]).toEqual([
       { title: "Leo is due today", body: "Anything you do for Leo counts.", open: "today" },
-      "Leo & Mom are due today",
+      { title: "Leo & Mom are due today", body: "Do something for Leo & Mom. Anything counts.", open: "today" },
       null,
     ]);
   });

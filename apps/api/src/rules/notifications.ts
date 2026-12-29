@@ -50,8 +50,10 @@ function promisesFirst(start: string, promises: Lines, due: Lines | null): strin
   return `${start}: ${listed.length === 0 ? last : `${listed.join(", ")}, and ${last}`}`;
 }
 
-// Any catch-up is enough, so it never names only a call or a text (Tim, 2026-12-29).
-const anythingCounts = (names: string[]): string => `Anything you do for ${joined(names)} counts.`;
+// Any catch-up is enough, so it never names only a call or a text (Tim, 2026-12-29). Several each need something, which
+// "Anything you do for Leo & Mom counts" doesn't say.
+const anythingCounts = (names: string[]): string =>
+  names.length === 1 ? `Anything you do for ${joined(names)} counts.` : `Do something for ${joined(names)}. Anything counts.`;
 
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you, and who is
 // due tomorrow. null with neither. With only people due it opens Today: a later day shows its promises alone.
@@ -97,14 +99,10 @@ const whatToDo = ({ catchUp, promised }: WaitingFor): string => {
   return `Catch up with ${joined(catchUp)}${promised.length === 0 ? "" : ` and d${promise}`}`;
 };
 
-// Several each need something, which "Anything you do for Leo & Mom counts" doesn't say.
-const whatSaves = (names: string[]): string =>
-  names.length === 1 ? anythingCounts(names) : `Do something for ${joined(names)}. Anything counts.`;
-
 // On the second day they're late: tomorrow is the third, when the flame goes out.
 export const lastDayNote = (late: WaitingFor, days: number): OwnNote => ({
   title: `Today is the last day to save your ${String(days)}-day flame`,
-  body: late.promised.length === 0 ? whatSaves(late.catchUp) : `${whatToDo(late)} to save it.`,
+  body: late.promised.length === 0 ? anythingCounts(late.catchUp) : `${whatToDo(late)} to save it.`,
   open: "today",
 });
 
