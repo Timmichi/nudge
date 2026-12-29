@@ -999,6 +999,8 @@ extension Components {
             internal var words: Swift.String
             /// - Remark: Generated from `#/components/schemas/RegularInput/next`.
             internal var next: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/nextDates`.
+            internal var nextDates: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/RegularInput/remind`.
             internal struct remindPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/RegularInput/remind/on`.
@@ -1091,6 +1093,7 @@ extension Components {
             ///   - _repeat:
             ///   - words:
             ///   - next:
+            ///   - nextDates:
             ///   - remind:
             ///   - endedAt:
             ///   - recent:
@@ -1107,6 +1110,7 @@ extension Components {
                 _repeat: Components.Schemas.RepeatInput,
                 words: Swift.String,
                 next: Swift.String? = nil,
+                nextDates: [Swift.String]? = nil,
                 remind: Components.Schemas.RegularInput.remindPayload,
                 endedAt: Swift.String? = nil,
                 recent: Components.Schemas.RegularInput.recentPayload? = nil
@@ -1123,6 +1127,7 @@ extension Components {
                 self._repeat = _repeat
                 self.words = words
                 self.next = next
+                self.nextDates = nextDates
                 self.remind = remind
                 self.endedAt = endedAt
                 self.recent = recent
@@ -1140,6 +1145,7 @@ extension Components {
                 case _repeat = "repeat"
                 case words
                 case next
+                case nextDates
                 case remind
                 case endedAt
                 case recent
@@ -2679,6 +2685,8 @@ extension Components {
             internal var words: Swift.String
             /// - Remark: Generated from `#/components/schemas/Regular/next`.
             internal var next: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Regular/nextDates`.
+            internal var nextDates: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/Regular/remind`.
             internal struct remindPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/Regular/remind/on`.
@@ -2771,6 +2779,7 @@ extension Components {
             ///   - _repeat:
             ///   - words:
             ///   - next:
+            ///   - nextDates:
             ///   - remind:
             ///   - endedAt:
             ///   - recent:
@@ -2787,6 +2796,7 @@ extension Components {
                 _repeat: Components.Schemas.Repeat,
                 words: Swift.String,
                 next: Swift.String? = nil,
+                nextDates: [Swift.String]? = nil,
                 remind: Components.Schemas.Regular.remindPayload,
                 endedAt: Swift.String? = nil,
                 recent: Components.Schemas.Regular.recentPayload? = nil
@@ -2803,6 +2813,7 @@ extension Components {
                 self._repeat = _repeat
                 self.words = words
                 self.next = next
+                self.nextDates = nextDates
                 self.remind = remind
                 self.endedAt = endedAt
                 self.recent = recent
@@ -2820,6 +2831,7 @@ extension Components {
                 case _repeat = "repeat"
                 case words
                 case next
+                case nextDates
                 case remind
                 case endedAt
                 case recent

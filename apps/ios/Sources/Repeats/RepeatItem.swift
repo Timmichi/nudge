@@ -35,9 +35,10 @@ struct RepeatItem: Identifiable, Equatable {
 }
 
 extension RepeatItem {
-    /// nil for one that has stopped or ended: it has no next date.
-    init?(_ regular: Components.Schemas.Regular) {
-        guard let next = regular.next else { return nil }
+    /// nil for one that has stopped or ended: it has no next date. A copy read offline can be days old, so the next
+    /// date is the first from `day` on.
+    init?(_ regular: Components.Schemas.Regular, from day: String = NudgeDay.of(.now)) {
+        guard let next = regular.nextDates.map({ $0.first { $0 >= day } }) ?? regular.next else { return nil }
         // One before 3 AM is on the calendar day after its Nudge day, as the server makes it (rules/repeats.ts,
         // `pingsOn`).
         let part = regular.partOfDay.flatMap { DayPart(rawValue: $0.rawValue) }

@@ -65,6 +65,9 @@ export const RegularShape = z
     words: z.string(),
     // The next date it is for, still to do; null once it has stopped or ended.
     next: z.string().nullable(),
+    // `next` as it will be on each day up to 7 days from now, each date once: a phone with no connection still knows it
+    // (specs/020-offline). Always sent, but optional here so the app's existing fixtures keep decoding.
+    nextDates: z.array(z.string()).optional(),
     // pings null: each date's default, one at its time.
     remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).nullable() }),
     endedAt: z.string().nullable(),
@@ -85,6 +88,11 @@ export function nextOf({ repeat, madeThrough, endedAt, dates, taken }: Regular, 
   if (made === null || toMake === null) return made ?? toMake;
   return made < toMake ? made : toMake;
 }
+
+// The same for that day and each of the 7 after it, each date once.
+const nextDatesOf = (regular: Regular, from: string): string[] => [
+  ...new Set([0, 1, 2, 3, 4, 5, 6, 7].flatMap((days) => nextOf(regular, addDays(from, days)) ?? [])),
+];
 
 // That day when its promise or reminder isn't made yet, such as next month's; null when it is, or there is none.
 export function nextNotMade(regular: Regular, from: string): string | null {
@@ -107,6 +115,7 @@ export function present(regular: Regular, today: string): z.infer<typeof Regular
     repeat: sentRepeat(regular.repeat),
     words: repeatWords(regular.repeat),
     next: nextOf(regular, today),
+    nextDates: nextDatesOf(regular, today),
     remind: { on: remind.on, pings: remind.pings },
     endedAt: endedAt?.toISOString() ?? null,
     recent: recent.of === 0 ? null : recent,
