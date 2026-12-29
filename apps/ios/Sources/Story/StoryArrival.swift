@@ -6,7 +6,8 @@ import SwiftUI
 struct StoryArrival: View {
     private enum Part { case light, flight, earth, dive, landing, yours, hello }
 
-    let onAccount: () -> Void
+    /// Nil in practice.
+    let onAccount: (() -> Void)?
     let onSkip: () -> Void
     let onEnd: () -> Void
 
@@ -201,7 +202,7 @@ struct StoryArrival: View {
                 if part == .light || part == .earth {
                     Text("Tap the light").storyHint().transition(.opacity).allowsHitTesting(false)
                 }
-                if part == .light {
+                if part == .light, let onAccount {
                     Button(action: onAccount) {
                         Text("I already have an account").storyHint().frame(minHeight: 44).contentShape(.rect)
                     }
@@ -325,16 +326,3 @@ struct StoryArrival: View {
     /// again and again in one frame, and the story stopped at the landing.
     private func stillBeat() async throws { try await Task.sleep(for: .milliseconds(400)) }
 }
-
-#if DEBUG
-    /// -story (Xcode builds only): the setup's story, as far as it's built. It starts over at the end.
-    struct StorySample: View {
-        @State private var round = 0
-
-        var body: some View {
-            StoryArrival(onAccount: {}, onSkip: startOver, onEnd: startOver).id(round)
-        }
-
-        private func startOver() { round += 1 }
-    }
-#endif
