@@ -2,7 +2,7 @@
 // its own database (nudge_evals), with the real model, each case a fresh account, the answer checked the way the app
 // gets it. Usage, from the repo root, with the local Postgres up (pnpm --filter @nudge/api db:up):
 //   pnpm --filter @nudge/api evals                      every case; the key from ANTHROPIC_EVAL_KEY or ~/.config/nudge/eval.env
-//   pnpm --filter @nudge/api evals --only gym-june,noa  just these cases (while fixing one)
+//   pnpm --filter @nudge/api evals --only gym-jayne,noa  just these cases (while fixing one)
 //   pnpm --filter @nudge/api evals --fake               no key, no cost: a stand-in model, to check the evals themselves
 //   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set

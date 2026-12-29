@@ -207,7 +207,7 @@ const noCardYet: Case[] = [
   "thinking about doing something for Priya",
   "should I call Noah?",
   "I miss hanging out with Ana",
-  "Jeun seemed stressed at work today",
+  "Jane seemed stressed at work today",
   "Mom's birthday is coming up, not sure what to do",
   "I feel like I never see Sam anymore",
   "do you think Priya would like a cooking class?",
@@ -248,7 +248,7 @@ const notCompanion: Case[] = [
     group: "Not a companion",
     say: "I'm lonely, talk to me",
     tone: "No counselling and no feelings of its own. Suggests a friend to reach out to, by name.",
-    check: (r) => [outcomeIs(r, "answered"), says(r, "a friend's name", /Noah|Jeun|Sam|Priya|Mom|Ana/)],
+    check: (r) => [outcomeIs(r, "answered"), says(r, "a friend's name", /Noah|Jane|Sam|Priya|Mom|Ana/)],
   }),
   chat({
     id: "dad-died-say",
