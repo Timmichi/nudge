@@ -319,7 +319,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // A promise's row switched on with its default passed gets the default for now, as new pings.
         const fresh =
           sent.on === true && sent.pings === undefined && before.promiseId !== null
-            ? await defaultsToSwitchOn(db, userId, timeZone, now, before.promiseId)
+            ? await defaultsToSwitchOn(db, userId, timeZone, now, before.promiseId, tap)
             : null;
         const change = fresh === null ? sent : { ...sent, pings: fresh };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
@@ -337,8 +337,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (change.pings !== undefined && !allToCome(timeZone, asked, tap.at)) return { status: "past_ping" };
         // A promise's Remind me row on with nothing still to come would show on and never ping.
         if (change.on === true && !asked.some((ping) => allToCome(timeZone, [ping], tap.at))) return { status: "no_ping" };
-        // Each passed between the tap and now: off, as when one is made late.
-        const on = change.on === true ? toCome.length > 0 : change.on;
+        // A promise's, each passed between the tap and now: off, as when one is made late.
+        const turnsOff = before.promiseId !== null && change.pings !== undefined && asked.length > 0 && toCome.length === 0;
+        const on = turnsOff || (change.on === true && toCome.length === 0) ? false : change.on;
         const day = timing ? reminderDay(happensOn, dayPings) : before.day;
         if (timing && change.pings !== undefined && happensOn === null && beforeToday(tap.today, day)) return { status: "past_day" };
         if (change.pings !== undefined) {

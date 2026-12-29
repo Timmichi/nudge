@@ -104,7 +104,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const result = await bubbles.change(request.userId, tapOf(account, tapped, moment).today, moment, request.params.id, changes);
+        const { today, tappedOn } = tapOf(account, tapped, moment);
+        const result = await bubbles.change(request.userId, today, moment, request.params.id, changes, tappedOn);
         if (result.status === "changed") {
           const answer = { bubble: present(result.bubble, now) };
           return result.changeId === null ? answer : { ...answer, changeId: result.changeId };
@@ -146,7 +147,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const moment = clock();
         const now = todayFor(account, moment);
         const { madeAt: tapped, ...changes } = request.body;
-        const result = await bubbles.promise(request.userId, tapOf(account, tapped, moment).today, moment, request.params.id, changes);
+        const { today, tappedOn } = tapOf(account, tapped, moment);
+        const result = await bubbles.promise(request.userId, today, moment, request.params.id, changes, tappedOn);
         if (result.status === "promised") {
           const bubble = { ...present(result.bubble, now), streak: await streakAfter(checkIns, request, account, moment) };
           return result.changeId === null ? bubble : { ...bubble, changeId: result.changeId };

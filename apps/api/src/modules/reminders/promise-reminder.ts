@@ -4,6 +4,7 @@
 // one from its repeat's Remind me (specs/016-repeats, 11). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
 // own: the promise names who it's with.
 import { dayAt } from "../../rules/day.js";
+import type { Tap } from "../../rules/late.js";
 import type { Timing } from "../../rules/part-of-day.js";
 import {
   allToCome,
@@ -73,6 +74,10 @@ export async function promiseReminderOf(
   const pings = asked.filter((ping) => allToCome(timeZone, [ping], now));
   return { pings, on: choice.on && pings.length > 0, byHand: choice.on !== remindsByDefault(promise) };
 }
+
+// Whether a promise's day ended between your tap and now: nothing new pings about it.
+const endedSince = (timeZone: string, now: Date, day: string, tappedOn: string): boolean =>
+  day >= tappedOn && day < dayAt(timeZone, now).date;
 
 // Saves a promise's reminder. A promise has at most one: a second is never made (the unique promise_id).
 export async function savePromiseReminder(
@@ -154,6 +159,7 @@ export async function movePromiseReminder(
   promiseId: string,
   from: { day: string } & Timing,
   to: { day: string } & Timing,
+  tappedOn?: string,
 ): Promise<PingsBefore | null> {
   const reminder = await toPing(db, userId, promiseId);
   if (reminder === null) return null;
@@ -170,7 +176,8 @@ export async function movePromiseReminder(
   }
   if (!isDefault) return null;
   const on = reminder.byHand ? reminder.on : remindsByDefault(to);
-  await replacePings(db, userId, now, reminder, defaultPromisePings(timeZone, now, to), on);
+  const ended = tappedOn !== undefined && endedSince(timeZone, now, to.day, tappedOn);
+  await replacePings(db, userId, now, reminder, ended ? [] : defaultPromisePings(timeZone, now, to), on);
   // Its defaults were worked out now, so the next change can tell they're not yours ("an hour from now": byDefault).
   await db.query("update reminders set created_at = $2 where id = $1", [reminder.id, now]);
   return { pings: before, on: reminder.on };
@@ -195,8 +202,16 @@ export async function remindAgain(
 
 // Switched on with no ping still to come, a row holding only its default (kept for switching on, or made once the
 // default had passed) gets the default for now: 9 AM, or an hour from now once that has passed (Tim, 2026-12-21).
-// null when a ping is still to come or none is kept, one was picked by hand, or the default for now is none.
-export async function defaultsToSwitchOn(db: Db, userId: string, timeZone: string, now: Date, promiseId: string): Promise<Ping[] | null> {
+// With none for now, or the promise's day over since the tap, the default as you tapped, whose pings have passed.
+// null when a ping is still to come or none is kept, one was picked by hand, or that default is none too.
+export async function defaultsToSwitchOn(
+  db: Db,
+  userId: string,
+  timeZone: string,
+  now: Date,
+  promiseId: string,
+  tap: Tap,
+): Promise<Ping[] | null> {
   const reminder = await toPing(db, userId, promiseId);
   const found = await db.query<{ day: string } & Timing>(
     `select day::text, to_char(time, 'HH24:MI') as time, part_of_day as "partOfDay" from bubbles where id = $1`,
@@ -208,7 +223,8 @@ export async function defaultsToSwitchOn(db: Db, userId: string, timeZone: strin
   // None kept (each sent, or none made): nothing to bring up to date.
   if (before.length === 0 || before.some((ping) => allToCome(timeZone, [ping], now))) return null;
   if (!byDefault(timeZone, reminder.madeAt, promise, before)) return null;
-  const pings = defaultPromisePings(timeZone, now, promise);
+  const fresh = endedSince(timeZone, now, promise.day, tap.tappedOn) ? [] : defaultPromisePings(timeZone, now, promise);
+  const pings = fresh.length > 0 ? fresh : defaultPromisePings(timeZone, tap.at, promise);
   return pings.length === 0 ? null : pings;
 }
 

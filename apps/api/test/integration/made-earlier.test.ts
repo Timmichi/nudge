@@ -54,6 +54,16 @@ async function monday() {
     send: (method: "POST" | "PATCH", path: string, body: object, madeAt?: Date) =>
       call(who, method, path, { ...body, ...(madeAt === undefined ? {} : { madeAt: madeAt.toISOString() }) }),
     today: () => call(who, "GET", "/v1/today"),
+    remindMe: async (promiseId: string) => {
+      const row = await pool.query<{ id: string; on: boolean; pings: string[] }>(
+        `select r.id, r.switched_off_at is null as on,
+                coalesce((select json_agg(p.day || ' ' || to_char(p.time, 'HH24:MI') order by p.day) from reminder_pings p where p.reminder_id = r.id), '[]') as pings
+         from reminders r where r.promise_id = $1`,
+        [promiseId],
+      );
+      if (row.rows[0] === undefined) throw new Error("the promise has no reminder");
+      return row.rows[0];
+    },
     promises: () =>
       rows(`select b.kind, b.text, b.day::text, b.first_day::text, b.time::text, p.state, p.promised_on::text
             from bubble_members p join bubbles b on b.id = p.bubble_id where p.user_id = $1 order by b.text, b.day, p.state`),
@@ -146,7 +156,63 @@ describe("a ping whose time passed before it was sent", () => {
   });
 });
 
+// A promise's Remind me changed on Tuesday, after its last ping could still come, and sent on Wednesday.
+describe("a promise's Remind me with every ping passed since the tap", () => {
+  const promiseWith = async (s: Someone, more: object) => {
+    const sent = await s.send("POST", "/v1/bubbles", newPromise(s, TUESDAY, more));
+    expect(sent.statusCode).toBe(201);
+    return sent.json<{ id: string }>().id;
+  };
+
+  // Break: the row left on with nothing to ping.
+  it("is off when only its times were changed", async () => {
+    const s = await monday();
+    const id = await promiseWith(s, { day: "2027-01-02", reminder: { on: true, pings: [TO_COME] } });
+    accounts.clock.now = WEDNESDAY;
+    const row = await s.remindMe(id);
+    expect((await s.send("PATCH", `/v1/reminders/${row.id}`, { pings: [PASSED] }, TAPPED)).statusCode).toBe(200);
+    expect(await s.remindMe(id)).toMatchObject({ on: false, pings: [] });
+  });
+
+  // Break: a new ping an hour after it was sent, about a promise whose day is over.
+  it("is off when the promise moved to a day that's over", async () => {
+    const s = await monday();
+    const id = await promiseWith(s, { day: "2026-12-31", partOfDay: "evening" });
+    expect(await s.remindMe(id)).toMatchObject({ on: true });
+    accounts.clock.now = la("2026-12-28T12:01:00");
+    await s.send("PATCH", `/v1/reminders/${(await s.remindMe(id)).id}`, { on: true });
+    accounts.clock.now = WEDNESDAY;
+    expect((await s.send("PATCH", `/v1/bubbles/${id}`, { actionId: randomUUID(), day: TUESDAY, remove: ["partOfDay"] }, TAPPED)).statusCode).toBe(200);
+    expect(await s.remindMe(id)).toMatchObject({ on: false, pings: [] });
+  });
+
+  // Break: the same, for one switched on; or refusing it because no ping is left now.
+  it.each([
+    ["with no time, its day over", {}, TAPPED, WEDNESDAY],
+    ["at 2 PM, tapped at 1:30 and sent at 3", { day: "2026-12-30", time: "14:00", reminder: { on: false } }, la("2026-12-30T13:30:00"), la("2026-12-30T15:00:00")],
+  ])("is off when it was switched on for a promise %s", async (_name, more, tapped, sent) => {
+    const s = await monday();
+    const id = await promiseWith(s, more);
+    accounts.clock.now = sent;
+    expect((await s.send("PATCH", `/v1/reminders/${(await s.remindMe(id)).id}`, { on: true }, tapped)).statusCode).toBe(200);
+    expect(await s.remindMe(id)).toMatchObject({ on: false, pings: [] });
+  });
+});
+
 describe("more than 6 days later", () => {
+  // Break: losing a promise or reminder for a day still to come because the nudge it came from ended long ago, or taking
+  // a nudge that had already ended at the tap.
+  it.each<[string, Tap]>([
+    ["a nudge promised", (s, at) => s.send("POST", `/v1/bubbles/${s.nudge}/promise`, { actionId: randomUUID(), day: "2027-01-10" }, at)],
+    ["Remind me instead", (s, at) => s.send("POST", "/v1/reminders", newReminder({ happensOn: "2027-01-10", fromBubbleId: s.nudge }), at)],
+  ])("%s saves when the nudge was still there at the tap", async (_name, tap) => {
+    const s = await monday();
+    accounts.clock.now = la("2027-01-07T12:00:00");
+    await s.today();
+    expect((await tap(s, WEDNESDAY)).json()).toEqual({ error: "not_open" });
+    expect((await tap(s, TAPPED)).statusCode).toBeLessThan(300);
+  });
+
   // Break: refusing a promise or reminder whose day is still to come, or taking one whose day has passed. Tuesday to the
   // next Tuesday is 7 days.
   it("saves when its day hasn't passed, and only then", async () => {
