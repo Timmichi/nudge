@@ -38,6 +38,8 @@ public struct ComponentsGallery: View {
                 StreakMilestoneStates()
                 Text("All clear").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 AllClearFilmStates()
+                Text("Nudge, moving").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                NudgeFilmStates()
                 Text("Flame going out, saved and out").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 FlameScreenStates()
