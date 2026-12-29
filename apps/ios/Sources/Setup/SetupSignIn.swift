@@ -34,7 +34,7 @@ struct SetupSignIn: View {
                 }
             }
         }
-        .onChange(of: signedIn, initial: true) { if signedIn { save() } }
+        .onChange(of: signedIn, initial: true) { if signedIn { save() } else { flow.signedOut() } }
     }
 
     private func save() {
