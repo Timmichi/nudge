@@ -202,6 +202,27 @@ describe("who is due", () => {
     ]);
   });
 
+  // Moved to today at 2 PM, Leo's own 9 AM ping would be in the past, so Nudge drops it and the row goes off; and Mom's 9 AM
+  // one never went out (the server was down). Break: either taken for a reminder of its own, so nothing comes all day.
+  it("names a promise whose own reminder won't come today", async () => {
+    const moved = await person();
+    const aCall = { text: "Call", countsAs: "call" };
+    const leo = (
+      await make(moved.who, { ...aCall, friendIds: [await friend(moved.who, "Leo")], day: "2026-12-18", reminder: { on: true } })
+    ).json<{ id: string }>();
+    const missed = await person();
+    accounts.clock.now = new Date("2026-12-13T15:00:00Z");
+    await make(missed.who, { ...aCall, friendIds: [await friend(missed.who, "Mom")], day: "2026-12-14", partOfDay: "morning" });
+    accounts.clock.now = new Date("2026-12-14T19:00:00Z");
+    expect((await call(moved.who, "PATCH", `/v1/bubbles/${leo.id}`, { day: "2026-12-14", actionId: randomUUID() })).statusCode).toBe(200);
+    await notes(at("2026-12-14T23:00:20Z"));
+    const body = "If you've done it, tap Did it in Nudge.";
+    expect([moved.got(), missed.got()]).toEqual([
+      [{ title: "Promised for today: Call Leo", body, open: "today" }],
+      [{ title: "Promised for today: Call Mom", body, open: "today" }],
+    ]);
+  });
+
   // Spec 10: it shares Due today's switch, and an empty day sends nothing. Break: a promise named with the switch off, or
   // an empty "Promised for today:".
   it("follows Due today's switch, and says nothing on an empty day", async () => {

@@ -18,7 +18,7 @@ import {
   type WaitingFor,
 } from "../../rules/notifications.js";
 import { plainName } from "../../rules/friend-names.js";
-import { localAt, pingNudgeDay } from "../../rules/reminders.js";
+import { localAt, momentOf, pingNudgeDay, remindsByDefault, type Ping } from "../../rules/reminders.js";
 import { standsIn, stretchOf } from "../../rules/rhythm.js";
 import { addDays } from "../../rules/today.js";
 import { inTransaction } from "../../db.js";
@@ -31,7 +31,7 @@ import { bubbleSentences } from "../promises/shape.js";
 import { countFriends } from "../streak/count.js";
 import { flameNow, lateOn } from "../streak/flame-now.js";
 import type { Apns } from "./apns.js";
-import { toPhones } from "./pings.js";
+import { LATE_MINUTES, toPhones } from "./pings.js";
 
 interface Person {
   id: string;
@@ -53,7 +53,7 @@ interface Own {
   at: string;
   column: "review_sent_for" | "still_open_sent_for" | "last_day_sent_for" | "save_sent_for";
   id: string;
-  note: (db: Db, person: Person, day: string) => Promise<OwnNote | null>;
+  note: (db: Db, person: Person, day: string, now: Date) => Promise<OwnNote | null>;
 }
 
 const nonEmpty = (list: string[]): Lines | null => {
@@ -104,19 +104,29 @@ async function review(db: Db, person: Person, today: string): Promise<OwnNote | 
   return reviewNote(linesOf(promises.filter((b) => b.day === tomorrow)), nonEmpty(due));
 }
 
-// Whether a promise's own reminder speaks for it today: one came or is still to come, or you turned it off yourself.
-const hasItsOwn = ({ reminder }: YourBubble, today: string): boolean =>
-  reminder !== null &&
-  (reminder.pings.some((ping) => (ping.sent || reminder.on) && pingNudgeDay(ping) === today) || (!reminder.on && reminder.byHand?.switch === true));
+// Whether a promise's own reminder speaks for it today: one came, or can still come (pings.ts sends none over an hour
+// late).
+function remindsToday({ reminder }: YourBubble, timeZone: string, today: string, now: Date): boolean {
+  const canCome = (ping: Ping) => reminder?.on === true && momentOf(timeZone, ping).getTime() > now.getTime() - LATE_MINUTES * 60_000;
+  return reminder?.pings.some((ping) => pingNudgeDay(ping) === today && (ping.sent || canCome(ping))) === true;
+}
 
-// Today's open promises with no reminder of their own today, and whose "Catch up with Leo" is on Today on its due day. Not a friend who is already late, from a missed promise: a call
-// isn't enough for them, and the flame's two are about them.
-async function dueToday(db: Db, person: Person, today: string): Promise<OwnNote | null> {
+// Whether you turned a promise's reminder off. Nudge turns one off too, when a move leaves it no ping to come: one that
+// starts off (no time of day) and that you had turned on. That one has no ping left, where yours keeps them.
+const turnedOff = ({ reminder, time, partOfDay }: YourBubble): boolean =>
+  reminder !== null &&
+  !reminder.on &&
+  reminder.byHand?.switch === true &&
+  (remindsByDefault({ time, partOfDay }) || reminder.pings.some((ping) => !ping.sent));
+
+// Today's open promises with no reminder of their own today, and whose "Catch up with Leo" is on Today on its due day. Not
+// a friend who is already late, from a missed promise: a call isn't enough for them, and the flame's two are about them.
+async function dueToday(db: Db, person: Person, today: string, now: Date): Promise<OwnNote | null> {
   const open = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day <= $2", [
     today,
   ]);
   const board = openToday(open, today);
-  const promises = board.filter((b) => b.kind === "promise" && b.day === today && !hasItsOwn(b, today));
+  const promises = board.filter((b) => b.kind === "promise" && b.day === today && !turnedOff(b) && !remindsToday(b, person.timeZone, today, now));
   const due = board.filter((b) => b.kind === "nudge" && b.nudgeType === "rhythm" && b.dueOn === today);
   const late = new Set(lateOn(await countFriends(db, person.id, today), today).map((l) => l.friendId));
   const names = nonEmpty(due.flatMap((b) => friendsOf(b).flatMap((f) => (late.has(f.id) ? [] : [plainName(f.shortName)]))));
@@ -186,7 +196,7 @@ export async function sendOwnNotes(
         const note = await inTransaction(pool, async (db) => {
           // Before the mark, as everything that counts the flame takes it first.
           await lockYou(db, person.id);
-          return (await mark(db, person, own.column, day)) ? own.note(db, person, day) : null;
+          return (await mark(db, person, own.column, day)) ? own.note(db, person, day, now) : null;
         });
         if (note === null) continue;
         const result = await toPhones(pool, apns, person.id, note, `${own.id}:${day}`);

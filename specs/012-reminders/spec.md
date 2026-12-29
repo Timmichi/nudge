@@ -98,6 +98,7 @@ reminders tray and Nudge's own notifications.
    and at 10 AM on the third while this month's save is unused, naming those on their third. Several friends share one.
    The 6 PM one also names today's promises that are still open and have no reminder today (Tim, 2026-12-28), so a promise
    with no time of day isn't forgotten while you can still keep it. One whose reminder you turned off stays quiet.
+   One whose reminder can't come anymore (moved to today after its time, or the server was down) is named.
    A friend you have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
    opening Nudge, the 8 PM one goes quiet until the next open. The 6 PM one still comes (Tim, 2026-12-29), so someone
    away hears when a friend is due. The flame's still come, since those 3 days are when it
@@ -365,6 +366,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - A friend's page listing that friend's reminders (it can already make one).
 - A reminder for several people (v1.1, with groups).
 - A master switch in Settings for all of Nudge's own notifications at once.
+- A repeating promise with no time of day whose reminder you turned on, then off again: it's saved as if you'd never
+  touched it, so 6 PM still names it. Staying quiet needs the repeat to keep that you turned it off.
 - A mark on each ping picked by hand. Until then the server guesses from the times (Smaller rules), so a ping picked at
   the promise's own time counts as the default, and a default a move shifted counts as picked.
 - Nudge's own look-ups in the chat don't know a promise's part of the day: to them, "Call Mom, Fri evening" is on Friday.
