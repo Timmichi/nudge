@@ -75,6 +75,14 @@ import SwiftUI
         }
     }
 
+    /// You closed the name fields. A contact with no name yet goes too, so the next name typed doesn't get its number.
+    func closeName() {
+        guard friend.firstName.isEmpty else { return }
+        friend = .init(firstName: "")
+        photo = nil
+        numbers = []
+    }
+
     /// Someone else starts over: how close and what's new were about the friend before.
     private func meet(_ new: FriendsStore.NewFriend) {
         let same =
