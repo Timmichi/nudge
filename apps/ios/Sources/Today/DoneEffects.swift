@@ -41,10 +41,17 @@ import SwiftUI
     private(set) var behindSheet = false
     private var sliding: Task<Void, Never>?
     /// The moments waiting for that, in order. `stars` is what each will send, less anything the server didn't pay.
-    private var held: [(moment: TodayStore.Moment, point: CGPoint, reduceMotion: Bool, stars: Int, goldAt: Instant)] =
-        []
-    /// Today's bubbles as last drawn.
-    @ObservationIgnored private var drawn: [Bubble] = []
+    /// `point` is asked for as it plays: the board may move the bubble meanwhile.
+    private var held:
+        [(
+            moment: TodayStore.Moment, point: () -> CGPoint, reduceMotion: Bool, stars: Int, goldAt: Instant
+        )] = []
+    /// The bubbles as last drawn, and the day they were on.
+    @ObservationIgnored private var drawn: (day: String?, bubbles: [Bubble]) = (nil, [])
+    /// The newest moment `drawing` was given.
+    @ObservationIgnored private var newest: UUID?
+    /// The bubble of a moment that came in behind a sheet, for the turn before it's played (and so held).
+    @ObservationIgnored private var arriving: String?
     private typealias Instant = ContinuousClock.Instant
     /// When the last done burst played: the gold one that goes with it never lands on top of it.
     private var lastDone: Instant?
@@ -86,35 +93,42 @@ import SwiftUI
             // Another sheet opened, even as this wait ended.
             guard !Task.isCancelled else { return }
             behindSheet = false
+            arriving = nil
             let ready = held
             held = []
             if !ready.isEmpty { countSoon() }
             for next in ready {
                 play(
-                    next.moment, stars: next.stars, goldAt: next.goldAt, at: next.point, reduceMotion: next.reduceMotion
+                    next.moment, stars: next.stars, goldAt: next.goldAt, at: next.point(),
+                    reduceMotion: next.reduceMotion
                 )
             }
         }
     }
 
     /// The bubbles to draw: one marked done from a sheet stays where it was until the sheet has slid away, so it leaves
-    /// as its stars burst out of it. `moment` is the newest, which plays a turn after its bubble leaves the board.
-    func drawing(_ bubbles: [Bubble], moment: TodayStore.Moment?) -> [Bubble] {
+    /// as its stars burst out of it. `moment` is the store's newest, which plays a turn after its bubble leaves the
+    /// board; the store keeps it, so an old one doesn't count.
+    func drawing(_ bubbles: [Bubble], on day: String, moment: TodayStore.Moment?) -> [Bubble] {
+        if moment?.id != newest {
+            newest = moment?.id
+            arriving = behindSheet ? moment?.bubbleId : nil
+        }
         var all = bubbles
-        if behindSheet {
-            let staying = Set(held.map(\.moment.bubbleId) + [moment?.bubbleId].compactMap(\.self)).subtracting(
-                all.map(\.id))
-            for (at, bubble) in drawn.enumerated() where staying.contains(bubble.id) {
+        if behindSheet, drawn.day == day {
+            let staying = Set(held.map(\.moment.bubbleId) + [arriving].compactMap(\.self)).subtracting(all.map(\.id))
+            for (at, bubble) in drawn.bubbles.enumerated() where staying.contains(bubble.id) {
                 all.insert(bubble, at: min(at, all.count))
             }
         }
-        drawn = all
+        drawn = (day, all)
         return all
     }
 
     /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle. Behind a
     /// sheet it waits.
-    func play(_ moment: TodayStore.Moment, at point: CGPoint, reduceMotion: Bool) {
+    func play(_ moment: TodayStore.Moment, at point: @autoclosure @escaping () -> CGPoint, reduceMotion: Bool) {
+        arriving = nil
         let stars =
             switch moment.kind {
             case .done(let earned): earned
@@ -123,7 +137,7 @@ import SwiftUI
         // In step with the gold pill, which slides in this long after the done pill.
         let goldAt = Instant.now + NudgeMotion.bonusDelay
         guard !behindSheet else { return held.append((moment, point, reduceMotion, stars, goldAt)) }
-        play(moment, stars: stars, goldAt: goldAt, at: point, reduceMotion: reduceMotion)
+        play(moment, stars: stars, goldAt: goldAt, at: point(), reduceMotion: reduceMotion)
     }
 
     private func play(

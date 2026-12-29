@@ -151,7 +151,8 @@ struct TodayView: View {
 
     var body: some View {
         let other = selected > 0 && selected <= nextDays.count ? selected - 1 : nil
-        let ordered = effects.drawing(other.map { nextDays[$0].bubbles } ?? bubbles, moment: moment)
+        let ordered = effects.drawing(
+            other.map { nextDays[$0].bubbles } ?? bubbles, on: other.map { nextDays[$0].date } ?? day, moment: moment)
         VStack(spacing: 0) {
             TodayHeader(
                 title: name.title, spokenTitle: name.spoken, streak: streak,
@@ -186,12 +187,13 @@ struct TodayView: View {
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
                     bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
+                    origin: geo.frame(in: .named(Self.space)).origin,
                     stage: HoldLayout.stage(area: geo.size, below: rowBelow),
                     onOpen: onOpen,
                     // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
                     // 2026-12-15).
                     onDrop: onDrop, laterDay: other != nil, stillPromising: stillPromising, moment: moment,
-                    onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
+                    onMoment: { effects.play($0, at: $1(), reduceMotion: reduceMotion) },
                     onOver: {
                         holdOver = $0
                         heldOver = $1
