@@ -229,14 +229,16 @@ private struct BubbleGlass<S: InsettableShape>: View {
     }
 }
 
-/// Obsidian's thin lines: the crescent of light and the rim. Cheap to draw, and soft at the edges once a picture of them
-/// is resized.
+/// Obsidian's thin lines: the crescent of light and the rim. In a picture they would land up to half a pixel off, which
+/// shows on lines this thin.
 private struct ObsidianLines<S: InsettableShape>: View {
     let shape: S
 
     var body: some View {
         ObsidianSpecular().clipShape(shape)
-            .overlay(shape.strokeBorder(rim, lineWidth: 1))
+            // White, faded by a mask: a line drawn in a gradient is painted again on every frame a bubble moves, more
+            // than half of the time Today took to draw a dark one.
+            .overlay(shape.strokeBorder(.white, lineWidth: 1).mask(rim))
     }
 
     /// Obsidian's bubble rim: faint at the top left, catching the light at the bottom right.
@@ -251,17 +253,28 @@ private struct ObsidianLines<S: InsettableShape>: View {
     }
 }
 
-/// The same glass as one picture, made once for every few sizes and drawn a little smaller to fit, with the dark one's
-/// thin lines drawn live on top: the live glass's blurs and inner shadows were redrawn on every frame a bubble moved,
-/// more than half of the time Today took to draw one.
+/// The same glass as one picture for each size, with the dark one's thin lines drawn live on top: the live glass's blurs
+/// and inner shadows were redrawn on every frame a bubble moved, more than half of the time Today took to draw one.
 private struct BubbleGlassPicture: View {
     let dark: Bool
     @Environment(\.displayScale) private var displayScale
+    @State private var steady = Steady()
+
+    /// The size of a bubble's picture. As it moves, its measured size flickers between two sizes a pixel apart, and
+    /// following that would swap its picture on every frame: it stays with the second of the two.
+    private final class Steady {
+        private var side: CGFloat = 0
+        private var before: CGFloat = 0
+
+        func side(_ measured: CGFloat) -> CGFloat {
+            let flicker = measured == before && abs(measured - side) < 1
+            if measured != side && !flicker { (before, side) = (side, measured) }
+            return side
+        }
+    }
 
     /// Room round the circle for its shadow.
     private static let room: CGFloat = 70
-    /// A bubble changing size passes through many: it uses one of these, not a new picture on every frame.
-    private static let step: CGFloat = 8
     /// Kept while there's memory for them, up to 48 MB; one that's gone is made again.
     private static let made: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
@@ -274,13 +287,9 @@ private struct BubbleGlassPicture: View {
             .overlay { if dark { ObsidianLines(shape: Circle()) } }
             .background {
                 GeometryReader { geo in
-                    let side = geo.size.width
-                    let made = (side / Self.step).rounded(.up) * Self.step
-                    if let picture = Self.picture(side: made, dark: dark, scale: displayScale) {
-                        let fit = side / made
-                        Image(uiImage: picture).resizable()
-                            .frame(width: picture.size.width * fit, height: picture.size.height * fit)
-                            .offset(x: -Self.room * fit, y: -Self.room * fit)
+                    let side = steady.side(geo.size.width)
+                    if let picture = Self.picture(side: side, dark: dark, scale: displayScale) {
+                        Image(uiImage: picture).offset(x: -Self.room, y: -Self.room)
                     } else {
                         BubbleGlass(shape: Circle(), dark: dark, lines: false)
                     }
@@ -293,25 +302,14 @@ private struct BubbleGlassPicture: View {
         guard side > 0 else { return nil }
         let key = "\(side) \(dark) \(scale)" as NSString
         if let picture = made.object(forKey: key) { return picture }
+        // The graphics chip draws the picture, and an app in the background can't use it: the picture would come out
+        // blank and be kept.
+        guard UIApplication.shared.applicationState != .background else { return nil }
         let renderer = ImageRenderer(
             content: BubbleGlass(shape: Circle(), dark: dark, lines: false).frame(width: side, height: side).padding(
                 room))
         renderer.scale = scale
-        // Drawn here and now: `uiImage` can hand back a picture that is still to be drawn, and one that came out blank
-        // would be kept, leaving every bubble this size without its glass.
-        var drawn: UIImage?
-        renderer.render(rasterizationScale: scale) { size, draw in
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = scale
-            format.preferredRange = .standard
-            drawn = UIGraphicsImageRenderer(size: size, format: format).image { bitmap in
-                // SwiftUI draws with y going up, a bitmap with y going down.
-                bitmap.cgContext.translateBy(x: 0, y: size.height)
-                bitmap.cgContext.scaleBy(x: 1, y: -1)
-                draw(bitmap.cgContext)
-            }
-        }
-        guard let picture = drawn else { return nil }
+        guard let picture = renderer.uiImage else { return nil }
         let pixels = picture.size.width * picture.size.height * scale * scale
         made.setObject(picture, forKey: key, cost: Int(pixels) * 4)
         return picture
