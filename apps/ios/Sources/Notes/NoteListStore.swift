@@ -117,26 +117,43 @@ struct Note: Codable, Equatable, Identifiable {
         do {
             let fresh = try await page(before: nil)
             guard read > lastChange, read > shown else { return }
+            // The first answer replaces the copy, which may still have notes deleted since.
+            let onCopy = shown == 0
             shown = read
             moreFailed = false
-            state = .loaded(whole ? fresh : Self.joined(fresh, list))
+            state = .loaded(whole || onCopy ? fresh : Self.joined(fresh, list))
             // The server doesn't have their words yet.
             for page in open where page.unsent && page.hasWords { place(page.note) }
         } catch {
             guard !Task.isCancelled, read > lastChange, read > shown else { return }
             Self.log.error("GET /v1/notes/list failed: \(String(describing: type(of: error)), privacy: .public)")
-            // The end of the list asked for this read, so it offers Try again.
-            if whole { moreFailed = true }
+            // The end of the list, or of the copy, waits for this read, so it offers Try again.
+            if whole || shown == 0 { moreFailed = true }
             // A list already showing stays as it is.
-            if list == nil { state = .failed }
+            let opened = await openSaved()
+            if !opened { state = .failed }
         }
+    }
+
+    /// Shows the list as this phone last read it, when none is showing (specs/020-offline, "Opening"). The server's
+    /// answer replaces it. False with nothing to show.
+    @discardableResult func openSaved() async -> Bool {
+        guard list == nil else { return true }
+        let copy = try? await SavedCopy.$reading.withValue(true) { try await page(before: nil) }
+        guard list == nil else { return true }
+        guard let copy else { return false }
+        state = .loaded(copy)
+        // The copy doesn't have their words.
+        for page in open where page.unsent && page.hasWords { place(page.note) }
+        return true
     }
 
     /// The next notes back, after the last one showing.
     func loadMore() async {
-        guard let list else { return await load() }
-        guard list.more, let last = list.notes.last else { return }
         moreFailed = false
+        // The copy's older notes come with the server's list, which replaces it.
+        guard let list, shown > 0 else { return await load() }
+        guard list.more, let last = list.notes.last else { return }
         reads += 1
         let read = reads
         do {
@@ -268,7 +285,7 @@ struct Note: Codable, Equatable, Identifiable {
             remove(page.id)
             takeCrisis(page)
             show(.deleted(page.id))
-            return await readIfUnread()
+            return await readIfOnCopy()
         }
         guard page.hasWords else {
             if page.isThere { return await delete(page) }
@@ -356,7 +373,7 @@ struct Note: Codable, Equatable, Identifiable {
             put(page.note)
             show(.couldntDelete(page.note))
         }
-        await readIfUnread()
+        await readIfOnCopy()
     }
 
     /// Try again on "Couldn't delete this note".
@@ -380,7 +397,7 @@ struct Note: Codable, Equatable, Identifiable {
         do {
             put(try Note(await api.restoreOneNote(path: .init(id: id)).ok.body.json))
             if message == shown { message = nil }
-            await readIfUnread()
+            await readIfOnCopy()
         } catch {
             Self.log.error(
                 "POST /v1/notes/one/:id/restore failed: \(String(describing: type(of: error)), privacy: .public)")
@@ -399,8 +416,9 @@ struct Note: Codable, Equatable, Identifiable {
         }
     }
 
-    /// A change drops the reads already out. If the list was still waiting for its first, it's read again.
-    private func readIfUnread() async { if list == nil { await load() } }
+    /// A change drops the reads already out. If the list was still waiting for its first, or showing the copy, it's read
+    /// again.
+    private func readIfOnCopy() async { if shown == 0 { await load() } }
 
     /// Nudge's own reading of a new note runs within seconds, and in the next minute for later ones: the list is read
     /// again then, so its tags show.

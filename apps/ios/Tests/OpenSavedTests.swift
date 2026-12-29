@@ -142,6 +142,63 @@ import Testing
         #expect(store.sheet == nil)
     }
 
+    // Break: a note deleted on another phone staying below the server's list, because the copy had it.
+    @Test func theServersNotesReplaceTheCopys() async throws {
+        let store = try await notesOnTheCopy(FakeServer([Self.notes(["n4", "n3", "n2"])]))
+        await store.load()
+        #expect(ids(store) == ["n4", "n3", "n2"])
+    }
+
+    /// A page of notes with these ids, and older ones after it.
+    private static func notes(_ ids: [String]) -> FakeServer.Answer {
+        let notes = ids.map { #"{"id":"\#($0)","day":"2026-12-28","version":"1","lines":[]}"# }
+        return .json(.ok, #"{"notes":[\#(notes.joined(separator: ","))],"more":true}"#)
+    }
+
+    /// Notes opened on a copy with n3, n2 and n1.
+    private func notesOnTheCopy(_ server: FakeServer) async throws -> NoteListStore {
+        _ = try await api([Self.notes(["n3", "n2", "n1"])]).listNotesByNote().ok
+        let store = NoteListStore(api: api(server), account: UUID().uuidString, friends: { [] })
+        #expect(await store.openSaved())
+        return store
+    }
+
+    private func ids(_ store: NoteListStore) -> [String] {
+        guard case .loaded(let list) = store.state else { return [] }
+        return list.notes.map(\.id)
+    }
+
+    // Break: a note deleted while the first answer is on its way leaving the list on the copy until Nudge opens again,
+    // and nothing saved to open on the next time.
+    @Test func deletingANoteOnTheCopyReadsTheListAgain() async throws {
+        let first = FakeServer.Held(Self.notes(["n4", "n3", "n2"]))
+        let server = FakeServer([.held(first)])
+        let store = try await notesOnTheCopy(server)
+        let reading = Task { await store.load() }
+        await first.sent()
+        server.answers = [.json(.noContent, ""), Self.notes(["n4", "n2"])]
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        await store.delete(list.notes[0])
+        first.release()
+        await reading.value
+        #expect(ids(store) == ["n4", "n2"])
+        #expect(await NoteListStore(api: api([]), account: UUID().uuidString, friends: { [] }).openSaved())
+    }
+
+    // Break: scrolling to the end of the copy adding older notes to it, which the slow first answer then takes away.
+    @Test func theEndOfTheCopyWaitsForTheServersList() async throws {
+        let server = FakeServer([.offline, Self.notes(["n4", "n3"]), Self.notes(["n2"])])
+        let store = try await notesOnTheCopy(server)
+        await store.loadMore()
+        #expect(ids(store) == ["n3", "n2", "n1"])
+        #expect(store.moreFailed)
+        await store.loadMore()
+        #expect(ids(store) == ["n4", "n3"])
+        #expect(!store.moreFailed)
+        await store.loadMore()
+        #expect(ids(store) == ["n4", "n3", "n2"])
+    }
+
     // Break: Friends empty offline though this phone has read them.
     @Test func friendsOpenOnTheCopy() async throws {
         _ = try await api([.json(.ok, #"{"groups":[]}"#)]).listFriends().ok
