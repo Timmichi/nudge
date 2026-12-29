@@ -24,7 +24,7 @@ export interface ReminderAnswers {
   // Moves it to `day`, as its WHEN IT HAPPENS, and its pings with it, each as early as before (those that would be in
   // the past are left off; with none it waits in the tray on that day); null is No day yet: no pings, no day. One date
   // of a repeat has no WHEN IT HAPPENS, only its day.
-  newDay(userId: string, timeZone: string, now: Date, id: string, actionId: string, day: string | null): Promise<NewDayAnswered>;
+  newDay(userId: string, timeZone: string, now: Date, id: string, actionId: string, day: string | null, today?: string): Promise<NewDayAnswered>;
   // Gives back the answer or the change made with `actionId`, within 10 seconds, if it's the reminder's latest.
   undo(userId: string, now: Date, id: string, actionId: string): Promise<Undone>;
 }
@@ -109,12 +109,12 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
       });
     },
 
-    newDay(userId, timeZone, now, id, actionId, day) {
+    newDay(userId, timeZone, now, id, actionId, day, today = dayAt(timeZone, now).date) {
       return inTransaction(pool, async (db) => {
         const found = await locked(db, userId, id);
         if (found === null) return { status: "not_found" };
         if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
-        if (day !== null && day < dayAt(timeZone, now).date) return { status: "past_day" };
+        if (day !== null && day < today) return { status: "past_day" };
         if (found.regularDay !== null && day === null) return { status: "bad_request" };
         if (day !== null && (await anothersDay(db, found, day))) return { status: "same_rule_day" };
         const from = found.reminder.day;

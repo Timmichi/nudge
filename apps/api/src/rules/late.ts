@@ -160,6 +160,17 @@ export function tapDay(user: { timeZone: string; daysAhead?: number }, madeAt: s
 export const missedSince = (day: string, tapped: string, arrivedOn: string): boolean =>
   day >= addDays(tapped, -ANSWER_DAYS) && day < addDays(arrivedOn, -ANSWER_DAYS);
 
+// When a new or changed promise or reminder was tapped: `at` its moment, `today` its Nudge day. It can be older than an
+// answer can and still save, while its own day hasn't passed: after 6 days `today` is the real one.
+export interface Tap {
+  today: string;
+  at: Date;
+}
+export function tapOf(user: { timeZone: string; daysAhead?: number }, madeAt: string | undefined, now: Date): Tap {
+  const at = madeAt === undefined ? now : new Date(Math.min(Date.parse(madeAt), now.getTime()));
+  return { today: tapDay(user, madeAt, now) ?? todayFor(user, now).date, at };
+}
+
 // The first day you can say you kept a late promise ("I did it earlier", specs/008-stars-streak "Logging an earlier
 // day"): 6 days back, and never before you made it. A date of a repeat written after its day still takes that day.
 export function doneFrom(promise: { day: string; promisedOn: (string | null)[] }, today: string): string {

@@ -3,8 +3,9 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
+import { tapOf } from "../../rules/late.js";
 import type { UserStore } from "../me/users.js";
-import { Details, NotFound } from "../promises/routes.js";
+import { Details, madeAt, NotFound } from "../promises/routes.js";
 import { Ping, ReminderShape } from "./shape.js";
 import type { Reminder, ReminderStore } from "./store.js";
 
@@ -29,6 +30,7 @@ const NewReminder = z.object({
   pings: Pings.optional(),
   // "Remind me instead": the just-in-time or birthday nudge it answers, Skipped with it.
   fromBubbleId: z.uuid().optional(),
+  madeAt,
 });
 const ChangeReminder = z.object({
   // The app's id for this change: a resend with it answers the reminder as it is, and Undo names it. Left out: no Undo.
@@ -43,6 +45,7 @@ const ChangeReminder = z.object({
   on: z.boolean().optional(),
   // Fields to empty: friend (Just me), happensOn (no WHEN IT HAPPENS).
   remove: z.array(z.enum(["friend", "happensOn"])).max(2).optional(),
+  madeAt,
 });
 // past_ping: a ping not in the future; no_ping: a promise's Remind me row switched on with no ping to come.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_ping", "no_ping"]) });
@@ -69,7 +72,8 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
             "pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in " +
             "the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same " +
             "actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request " +
-            "for happensOn before today; 404 when the " +
+            "for happensOn before today. madeAt: when it was tapped, for one sent later: both are judged as of then (the day " +
+            "as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the " +
             "friend isn't yours, or for a resend of one since deleted. fromBubbleId " +
             "(Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't " +
             "yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.",
@@ -83,7 +87,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const body = request.body;
         const moment = clock();
-        const fromBubble = body.fromBubbleId === undefined ? null : { id: body.fromBubbleId, today: todayFor(account, moment).date };
+        const fromBubble = body.fromBubbleId === undefined ? null : { id: body.fromBubbleId, today: tapOf(account, body.madeAt, moment).today };
         const made = await reminders.make(account.id, account.timeZone, moment, {
           actionId: body.actionId,
           friendId: body.friendId?.toLowerCase() ?? null,
@@ -92,7 +96,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
           happensOn: body.happensOn ?? null,
           pings: body.pings ?? null,
           fromBubble,
-        });
+        }, tapOf({ timeZone: account.timeZone }, body.madeAt, moment));
         if (made.status === "made") return reply.code(201).send(present(made.reminder));
         if (made.status === "resent") return reply.code(200).send(present(made.reminder));
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
@@ -118,7 +122,8 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
             "sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. " +
             "With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other " +
             "field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a " +
-            "promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.",
+            "promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over. madeAt: as " +
+            "when making one.",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
           body: ChangeReminder,
@@ -128,17 +133,18 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { remove = [], friendId, happensOn, ...rest } = request.body;
+        const { remove = [], friendId, happensOn, madeAt: tapped, ...rest } = request.body;
         const removeFriend = remove.includes("friend");
         const removeDay = remove.includes("happensOn");
         if ((removeFriend && friendId !== undefined) || (removeDay && happensOn !== undefined)) {
           return reply.code(400).send({ error: "bad_request" });
         }
-        const changed = await reminders.change(account.id, account.timeZone, clock(), request.params.id, {
+        const moment = clock();
+        const changed = await reminders.change(account.id, account.timeZone, moment, request.params.id, {
           ...rest,
           friendId: removeFriend ? null : friendId?.toLowerCase(),
           happensOn: removeDay ? null : happensOn,
-        });
+        }, tapOf({ timeZone: account.timeZone }, tapped, moment));
         if (changed.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (changed.status === "past_ping" || changed.status === "no_ping") return reply.code(400).send({ error: changed.status });
         if (changed.status !== "changed") return reply.code(400).send({ error: "bad_request" });
