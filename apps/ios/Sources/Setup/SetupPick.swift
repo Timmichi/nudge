@@ -178,9 +178,15 @@ struct SetupWhatsNew: View {
                         ChoicePill(choice.words, selected: flow.news == choice) { answer(choice) }
                     }
                 }
-                Spacer(minLength: 0)
-                if !focused { SetupAlien() }
-                Spacer(minLength: 0)
+                // Only where all of it fits: a small phone's buttons would cut it off.
+                Color.clear.overlay {
+                    if !focused {
+                        ViewThatFits(in: .vertical) {
+                            SetupAlien()
+                            Color.clear
+                        }
+                    }
+                }
             }
             .padding(.horizontal, NudgeSpace.xxl)
         }

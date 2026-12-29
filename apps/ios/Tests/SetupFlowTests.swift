@@ -1,4 +1,5 @@
 import Contacts
+import Foundation
 import Testing
 
 @testable import Nudge
@@ -69,5 +70,38 @@ import Testing
     @Test func theirNameReadsWellInASentence() {
         #expect(flow("Leo 🌮", "").name == "Leo")
         #expect(flow("Leo", "").fullName == "Leo")
+    }
+
+    /// Break: "asked about the new job" when you called about something else, or a day that isn't a full 2 weeks on.
+    @Test func saysWhatYouDidAndWhenNext() throws {
+        let flow = flow()
+        #expect(flow.didWords == nil)
+        flow.answer(rhythmDays: 14)
+        flow.answer(.job)
+        let evening = try #require(
+            Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 21)))
+        flow.finish(.text, asked: true, now: evening)
+        #expect(flow.didWords == "asked Leo about the new job")
+        #expect(flow.didOn == "2026-12-27")
+        #expect(flow.nextDay == "Sun Jan 10")
+        flow.finish(.give, asked: false, now: evening)
+        #expect(flow.didWords == "gave Leo something")
+        flow.answer(.typed("got a puppy"))
+        flow.finish(.text, asked: true, now: evening)
+        #expect(flow.didWords == "texted Leo")
+    }
+
+    /// Break: a bubble that asks about something you didn't say, or your own words run into a sentence.
+    @Test(
+        arguments: [
+            (SetupNews.job, "Ask about the new job", "Hey Leo, how’s the new job going? I want to hear about it."),
+            (.moved, "Ask about the new place", "Hey Leo, how’s the new place? Are you settled in yet?"),
+            (.trip, "Ask about the trip", "Hey Leo, when do you leave for your trip? Tell me where you’re going."),
+            (.hardWeek, "Ask about the week", "Hey Leo, how are you doing this week? I’m around if you want to talk."),
+            (.typed("got a puppy"), "Ask how it’s going", "Hey Leo, it’s been a while. How have you been?"),
+            (nil, "Say hi", "Hey Leo, it’s been a while. How have you been?"),
+        ] as [(SetupNews?, String, String)])
+    func theFirstIdeaIsAboutWhatsNew(news: SetupNews?, title: String, text: String) {
+        #expect(SetupIdea.all(for: news, name: "Leo").first == SetupIdea(title: title, text: text))
     }
 }
