@@ -126,7 +126,7 @@ How a gift gets there, more special events beside birthdays (F5b), and the star 
 - **The backend owns every rule.** Ordering, what is due, stars, streaks and misses are pure functions in one `rules/` module with exhaustive unit tests. The phone only draws what it is given. This is the part that survives any future rewrite.
 - **Modules by domain:** `friends`, `bubbles`, `notes`, `stars`, `ai`, `avatars`, `auth`. A module talks to another only through its exported functions.
 - **Thin client:** one generated API client, one view model per screen, no business rules on the device.
-- **Online for writes, cached for reads** in v1. No offline queue.
+- **Works offline, free for everyone** (Tim, 2026-12-29; `specs/020-offline`, not built yet). The phone keeps the last copy of each screen and an ordered list of changes not sent yet. The server still decides every rule when they arrive. No sync service and no second database on the phone.
 - **Hosting (Q3):** Supabase holds Auth, Postgres and avatar storage. The phone uses Supabase Auth only to sign in and keep its session fresh; for everything else it talks only to the Fastify API on Railway.
 
 ### What the AI does, sees and costs
