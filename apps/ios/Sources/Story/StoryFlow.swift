@@ -74,7 +74,11 @@ enum Hope: String, CaseIterable {
     private var rhythmPicked: Int?
     /// Something you typed was about suicide or self-harm. The setup doesn't go on with those words.
     var crisisShown = false
-    private let now: () -> Date
+    /// What's saved so far; nil until you sign in.
+    var saving: SetupSaving?
+    /// Made once, so trying again never makes a second reminder.
+    let reminderId = UUID()
+    let now: () -> Date
 
     init(at step: Step = .arrival, now: @escaping () -> Date = { .now }) {
         self.step = step

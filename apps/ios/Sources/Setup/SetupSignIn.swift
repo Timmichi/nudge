@@ -63,6 +63,7 @@ struct SetupNotSaved: View {
         switch parts.first {
         case .news: "what’s new with \(name)"
         case .did: "what you did"
+        case .missed: "someone you miss"
         case .friend, nil: name
         }
     }
