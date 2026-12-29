@@ -157,7 +157,7 @@ describe("who is due", () => {
     accounts.clock.now = new Date("2026-12-14T15:00:00Z");
     await notes(at("2026-12-14T23:00:20Z"));
     expect(got()).toEqual([
-      { title: "Mom is due today", body: "A call or a text is enough.", open: "today" },
+      { title: "Mom is due today", body: "Anything you do for Mom counts.", open: "today" },
       { title: "Today is the last day to save your 6-day flame", body: "Do what you promised Leo to save it.", open: "today" },
     ]);
   });
@@ -238,7 +238,7 @@ describe("who is due", () => {
 describe("the flame's two", () => {
   const lastDay = (names: string, days: number): Note => ({
     title: `Today is the last day to save your ${String(days)}-day flame`,
-    body: `A call or a text to ${names} is enough.`,
+    body: `Anything you do for ${names} counts.`,
     open: "today",
   });
   const save = (names: string, days: number): Note => ({
@@ -341,7 +341,7 @@ describe("the flame's two", () => {
     await notes(at("2026-12-14T23:00:20Z"));
     expect(got()).toEqual([
       save("Leo", 5),
-      { title: "Today is the last day to save your 5-day flame", body: "A call or a text each to Leo & Mom is enough.", open: "today" },
+      { title: "Today is the last day to save your 5-day flame", body: "Do something for Leo & Mom. Anything counts.", open: "today" },
     ]);
   });
 
@@ -353,7 +353,7 @@ describe("the flame's two", () => {
     await call(who, "PUT", "/v1/me", { timeZone: "America/New_York" });
     accounts.clock.now = new Date("2026-12-14T15:00:00Z");
     await notes(at("2026-12-13T23:00:20Z"));
-    expect(got()).toEqual([{ title: "Mom is due today", body: "A call or a text is enough.", open: "today" }, lastDay("Leo", 5)]);
+    expect(got()).toEqual([{ title: "Mom is due today", body: "Anything you do for Mom counts.", open: "today" }, lastDay("Leo", 5)]);
   });
 });
 

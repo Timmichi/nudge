@@ -69,9 +69,9 @@ import Testing
         let words = { (flame: Flame) in flame.lastDayWords { names[$0] } }
         #expect(words(flame(.paused, [("leo", 1)])) == nil)
         #expect(words(flame(.out, [("leo", 3)])) == nil)
-        #expect(words(flame(.paused, [("leo", 2), ("sam", 1)])) == "A call or a text to Leo is enough.")
+        #expect(words(flame(.paused, [("leo", 2), ("sam", 1)])) == "Anything you do for Leo counts.")
         #expect(
-            words(flame(.paused, [("leo", 2), ("mia", 2)])) == "A call or a text each to Leo and Mia is enough.")
+            words(flame(.paused, [("leo", 2), ("mia", 2)])) == "Do something for Leo and Mia. Anything counts.")
     }
 
     // "A missed promise makes you late too" until you answer it, so no text to Leo ends that. Break: the card says a
@@ -81,7 +81,7 @@ import Testing
         #expect(words(flame(.paused, [("leo", 2)]), ["leo"]) == "Keep your promise to Leo today.")
         #expect(
             words(flame(.paused, [("leo", 2), ("mia", 2)]), ["mia"])
-                == "Call or text Leo, and keep your promise to Mia.")
+                == "Do something for Leo, and keep your promise to Mia.")
         let card = flame(.paused, [("leo", 1)]).card(today: "2026-12-31", promised: ["leo"]) { names[$0] }
         #expect(card.words.hasSuffix("third. Keep your promise to Leo by Fri, Jan 1 to save it."))
     }

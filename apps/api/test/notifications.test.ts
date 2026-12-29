@@ -46,13 +46,13 @@ describe("the words", () => {
   // Spec 9: several friends share one. Break: "Leo & Mom is due".
   it("says who is due today, one friend or several", () => {
     expect([dueTodayNote(null, ["Leo"]), dueTodayNote(null, ["Leo", "Mom"])?.title, dueTodayNote(null, null)]).toEqual([
-      { title: "Leo is due today", body: "A call or a text is enough.", open: "today" },
+      { title: "Leo is due today", body: "Anything you do for Leo counts.", open: "today" },
       "Leo & Mom are due today",
       null,
     ]);
   });
 
-  // The words Tim approved on 2026-12-28 (spec "The words"). Break: "a call or a text is enough" for a promise to meet, or
+  // The words Tim approved on 2026-12-28 (spec "The words"). Break: "anything you do counts" for a promise to meet, or
   // a friend who is due left out beside one.
   it("names today's open promises first", () => {
     expect(dueTodayNote(["Call Leo"], null)).toEqual({
@@ -66,13 +66,14 @@ describe("the words", () => {
     ]);
   });
 
-  // Spec 9's words, and several friends in one. Break: a friend who has to be caught up with left out.
+  // Spec 9's words, and several friends in one. Break: a friend who has to be caught up with left out, or words that make
+  // a call or a text sound like the only things that count (Tim, 2026-12-29).
   it("says who the flame waits for", () => {
     const leo = { catchUp: ["Leo"], promised: [] };
     const both = { catchUp: ["Leo", "Mom"], promised: [] };
     expect([lastDayNote(leo, 22), lastDayNote(both, 22).body]).toEqual([
-      { title: "Today is the last day to save your 22-day flame", body: "A call or a text to Leo is enough.", open: "today" },
-      "A call or a text each to Leo & Mom is enough.",
+      { title: "Today is the last day to save your 22-day flame", body: "Anything you do for Leo counts.", open: "today" },
+      "Do something for Leo & Mom. Anything counts.",
     ]);
     expect([saveNote(leo, 22), saveNote(both, 22).body]).toEqual([
       { title: "Your flame is going out", body: "Catch up with Leo today and it stays at 22.", open: "today" },

@@ -69,7 +69,7 @@ struct NotificationChoices: View {
                         isOn: on(chosen.reviewOn, Change.reviewOn), time: time(chosen.reviewAt, Change.reviewAt),
                         dimmed: blocked)
                     SettingsSwitchRow(
-                        "Due today", subtitle: "When you haven't caught up yet",
+                        "Due today", subtitle: "Open promises, and friends you haven't caught up with",
                         isOn: on(chosen.stillOpenOn, Change.stillOpenOn),
                         time: time(chosen.stillOpenAt, Change.stillOpenAt), dimmed: blocked)
                     SettingsSwitchRow(
