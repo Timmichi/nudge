@@ -88,6 +88,7 @@ extension TodayStore {
                 api, actionId: asked.id, fields, repeats: asked.repeats, remind: remind, fromBubbleId: nil)
         } then: { [weak self] _ in
             self?.show(.note("Promised", detail: asked.promised, sentence: true))
+            self?.askToNotify()
             if instead { ending = Task { await self?.endPromised(asked.regularId) } }
         }
         await ending?.value

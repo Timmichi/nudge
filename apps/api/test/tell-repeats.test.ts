@@ -47,10 +47,37 @@ describe("a repeat on a card", () => {
     expect(vitamins({ happensOn: day, happensOnAsDate: dayAsDate })).toMatchObject({ happensOn: shown, needed: ["repeats"] });
   });
 
+  // Said on Wed Jul 16. Break: "Brunch every weekend" is on that Wednesday while it asks, and starts there once you pick.
+  it.each([null, "2031-07-16", "2031-07-23"])("asks about every weekend on a weekend day, with %s read", (dayAsDate) => {
+    expect(gym({ day: "every weekend", dayAsDate })).toMatchObject({ day: "2031-07-19", needed: ["repeats"] });
+    expect(gym({ day: "weekends", dayAsDate: "2031-07-20" })).toMatchObject({ day: "2031-07-20", needed: ["repeats"] });
+  });
+
+  // Moved to the 26th, it stays there. Break: "at 11am" puts it back on the coming weekend.
+  it("keeps the weekend you moved it to while it asks", () => {
+    expect(gym({ day: "every weekend", dayAsDate: "2031-07-19", openDay: "2031-07-26" })).toMatchObject({ day: "2031-07-26", needed: ["repeats"] });
+  });
+
+  // Break: "every day except weekends" is on a Saturday while it asks.
+  it.each(["every day except weekends", "every day until the weekend", "every Tuesday until the weekend after next"])("keeps the day read for %s", (day) => {
+    expect(gym({ day, dayAsDate: "2031-07-17" })).toMatchObject({ day: "2031-07-17", needed: ["repeats"] });
+  });
+
   // Spec 010, "Days and times come from code": a weekday you typed that the model counted a day off is code's.
   it("keeps the day you typed when the model only miscounted it", () => {
     const day = "every Tuesday";
     expect(gym({ day, dayAsDate: "2031-07-23" }, { yours: ["gym with June every Tuesday"] })).toMatchObject({ day: "2031-07-22", needed: [] });
+  });
+
+  // Said Wed, Dec 30, 2026. Spec 010, the same section: the year that is ending. Break: "How often should it repeat?"
+  // asked of someone who typed it.
+  it("fills the repeat when the model wrote its first date with the old year", () => {
+    const newYear = { today: "2026-12-30", now: "2026-12-30T20:00:00Z", yours: ["gym with June every Tuesday"] };
+    expect(gym({ dayAsDate: "2026-01-05" }, newYear)).toMatchObject({
+      day: "2027-01-05",
+      repeat: { every: "week", interval: 1, weekdays: [2], startsOn: "2027-01-05", endsOn: null },
+      needed: [],
+    });
   });
 
   // Tasks.md, S7b: "For 2 weeks" counts from the first date made. Break: 13 days, as today's was never made.
@@ -109,7 +136,6 @@ describe("a repeat on a card", () => {
   it("leaves one day alone", () => {
     expect(gym({ day: "Tuesday night", dayAsDate: "2031-07-22" })).not.toHaveProperty("repeat");
   });
-
   // "Days named with no "every" are those days, once: a promise for each." On one card they're a day it can't place.
   // Break: it takes Saturday and asks "Repeats?", and Sunday is lost when you say once.
   it("asks for the day when one card names two", () => {

@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 import NudgeUI
 import SwiftUI
 import Testing
@@ -61,6 +62,20 @@ import Testing
         #expect(store.sheet == nil)
         #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
         #expect(store.board?.days.first?.open.first?.promise?.text == "Bring Noah some soup")
+    }
+
+    // A promise's notifications are on for everyone, so iOS asks to allow them once one is made (specs/012-reminders,
+    // decision 7; Tim, 2026-12-28). Break: a nudge promised with one tap that never asks, or a refused one that does.
+    @Test(arguments: [(HTTPResponse.Status.ok, true), (.conflict, false)])
+    func promisingANudgeAsksForNotifications(status: HTTPResponse.Status, asks: Bool) async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let answer = status == .ok ? promised : #"{"error":"already_promised"}"#
+        let (store, _) = await store(then: [.json(status, answer), Self.today(promised)])
+        var asked = false
+        store.askToNotify = { asked = true }
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        #expect(asked == asks)
     }
 
     // Code review, 2026-12-16: words changed on the nudge's sheet go into the promise, and the nudge's changes go with

@@ -16,9 +16,8 @@ const stars = (kind: CountsAs): string => n(starsFor(kind));
 const kept = (kind: CountsAs): string => n(starsFor(kind) + BONUS_STARS);
 
 export const APP_GUIDE = `- How Nudge works. A question about the app ("How does Nudge work?", "What can you do?", "What's a star?") is talk with
-  no card and no look-up, answered from these lines and nothing else: only what they asked, in 2 or 3 sentences, with
-  pages and buttons named as here. If it isn't here, say you don't know that one and ask if they want to send it as
-  feedback. In these lines "you" is the user.
+  no card or look-up, answered only from these lines: what they asked, in 2 or 3 sentences, pages and buttons named as
+  here. If it isn't here, say you don't know that one and ask if they want to send it as feedback. "You" is the user.
   - In short: you pick how often to catch up with each friend, and Nudge nudges you on the day it's due. Promises and
     reminders hold your plans. The pages are Today, Coming up, Friends and Notes.
   - Promise: something you'll do with a friend or for one, on a day. Only you see your promises: you can't share one from
@@ -26,8 +25,9 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
     moved past the day you first picked earns no extra stars. On its day it can't move, and one made another kind then
     (a call to a text) earns no extra stars unless changed back. "I can't make it" lets it go, which puts the flame out,
     and a friend cancelling costs nothing. Its time of day pings you: the morning at 9 AM, the afternoon at 1 PM, the evening at 5 PM, a set time an hour before (over ${n(WEEK)} days away: ${n(WEEK)} days before too), unless you turn that off.
-  - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. To make
-    one repeat, tap it and set Repeats: this chat can't. It earns no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up.
+  - Reminder: it pings only at the times you give it; with none it waits in Today's reminders tray from its day. It earns
+    no stars on its own: tick off one about a friend and Nudge asks if it counts as catching up. Promises and reminders
+    can repeat daily, on chosen days of the week, every 2 weeks or monthly: say how often, or set Repeats on the card.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
     and this chat. What Nudge knows, in this chat's ⋯ menu, shows what it learned.
   - Catch-up nudges follow a friend's rhythm, how often you want to catch up. One comes on the day it's due, unless that

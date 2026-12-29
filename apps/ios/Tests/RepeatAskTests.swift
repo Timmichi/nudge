@@ -76,12 +76,16 @@ import Testing
             + #""details":"","happensOn":null,"day":"2027-01-03","pings":[],"promiseId":null,"on":true,"done":false,"#
             + #""daysLate":null,"repeat":{"words":"Every Sun","regularId":"g1"}}]}"#)
 
-    // Break: one Sunday promised, the promise without the reminder's ping or details, or both left to nag about one call.
+    // Break: one Sunday promised, the promise without the reminder's ping or details, both left to nag about one call, or
+    // iOS never asking to allow the promise's notifications (specs/012-reminders, decision 7).
     @Test func aYesPromisesEveryDateInPlaceOfTheReminder() async throws {
         let (store, server) = await StopRepeatingTests.store(
             Self.today, then: [Self.made, StopRepeatingTests.stopped])
         server.today = Self.today
+        var asksForNotifications = false
+        store.askToNotify = { asksForNotifications = true }
         await store.promiseEvery(try #require(Self.asked("Call Mom", for: "Mom")))
+        #expect(asksForNotifications)
         #expect(
             server.changes == [
                 #"POST /v1/regulars {"countsAs":"call","details":"Ask about the garden","friendIds":["f1"],"#

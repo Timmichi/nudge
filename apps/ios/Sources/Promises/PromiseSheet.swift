@@ -1204,10 +1204,11 @@ struct PromiseSheet: View {
             await store.load()
             // A made promise shows in Coming up too.
             if let afterSave = store.afterSave { Task { await afterSave() } }
-            // Its reminder is deleted only once the promise is surely made; an unreadable answer may not have made it.
-            if case .saved = answer, case .new(_, _, _, let reminder?) = mode {
-                await store.reminderBecamePromise(reminder)
-            }
+            // Only once the promise is surely made; an unreadable answer may not have made it.
+            guard case .saved = answer else { return }
+            store.askToNotify()
+            // The reminder it was made from is deleted.
+            if case .new(_, _, _, let reminder?) = mode { await store.reminderBecamePromise(reminder) }
         case .refused(let reason):
             // This try made nothing, so its rows can change again. An earlier unanswered one still may have: keep what it
             // sent.
