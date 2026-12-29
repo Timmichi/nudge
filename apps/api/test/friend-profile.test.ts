@@ -25,6 +25,7 @@ describe("a friend's page as the chat reads it", () => {
       birthday: "Sun, May 16 (2027-05-16)",
       birthdayNudges: "a nudge on Sun, May 9, a week before Mia's birthday, and another on the day, Sun, May 16",
       rhythmNudge: "on Fri, Dec 25",
+      pronouns: 'none saved: say "Mia" or "they", unless the user or a note says he or she',
       nudgesADay: 1,
     });
     // Born in 1997: 30 in May 2027.
@@ -32,9 +33,10 @@ describe("a friend's page as the chat reads it", () => {
     expect(profileSent("Mia", { ...mia, birthday: null, toCome: [] }, TODAY).birthday).toBe("none saved");
   });
 
-  // Break: pronouns guessed for a friend with none set, or sent as the word the database keeps.
-  it("sends pronouns only when they're set", () => {
-    expect(profileSent("Mia", mia, TODAY)).not.toHaveProperty("pronouns");
+  // Break: a friend with none set sent with no word on it (the chat then guessed he or she), or pronouns sent as the word
+  // the database keeps.
+  it("sends the pronouns set, and says so when none are", () => {
+    expect(profileSent("Mia", mia, TODAY).pronouns).toMatch(/^none saved: say "Mia" or "they"/);
     expect((["she", "he", "they"] as const).map((pronouns) => profileSent("Mia", { ...mia, pronouns }, TODAY).pronouns)).toEqual(["she/her", "he/him", "they/them"]);
   });
 
