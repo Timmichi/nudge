@@ -4374,6 +4374,12 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "reminders": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/Reminder"
+                            }
                           }
                         },
                         "required": [

@@ -68,6 +68,9 @@ const Day = z.object({
   // The strip's "done / total". An open just-in-time nudge is in neither, since you can leave it; done, it's in both.
   done: z.int(),
   total: z.int(),
+  // A later day's own reminders, soonest first, for a phone with no connection that day (specs/020-offline). Left out
+  // for today, whose tray is `reminders` below.
+  reminders: z.array(ReminderShape).optional(),
 });
 // A row in the reminders tray (specs/012-reminders, spec 4 and 5): the reminder, and from the 3rd day after its day how
 // many days late it is, for "Still need it?"; null before that.
@@ -228,7 +231,7 @@ export function todayRoutes(
   users: UserStore,
   clock: () => Date,
   checkIns: CheckInStore,
-  reminders: Pick<ReminderStore, "tray">,
+  reminders: Pick<ReminderStore, "tray" | "trayAhead">,
 ) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
@@ -254,7 +257,7 @@ export function todayRoutes(
         // First, so the board reads after the days that have passed have settled.
         const summary = await checkIns.summary(account, moment);
         const last = addDays(now.date, DAYS - 1);
-        const [mine, hasFriends, rerollsPaused, stars, tray] = await Promise.all([
+        const [mine, hasFriends, rerollsPaused, stars, tray, ahead] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
           bubbles.hasFriends(request.userId),
           // The caps count real days, never Next day's pretend ones.
@@ -264,6 +267,7 @@ export function todayRoutes(
           // 3 days late to try "Still need it?" (tasks.md, step 9). Production has no pretend days.
           // Those ticked today by your real clock: Next day's pretend days move the tray's day, not when you ticked.
           reminders.tray(request.userId, now.date, { timeZone: account.timeZone, today: dayAt(account.timeZone, moment).date }),
+          reminders.trayAhead(request.userId, Array.from({ length: DAYS - 1 }, (_, i) => addDays(now.date, i + 1))),
         ]);
         // Done today, "I went anyway" included: a day it was done, and nobody's answer still open.
         const doneToday = boardOrder(
@@ -290,6 +294,7 @@ export function todayRoutes(
             friends: faces(shown),
             done: done.length,
             total: shown.length - optional.length,
+            ...(i === 0 ? {} : { reminders: ahead[i - 1] }),
           };
         });
         const { toAnswer } = summary;

@@ -5845,6 +5845,8 @@ internal enum Operations {
                             internal var done: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/total`.
                             internal var total: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/reminders`.
+                            internal var reminders: [Components.Schemas.Reminder]?
                             /// Creates a new `daysPayloadPayload`.
                             ///
                             /// - Parameters:
@@ -5854,13 +5856,15 @@ internal enum Operations {
                             ///   - friends:
                             ///   - done:
                             ///   - total:
+                            ///   - reminders:
                             internal init(
                                 date: Swift.String,
                                 name: Swift.String,
                                 bubbles: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload,
                                 friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload,
                                 done: Swift.Int,
-                                total: Swift.Int
+                                total: Swift.Int,
+                                reminders: [Components.Schemas.Reminder]? = nil
                             ) {
                                 self.date = date
                                 self.name = name
@@ -5868,6 +5872,7 @@ internal enum Operations {
                                 self.friends = friends
                                 self.done = done
                                 self.total = total
+                                self.reminders = reminders
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case date
@@ -5876,6 +5881,7 @@ internal enum Operations {
                                 case friends
                                 case done
                                 case total
+                                case reminders
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/days`.
