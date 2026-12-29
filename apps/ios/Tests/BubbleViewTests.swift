@@ -1,9 +1,9 @@
-import NudgeUI
 import SwiftUI
 import Testing
 import UIKit
 
 @testable import Nudge
+@testable import NudgeUI
 
 /// A bubble's note under the title shows at most 2 lines (`Bubble.subline`), so a long note never makes the bubble
 /// bigger. Break: taking `.lineLimit(2)` off the note lets a third line grow the circle; `.lineLimit(1)` hides the
@@ -16,6 +16,23 @@ struct BubbleViewTests {
             person: .init(name: "Sam"))
         return UIHostingController(rootView: BubbleView(bubble))
             .sizeThatFits(in: CGSize(width: 1000, height: 1000))
+    }
+
+    /// How big a title comes out when it's offered less room than one long word needs.
+    private func title(_ text: String) -> CGSize {
+        let words = WholeWords(text).font(NudgeFont.bubbleTitleStandard).dynamicTypeSize(.xLarge)
+        return UIHostingController(rootView: words).sizeThatFits(in: CGSize(width: 90, height: 1000))
+    }
+
+    /// Spec F3: a word of up to 16 letters is never split. Break: a limit on how wide such a word may be.
+    @Test func aWideWordStaysOnOneLine() {
+        #expect(title("MISUNDERSTANDING").height == title("Go").height)
+    }
+
+    /// Spec F3: a longer word splits with a hyphen. Break: none for a word the phone finds no syllables in.
+    @Test func aWordWithNoSyllablesStillSplitsWithAHyphen() {
+        #expect(WholeWords.hyphenated("Yaaaaaaaaaaaaaaaaaaay Leo") == "Yaaaaaaa\u{AD}aaaaaaaa\u{AD}aaaay Leo")
+        #expect(title("Yaaaaaaaaaaaaaaaaaaay").height > title("Go").height)
     }
 
     @Test func aNoteShowsAtMostTwoLines() {
