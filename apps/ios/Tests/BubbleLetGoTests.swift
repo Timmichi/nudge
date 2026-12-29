@@ -14,6 +14,9 @@ struct BubbleLetGoTests {
     /// Today's first four (Basketball, Go for a run, Wish a happy birthday, Ask about his new job), which rest pressed
     /// together, pushed off their spots.
     private static let sizes: [[CGFloat]] = [[80, 80, 98, 95], [89, 72, 99, 107]]
+    /// The same two boards at the size bubbles are drawn since 2026-12-28: 14 pt round the words instead of 26, all at
+    /// 88%. For the tests that measure where the words are.
+    private static let drawnSizes = sizes.map { $0.map { ($0 - 26 + 14) * 0.88 } }
     /// 8 pt above the tray on the 478 pt board.
     private let floor: CGFloat = 470
     /// A ProMotion frame.
@@ -142,7 +145,7 @@ struct BubbleLetGoTests {
     /// Breaks if a neighbour is back at full strength while the bubble gliding home is still over it, so both bubbles'
     /// words are read through each other (Tim's recording, 2026-12-27). It may not go faint a second time either: that
     /// would flicker. Each bubble let go all over the board, from its corners to under the tray.
-    @Test(arguments: sizes)
+    @Test(arguments: drawnSizes)
     func noWordsAreReadThroughTheBubbleGlidingHome(sizes: [CGFloat]) {
         let rested = settled(sizes)
         var passed = 0
@@ -173,7 +176,7 @@ struct BubbleLetGoTests {
     /// Breaks if the bubbles below come back early because one of them is headed for a new spot, not back where it was: the
     /// one let go changed its words (a nudge made a promise), or it was lifted and flicked just after another one's words
     /// changed, so they were all still moving.
-    @Test(arguments: sizes, [true, false])
+    @Test(arguments: drawnSizes, [true, false])
     func noWordsAreReadThroughItWhenItsSpotIsNew(sizes: [CGFloat], newWords: Bool) {
         var moving = settled(sizes)
         if !newWords {
