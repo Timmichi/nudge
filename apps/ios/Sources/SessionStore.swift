@@ -93,7 +93,8 @@ final class SessionStore {
                 await forgetTestSession()
                 continue
             }
-            if let session { copy.open(for: session.user.id) } else { copy.forget() }
+            // At launch no session can also mean the Keychain couldn't be read yet, so only a sign-out removes them.
+            if let session { copy.open(for: session.user.id) } else if event != .initialSession { copy.forget() }
             state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
         }
     }

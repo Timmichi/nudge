@@ -77,19 +77,70 @@ struct SavedCopyTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
-    // Break: a deleted note's words staying on the phone in the copy of its page.
-    @Test func deletingANoteRemovesItsCopy() async throws {
+    private static func page(_ id: String, version: String = "1") -> String {
+        #"{"id":"\#(id)","day":"2026-12-28","version":"\#(version)","lines":[],"readAt":null,"crisis":false}"#
+    }
+
+    private func savedVersion(_ copy: SavedCopy, of id: String) async throws -> String? {
+        try await SavedCopy.$reading.withValue(true) {
+            try await online(copy, FakeServer([])).getOneNote(path: .init(id: id)).ok.body.json.version
+        }
+    }
+
+    // Break: a deleted note's words staying on the phone, in the copy of its page or of a list it was on.
+    @Test func deletingANoteRemovesEveryCopyThatHasIt() async throws {
         let copy = SavedCopy.temporary(folder)
         copy.open(for: me)
         let id = UUID().uuidString.lowercased()
-        let page = #"{"id":"\#(id)","day":"2026-12-28","version":"1","lines":[],"readAt":null}"#
-        let api = online(copy, FakeServer([.json(.ok, page), .json(.noContent, "")]))
+        let api = online(
+            copy,
+            FakeServer([
+                .json(.ok, Self.page(id)), .json(.ok, Self.notes(id)), .json(.ok, Self.notes("another")),
+                .json(.noContent, ""),
+            ]))
         _ = try await api.getOneNote(path: .init(id: id)).ok
-        _ = try await SavedCopy.$reading.withValue(true) { try await api.getOneNote(path: .init(id: id)).ok }
+        _ = try await api.listNotesByNote(query: .init(friendId: "leo")).ok
+        _ = try await api.listNotesByNote().ok
+        #expect(try await savedVersion(copy, of: id) == "1")
         _ = try await api.deleteOneNote(path: .init(id: id))
-        await #expect(throws: (any Error).self) {
-            try await SavedCopy.$reading.withValue(true) { try await api.getOneNote(path: .init(id: id)).ok }
-        }
+        await #expect(throws: (any Error).self) { try await savedVersion(copy, of: id) }
+        await #expect(throws: (any Error).self) { try await savedNotes(copy, about: "leo") }
+        #expect(try await savedNotes(copy) == ["another"])
+    }
+
+    // Break: a note deleted on another phone opening here offline, after the server said it's gone.
+    @Test func aNoteTheServerNoLongerHasLosesItsCopy() async throws {
+        let copy = SavedCopy.temporary(folder)
+        copy.open(for: me)
+        let api = online(copy, FakeServer([.json(.ok, Self.page("n1")), .json(.notFound, "{}")]))
+        _ = try await api.getOneNote(path: .init(id: "n1")).ok
+        _ = try? await api.getOneNote(path: .init(id: "n1"))
+        await #expect(throws: (any Error).self) { try await savedVersion(copy, of: "n1") }
+    }
+
+    // Break: a note you just wrote opening offline without your last words.
+    @Test func savingANoteUpdatesItsCopy() async throws {
+        let copy = SavedCopy.temporary(folder)
+        copy.open(for: me)
+        let api = online(
+            copy, FakeServer([.json(.ok, Self.page("n1")), .json(.ok, Self.page("n1", version: "2"))]))
+        _ = try await api.getOneNote(path: .init(id: "n1")).ok
+        _ = try await api.saveOneNote(path: .init(id: "n1"), body: .json(.init(version: "1", lines: []))).ok
+        #expect(try await savedVersion(copy, of: "n1") == "2")
+    }
+
+    // Break: a slow first answer landing after a newer one and showing, offline, a bubble you've already done.
+    @Test func anOlderAnswerThatComesLateDoesntReplaceANewerOne() async throws {
+        let copy = SavedCopy.temporary(folder)
+        copy.open(for: me)
+        let slow = FakeServer.Held(.json(.ok, Self.notes("older")))
+        let api = online(copy, FakeServer([.held(slow), .json(.ok, Self.notes("newer"))]))
+        let first = Task { try await api.listNotesByNote().ok }
+        await slow.sent()
+        _ = try await api.listNotesByNote().ok
+        slow.release()
+        _ = try await first.value
+        #expect(try await savedNotes(copy) == ["newer"])
     }
 
     // Break: the copy going into iCloud backups.

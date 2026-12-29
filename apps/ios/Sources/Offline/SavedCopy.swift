@@ -12,26 +12,38 @@ final class SavedCopy: ClientMiddleware {
     /// connection.
     @TaskLocal static var reading = false
 
-    /// Today, Coming up, Friends, Notes, and what a friend's page and a note's page read.
+    /// Today, Coming up, Friends, Notes, and what a friend's page and a note's page read; a saved note answers as reading
+    /// it does. What repeats with a friend is on Coming up's.
     private static let kept: Set<String> = [
         Operations.getToday.id, Operations.getComingUp.id, Operations.listFriends.id, Operations.listNotesByNote.id,
-        Operations.getOneNote.id, Operations.getFriendNotes.id, Operations.getFriendHistory.id,
+        Operations.getOneNote.id, Operations.saveOneNote.id, Operations.getFriendNotes.id,
+        Operations.getFriendHistory.id,
     ]
     private static let log = Logger(subsystem: "so.trynudge.app", category: "saved-copy")
 
+    private struct State {
+        /// Whose answers are saved; nil while signed out.
+        var account: UUID?
+        /// Calls are numbered as they start, so an older answer that comes late never replaces a newer one, and one
+        /// asked for before a delete never brings back what was deleted.
+        var started = 0
+        var lastDelete = 0
+        var saved: [String: Int] = [:]
+    }
+
     private let folder: URL
-    /// Whose answers are saved; nil while signed out. Held while a file is written, so none lands after `forget()`.
-    private let account = Mutex<UUID?>(nil)
+    /// Held while a file is written, so none lands after `forget()`.
+    private let state = Mutex(State())
 
     init(folder: URL = .applicationSupportDirectory.appending(path: "SavedCopy")) { self.folder = folder }
 
     /// Signed in: answers are saved for this account, and only its own are given back.
-    func open(for user: UUID) { account.withLock { $0 = user } }
+    func open(for user: UUID) { state.withLock { $0.account = user } }
 
     /// Signed out, the account deleted, or the sign-in ended by itself: every copy goes.
     func forget() {
-        account.withLock {
-            $0 = nil
+        state.withLock {
+            $0.account = nil
             do {
                 try FileManager.default.removeItem(at: folder)
             } catch CocoaError.fileNoSuchFile {
@@ -47,7 +59,10 @@ final class SavedCopy: ClientMiddleware {
         next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
     ) async throws -> (HTTPResponse, HTTPBody?) {
         // Before the call: an answer that comes after someone else signed in isn't theirs.
-        let asker = account.withLock { $0 }
+        let (asker, number) = state.withLock {
+            $0.started += 1
+            return ($0.account, $0.started)
+        }
         if Self.reading {
             guard request.method == .get, let asker, let path = request.path,
                 let data = try? Data(contentsOf: file(path, for: asker))
@@ -56,23 +71,22 @@ final class SavedCopy: ClientMiddleware {
         }
         let (response, answer) = try await next(request, body, baseURL)
         guard let asker, let path = request.path else { return (response, answer) }
-        if request.method == .delete, response.status.kind == .successful,
-            let id = path.split(separator: "/").last.map(String.init), UUID(uuidString: id) != nil
-        {
-            forget(id, for: asker)
-        }
+        if request.method == .delete, response.status.kind == .successful { forget(deleted: path, for: asker) }
         // Older pages of a list aren't kept: only what a page opens with.
-        guard Self.kept.contains(operationID), response.status == .ok, let answer,
-            !path.contains("before="), !path.contains("after=")
-        else { return (response, answer) }
+        guard Self.kept.contains(operationID), !path.contains("before="), !path.contains("after=") else {
+            return (response, answer)
+        }
+        // Deleted on another phone.
+        if response.status == .notFound { forget(path, for: asker) }
+        guard response.status == .ok, let answer else { return (response, answer) }
         let data = try await Data(collecting: answer, upTo: .max)
-        save(data, path: path, for: asker)
+        save(data, path: path, number: number, for: asker)
         return (response, HTTPBody(data))
     }
 
-    private func save(_ data: Data, path: String, for asker: UUID) {
-        account.withLock {
-            guard $0 == asker else { return }
+    private func save(_ data: Data, path: String, number: Int, for asker: UUID) {
+        state.withLock {
+            guard $0.account == asker, number > $0.lastDelete, number > $0.saved[path] ?? 0 else { return }
             do {
                 let file = file(path, for: asker)
                 try FileManager.default.createDirectory(
@@ -82,19 +96,29 @@ final class SavedCopy: ClientMiddleware {
                 var folder = folder
                 try folder.setResourceValues(backups)
                 try data.write(to: file, options: [.atomic, .completeFileProtection])
+                $0.saved[path] = number
             } catch {
                 Self.log.error("Couldn't save a copy: \((error as NSError).code, privacy: .public)")
             }
         }
     }
 
-    /// A friend or note you deleted: the copies of its own pages go.
-    private func forget(_ id: String, for asker: UUID) {
-        account.withLock { _ in
+    private func forget(_ path: String, for asker: UUID) {
+        state.withLock { _ in try? FileManager.default.removeItem(at: file(path, for: asker)) }
+    }
+
+    /// A friend, note or anything else you deleted: every copy that has it goes, lists too, until they're read again.
+    /// Something of a friend's ("/friends/…/patterns/…") takes only that friend's own pages.
+    private func forget(deleted path: String, for asker: UUID) {
+        let parts = path.split(separator: "/").map(String.init)
+        guard let id = parts.last(where: { UUID(uuidString: $0) != nil }) else { return }
+        state.withLock {
+            $0.lastDelete = $0.started
             let files = try? FileManager.default.contentsOfDirectory(
                 at: folder.appending(path: asker.uuidString), includingPropertiesForKeys: nil)
-            for file in files ?? [] where file.lastPathComponent.contains(id) {
-                try? FileManager.default.removeItem(at: file)
+            for file in files ?? [] {
+                let inside = id == parts.last && (try? Data(contentsOf: file))?.range(of: Data(id.utf8)) != nil
+                if inside || file.lastPathComponent.contains(id) { try? FileManager.default.removeItem(at: file) }
             }
         }
     }
