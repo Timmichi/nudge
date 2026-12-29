@@ -13,13 +13,17 @@ private enum SetupLook {
     static let tapWait = 0.4
 }
 
-/// One screen of the first setup (specs/019-first-setup): words on top, a picture that takes the room left, and up to
-/// two buttons. Words and buttons keep their places from one screen to the next, so nothing jumps.
+/// One screen of the first setup (specs/019-first-setup): words on top, a picture that takes the room left, and the
+/// buttons. Words and buttons keep their places from one screen to the next, so nothing jumps.
 struct SetupPage<Picture: View>: View {
     let title: String
     let line: String
     var main: SetupChoice?
     var quiet: SetupChoice?
+    /// One more link, under the quiet one.
+    var last: SetupChoice?
+    /// Goes one screen back; nil shows no way back.
+    var back: (() -> Void)?
     @ViewBuilder let picture: Picture
     /// When this screen came up.
     @State private var shownAt = Date.now
@@ -50,6 +54,11 @@ struct SetupPage<Picture: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !textSize.isAccessibilitySize { buttons }
         }
+        .overlay(alignment: .topLeading) {
+            if let back {
+                Chip(systemImage: "chevron.left", label: "Back") { tapped(back) }.padding(.leading, NudgeSpace.page)
+            }
+        }
         .nudgeSky()
         // A new screen: it starts at its title, for VoiceOver too.
         .onChange(of: title) {
@@ -63,6 +72,7 @@ struct SetupPage<Picture: View>: View {
         VStack(spacing: NudgeSpace.xs) {
             button(main, .main)
             button(quiet, .quiet)
+            if let last { button(last, .quiet) }
         }
         .padding(.horizontal, NudgeSpace.xxl)
     }
@@ -88,7 +98,7 @@ struct SetupPage<Picture: View>: View {
     /// A button that isn't on this screen still keeps its room.
     @ViewBuilder private func button(_ choice: SetupChoice?, _ kind: NudgeButton.Kind) -> some View {
         if let choice {
-            NudgeButton(choice.title, kind: kind) { tapped(choice.action) }
+            NudgeButton(choice.title, kind: kind) { tapped(choice.action) }.disabled(choice.isOff)
         } else {
             NudgeButton(" ", kind: kind) {}.hidden()
         }
@@ -98,5 +108,7 @@ struct SetupPage<Picture: View>: View {
 /// A button under a setup screen.
 struct SetupChoice {
     let title: String
+    /// Dimmed until there's something to go on with.
+    var isOff = false
     let action: () -> Void
 }
