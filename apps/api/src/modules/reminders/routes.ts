@@ -87,7 +87,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const body = request.body;
         const moment = clock();
-        const fromBubble = body.fromBubbleId === undefined ? null : { id: body.fromBubbleId, today: tapOf(account, body.madeAt, moment).today };
+        const fromBubble = body.fromBubbleId === undefined ? null : { id: body.fromBubbleId, today: tapOf(account, body.madeAt, moment).tappedOn };
         const made = await reminders.make(account.id, account.timeZone, moment, {
           actionId: body.actionId,
           friendId: body.friendId?.toLowerCase() ?? null,
