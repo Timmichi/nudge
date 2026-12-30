@@ -3,8 +3,9 @@ import SwiftUI
 
 /// The done moment over Today (spec F3 and F7), from the motion prototype: where a bubble is done, stars and sparks
 /// burst out and the stars it earned fly up to the stars chip, each landing with a tick; Kept your word's second beat
-/// bursts bigger, in gold. With Reduce Motion on only the haptics play. The header counts up as each star lands (the
-/// prototype's): it shows the store's total less what is still on its way (`owed`).
+/// bursts bigger, in gold. The friend's face shows there too, lit up: they got some of your light, and the stars are
+/// yours (spec 019). With Reduce Motion on only the haptics and the lit face play. The header counts up as each star
+/// lands (the prototype's): it shows the store's total less what is still on its way (`owed`).
 @MainActor @Observable final class DoneEffects {
     struct Burst: Identifiable {
         let id = UUID()
@@ -23,7 +24,16 @@ import SwiftUI
         let share: Int
     }
 
+    /// The friends a done bubble was for, lit up where it was.
+    struct Lit: Identifiable {
+        let id = UUID()
+        let bubbleId: String
+        let origin: CGPoint
+        let people: [Bubble.Person]
+    }
+
     private(set) var bursts: [Burst] = []
+    private(set) var lit: [Lit] = []
     private(set) var stars: [Star] = []
     /// When a star last landed: the chip's star glows brighter and grows a little, then settles.
     private(set) var landedAt: Date?
@@ -44,7 +54,8 @@ import SwiftUI
     /// `point` is asked for as it plays: the board may move the bubble meanwhile.
     private var held:
         [(
-            moment: TodayStore.Moment, point: () -> CGPoint, reduceMotion: Bool, stars: Int, goldAt: Instant
+            moment: TodayStore.Moment, people: [Bubble.Person], point: () -> CGPoint, reduceMotion: Bool, stars: Int,
+            goldAt: Instant
         )] = []
     /// The bubbles as last drawn, and the day they were on.
     @ObservationIgnored private var drawn: (day: String?, bubbles: [Bubble]) = (nil, [])
@@ -99,7 +110,7 @@ import SwiftUI
             if !ready.isEmpty { countSoon() }
             for next in ready {
                 play(
-                    next.moment, stars: next.stars, goldAt: next.goldAt, at: next.point(),
+                    next.moment, with: next.people, stars: next.stars, goldAt: next.goldAt, at: next.point(),
                     reduceMotion: next.reduceMotion
                 )
             }
@@ -126,8 +137,11 @@ import SwiftUI
     }
 
     /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle. Behind a
-    /// sheet it waits.
-    func play(_ moment: TodayStore.Moment, at point: @autoclosure @escaping () -> CGPoint, reduceMotion: Bool) {
+    /// sheet it waits. `people` are the faces of the moment's friends.
+    func play(
+        _ moment: TodayStore.Moment, with people: [Bubble.Person] = [], at point: @autoclosure @escaping () -> CGPoint,
+        reduceMotion: Bool
+    ) {
         arriving = nil
         let stars =
             switch moment.kind {
@@ -136,17 +150,19 @@ import SwiftUI
             }
         // In step with the gold pill, which slides in this long after the done pill.
         let goldAt = Instant.now + NudgeMotion.bonusDelay
-        guard !behindSheet else { return held.append((moment, point, reduceMotion, stars, goldAt)) }
-        play(moment, stars: stars, goldAt: goldAt, at: point(), reduceMotion: reduceMotion)
+        guard !behindSheet else { return held.append((moment, people, point, reduceMotion, stars, goldAt)) }
+        play(moment, with: people, stars: stars, goldAt: goldAt, at: point(), reduceMotion: reduceMotion)
     }
 
     private func play(
-        _ moment: TodayStore.Moment, stars: Int, goldAt: Instant, at point: CGPoint, reduceMotion: Bool
+        _ moment: TodayStore.Moment, with people: [Bubble.Person], stars: Int, goldAt: Instant, at point: CGPoint,
+        reduceMotion: Bool
     ) {
         switch moment.kind {
         case .done:
             lastDone = .now
             DoneHaptics.shared.play(.didIt)
+            light(up: people, for: moment.bubbleId, at: point)
             guard !reduceMotion else { return }
             burst(at: point, big: false)
             send(
@@ -182,16 +198,19 @@ import SwiftUI
     }
 
     /// The store's total went down. Behind a sheet that's the server paying less than the bubble showed: the moment still
-    /// plays, with the stars it was paid. Otherwise the stars still flying are for nothing.
+    /// plays, with the stars it was paid. Otherwise the stars still flying are for nothing; the friend stays lit, as they
+    /// were reached whatever it paid (spec 019).
     func fell(by drop: Int) {
-        guard let last = held.lastIndex(where: { $0.moment.counted && $0.stars > 0 }) else { return clear() }
+        guard let last = held.lastIndex(where: { $0.moment.counted && $0.stars > 0 }) else { return dropStars() }
         let less = min(drop, held[last].stars)
         held[last].stars -= less
         unsent = max(unsent - less, 0)
     }
 
-    /// Bubbles back on the board (a save refused): what waits behind the sheet for them doesn't play.
+    /// Bubbles back on the board (a save refused): what waits behind the sheet for them doesn't play, and nobody stays
+    /// lit for them.
     func cameBack(_ bubbles: Set<String>) {
+        lit.removeAll { bubbles.contains($0.bubbleId) }
         held.removeAll {
             guard bubbles.contains($0.moment.bubbleId) else { return false }
             if $0.moment.counted { unsent = max(unsent - $0.stars, 0) }
@@ -203,6 +222,11 @@ import SwiftUI
     /// waiting plays, stars in flight and bursts go, so no landing ticks play out of sight (from CodeRabbit), and the
     /// header shows the store's total. Today stays mounted under the other tabs (spec 009).
     func clear() {
+        dropStars()
+        lit = []
+    }
+
+    private func dropStars() {
         stop()
         held = []
         stars = []
@@ -223,6 +247,16 @@ import SwiftUI
         Task {
             try? await Task.sleep(for: NudgeMotion.Done.burstLife)
             bursts.removeAll { $0.id == burst.id }
+        }
+    }
+
+    private func light(up people: [Bubble.Person], for bubbleId: String, at point: CGPoint) {
+        guard !people.isEmpty else { return }
+        let new = Lit(bubbleId: bubbleId, origin: point, people: people)
+        lit.append(new)
+        Task {
+            try? await Task.sleep(for: NudgeMotion.Done.litLife)
+            lit.removeAll { $0.id == new.id }
         }
     }
 
@@ -273,6 +307,7 @@ struct DoneEffectsLayer: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
+            ForEach(effects.lit) { LitFaces(people: $0.people).position($0.origin) }
             ForEach(effects.bursts) { burst in
                 ParticleBurst(origin: burst.origin, big: burst.big)
                 Shockwave(origin: burst.origin, big: burst.big)
@@ -285,6 +320,33 @@ struct DoneEffectsLayer: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The friends' faces with your light on them: they glow gold for a moment, then fade.
+private struct LitFaces: View {
+    let people: [Bubble.Person]
+    @State private var isLit = false
+    @State private var isGone = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: -NudgeSpace.m) {
+            ForEach(Array(people.enumerated()), id: \.offset) { _, person in
+                FriendFace(name: person.name, photo: person.photo, size: 64)
+                    // A lit face isn't black in dark mode, the same as in setup.
+                    .environment(\.colorScheme, .light)
+                    .overlay(Circle().strokeBorder(NudgeColor.goldLight, lineWidth: 3))
+            }
+        }
+        .shadow(color: NudgeColor.gold, radius: isLit ? 24 : 0)
+        .scaleEffect(isLit || reduceMotion ? 1 : 0.6)
+        .opacity(isLit && !isGone ? 1 : 0)
+        .task {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.settle) { isLit = true }
+            do { try await Task.sleep(for: NudgeMotion.Done.litFade) } catch { return }
+            withAnimation(.easeIn(duration: 0.25)) { isGone = true }
+        }
     }
 }
 

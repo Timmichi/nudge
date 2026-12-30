@@ -326,6 +326,11 @@ extension TodayView {
                 name: face.name, photo: photos.photo(for: face.contactId), count: face.count,
                 left: today?.left(for: face.friendID) ?? 0)
         }
+        // The API sends a friend's short name only, so it also gives the initials.
+        let person = { (friend: TodayBoard.Friend) in
+            Bubble.Person(
+                name: friend.shortName, shortName: friend.shortName, photo: photos.photo(for: friend.contactId))
+        }
         let bubble = { (item: TodayBoard.Item) in
             // A server from before these rules sends no weekly limit, and its own stars show.
             let upTo = weekLimit == nil ? nil : item.starsUpTo
@@ -334,10 +339,7 @@ extension TodayView {
                 id: item.id, kind: item.kind, eyebrow: item.bubbleEyebrow(on: day), title: item.bubbleTitle,
                 subline: item.bubbleLine,
                 stars: upTo ?? item.starsShown,
-                // The API sends a friend's short name only, so it also gives the initials.
-                people: item.friends.map {
-                    Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
-                }, reminds: item.promise?.reminds == true)
+                people: item.friends.map(person), reminds: item.promise?.reminds == true)
             bubble.label = item.bubbleLabel(on: day, pastMidnight: pastMidnight)
             bubble.nudgeSays = item.nudgeSays
             bubble.starsUpTo = upTo != nil
@@ -364,6 +366,7 @@ extension TodayView {
             moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, covered: covered,
             onClearPlaying: onClearPlaying, undos: undos)
+        self.momentPeople = (moment?.friends ?? []).map(person)
         self.stillPromising = Set(
             board.days.flatMap(\.open).filter { $0.kind == .promise && $0.promise == nil }.map(\.id))
         self.flameAtStake = Set(
