@@ -1,18 +1,18 @@
 // A promise or reminder's line (docs/copy.md, "Names in sentences"; Tim, 2026-12-21): the thing, then the friend,
-// once. "Text them" for Jeun is "Text Jeun", "Read poems" for Ingrid is "Read poems with Ingrid", and "Dinner with
+// once. "Text them" for Jane is "Text Jane", "Read poems" for Ingrid is "Read poems with Ingrid", and "Dinner with
 // Noah" stays as it is. Code rules only, no AI. Coming up, the check-in, pings and Nudge's own notifications all show
 // this line, so they match.
 import { mentionedAt, plainName } from "./friend-names.js";
 import type { CountsAs } from "./stars.js";
 
 export interface Sentences {
-  // Every friend: "Hotpot with Ingrid, Jeun & Noah".
+  // Every friend: "Hotpot with Ingrid, Jane & Noah".
   sentence: string;
-  // For one line: "Hotpot with Ingrid +2"; two friends read "Ingrid & Jeun".
+  // For one line: "Hotpot with Ingrid +2"; two friends read "Ingrid & Jane".
   shortSentence: string;
 }
 
-// Verbs a person follows straight away, before a word like "how" or at the end: "Ask Jeun how the offer went".
+// Verbs a person follows straight away, before a word like "how" or at the end: "Ask Jane how the offer went".
 const TAKES_A_PERSON = new Set(
   "ask text call message email facetime phone ring ping dm tell remind send write help thank congratulate invite wish show teach bring buy give lend"
     .split(" "),
@@ -30,7 +30,7 @@ const THINGS = new Set(["a", "an", "the", "some"]);
 // Verbs that give someone something, so "her" after them is the person ("Bring her dinner", "Get her flowers"), and
 // the name goes before the thing ("Bring Sam the book").
 const GIVES = new Set("bring buy get give send make cook show tell text teach lend write wish".split(" "));
-// Words that are someone's after "her": "Text her mom" is "Text Jeun's mom".
+// Words that are someone's after "her": "Text her mom" is "Text Jane's mom".
 const THEIR_OWN = new Set(
   "mom mum dad mother father parents sister brother family husband wife boyfriend girlfriend partner kids son daughter baby grandma grandpa friend friends boss birthday place house dog cat"
     .split(" "),
@@ -44,7 +44,7 @@ const OTHER_VERBS =
     .split(" ");
 const VERBS = new Set([...TAKES_A_PERSON, ...MEETS_A_PERSON, ...OTHER_VERBS]);
 
-// What a line ends on that the name goes before: spaces, ".!?" and emoji ("Movie night with Jeun!", "Hotpot with
+// What a line ends on that the name goes before: spaces, ".!?" and emoji ("Movie night with Jane!", "Hotpot with
 // Ingrid 🍲").
 const ENDING = /(?:[\s.!?…]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F)+$/u;
 // A word: letters, with any apostrophes inside it ("she's").
@@ -56,7 +56,7 @@ export const joined = (names: string[]): string =>
 // One line's worth: two names, or the first and how many more ("Sam +2").
 export const shortened = (names: string[]): string => (names.length <= 2 ? joined(names) : `${names[0] ?? ""} +${String(names.length - 1)}`);
 
-// The first letter in capitals when its word is all lower case ("text Jeun" is "Text Jeun"; "iPhone" stays).
+// The first letter in capitals when its word is all lower case ("text Jane" is "Text Jane"; "iPhone" stays).
 function capitalised(line: string): string {
   const first = line.match(/\p{L}[\p{L}\p{M}'’]*/u);
   if (first?.index === undefined || first[0] !== first[0].toLowerCase()) return line;
@@ -88,8 +88,8 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
   const words: Word[] = [...title.matchAll(WORD)].map((m) => ({ text: m[0], at: m.index }));
   const lower = (word: Word | undefined) => word?.text.toLowerCase();
 
-  // him, her and them become the name; his, their and a "her" that is someone's become "Jeun's"; she and he too, with
-  // what's joined to them ("she's" is "Jeun's"). "They" stays: "how Jeun are" doesn't read.
+  // him, her and them become the name; his, their and a "her" that is someone's become "Jane's"; she and he too, with
+  // what's joined to them ("she's" is "Jane's"). "They" stays: "how Jane are" doesn't read.
   let swapped = title;
   for (const [i, word] of [...words.entries()].reverse()) {
     const [base = "", ...rest] = word.text.split(/(?=['’])/u);
@@ -108,7 +108,7 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
   if (swapped !== title) return swapped;
 
   // A verb that takes a person: the name goes straight after it when nothing follows or a word like "how" does ("Ask
-  // Jeun how the offer went"), or before the thing it gives ("Bring Sam the book"). A capital on the next word, with
+  // Jane how the offer went"), or before the thing it gives ("Bring Sam the book"). A capital on the next word, with
   // nothing after it but a word like "about", says the title names someone already ("Call June"); a title in Title
   // Case says nothing.
   const [verb, next, third] = words;
@@ -182,7 +182,7 @@ function midSentence(line: string, names: string[]): string {
   return `${line.slice(0, first.index)}${line.charAt(first.index).toLowerCase()}${line.slice(first.index + 1)}`;
 }
 
-// The check-in's question under a No (spec F7): "Still want to text Jeun?", or "Still want hotpot with Ingrid?" when the
+// The check-in's question under a No (spec F7): "Still want to text Jane?", or "Still want hotpot with Ingrid?" when the
 // line doesn't start with a verb.
 export function stillWantOf(sentence: string, names: string[]): string {
   const line = sentence.replace(/[.!?…]+$/u, "");

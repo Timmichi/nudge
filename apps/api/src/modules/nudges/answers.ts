@@ -2,7 +2,7 @@ import type pg from "pg";
 import { nudgeHidden } from "../../rules/nudges.js";
 import { staysOnToday } from "../../rules/today.js";
 import { insertedId, knownAction, lockYours } from "../promises/change.js";
-import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "../promises/read.js";
+import { answerable, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "../promises/read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "../promises/store.js";
 
@@ -16,8 +16,9 @@ export type NotTodayAnswer = { status: "not_found" | "not_open" | "not_rhythm" |
 export interface NudgeAnswerStore {
   // Skip: a just-in-time or birthday nudge answered no, for good and at no cost. Never a rhythm nudge (any
   // catch-up ends it) or a promise (that's Call it off). A resend with the same actionId changes
-  // nothing. `now` is the moment, for Undo's window.
-  skip(userId: string, today: string, now: Date, id: string, actionId: string): Promise<SkippedAnswer>;
+  // nothing. `today` is the day you tapped it, `now` the moment it got here, for Undo's window.
+  // null: too long ago (too_old, unless it's a resend).
+  skip(userId: string, today: string | null, now: Date, id: string, actionId: string): Promise<SkippedAnswer | { status: "too_old" }>;
   // Why a bubble can't go to tomorrow: "Catch up with Leo" comes on the due day, so it's always due_today.
   notToday(userId: string, id: string): Promise<NotTodayAnswer>;
 }
@@ -72,7 +73,7 @@ export async function skipIn(db: Db, userId: string, today: string, now: Date, i
     const bubble = await lockYours(db, userId, id);
     if (bubble === null) return { status: "not_found" };
     if (bubble.kind !== "nudge" || bubble.nudgeType === "rhythm") return { status: "not_skippable" };
-    const rows = bubble.rows.filter((r) => r.state === "open");
+    const rows = bubble.rows.filter((r) => answerable(bubble, r, today));
     if (rows.length === 0 || offTheBoard(bubble, today)) return { status: "not_open" };
     // Only the rows read (a friend in Recently deleted keeps theirs), so Undo puts back all it changed.
     for (const row of rows) {
@@ -88,7 +89,11 @@ export async function skipIn(db: Db, userId: string, today: string, now: Date, i
 export function nudgeAnswerStore(pool: pg.Pool): NudgeAnswerStore {
   return {
     skip(userId, today, now, id, actionId) {
-      return inTransaction(pool, (db) => skipIn(db, userId, today, now, id, actionId));
+      return inTransaction(pool, async (db) => {
+        if (today !== null) return skipIn(db, userId, today, now, id, actionId);
+        await lockYou(db, userId);
+        return (await resent(db, userId, id, actionId)) ?? { status: "too_old" };
+      });
     },
     async notToday(userId, id) {
       const bubble = isBubbleId(id) ? await readBubble(pool, userId, id) : null;

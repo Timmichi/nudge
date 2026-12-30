@@ -13,7 +13,7 @@ struct NudgeApp: App {
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
         private static var isGalleryLaunch: Bool {
-            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings", "-notes", "-setup"].contains {
+            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings", "-notes", "-story"].contains {
                 CommandLine.arguments.contains($0)
             }
         }
@@ -56,7 +56,7 @@ struct NudgeApp: App {
             // -settings: Settings (add -sheet for the delete sheet);
             // -notes: Notes with made-up notes (add -empty, -many, -one-friend or -failing);
             // -notifications: Settings › Notifications (add -one-off or -blocked);
-            // -setup: the first setup (add -step 2 for What's new).
+            // -story: the first setup, with no server (add -hopes to start after the talk).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
             } else if CommandLine.arguments.contains("-today") {
@@ -89,8 +89,8 @@ struct NudgeApp: App {
                 NotificationsSample(
                     oneOff: CommandLine.arguments.contains("-one-off"),
                     blocked: CommandLine.arguments.contains("-blocked"))
-            } else if CommandLine.arguments.contains("-setup") {
-                SetupSample()
+            } else if CommandLine.arguments.contains("-story") {
+                StorySample()
             } else if CommandLine.arguments.contains("-components") {
                 ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
             } else {
@@ -106,24 +106,27 @@ struct NudgeApp: App {
     }
 }
 
-/// Signed out: the sign-in screen. Signed in: Today.
+/// Signed out: the first setup, or the sign-in screen once that's finished. Signed in: Today.
 struct RootView: View {
     let session: SessionStore?
+    @State private var setup = SetupGate()
     @Environment(PushNotifications.self) private var push
 
     var body: some View {
         Group {
-            switch session?.state {
-            case nil, .signedOut:
+            switch setup.screen(for: session?.state) {
+            case .setup:
+                FirstSetup(session: session, onSaved: setup.saved, onEnd: { setup.finish(asksToNotify: $0) })
+            case .signIn:
                 SignInView(session: session)
             case .loading:
                 ProgressView()
-            case .signedIn(let userID):
+            case .home(let userID):
                 if let session {
                     // A new identity per user, so a different user never sees the last one's answer.
                     HomeView(
                         api: session.api, account: userID.uuidString, isTestUser: session.isTestUser,
-                        copySaved: session.copySaved, signOut: session.signOut
+                        copySaved: session.copySaved, asksToNotify: $setup.asksToNotify, signOut: session.signOut
                     )
                     .id(userID)
                     // For Settings › Staging's "Copy sign-in for the chat inspector" (StagingTodayGroup).
@@ -135,6 +138,7 @@ struct RootView: View {
         .task { await session?.watch() }
         // Signed out (by hand, expired or the account deleted): this phone stops getting that account's pings.
         .onChange(of: session?.state) { _, state in
+            setup.follow(state)
             if state == .signedOut { push.signedOut() }
         }
     }

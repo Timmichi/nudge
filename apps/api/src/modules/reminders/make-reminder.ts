@@ -14,11 +14,11 @@ export type MadeReminder =
   | { status: "made"; bubble: YourBubble; reminder: Reminder }
   | { status: "not_found" }
   // As for a call-off: nothing open on it, on its day (it would break), or from an earlier day (the check-in's).
-  | { status: "not_open" | "would_break" | "in_check_in" | "bad_request" };
+  | { status: "not_open" | "would_break" | "in_check_in" | "bad_request" | "too_old" };
 
 export interface MakeReminderStore {
-  // `today` is your Nudge day, `now` the moment. A resend with the same actionId answers what the first made.
-  makeReminder(userId: string, today: string, now: Date, id: string, actionId: string): Promise<MadeReminder>;
+  // `today` is the day you tapped it (null when that's too long ago: too_old, unless it's a resend), `now` the moment. A resend with the same actionId answers what the first made.
+  makeReminder(userId: string, today: string | null, now: Date, id: string, actionId: string): Promise<MadeReminder>;
 }
 
 export function makeReminderStore(pool: pg.Pool): MakeReminderStore {

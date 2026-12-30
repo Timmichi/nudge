@@ -3,6 +3,7 @@
 // from the start each time, in the order of the days things happened and never the order you told Nudge about them. So
 // logging a call for last Wednesday, or undoing it, needs no rule of its own. Pure: plain values in, no database and no
 // clock. Days are Nudge days (YYYY-MM-DD) in your time zone (day.ts).
+import { todayFor } from "./day.js";
 import { changeRhythm, renew, stretchOf, type RhythmFriend } from "./rhythm.js";
 import { addDays, dayNumber } from "./today.js";
 
@@ -142,6 +143,35 @@ function dueDays(friend: FriendHistory, today: string): LateDays {
 // A missed promise can be answered for 6 days. After that its question goes and the miss is final, so from then on any
 // catch-up ends it, like a due day.
 export const ANSWER_DAYS = 6;
+
+// The Nudge day something was tapped, when the phone sends it later (specs/020-offline "Saving"): the day of `madeAt`.
+// Today when it isn't said, or when a wrong clock puts it in the future; null when it was more than 6 days ago.
+// shortcut: read in the time zone you're in now, not where you tapped it; send the zone too if a trip ever moves a day.
+export function tapDay(user: { timeZone: string; daysAhead?: number }, madeAt: string | undefined, now: Date): string | null {
+  const today = todayFor(user, now).date;
+  if (madeAt === undefined) return today;
+  const tapped = todayFor(user, new Date(madeAt)).date;
+  if (tapped >= today) return today;
+  return tapped < addDays(today, -ANSWER_DAYS) ? null : tapped;
+}
+
+// Whether a promise for `day` could still be answered when you tapped (`tapped`), and was missed for good by the day that
+// got here.
+export const missedSince = (day: string, tapped: string, arrivedOn: string): boolean =>
+  day >= addDays(tapped, -ANSWER_DAYS) && day < addDays(arrivedOn, -ANSWER_DAYS);
+
+// When a new or changed promise or reminder was tapped: `at` its moment, `today` its Nudge day. It can be older than an
+// answer can and still save, while its own day hasn't passed: after 6 days `today` is the real one, and `tappedOn` still
+// the day of the tap.
+export interface Tap {
+  today: string;
+  tappedOn: string;
+  at: Date;
+}
+export function tapOf(user: { timeZone: string; daysAhead?: number }, madeAt: string | undefined, now: Date): Tap {
+  const at = madeAt === undefined ? now : new Date(Math.min(Date.parse(madeAt), now.getTime()));
+  return { today: tapDay(user, madeAt, now) ?? todayFor(user, now).date, tappedOn: todayFor(user, at).date, at };
+}
 
 // The first day you can say you kept a late promise ("I did it earlier", specs/008-stars-streak "Logging an earlier
 // day"): 6 days back, and never before you made it. A date of a repeat written after its day still takes that day.

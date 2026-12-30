@@ -50,8 +50,8 @@ const StreakSheet = z.object({
 const FinishedSeen = z.object({ day: Day });
 const Seen = z.object({
   days: z.int().min(0),
-  // The day of the loss whose sheet the app showed, if it showed one.
-  lostOn: Day.nullable(),
+  // The day of the loss whose sheet the app showed, if it showed one; the app leaves an empty one out.
+  lostOn: Day.nullish(),
 });
 
 // The streak and stars sheets (specs/008-stars-streak "The API"), and what the app has shown of the streak.
@@ -133,7 +133,7 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        await checkIns.seen(account, request.body.days, request.body.lostOn);
+        await checkIns.seen(account, request.body.days, request.body.lostOn ?? null);
         return reply.code(204).send(null);
       },
     );

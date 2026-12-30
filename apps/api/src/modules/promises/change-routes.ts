@@ -5,12 +5,13 @@ import { partsOfDay, setsBoth } from "../../rules/part-of-day.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
+import { tapOf } from "../../rules/late.js";
 import type { CheckInStore } from "../checkin/store.js";
 import type { UserStore } from "../me/users.js";
 import { Day } from "../regulars/shape.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import type { PromiseChanges } from "./change.js";
-import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Place, Title } from "./routes.js";
+import { BadRequest, Clock, Details, FriendIds, hasDuplicates, madeAt, NotFound, Place, Title } from "./routes.js";
 import { ClearedStreak, streakAfter } from "./answer-routes.js";
 import { BubbleShape, present } from "./shape.js";
 
@@ -32,6 +33,7 @@ const ChangePromise = z.object({
   actionId: z.uuid().optional(),
   // "Move your reminder too?" when the day or time changes: move (also when left out) or keep.
   reminder: z.enum(["move", "keep"]).optional(),
+  madeAt,
 });
 const PromiseIt = z.object({
   day: z.iso.date(),
@@ -44,6 +46,7 @@ const PromiseIt = z.object({
   place: Place.optional(),
   // The app's id for this tap: a resend with it answers the same changeId (or, once undone, the nudge as it is).
   actionId: z.uuid().optional(),
+  madeAt,
 });
 // The promise, as before, plus changeId for Undo: left out for a promise made before Undo could take it back. And
 // streak: the flame, when nobody is late.
@@ -79,7 +82,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the " +
             "past is dropped; a move's Undo puts them back) and keep leaves them. With another part of the day, or a " +
             "time in place of one, pings you didn't pick become the new choice's own. 409 not_open " +
-            "when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.",
+            "when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not. madeAt: when it " +
+            "was tapped, for one sent later: its day and the new one are judged as of then (as of now once that was more than 6 days ago).",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: ChangePromise,
@@ -87,7 +91,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         },
       },
       async (request, reply) => {
-        const { remove = [], friendIds, ...sent } = request.body;
+        const { remove = [], friendIds, madeAt: tapped, ...sent } = request.body;
         const removing = new Set(remove);
         if (friendIds?.length === 0) return reply.code(400).send({ error: "no_friend" });
         const both = Removable.options.some((field) => removing.has(field) && sent[field] !== undefined);
@@ -100,7 +104,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const result = await bubbles.change(request.userId, now.date, moment, request.params.id, changes);
+        const { today, tappedOn } = tapOf(account, tapped, moment);
+        const result = await bubbles.change(request.userId, today, moment, request.params.id, changes, tappedOn);
         if (result.status === "changed") {
           const answer = { bubble: present(result.bubble, now) };
           return result.changeId === null ? answer : { ...answer, changeId: result.changeId };
@@ -127,7 +132,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "was answered). time or partOfDay, never both (400). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId " +
             "answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). " +
             "Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a " +
-            "day before today (past_due_day is going: never sent); 409 not_open when it was already answered.",
+            "day before today (past_due_day is going: never sent); 409 not_open when it was already answered. madeAt: when it was tapped, " +
+            "as for a change; a nudge that ended since then can still be promised.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: PromiseIt,
@@ -140,7 +146,9 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const result = await bubbles.promise(request.userId, now.date, moment, request.params.id, request.body);
+        const { madeAt: tapped, ...changes } = request.body;
+        const { today, tappedOn } = tapOf(account, tapped, moment);
+        const result = await bubbles.promise(request.userId, today, moment, request.params.id, changes, tappedOn);
         if (result.status === "promised") {
           const bubble = { ...present(result.bubble, now), streak: await streakAfter(checkIns, request, account, moment) };
           return result.changeId === null ? bubble : { ...bubble, changeId: result.changeId };

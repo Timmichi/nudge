@@ -66,6 +66,33 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     expect((await remove(a, basketball)).json()).toEqual({ error: "in_check_in" });
   });
 
+  // specs/020-offline, "Saving": deleted on the subway on Friday, sent on Saturday, its day, or on Sunday. Tapped on its
+  // day it's still refused, and a clock set ahead counts as now. Break: judged by the day it arrives.
+  it("judges one sent later by the day it was tapped", async () => {
+    const sentLater = (tapped: string) => call(a, "DELETE", `/v1/bubbles/${basketball}?madeAt=${at(tapped).toISOString()}`);
+    accounts.clock.now = at("2026-12-12");
+    expect((await sentLater("2026-12-12")).json()).toEqual({ error: "on_its_day" });
+    expect((await sentLater("2026-12-20")).json()).toEqual({ error: "on_its_day" });
+    expect((await sentLater("2026-12-11")).statusCode).toBe(204);
+    await restore(a, basketball);
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-14");
+    expect((await call(a, "DELETE", `/v1/bubbles/${lunch}?madeAt=${at("2026-12-12").toISOString()}`)).statusCode).toBe(204);
+    expect((await recentlyDeleted(a)).map((p) => p.id)).toEqual([lunch]);
+  });
+
+  // From /code-review: lunch with Sam and Priya, deleted on Friday with no connection; on its day another phone says you
+  // did it with Sam. Break: the late delete taking Sam's answer out of the history with it.
+  it("keeps one whose friend has an answer by the time a late delete arrives", async () => {
+    const priya = await friend(a, "Priya");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-12");
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
+    const late = await call(a, "DELETE", `/v1/bubbles/${lunch}?madeAt=${at("2026-12-11").toISOString()}`);
+    expect(late.json()).toEqual({ error: "not_open" });
+    expect(await recentlyDeleted(a)).toEqual([]);
+  });
+
   // Break: not brought back, or brought back open after its day (it would break in the check-in).
   it("restores it, open before its day and called off after", async () => {
     await remove(a, basketball);

@@ -97,7 +97,7 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
   });
 
   it.each([
-    "Added a promise to go to the gym with June on Friday.",
+    "Added a promise to go to the gym with Jayne on Friday.",
     "Saved it for you.",
     "It's on your list.",
     "Nothing left to do, I saved it.",

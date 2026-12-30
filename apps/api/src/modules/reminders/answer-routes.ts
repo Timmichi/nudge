@@ -4,7 +4,8 @@ import { z } from "zod";
 import { todayFor } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
-import { NotFound } from "../promises/routes.js";
+import { tapOf } from "../../rules/late.js";
+import { madeAt, NotFound } from "../promises/routes.js";
 import type { RegularStore } from "../regulars/store.js";
 import type { ReminderAnswers } from "./answers.js";
 import { present } from "./routes.js";
@@ -22,6 +23,7 @@ const NewDay = Action.extend({
   // A date (Tomorrow, This weekend, Next week, worked out on the phone from the day Today shows), or left out (or null)
   // for No day yet.
   day: z.iso.date().nullish(),
+  madeAt,
 });
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_day", "past_ping", "same_rule_day"]) });
 const CantUndo = z.object({ error: z.enum(["nothing_to_undo", "too_late"]) });
@@ -99,7 +101,8 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
             "days before it as before the old day, in place of those not sent yet; one that would be in the past is " +
             "left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: " +
             "No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a " +
-            "resend answers it as it is. 400 past_day for a day before today. One date of a repeat has no WHEN IT HAPPENS and " +
+            "resend answers it as it is. 400 past_day for a day before today (before the day of madeAt, for one sent later). " +
+            "One date of a repeat has no WHEN IT HAPPENS and " +
             "no No day yet (400 bad_request), and can't move onto another of its repeat's dates (400 same_rule_day).",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
@@ -108,9 +111,11 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
         },
       },
       async (request, reply) => {
-        const result = await answersFor(request.userId, users, (account) =>
-          answers.newDay(account.id, account.timeZone, clock(), request.params.id, request.body.actionId, request.body.day ?? null),
-        );
+        const { actionId, day = null, madeAt: tapped } = request.body;
+        const result = await answersFor(request.userId, users, (account) => {
+          const now = clock();
+          return answers.newDay(account.id, account.timeZone, now, request.params.id, actionId, day, tapOf({ timeZone: account.timeZone }, tapped, now).today);
+        });
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "answered") return reply.code(400).send({ error: result.status });
         return present(result.reminder);

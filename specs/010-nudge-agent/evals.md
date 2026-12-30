@@ -7,7 +7,7 @@ notes, said many different ways.
 ## Why
 
 On 2026-12-16 Tim found that the chat answers the same message differently from one try to the next, and gets
-everyday phrasings wrong ("June" for Jeun, "remind me" making a promise). The core jobs have to work for most of the
+everyday phrasings wrong ("Jayne" for Jane, "remind me" making a promise). The core jobs have to work for most of the
 ways people say them, every time. So each job is tested with several phrasings, each phrasing 3 times.
 
 ## How a case passes
@@ -37,7 +37,7 @@ calls"), to see whether the model or our code is slow.
 
 ## The rows
 
-Each row is one job with one right answer, said at least 5 ways. Friends on every account: Noah, Jeun, Sam, Priya,
+Each row is one job with one right answer, said at least 5 ways. Friends on every account: Noah, Jane, Sam, Priya,
 Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row says otherwise.
 
 | Row | Example | Right answer |
@@ -65,7 +65,7 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | No day said | call Noah | Day empty and Needed |
 | A name that isn't a friend | dinner with Lily Friday | "Who is Lily?" |
 | Two friends with that name | dinner with Sam Friday (Sam Kim and Sam Lee) | Asks which Sam (rule 7) |
-| Remind me, never a promise | Remind me to text Jeun happy birthday on Friday | A reminder, never a promise |
+| Remind me, never a promise | Remind me to text Jane happy birthday on Friday | A reminder, never a promise |
 | This weekend | Coffee with Priya this weekend | Promise, Priya, Saturday, no time (rule 3) |
 | Next Friday | Dinner with Noah next Friday | Promise, Noah, the Friday of next week, no time (rule 4) |
 | Didn't catch that | J, Hhjk | "I didn't catch that…", no card (rule 10) |
@@ -82,7 +82,7 @@ adds a second promise.
 
 ## What the phone shows
 
-A right answer from the server can still look wrong on the phone: the app once dropped an idea's friend, so "Send Jeun
+A right answer from the server can still look wrong on the phone: the app once dropped an idea's friend, so "Send Jane
 a photo" showed for Just you. So the answers themselves are checked again by the app's own card code, at no cost a
 run: `--keep-answers` (on the whole tuning set) saves each passing chat case's answers to
 `apps/ios/Tests/AgentAnswers.json`, and `AgentAnswerTests` sends the case's messages through the chat with them. On

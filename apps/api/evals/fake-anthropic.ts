@@ -1,6 +1,6 @@
 // A stand-in for Anthropic's Messages API, for `--fake`: proves the stage, the checks and the report work with no
 // key and no cost. It answers every chat message with what Nudge said to Tim on 2026-12-16 ("Added a promise to go to
-// the gym with June on Friday.", June not one of his friends), so the run shows the checks catching that answer.
+// the gym with Jayne on Friday.", Jayne not one of their friends), so the run shows the checks catching that answer.
 import { createServer, type Server } from "node:http";
 import { listen } from "./harness.js";
 
@@ -24,10 +24,10 @@ function answerFor(request: { max_tokens: number; system: string | { text: strin
   if (system.startsWith("You read new lines")) return readingFor(content as string);
   const sent = JSON.stringify(content);
   const today = /\\"today\\":\\"(\d{4}-\d{2}-\d{2})\\"/.exec(sent)?.[1] ?? "2099-01-01";
-  const gym = { kind: "promise", ref: "", what: "Go to the gym", details: "", day: today, dayAsDate: "", dayFromNote: 0, time: "", timeWords: "", friends: [{ name: "June", friend: "", between: [] }] };
+  const gym = { kind: "promise", ref: "", what: "Go to the gym", details: "", day: today, dayAsDate: "", dayFromNote: 0, time: "", timeWords: "", friends: [{ name: "Jayne", friend: "", between: [] }] };
   const card = { ...gym, countsAs: "meet_up", pings: [], needed: [] };
   // The form's one answer object (tell.ts, Form): the fields a cards answer doesn't use are empty.
-  return { line: "Added a promise to go to the gym with June on Friday.", answer: { kind: "cards", talk: "", cards: [card], refs: [], ideas: [], words: "" } };
+  return { line: "Added a promise to go to the gym with Jayne on Friday.", answer: { kind: "cards", talk: "", cards: [card], refs: [], ideas: [], words: "" } };
 }
 
 // The answer as Anthropic streams it (the server reads it with messages.stream).

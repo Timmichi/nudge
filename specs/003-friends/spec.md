@@ -148,7 +148,8 @@ girls to guys?", stored on each friend and shown as pronouns, not as "girl, guy,
   other sentences, notifications and the titles it writes keep using names (`docs/copy.md`, rule 3), and nudges, the
   note reader and the friend page don't read it.
 - **What the AI gets:** a look-up's counts, or the friends that matched, and the pronouns of the friends the chat is
-  about (spec 010, decision 11). They are never in the friends list sent with every message, and never sent with nudges.
+  about (spec 010, decision 11). With none saved it is told so, and to use the name or "they" unless you or a note say
+  he or she (2026-12-28: told nothing, it guessed from the name). They are never in the friends list sent with every message, and never sent with nudges.
 - **Private:** only you see it. A linked friend never sees what you picked for them.
 - **Not logged** in `friend_changes`: like a name, it's a correction, not a change in the relationship.
 

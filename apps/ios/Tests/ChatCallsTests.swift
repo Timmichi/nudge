@@ -110,14 +110,14 @@ struct ChatCallsTests {
             ])
     }
 
-    /// Tim, 2026-12-18: "Send Jeun a photo" showed "Just you" with "Counts as Text", and a walk alone counted as a meet
+    /// Tim, 2026-12-18: "Send Jane a photo" showed "Just you" with "Counts as Text", and a walk alone counted as a meet
     /// up. An idea's card is for the friends the server says (an older server sends none), and one for nobody asks who
     /// it's for (Tim, 2026-12-22). Break: an idea's friend lost, or a card for nobody that doesn't ask.
     @Test func ideasKeepTheirFriendsAndOneForNobodyAsks() async throws {
         let transport = StubTransport(
             json: """
                 {"outcome":"answered","line":"3 ideas for you","answer":{"kind":"ideas","ideas":[
-                {"text":"Send Jeun a photo","details":"","countsAs":"text","friendIds":["j1"]},
+                {"text":"Send Jane a photo","details":"","countsAs":"text","friendIds":["j1"]},
                 {"text":"Go for a walk","details":"","countsAs":"meet_up","friendIds":[]},
                 {"text":"Cook dinner","details":"","countsAs":"meet_up"}]}}
                 """)

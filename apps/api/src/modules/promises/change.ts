@@ -4,7 +4,7 @@ import { dueBubbleAgain } from "../nudges/due-bubble.js";
 import { endIdeas } from "../nudges/ideas.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { sameTiming, timingAfter, type PartOfDay } from "../../rules/part-of-day.js";
-import { fingerprint, isBubbleId, isMakeUp, readBubble, type Db, type YourBubble } from "./read.js";
+import { answerable, fingerprint, isBubbleId, isMakeUp, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
 import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
@@ -128,15 +128,16 @@ export async function setFriends(db: Db, userId: string, bubble: YourBubble, fri
 export interface ChangeStore {
   // Before its day anything changes; on its day not the day, and nobody is taken off. A move is kept in
   // bubble_changes, for Undo and the promise's history; `now` is the moment, for Undo's window.
-  change(userId: string, today: string, now: Date, id: string, changes: PromiseChanges): Promise<Changed>;
+  // tappedOn: the day it was tapped, however long ago (rules/late.ts Tap). Left out, today.
+  change(userId: string, today: string, now: Date, id: string, changes: PromiseChanges, tappedOn?: string): Promise<Changed>;
   // The nudge becomes a promise, kept in bubble_changes for Undo; one already a promise is answered as it is.
-  // `now` is the moment, for Undo's window.
-  promise(userId: string, today: string, now: Date, id: string, changes: NudgePromised): Promise<Promised>;
+  // `now` is the moment, for Undo's window. A nudge that ended with its day can be, tapped on that day (`today`).
+  promise(userId: string, today: string, now: Date, id: string, changes: NudgePromised, tappedOn?: string): Promise<Promised>;
 }
 
 export function changeStore(pool: pg.Pool): ChangeStore {
   return {
-    change(userId, today, now, id, changes) {
+    change(userId, today, now, id, changes, tappedOn = today) {
       return inTransaction(pool, async (db) => {
         // One action at a time for you, so a resend that arrives while the first is still saving waits and finds it.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -187,7 +188,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const to = { day: changes.day ?? bubble.day, ...timing };
         const pingsBefore =
           retimed && changes.reminder !== "keep"
-            ? await movePromiseReminder(db, userId, now, bubble.id, from, to)
+            ? await movePromiseReminder(db, userId, now, bubble.id, from, to, tappedOn)
             : null;
         if (after !== undefined) {
           await setFriends(db, userId, bubble, after, today);
@@ -219,7 +220,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         return { status: "changed", bubble: changed, changeId: insertedId(change.rows) };
       });
     },
-    promise(userId, today, now, id, changes) {
+    promise(userId, today, now, id, changes, tappedOn = today) {
       return inTransaction(pool, async (db) => {
         // One action at a time for you, so a resend that arrives while the first is still saving waits and finds it.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -236,7 +237,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (bubble === null) return { status: "not_found" };
         // Already a promise (a resend from an app that sends no actionId): its promise's change, if it still stands.
         if (bubble.kind === "promise") return { status: "promised", bubble, changeId: await promisedChange(db, bubble.id) };
-        if (bubble.state !== "open") return { status: "not_open" };
+        if (!bubble.rows.some((r) => answerable(bubble, r, tappedOn))) return { status: "not_open" };
         if (changes.day < today) return { status: "past_day" };
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
@@ -261,7 +262,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           time: timing.time,
           part_of_day: timing.partOfDay,
         });
-        await db.query("update bubble_members set promised_on = $3 where bubble_id = $1 and user_id = $2 and state = 'open'", [
+        await db.query("update bubble_members set promised_on = $3, state = 'open' where bubble_id = $1 and user_id = $2 and state in ('open', 'expired')", [
           bubble.id,
           userId,
           today,

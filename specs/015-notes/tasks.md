@@ -39,7 +39,7 @@ Server
   card in the API.
 - [x] **S8. Nudges from notes overnight** (`from_line`, the key, 3 a morning, quote check, consent). Shows the spec's
   "Nudges from notes" rules with a fake AI and clock; deleting the line ends its open nudge.
-- [ ] **S9. The words around it**: consent sheet, "I don't know much about Jeun yet…", "Set Noah's birthday?".
+- [ ] **S9. The words around it**: consent sheet, "I don't know much about Jane yet…", "Set Noah's birthday?".
 
 iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
 - [x] **I1. NudgeUI: a note line with its tags** and the empty tag spot (frame `Notes/today · tags appear`).

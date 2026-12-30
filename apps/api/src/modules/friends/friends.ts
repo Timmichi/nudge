@@ -20,6 +20,10 @@ export interface Birthday {
 export const pronounChoices = ["she", "he", "they"] as const;
 export type Pronouns = (typeof pronounChoices)[number];
 
+// "What would you like with Leo?" in the first setup (specs/019-first-setup, "What gets saved").
+export const friendHopeChoices = ["closer", "steady", "back", "gentle"] as const;
+export type FriendHope = (typeof friendHopeChoices)[number];
+
 // A friend's name in parts (specs/003-friends, "Names and contact photo"): only the first name is needed.
 export interface Names {
   firstName: string;
@@ -38,6 +42,8 @@ export interface Friend extends Names {
   birthday: Birthday | null;
   // null when not set, which is fine: nothing guesses it.
   pronouns: Pronouns | null;
+  // Empty when never asked.
+  hopes: FriendHope[];
   pips: number;
   // Your local date (YYYY-MM-DD), or null before the first catch-up (F4).
   lastCaughtUpOn: string | null;
@@ -66,6 +72,7 @@ export interface NewFriend extends Names {
   rhythmDays: number | null;
   birthday: Birthday | null;
   pronouns: Pronouns | null;
+  hopes: FriendHope[];
 }
 
 // A friend in Recently deleted, with the local day they were deleted.
@@ -136,6 +143,7 @@ interface Row {
   birthday_year: number | null;
   birthday_nudges: boolean;
   pronouns: Pronouns | null;
+  hopes: FriendHope[];
   nudges_a_day: number;
   pips: number;
   last_caught_up_on: string | null;
@@ -157,7 +165,7 @@ export function cancelledOnSql(row: string): string {
 // Recently deleted is hidden everywhere.
 const columns = `id, deleted_at, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
   rhythm_days, rhythm_due_on::text as rhythm_due_on, next_rhythm_days, ${cancelledOnSql("f")} as cancelled_on,
-  birthday_month, birthday_day, birthday_year, birthday_nudges, pronouns, nudges_a_day, pips,
+  birthday_month, birthday_day, birthday_year, birthday_nudges, pronouns, hopes, nudges_a_day, pips,
   last_caught_up_on::text as last_caught_up_on, ${daySql("created_at", "$2")}::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
 
@@ -203,6 +211,7 @@ export function friendFrom(row: Row): StoredFriend {
         ? null
         : { month: row.birthday_month, day: row.birthday_day, year: row.birthday_year },
     pronouns: row.pronouns,
+    hopes: row.hopes,
     pips: row.pips,
     lastCaughtUpOn: row.last_caught_up_on,
     nudgesADay: row.nudges_a_day,
@@ -283,8 +292,8 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
         const result = await db.query<Row>(
           `with friend as (
              insert into friends (user_id, name, first_name, middle_name, last_name, contact_id, rhythm_days,
-                                  birthday_month, birthday_day, birthday_year, pronouns)
-             select id, $11, $3, $4, $5, $6, $7, $8, $9, $10, $12 from users where id = $1
+                                  birthday_month, birthday_day, birthday_year, pronouns, hopes)
+             select id, $11, $3, $4, $5, $6, $7, $8, $9, $10, $12, $13 from users where id = $1
              returning *
            ), first_pips as (
              insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
@@ -304,6 +313,7 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
             friend.birthday?.year ?? null,
             joinedName(friend),
             friend.pronouns,
+            friend.hopes,
           ],
         );
         const row = result.rows[0];
@@ -383,6 +393,7 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
         }
         if (changes.contactId !== undefined) set("contact_id", changes.contactId);
         if (changes.pronouns !== undefined) set("pronouns", changes.pronouns);
+        if (changes.hopes !== undefined) set("hopes", changes.hopes);
         if (changes.nudgesADay !== undefined) set("nudges_a_day", changes.nudgesADay);
         if (changes.birthdayNudges !== undefined) set("birthday_nudges", changes.birthdayNudges);
         if (changes.birthday !== undefined) {

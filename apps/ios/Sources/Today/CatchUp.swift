@@ -63,7 +63,7 @@ extension TodayStore {
     func caughtUp(_ item: TodayBoard.Item, by countsAs: CountsAs, on day: String? = nil) async {
         guard let friend = item.friends.first else { return }
         let id = UUID()
-        let done = startDone(item.id, countsAs, with: plainName(friend.shortName), shown: countsAs.stars)
+        let done = startDone(item.id, countsAs, with: [friend], shown: countsAs.stars)
         await save("Caught up", hiding: item.id, stars: done.moved) { [api] in
             await CatchUpCalls.caughtUp(api, friendId: friend.id, id: id, countsAs: countsAs, day: day)
         } then: { [weak self] made in
