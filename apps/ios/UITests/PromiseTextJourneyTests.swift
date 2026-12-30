@@ -7,7 +7,7 @@ final class PromiseTextJourneyTests: XCTestCase {
     /// Break: Details' second line and on typed behind the keyboard, as it grows low on the sheet.
     @MainActor
     func testDetailsStaysAboveTheKeyboardAsItGrows() throws {
-        let app = try newPromiseForJeun()
+        let app = try newPromiseForJane()
         app.descendants(matching: .any)["sheet-title-field"].typeText("Call mom")
         let keyboard = app.keyboards.firstMatch
         app.buttons["keyboard-strip-hide"].tap()
@@ -33,7 +33,7 @@ final class PromiseTextJourneyTests: XCTestCase {
     /// Break: Details taking more than the server's 2,000 characters, so Promise it fails with "Couldn't save".
     @MainActor
     func testDetailsStopsAtTwoThousand() throws {
-        let app = try newPromiseForJeun()
+        let app = try newPromiseForJane()
         app.descendants(matching: .any)["sheet-title-field"].typeText("Call mom")
         app.buttons["keyboard-strip-hide"].tap()
         let details = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Optional'"))
@@ -52,7 +52,7 @@ final class PromiseTextJourneyTests: XCTestCase {
     /// Break: long Details running on under the buttons, where nobody can see it, and taking a tap beside Cancel.
     @MainActor
     func testATapBesideCancelDoesNotReachDetails() throws {
-        let app = try newPromiseForJeun()
+        let app = try newPromiseForJane()
         app.descendants(matching: .any)["sheet-title-field"].typeText("Call mom")
         app.buttons["keyboard-strip-hide"].tap()
         let details = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Optional'"))
@@ -78,14 +78,14 @@ final class PromiseTextJourneyTests: XCTestCase {
     /// move down a line as it wraps, and back up when it's one line again).
     @MainActor
     func testTheCardMakesRoomOnlyAsTheTitleWraps() throws {
-        let app = try newPromiseForJeun()
+        let app = try newPromiseForJane()
         let day = app.buttons["promise-day"]
         XCTAssertTrue(day.waitForExistence(timeout: 5), "The new promise shows its day")
         let title = app.descendants(matching: .any)["sheet-title-field"]
-        // The small one under the title: Friends, behind the sheet, has a row for Jeun too.
+        // The small one under the title: Friends, behind the sheet, has a row for Jane too.
         let face = try XCTUnwrap(
-            app.buttons.matching(NSPredicate(format: "label == 'Jeun'")).allElementsBoundByIndex
-                .first { $0.frame.width < 100 && $0.frame.minY > title.frame.minY }, "Jeun's face should show")
+            app.buttons.matching(NSPredicate(format: "label == 'Jane'")).allElementsBoundByIndex
+                .first { $0.frame.width < 100 && $0.frame.minY > title.frame.minY }, "Jane's face should show")
         title.typeText("Dinner")
         sleep(1)
         attachScreenshot(named: "title-short")
@@ -111,7 +111,7 @@ final class PromiseTextJourneyTests: XCTestCase {
     /// Break: the name typed to find a friend showing the title's "0 left", as if it were the promise's words.
     @MainActor
     func testFindingANameShowsNoCounter() throws {
-        let app = try launchWithJeun()
+        let app = try launchWithJane()
         tab(app, "Today")
         let new = app.buttons["New promise"]
         XCTAssertTrue(new.waitForExistence(timeout: 10), "＋ Promise should show on Today")
@@ -120,7 +120,7 @@ final class PromiseTextJourneyTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5), "＋ Promise should open with Who is it with?")
         sleep(1)
         let day = app.buttons["promise-day"].frame.minY
-        title.typeText("Jeun and everyone from the Saturday league")
+        title.typeText("Jane and everyone from the Saturday league")
         sleep(1)
         attachScreenshot(named: "finding-a-name")
         let counter = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'characters left'")).firstMatch
@@ -132,7 +132,7 @@ final class PromiseTextJourneyTests: XCTestCase {
     /// Break: at a large text size, the question on two lines drawn over the faces after Return picks a friend.
     @MainActor
     func testALargeQuestionDoesNotCoverTheFaces() throws {
-        let app = try launchWithJeun()
+        let app = try launchWithJane()
         app.terminate()
         app.launchArguments = [
             "-appearance", "light", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
@@ -145,21 +145,21 @@ final class PromiseTextJourneyTests: XCTestCase {
         let title = app.descendants(matching: .any)["sheet-title-field"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "＋ Promise should open with Who is it with?")
         sleep(1)
-        title.typeText("Jeu\n")
+        title.typeText("Jan\n")
         sleep(1)
         attachScreenshot(named: "large-question")
         let face = try XCTUnwrap(
-            app.buttons.matching(NSPredicate(format: "label == 'Jeun'")).allElementsBoundByIndex
-                .first { $0.frame.width < 100 && $0.frame.minY > title.frame.minY }, "Jeun's face should show")
+            app.buttons.matching(NSPredicate(format: "label == 'Jane'")).allElementsBoundByIndex
+                .first { $0.frame.width < 100 && $0.frame.minY > title.frame.minY }, "Jane's face should show")
         XCTAssertGreaterThan(
             face.frame.minY - title.frame.minY, title.frame.height * 1.8, "The faces should be under both lines")
     }
 
-    /// A new promise from Jeun's menu, the keyboard on its title.
+    /// A new promise from Jane's menu, the keyboard on its title.
     @MainActor
-    private func newPromiseForJeun() throws -> XCUIApplication {
-        let app = try launchWithJeun()
-        app.buttons["Jeun"].press(forDuration: 1)
+    private func newPromiseForJane() throws -> XCUIApplication {
+        let app = try launchWithJane()
+        app.buttons["Jane"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         let title = app.descendants(matching: .any)["sheet-title-field"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
@@ -169,7 +169,7 @@ final class PromiseTextJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func launchWithJeun() throws -> XCUIApplication {
+    private func launchWithJane() throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -183,12 +183,12 @@ final class PromiseTextJourneyTests: XCTestCase {
             if onScreen == nil { sleep(1) }
         }
         try XCTUnwrap(onScreen, "Should land on Today, with Add a friend").tap()
-        app.textFields["First name"].typeText("Jeun\n")
+        app.textFields["First name"].typeText("Jane\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
-        app.buttons["Add Jeun"].tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
+        app.buttons["Add Jane"].tap()
+        XCTAssertTrue(app.buttons["Jane"].waitForExistence(timeout: 10), "Jane should be in the list")
         return app
     }
 
