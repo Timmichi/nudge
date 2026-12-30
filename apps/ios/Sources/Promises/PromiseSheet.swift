@@ -1173,7 +1173,7 @@ struct PromiseSheet: View {
         let repeats = newRepeat?.pick?.sent(from: draft.day)
         saving = true
         // shortcut: one that repeats, or is made from a reminder, needs a connection: a repeat's dates are the server's,
-        // and a reminder doesn't wait on this phone yet.
+        // and the reminder is deleted only once its promise is saved.
         if repeats == nil, sent == nil, case .new(_, _, _, nil) = mode {
             let refused = await store.make(
                 PromiseItem(id: newId, draft.trimmed, friends: friends), reminder: newReminder)

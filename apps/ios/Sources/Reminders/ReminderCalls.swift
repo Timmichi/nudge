@@ -57,6 +57,13 @@ extension ReminderItem {
         return open
     }
 
+    /// A new one as its card has it, until the server does. Pings left to the server are today's default.
+    init(making fields: ReminderDraft, id: String, now: Date = .now) {
+        let usual = fields.happensOn == nil ? [ReminderCardPings.new(day: NudgeDay.of(now), now: now)] : []
+        self.init(id: id, what: "", details: "", pings: usual)
+        self = changed(to: fields)
+    }
+
     /// As a change leaves it, until the server has that.
     func changed(to fields: ReminderDraft) -> ReminderItem {
         var changed = self
@@ -143,17 +150,22 @@ enum ReminderCalls {
 
     /// POST /v1/reminders. A resend with the same `actionId` answers the reminder already made. Refused with
     /// `past_ping` (a ping not in the future), `bad_request` (a day before today) or `not_found` (the friend is gone).
-    static func make(_ api: Client, actionId: String, _ fields: ReminderDraft) async -> Saving.Answer<ReminderItem> {
+    /// - Parameters:
+    ///   - id: the reminder's own, made on this phone.
+    ///   - madeAt: when you saved it: its day and pings are judged as of then.
+    static func make(
+        _ api: Client, id: String? = nil, actionId: String, _ fields: ReminderDraft, madeAt: Date? = nil
+    ) async -> Saving.Answer<ReminderItem> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             switch try await api.makeReminder(
                 body: .json(
                     .init(
-                        actionId: actionId, friendId: fields.friendId,
+                        id: id, actionId: actionId, friendId: fields.friendId,
                         what: fields.what.trimmingCharacters(in: .whitespacesAndNewlines),
                         details: details.isEmpty ? nil : details, happensOn: fields.happensOn,
                         pings: fields.pings?.map { .init(day: $0.day, time: $0.time) },
-                        fromBubbleId: fields.fromBubbleId)))
+                        fromBubbleId: fields.fromBubbleId, madeAt: madeAt)))
             {
             case .created(let made): return .saved(item(try made.body.json))
             case .ok(let resent): return .saved(item(try resent.body.json))
