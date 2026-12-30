@@ -122,6 +122,7 @@ struct FriendsView: View {
                 friend: friend, store: store, board: today, photos: photos,
                 saved: { store.show($0, with: plainName(friend.name)) }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
+        case .hopes(let friend): HopesSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
         case .takeBreak(let friend):

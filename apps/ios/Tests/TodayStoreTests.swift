@@ -542,6 +542,25 @@ import Testing
         #expect(sent(transport, to: "/v1/bubbles/p1/done").first?["friendIds"] as? [String] == ["sam"])
     }
 
+    /// Only the friends it was done with light up on Today (spec 019). Breaks if keeping Sam's part lights Priya too, or
+    /// keeping it for everyone leaves one out.
+    @Test(arguments: [(["sam"], ["Sam"]), (nil, ["Sam", "Priya"])] as [([String]?, [String])])
+    func whoItWasDoneWithLightsUp(friendIds: [String]?, lit: [String]) async throws {
+        guard case .json(let status, let body) = Self.kept else { throw CancellationError() }
+        let noBonus = FakeServer.Answer.json(
+            status, body.replacingOccurrences(of: #""keptYourWord":40"#, with: #""keptYourWord":0"#))
+        guard case .json(_, let alone) = Self.today() else { throw CancellationError() }
+        let sam = #"{"id":"sam","shortName":"Sam","state":"open","doneOn":null}"#
+        let withPriya = FakeServer.Answer.json(
+            .ok,
+            alone.replacingOccurrences(
+                of: sam, with: sam + #",{"id":"priya","shortName":"Priya","state":"open","doneOn":null}"#))
+        let (store, _) = await store(then: [withPriya, noBonus, Self.today([])])
+        await store.load()
+        await store.keep(try basketball(store), friendIds: friendIds)
+        #expect(store.moment?.friends.map(\.shortName) == lit)
+    }
+
     // Undo sends the change's id. Break: undoing by the bubble alone, which could take back a later change.
     @Test func undoSendsTheChange() async throws {
         let (store, transport) = await store(then: [.json(.ok, Self.bubbleJSON), Self.today()])

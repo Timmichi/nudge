@@ -69,10 +69,11 @@ describe("GET /v1/streak", () => {
 });
 
 describe("POST /v1/streak/seen", () => {
-  // Break: the moment shown again after the app has shown it, or never again.
+  // The app sends no lostOn: it leaves an empty one out. Break: the moment shown again after the app has shown it, or
+  // never again.
   it("ends the went-up moment until the number goes up again", async () => {
     expect((await todayOf(a)).wentUp).toEqual({ from: 0, to: 1, milestone: null });
-    expect((await call(a, "POST", "/v1/streak/seen", { days: 1, lostOn: null })).statusCode).toBe(204);
+    expect((await call(a, "POST", "/v1/streak/seen", { days: 1 })).statusCode).toBe(204);
     expect((await todayOf(a)).wentUp).toBeNull();
     accounts.clock.now = at("2026-12-12T09:00:00Z");
     expect((await todayOf(a)).wentUp).toEqual({ from: 1, to: 3, milestone: 3 });
@@ -81,7 +82,7 @@ describe("POST /v1/streak/seen", () => {
   // Break: B's acknowledgement changing A's, or B reading A's sheet.
   it("touches only your own", async () => {
     const b = await signedUp("Europe/Paris");
-    await call(b, "POST", "/v1/streak/seen", { days: 5, lostOn: null });
+    expect((await call(b, "POST", "/v1/streak/seen", { days: 5, lostOn: null })).statusCode).toBe(204);
     expect((await todayOf(a)).wentUp).toEqual({ from: 0, to: 1, milestone: null });
     expect((await call(b, "GET", "/v1/streak")).json()).toMatchObject({ days: 0, month: [] });
     expect((await call(b, "GET", "/v1/stars")).json()).toMatchObject({ total: 0, week: 0 });

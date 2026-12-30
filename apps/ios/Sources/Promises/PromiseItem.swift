@@ -42,7 +42,7 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     var bonusStars = 0
     /// Its Remind me row's reminder (specs/012-reminders, spec 7); nil when the server didn't send one.
     var reminder: ReminderItem?
-    /// The server's one-line line ("Text Jeun", "Hotpot with Ingrid +2"; docs/copy.md, "Names in sentences"); nil on
+    /// The server's one-line line ("Text Jane", "Hotpot with Ingrid +2"; docs/copy.md, "Names in sentences"); nil on
     /// one made on the phone the server hasn't answered for yet.
     var shortSentence: String? = nil
     /// The server's whole line ("Gym with Priya, Noah and Sam"), for a question's title; nil as above.

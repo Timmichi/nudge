@@ -25,7 +25,7 @@ Server
   once; done, deleted, switched-off and called-off never ping; over an hour late isn't sent; a 410 token deleted.
 - [ ] **S7. Nudge's three notifications and Settings** (`PATCH /me`, `opened_at`). Shows: the review once at its
   time with tomorrow's promises, none with nothing tomorrow; 6 PM only with something open; the check-in warning
-  an hour before `closes_at`, once; the first two quiet after 72 hours without an open, back after one.
+  an hour before `closes_at`, once; the evening review quiet after 72 hours without an open, back after one.
 
 iOS
 - [ ] **I1. NudgeUI: the reminder card** (F11a frames; For with face or Just me; "+ Add another time"; the line "A
