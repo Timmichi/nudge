@@ -111,14 +111,17 @@ import Testing
         let fields = PromiseCalls.Fields(
             text: "Ask how the new job is going", details: "", countsAs: .call, day: "2026-12-14", time: nil, place: "",
             friendIds: ["noah"])
-        guard case .saved(let saved) = await NudgeCalls.promise(api, id: "n1", actionId: "tap-1", fields) else {
+        guard case .saved(let saved) = await NudgeCalls.promise(api, id: "n1", actionId: "tap-1", fields, madeAt: .now)
+        else {
             Issue.record("A 200 should be saved")
             return
         }
         // The promise as the server holds it, to set the card's words against.
         #expect(saved.promise.day == "2026-12-14" && saved.promise.text == "Ask how the new job is going")
         #expect(transport.requests.first?.path == "/v1/bubbles/n1/promise")
-        guard case .refused(let reason) = await NudgeCalls.promise(api, id: "n1", actionId: "tap-1", fields) else {
+        guard
+            case .refused(let reason) = await NudgeCalls.promise(api, id: "n1", actionId: "tap-1", fields, madeAt: .now)
+        else {
             Issue.record("A 409 should be refused")
             return
         }
@@ -156,7 +159,9 @@ import Testing
             config: config, transport: FakeServer([.json(.ok, calledOff)]), accessToken: { realToken })
         let fields = PromiseCalls.Fields(
             text: "Call Noah", details: "", countsAs: .call, day: "2026-12-14", time: nil, place: "", friendIds: [])
-        guard case .refused("not_open") = await NudgeCalls.promise(api, id: "n1", actionId: "tap-1", fields) else {
+        guard
+            case .refused("not_open") = await NudgeCalls.promise(api, id: "n1", actionId: "tap-1", fields, madeAt: .now)
+        else {
             Issue.record("A called-off promise should be refused as not open")
             return
         }

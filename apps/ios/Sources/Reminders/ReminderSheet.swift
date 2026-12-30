@@ -425,14 +425,15 @@ struct ReminderSheet: View {
         let again = sending()
         // Remind me instead: the nudge's own changes go first, so none lands on it after it's Skipped.
         if let nudge = draft.fromBubbleId { await store.inPlace[nudge]?.settle() }
-        let made = await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
-            [api = store.api, actionId, fields] in
+        let made =
             if let repeats = fields.repeats {
-                return await RegularCalls.makeReminder(
-                    api, actionId: actionId, fields, repeats: repeats, again: again)
+                await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
+                    [api = store.api, actionId] in
+                    await RegularCalls.makeReminder(api, actionId: actionId, fields, repeats: repeats, again: again)
+                }
+            } else {
+                await store.makeReminder(fields, actionId: actionId)
             }
-            return await ReminderCalls.make(api, actionId: actionId, fields)
-        }
         saving = false
         switch made {
         case .saved(let reminder):

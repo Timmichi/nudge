@@ -16,9 +16,11 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 4. **"Saved · Undo"** shows quietly at the right of the sheet's top line for 6 s. Undo puts back what you had before
    your last run of changes. A moved day is taken back by the server's own Undo while it still can, so the Kept your
    word bonus comes back too.
-5. **If a save fails**, the line says "Couldn't save · Try again" and keeps your words; a tap tries again. Closed by
-   then, Today's pill says "Couldn't save your change" with Try again. **If Nudge says no** to a change (a day after
-   the due day), it goes back to what Nudge has, the sheet says why, and the next change saves without it.
+5. **With no connection**, a promise's changes wait on the phone and are sent later (`specs/020-offline`). A nudge's or
+   a repeating promise's need a connection: the line says "Couldn't save · Try again" and keeps your words; a tap
+   tries again. Closed by then, Today's pill says "Couldn't save your change" with Try again. **If Nudge says no** to a
+   change (a day after the due day), it goes back to what Nudge has, the sheet says why, and the next change saves
+   without it.
 6. **The keyboard goes three ways:** a drag down, a tap outside a field, or the hide-keyboard icon on a strip on its
    top edge. The sheet keeps its height when it goes.
    The drag has to set off more down than sideways: a swipe that starts sideways and drifts down doesn't count. A drag
@@ -69,14 +71,15 @@ was gone before you knew. And the calendar jumped open.
 
 Open "Basketball with Sam", tap the pencil, type "Basketball at the park", tap outside. The keyboard goes, the title
 reads the new words straight away, and "Saved · Undo" shows top right. While that save is still out you open the
-time and pick 6 PM, then 6:30: one more save goes with 6:30 once the first answers. On the subway with no signal the
-line says "Couldn't save · Try again"; your words stay; a tap sends them.
+time and pick 6 PM, then 6:30: one more save goes with 6:30 once the first answers. On the subway with no
+signal the card and Today show 6:30 too, and it's sent when Nudge can be reached.
 
 ## Flows
 
 - Tap a bubble → its sheet → tap the title or pencil → type → tap outside → saved in the background → "Saved · Undo".
 - Pick a time → half a second later it saves → "Saved · Undo" → Undo → the time before.
-- Type → swipe the sheet away → it saves after closing; if it can't, Today's pill says so with Try again.
+- Type → swipe the sheet away → it saves after closing. With no connection it waits on the phone; a nudge's says so
+  on Today's pill, with Try again.
 
 ## Later
 

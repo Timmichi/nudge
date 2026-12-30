@@ -167,7 +167,7 @@ struct SetupPicks {
     private func saveDid(for friendId: String) async {
         guard !didSaved, let did = picks.did else { return }
         let answer = await Saving.send("Setup's catch-up", pause: retryPause, clock: clock) { [api, didId, picks] in
-            await CatchUpCalls.caughtUp(api, friendId: friendId, id: didId, countsAs: did, day: picks.didOn)
+            await CatchUpCalls.caughtUp(api, friendId: friendId, id: didId.uuidString, countsAs: did, day: picks.didOn)
         }
         if case .saved = answer { didSaved = true }
     }

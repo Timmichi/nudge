@@ -91,39 +91,28 @@ import Testing
         #expect(done(store)["r1"] == true)
     }
 
-    // Offline, swiped to done and back: the row ends as the server has it, and Try again sends the last swipe only.
-    // Then a tick that can't be saved goes back to do, and Try again ticks it at once. Break: Try again sending the
-    // first swipe, so a reminder brought back is ticked, or the row left as if saved.
-    @Test func tryAgainSendsTheLastSwipe() async throws {
+    // Offline, swiped to done and back: the row shows the last swipe, nothing asks to try again, and both go out in order
+    // once there's a connection (specs/020-offline, "Saving"). Break: only the first sent, so a reminder brought back is
+    // ticked, or "Couldn't save" for a tick that will save by itself.
+    @Test func swipesWithNoConnectionGoOutInOrder() async throws {
         let (store, gym, _) = try await tray()
+        server.answerAll()
         server.lost = ["r1"]
         async let tick: Void = store.markDone(gym)
         await clock.waitForSleepers(dueWithin: .seconds(1))
         async let back: Void = store.notDone(gym)
         #expect(await eventually { done(store)["r1"] == false })
-        await letRetriesRun(4)
-        _ = await (tick, back)
-        #expect(await eventually { store.pill?.kind == .couldntSave })
-        #expect(done(store)["r1"] == false)
-
-        server.lost = []
-        server.answerAll()
-        await store.tryAgain()
-        #expect(server.log.filter { $0.hasPrefix("POST") } == ["POST r1/not-done"])
-
-        server.lost = ["r1"]
-        async let tickAgain: Void = store.markDone(gym)
-        #expect(await eventually { done(store)["r1"] == true })
+        // The tick's two more tries. The swipe back waits behind it, so it has none of its own.
         await letRetriesRun(2)
-        await tickAgain
-        #expect(done(store)["r1"] == false && store.pill?.kind == .couldntSave)
+        _ = await (tick, back)
+        #expect(done(store)["r1"] == false && store.pill == nil)
+
         server.lost = []
-        server.holdAll()
-        async let trying: Void = store.tryAgain()
-        #expect(await eventually { done(store)["r1"] == true })
-        server.answerAll()
-        await trying
-        #expect(server.done["r1"] == true)
+        await store.load()
+        // The swipe back can still be on its way: `back` ended with the tick's own save.
+        #expect(await eventually { server.log.contains("POST r1/not-done") })
+        #expect(server.log.filter { $0.hasPrefix("POST") } == ["POST r1/done", "POST r1/not-done"])
+        #expect(done(store)["r1"] == false && server.done["r1"] == false)
     }
 
     // Two reminders swiped one after the other don't wait for each other. Break: the second swipe held up by the first.
@@ -178,31 +167,31 @@ import Testing
         await store.delete(milk)
         #expect(store.pill?.undo?.reminder == .delete)
         await letRetriesRun(2)
-        await clock.waitForSleepers(dueWithin: .seconds(1))
-        #expect(store.pill?.undo?.reminder == .delete)
-        server.lost = []
-        await letRetriesRun(1)
         _ = await (tick, back)
         await server.quiet()
+        #expect(store.pill?.undo?.reminder == .delete)
     }
 
-    // Offline, a tick that couldn't be saved, then a delete or a new day that couldn't either: Try again does what you
-    // did last, and only that. Break: the tick sent, and what came after it forgotten.
+    // Offline, a tick and then a delete or a new day: gone at once, and both go out in order later. Break: the delete sent
+    // first, so the tick is refused, or either forgotten.
     @Test(arguments: [true, false])
-    func tryAgainDoesWhatYouDidLast(deletes: Bool) async throws {
+    func whatIsDoneNextWithNoConnectionGoesAfterTheTick(deletes: Bool) async throws {
         let (store, gym, _) = try await tray()
         server.answerAll()
         server.lost = ["r1"]
         async let tick: Void = store.markDone(gym)
         await letRetriesRun(2)
         await tick
+        #expect(done(store)["r1"] == true && store.pill?.kind == .note("Done", detail: "Gym"))
         async let next: Void = leave(gym, in: store, deleted: deletes)
-        await letRetriesRun(2)
+        #expect(await eventually { done(store) == ["r2": false] })
         await next
-        #expect(store.pill?.kind == .couldntSave)
+        #expect(done(store) == ["r2": false])
         server.lost = []
-        await store.tryAgain()
-        #expect(server.log.filter { !$0.hasPrefix("GET") } == [deletes ? "DELETE r1" : "POST r1/new-day"])
+        await store.load()
+        #expect(
+            server.log.filter { !$0.hasPrefix("GET") }
+                == ["POST r1/done", deletes ? "DELETE r1" : "POST r1/new-day"])
     }
 
     // MARK: Helpers

@@ -128,8 +128,9 @@ import Testing
         #expect(when("2026-12-29", "01:00") == "Tue Dec 29 at 1 AM")
     }
 
-    // From /code-review: a reminder moved to another day in the row says "Moved to Thu, Dec 17" only once it's saved; one
-    // that couldn't be saved says so, and nothing about moving. Break: the Moved to pill shown over "Couldn't save".
+    // From /code-review: a reminder moved to another day in the row says "Moved to Thu, Dec 17" once it's saved, and one
+    // the server refuses says so, with nothing about moving. With no connection it's kept on the phone, so it has moved
+    // (specs/020-offline). Break: the Moved to pill shown over a refusal, or "Couldn't save" with no connection.
     @Test func movedToShowsOnlyOnceSaved() async throws {
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
         let thursday = [ReminderItem.Ping(day: "2026-12-17", time: "09:00")]
@@ -140,9 +141,15 @@ import Testing
             await clock.waitForSleepers()
             clock.advance(by: .seconds(1))
         }
+        #expect(await changing.value)
+        #expect(offline.pill?.kind == .note(pill.title, detail: pill.detail, sentence: true))
+        #expect(offline.board?.reminders.isEmpty == true)
+
+        let (refused, _) = await store(
+            with: [gym], then: [.json(.badRequest, #"{"error":"past_ping"}"#), Self.today([gym])])
         // The pencil's card doesn't open on a change that isn't saved.
-        #expect(await changing.value == false)
-        #expect(offline.pill?.kind == .couldntSave)
+        #expect(await refused.changeInRow(gym, pill: pill) { $0.pings = thursday } == false)
+        #expect(refused.pill?.kind != .note(pill.title, detail: pill.detail, sentence: true))
 
         let (online, _) = await store(
             with: [gym],
@@ -352,14 +359,14 @@ import Testing
     }
 
     // From /code-review: a change sent with Try again is in line again. Break: a tick made meanwhile getting there first,
-    // so "Done" shows an Undo the older change then ends.
+    // so "Done" shows an Undo the older change then ends. One that repeats, since the others wait on this phone.
     @Test func aTickWaitsForAChangeTriedAgain() async throws {
-        let gym = reminder(day: "2026-12-14", pings: [])
+        let gym = reminder(day: "2026-12-14", pings: [], regularId: "g1")
         let again = FakeServer.Held(Self.answer(done: false))
         let (store, server) = await store(
             with: [gym], then: [.offline, .offline, .offline, .held(again), Self.answer(done: true)],
             reads: Self.today([gym]))
-        let changing = Task { await store.changeInRow(gym) { $0.details = "Bring shoes" } }
+        let changing = Task { await store.changeInRow(gym) { $0.happensOn = "2026-12-17" } }
         for _ in 0..<2 {
             await clock.waitForSleepers(dueWithin: .seconds(1))
             clock.advance(by: .seconds(1))
@@ -758,12 +765,13 @@ import Testing
     }
 
     // From /code-review: a move and new words, neither saved, are sent again one after the other, and the words end the
-    // move's Undo on the server. Break: "Moved to Thu" keeping an Undo that would be refused.
+    // move's Undo on the server. Break: "Moved to Thu" keeping an Undo that would be refused. One that repeats, since the
+    // others wait on this phone.
     @Test func wordsSentAgainTakeTheMovesUndo() async throws {
-        let gym = reminder(day: "2026-12-14", pings: [])
+        let gym = reminder(day: "2026-12-14", pings: [], regularId: "g1")
         let (store, server) = await store(
             with: [gym],
-            then: Array(repeating: .offline, count: 6) + [Self.answer(done: false), Self.answer(done: false)],
+            then: Array(repeating: .offline, count: 6) + [Self.answer(done: false), ChangeRepeatingReminderTests.rule],
             reads: Self.today([gym]))
         let moving = Task { await store.changeInRow(gym, pill: toThursday) { $0.happensOn = "2026-12-17" } }
         await giveUp()
@@ -772,7 +780,7 @@ import Testing
         await giveUp()
         _ = await changing.value
         await store.tryAgain()
-        #expect(changes(server).count == 8)
+        #expect(changes(server).suffix(2) == ["POST /v1/reminders/r1/new-day", "PATCH /v1/regulars/g1"])
         #expect(store.pill == nil)
     }
 
@@ -1013,8 +1021,8 @@ import Testing
     }
 
     // From /code-review: a tick whose answer came but couldn't be read may well have saved; Today, read again, tells
-    // which, and the row stays as it says. One that got no answer at all goes back. Break: the row put back after the
-    // read, so a saved tick shows still to do.
+    // which, and the row stays as it says. One that got no answer at all stays done, and is sent later
+    // (specs/020-offline, "Saving"). Break: the row put back after the read, so a saved tick shows still to do.
     @Test func aTickWithAnUnreadableAnswerShowsWhatTodaySays() async throws {
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
         var done = gym
@@ -1031,7 +1039,7 @@ import Testing
             clock.advance(by: .seconds(1))
         }
         await ticking.value
-        #expect(offline.board?.reminders.map(\.done) == [false])
+        #expect(offline.board?.reminders.map(\.done) == [true])
     }
 
     // From /code-review: typing in a done one's details bubble, Today read again with it still under Done keeps the
@@ -1242,10 +1250,12 @@ import Testing
 
     // MARK: Helpers
 
-    private func reminder(day: String?, pings: [(String, String)], daysLate: Int? = nil) -> ReminderItem {
+    private func reminder(
+        day: String?, pings: [(String, String)], daysLate: Int? = nil, regularId: String? = nil
+    ) -> ReminderItem {
         ReminderItem(
             id: "r1", friendId: nil, what: "Gym", details: "", happensOn: nil, day: day,
-            pings: pings.map { .init(day: $0.0, time: $0.1) }, daysLate: daysLate)
+            pings: pings.map { .init(day: $0.0, time: $0.1) }, daysLate: daysLate, regularId: regularId)
     }
 
     /// `reads`: what every read of Today after the first gets, so `answers` are only for what's changed.
@@ -1283,7 +1293,10 @@ import Testing
                 + #""pings":[\#(pings)],"promiseId":null,"on":true,"done":\#(done)}"#)
     }
 
+    /// Without when it was tapped, which `WaitingRemindersTests` looks at.
     private func json(_ body: String) -> [String: Any]? {
-        try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
+        var sent = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
+        sent?["madeAt"] = nil
+        return sent
     }
 }

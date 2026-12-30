@@ -131,8 +131,7 @@ struct Note: Codable, Equatable, Identifiable {
             shown = read
             moreFailed = false
             state = .loaded(whole || onCopy ? fresh : Self.joined(fresh, list))
-            // The server doesn't have their words yet.
-            for page in open where page.unsent && page.hasWords { place(page.note) }
+            placeWaiting()
         } catch {
             guard !Task.isCancelled, read > shown else { return }
             // A newer read on its way says how it went itself.
@@ -156,9 +155,17 @@ struct Note: Codable, Equatable, Identifiable {
         guard let copy else { return false }
         state = .loaded(copy)
         lastUpdated.opened(.notes)
-        // The copy doesn't have their words.
-        for page in open where page.unsent && page.hasWords { place(page.note) }
+        placeWaiting()
         return true
+    }
+
+    /// What was just read doesn't have the words the server hasn't got yet, nor a note Undo brought back.
+    private func placeWaiting() {
+        for (id, note) in kept.deleted
+        where note.undone == true && list?.notes.contains(where: { $0.id == id }) == false {
+            place(note.note)
+        }
+        for page in open where page.unsent && page.hasWords { place(page.note) }
     }
 
     /// The next notes back, after the last one showing.
@@ -196,7 +203,9 @@ struct Note: Codable, Equatable, Identifiable {
         let answer = try await api.listNotesByNote(query: .init(before: before))
         if before != nil, case .notFound = answer { throw Gone() }
         let body = try answer.ok.body.json
-        return Notes(notes: try body.notes.map { try Note($0) }, more: body.more)
+        // The server, or the copy, doesn't know about the ones deleted here yet.
+        let notes = try body.notes.map { try Note($0) }.filter { !kept.isGone($0.id) }
+        return Notes(notes: notes, more: body.more)
     }
 
     /// The newest notes just read, then the older ones already here.
@@ -254,6 +263,10 @@ struct Note: Codable, Equatable, Identifiable {
         if let here = open.first(where: { $0.id == id })?.note ?? list?.notes.first(where: { $0.id == id }) {
             return here
         }
+        guard !kept.isGone(id) else {
+            show(.couldntOpen)
+            return nil
+        }
         let read = { [api] in try Note(await api.getOneNote(path: .init(id: id)).ok.body.json) }
         do {
             return try await read()
@@ -289,6 +302,7 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func make(_ note: Note, isNew: Bool = false) -> NotePageStore {
         let page = NotePageStore(api: api, note: note, isNew: isNew, kept: kept, friends: friends, clock: clock)
+        page.beforeTryAgain = { [weak self] in await self?.restoreUndone(note.id) }
         // Once it's left, the list reads itself again.
         page.onReread = { [weak self, weak page] in
             if let self, let page, self.showing === page { await self.load() }
@@ -323,8 +337,12 @@ struct Note: Codable, Equatable, Identifiable {
     /// Sends what's still only on this phone: a note left with no signal, or one iOS closed the app on. Words that still
     /// don't get through keep their pill.
     func sendUnsent() async {
+        // Before their words, which a note in Recently deleted can't take.
+        for id in kept.deleted.keys.sorted() { await restoreUndone(id) }
         for words in kept.all.values
-        where showing?.id != words.note.id && !open.contains(where: { $0.id == words.note.id }) {
+        where showing?.id != words.note.id && !open.contains(where: { $0.id == words.note.id })
+            && !kept.isGone(words.note.id)
+        {
             let page = make(words.note)
             open.append(page)
             put(page.note)
@@ -332,6 +350,11 @@ struct Note: Codable, Equatable, Identifiable {
         // The list shows while they're on their way.
         if list == nil, !open.isEmpty { await load() }
         for page in open where showing !== page { await finish(page) }
+        for id in kept.deleted.keys.sorted() {
+            // Undo may have been tapped while the one before it was sent.
+            guard let gone = kept.deleted[id], kept.isGone(id), !kept.deletesOut.contains(id) else { continue }
+            await delete(make(gone.note), again: true)
+        }
     }
 
     /// Sends the last words of a page that's been left. One that couldn't save them stays open.
@@ -353,20 +376,26 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func isOpen(_ page: NotePageStore) -> Bool { open.contains { $0 === page } }
 
-    /// Before signing out: a note not saved yet is sent while it still can be, for up to 5 seconds. Answers what has to
-    /// come first, if anything. One still on its way then goes on.
-    func sendBeforeSignOut() async -> SignOut.First? {
+    /// Before signing out: a note not saved yet is sent while it still can be, for up to 5 seconds, along with `others`.
+    /// Answers what has to come first, if anything. One still on its way then goes on.
+    func sendBeforeSignOut(with others: @escaping @MainActor () async -> Void = {}) async -> SignOut.First? {
         crisisAtSignOut = false
         defer { crisisAtSignOut = nil }
         let limit = Task { [clock] in try? await clock.sleep(for: .seconds(5)) }
         Task {
+            async let rest: Void = others()
             await sendUnsent()
+            await rest
             limit.cancel()
         }
         await limit.value
         if crisisAtSignOut == true { return .crisis }
-        return kept.all.isEmpty ? nil : .unsaved(kept.all.count)
+        let unsaved = unsavedCount
+        return unsaved == 0 ? nil : .unsaved(unsaved)
     }
+
+    /// Notes with words or a delete the server doesn't have yet.
+    var unsavedCount: Int { Set(kept.all.keys).union(kept.deleted.keys).count }
 
     /// What isn't saved goes from this phone, and is never sent.
     func forget() {
@@ -379,22 +408,26 @@ struct Note: Codable, Equatable, Identifiable {
     /// A row swiped away.
     func delete(_ note: Note) async { await delete(openPage(note)) }
 
-    private func delete(_ page: NotePageStore) async {
+    /// - Parameter again: one deleted earlier with no connection, which Undo already showed for.
+    private func delete(_ page: NotePageStore, again: Bool = false) async {
         open.removeAll { $0 === page }
         remove(page.id)
         let gone = await page.delete()
         takeCrisis(page)
-        if gone {
+        if kept.deleted[page.id]?.undone == true {
+            await restoreUndone(page.id)
+        } else if gone {
             // Again, for a list read before the delete got through.
             remove(page.id)
-            show(.deleted(page.id))
-        } else if !page.note.lines.isEmpty {
+            if !again { show(.deleted(page.id)) }
+        } else if !page.takenBack, !page.note.lines.isEmpty {
             // Words that couldn't be saved stay with their page, as they would be lost with it.
             if page.hasWords, page.unsent { open.append(page) }
             put(page.note)
             show(.couldntDelete(page.note))
         }
-        await readIfBehind()
+        // One sent again goes just before a read of the list.
+        if !again { await readIfBehind() }
     }
 
     /// Try again on "Couldn't delete this note".
@@ -414,15 +447,71 @@ struct Note: Codable, Equatable, Identifiable {
         }
     }
 
-    private func restore(_ id: String, _ shown: Message) async {
+    private func restore(_ id: String, _ shown: Message?) async {
         do {
-            put(try Note(await api.restoreOneNote(path: .init(id: id)).ok.body.json))
+            if var waited = kept.deleted[id] {
+                waited.undone = true
+                kept.keepDeleted(waited.neverLeft ? nil : waited, id: id)
+                put(waited.note)
+            } else {
+                put(try Note(await api.restoreOneNote(path: .init(id: id)).ok.body.json))
+            }
+            // Its words that waited with it are only here.
+            if let words = kept.all[id] {
+                let page = openPage(words.note)
+                if !isOpen(page) { open.append(page) }
+                put(page.note)
+            }
             if message == shown { message = nil }
+            await restoreUndone(id)
             await readIfBehind()
         } catch {
             Self.log.error(
                 "POST /v1/notes/one/:id/restore failed: \(String(describing: type(of: error)), privacy: .public)")
             if message == shown { show(.couldntRestore(id)) }
+        }
+    }
+
+    /// Restores a note whose delete was undone after the server may have got it. With no answer it waits, as a delete
+    /// does. One still on its way goes first: a restore sent now could get there before it and change nothing.
+    private func restoreUndone(_ id: String) async {
+        guard kept.deleted[id]?.undone == true, !kept.deletesOut.contains(id) else { return }
+        kept.deletesOut.insert(id)
+        let answer = await sendRestore(id).waitingForSignIn
+        kept.deletesOut.remove(id)
+        // Signed out meanwhile.
+        guard let waited = kept.deleted[id] else { return }
+        // Deleted again meanwhile.
+        guard waited.undone == true else { return await delete(make(waited.note), again: true) }
+        switch answer {
+        case .saved(let note):
+            kept.keepDeleted(nil, id: id)
+            // Words typed since are newer.
+            if kept.all[id] == nil { put(note) }
+        case .refused(let reason):
+            kept.keepDeleted(nil, id: id)
+            guard reason != Saving.unreadable else { break }
+            remove(id)
+            show(.couldntRestore(id))
+        case .failed: return await readIfBehind()
+        }
+        // Words typed while it waited.
+        if let page = showing?.id == id ? showing : open.first(where: { $0.id == id }) { await finish(page) }
+        await readIfBehind()
+    }
+
+    private func sendRestore(_ id: String) async -> Saving.Answer<Note> {
+        do {
+            switch try await api.restoreOneNote(path: .init(id: id)) {
+            case .ok(let ok): return .saved(try Note(ok.body.json))
+            case .unauthorized: return .refused("unauthorized")
+            case .notFound: return .refused("not_found")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch {
+            Self.log.error(
+                "POST /v1/notes/one/:id/restore failed: \(String(describing: type(of: error)), privacy: .public)")
+            return Saving.thrown(error)
         }
     }
 

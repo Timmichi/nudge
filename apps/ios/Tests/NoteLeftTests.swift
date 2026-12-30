@@ -29,6 +29,9 @@ import Testing
         #"{"notes":[\#(["a", "b", "c"].map { json($0, "Words of \($0)") + "}" }.joined(separator: ","))],"more":false}"#
     )
 
+    /// The server's no, which trying later won't change.
+    private static let refused = FakeServer.Answer.json(.badRequest, #"{"error":"bad_request"}"#)
+
     private func notes(_ store: NoteListStore) -> [Note] {
         guard case .loaded(let list) = store.state else { return [] }
         return list.notes
@@ -95,16 +98,16 @@ import Testing
         #expect(store.message == nil)
     }
 
-    // Break: Delete note sent while the typed words couldn't be saved, so Restore can't bring them back; or a delete
-    // that didn't get through left on the list as "Couldn't save your note".
+    // Break: Delete note sent while the server won't take the typed words, so Restore can't bring them back; or a delete
+    // the server refused left on the list as "Couldn't save your note".
     @Test func aDeleteThatFailsIsSaidOnTheNoteOnly() async {
-        let server = FakeServer([Self.list, .offline])
+        let server = FakeServer([Self.list, Self.refused])
         let (store, page) = await opened(server)
         page.type("Priya got the job")
         #expect(await page.delete() == false)
         #expect(!sent(server).contains("DELETE /v1/notes/one/b"))
         #expect(page.problem == .couldntSave)
-        server.answers = [Self.saved("b", "Priya got the job"), .offline]
+        server.answers = [Self.saved("b", "Priya got the job"), Self.refused]
         #expect(await page.delete() == false)
         #expect(page.problem == .couldntDelete)
         await store.left(page)
@@ -161,9 +164,9 @@ import Testing
         #expect(notes(store).map { $0.lines[0].text } == ["Words of a", "Words of b", "Words of c"])
     }
 
-    // Break: a cleared note that couldn't be deleted gone from the list, or still said as "Couldn't save your note".
+    // Break: a cleared note the server won't delete gone from the list, or still said as "Couldn't save your note".
     @Test func aClearedNoteThatCantBeDeletedComesBackWithItsWords() async {
-        let server = FakeServer([Self.list, .offline])
+        let server = FakeServer([Self.list, Self.refused])
         let (store, page) = await opened(server)
         page.type("")
         await store.left(page)
@@ -229,10 +232,10 @@ import Testing
         #expect(notes(store).map(\.id) == ["a", "b", "c"])
     }
 
-    // Break: a note swiped away whose newest words never got through deleted without them, so Restore can't bring them
+    // Break: a note swiped away whose newest words the server won't take deleted without them, so Restore can't bring them
     // back; or its row staying gone though it's still on the server.
     @Test func swipingAwayANoteThatCantBeSavedKeepsItsWords() async {
-        let server = FakeServer([Self.list, .offline, .offline])
+        let server = FakeServer([Self.list, Self.refused, .offline, Self.refused])
         let (store, page) = await opened(server)
         page.type("Priya got the job")
         await store.left(page)

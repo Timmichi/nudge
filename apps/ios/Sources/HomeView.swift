@@ -94,19 +94,22 @@ struct HomeView: View {
         let lastUpdated = LastUpdated(copySaved: copySaved)
         _lastUpdated = State(initialValue: lastUpdated)
         let friends = FriendsStore(api: api, lastUpdated: lastUpdated)
-        let today = TodayStore(api: api, lastUpdated: lastUpdated)
+        let waiting = UnsentList<WaitingChange>(key: "changes-\(account)")
+        let today = TodayStore(
+            api: api, waiting: waiting, refused: UnsentList(key: "refused-\(account)"), lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        _checkIn = State(
-            initialValue:
-                CheckInStore(source: CheckInCalls(api: api), account: account) {
-                    CheckInStore.today(shown: today.board?.days.first?.date)
-                })
+        let checkIn = CheckInStore(source: CheckInCalls(api: api), account: account) {
+            CheckInStore.today(shown: today.board?.days.first?.date)
+        }
+        _checkIn = State(initialValue: checkIn)
         _flameScreens = State(initialValue: FlameScreens(account: account))
-        _comingUp = State(initialValue: ComingUpStore(api: api, lastUpdated: lastUpdated))
-        _notes = State(
-            initialValue: NoteListStore(
-                api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated))
+        _comingUp = State(initialValue: ComingUpStore(api: api, waiting: waiting, lastUpdated: lastUpdated))
+        let notes = NoteListStore(api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated)
+        _notes = State(initialValue: notes)
+        lastUpdated.waiting = { [weak notes, weak checkIn] in
+            waiting.all.count + (notes?.unsavedCount ?? 0) + (checkIn?.unsentCount ?? 0)
+        }
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -257,7 +260,7 @@ struct HomeView: View {
                     .task(id: refresh) {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
-                        async let checkInRead: Void = checkIn.read()
+                        async let checkInRead: Void = readCheckIn()
                         async let notesRead: Void = readNotes()
                         _ = await (friendsRead, comingUpRead, checkInRead, notesRead)
                     }
@@ -540,7 +543,7 @@ struct HomeView: View {
             // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
             checkIn.opensOnNextRead = true
             attempt += 1
-            Task { await checkIn.read() }
+            Task { await readCheckIn() }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
@@ -602,16 +605,22 @@ struct HomeView: View {
         noteKeyboard.raise(for: page, editing: editing) { notePage = page }
     }
 
+    /// What's waiting on this phone goes first, so the check-in never asks about something you did offline.
+    private func readCheckIn() async {
+        await today.sendWaiting()
+        await checkIn.read()
+    }
+
     /// Words that never reached the server go first, so the list read after has them.
     private func readNotes() async {
         await notes.sendUnsent()
         await notes.load()
     }
 
-    /// Signing out saves the notes not saved yet, or asks when it can't.
+    /// Signing out saves what isn't saved yet, or asks when it can't.
     private var signingOut: SignOut {
         SignOut {
-            let first = await notes.sendBeforeSignOut()
+            let first = await SignOut.sending(notes: notes, today: today, checkIn: checkIn)
             if first == nil { await signOutClearing() }
             return first
         } anyway: {
@@ -624,6 +633,7 @@ struct HomeView: View {
         chat.forget()
         notes.forget()
         checkIn.forget()
+        today.forgetWaiting()
         await signOut()
     }
 
@@ -656,6 +666,7 @@ struct HomeView: View {
             notes.forget()
             flameScreens.forget()
             checkIn.forget()
+            today.forgetWaiting()
         }
         return outcome
     }
@@ -694,7 +705,7 @@ struct HomeView: View {
             today.goToDay = 0
         case .checkIn:
             checkIn.opensOnNextRead = true
-            Task { await checkIn.read() }
+            Task { await readCheckIn() }
         case .notificationSettings:
             chrome.drawerOpen = false
             settingsShown = true
