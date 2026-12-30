@@ -225,7 +225,10 @@ public enum StoryColor {
         colors: [Color(hex: 0xFFF3D6), Color(hex: 0xFFD9A0), Color(hex: 0xFFD9A0).opacity(0)], center: .center,
         startRadius: 0, endRadius: 100)
     static let glass = Color(hex: 0xFFFFFF).opacity(0.12)
-    static let glassEdge = Color(hex: 0xFFFFFF).opacity(0.42)
+    /// Bright where the light catches it, top left and bottom right.
+    static let glassEdge = LinearGradient(
+        colors: [0.85, 0.22, 0.18, 0.55].map { Color(hex: 0xFFFFFF).opacity($0) }, startPoint: .topLeading,
+        endPoint: .bottomTrailing)
     static let night = Color(hex: 0x0C0E28)
     static let form = Color(hex: 0x0E102C).opacity(0.44)
     static let soap: [Color] = [

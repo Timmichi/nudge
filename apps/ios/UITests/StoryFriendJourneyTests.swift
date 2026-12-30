@@ -44,7 +44,8 @@ final class StoryFriendJourneyTests: XCTestCase {
         picture("8 after", of: app)
     }
 
-    /// Break: the text never reaches Messages, coming back doesn't ask about it, or the light moment gets stuck.
+    /// Break: the text never reaches Messages, coming back doesn't ask about it, the light moment gets stuck, or a
+    /// long line in the box scrolls sideways.
     @MainActor
     func testATextToLeoLightsThemUp() throws {
         continueAfterFailure = false
@@ -68,7 +69,11 @@ final class StoryFriendJourneyTests: XCTestCase {
         sleep(1)
         picture("12 coming up", of: app)
         what.tap()
-        what.typeText("the wedding\n")
+        let oneLine = what.frame.height
+        what.typeText("the wedding of two old roommates from college")
+        XCTAssertGreaterThan(
+            what.frame.height, oneLine * 1.5, "Long words go on a new line, so the start stays in view")
+        what.typeText("\n")
         sleep(1)
         picture("13 when is it", of: app)
         tap(app.buttons["Tomorrow"])

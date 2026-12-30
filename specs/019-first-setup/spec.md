@@ -45,7 +45,8 @@ start with them now. Saved for later, they become a friend with no rhythm, so yo
   Leo, the last thing you laughed about, something Leo would like. They're fixed, never AI. "Another question" shows the
   next one, and after the last the first comes back.
 - **"Leo has something coming up"** opens one box for it in your own words, and when: today, one of the next 5 days, or
-  "Later or not sure". It goes in your notes and decides when Nudge is back. It never becomes a text.
+  "Later or not sure". The box grows down as you type, so you always see what you wrote. It goes in your notes and
+  decides when Nudge is back. It never becomes a text.
 - **Text Leo** opens Messages with nothing written. Nudge can't see if you sent it, so back in the app it asks "Did you
   text Leo?" "Yes, I did" plays the light moment. "Not yet" returns to the question.
 - **Not now** asks when to remind you: This evening (from 8 AM to 6 PM), Tomorrow at 10, Pick a time, or No thanks.

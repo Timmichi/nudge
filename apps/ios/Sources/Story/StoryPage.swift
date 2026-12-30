@@ -16,6 +16,7 @@ struct StoryPage<Content: View, Foot: View>: View {
     @State private var takesTaps = false
     @AccessibilityFocusState private var onTitle: Bool
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.storyAnswersEnd) private var answersEnd
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,10 +41,10 @@ struct StoryPage<Content: View, Foot: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, NudgeSpace.m)
                 .padding(.horizontal, NudgeSpace.xxl)
-                .background {
-                    GeometryReader { answers in
-                        Color.clear.preference(key: StoryAnswersEnd.self, value: answers.frame(in: .global).maxY)
-                    }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .global).maxY
+                } action: {
+                    answersEnd.wrappedValue = $0
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -70,22 +71,68 @@ struct StoryTop: View {
 
     var body: some View {
         HStack {
-            if let back { button("Back", back) }
+            if let back {
+                button(back) {
+                    // Its circle doesn't grow with the text.
+                    Image(systemName: "chevron.left").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Back")
+            }
             Spacer()
-            if let skip { button("Skip", skip) }
+            if let skip { button(skip) { Text("Skip").padding(.horizontal, NudgeSpace.l).frame(minHeight: 44) } }
         }
         .frame(minHeight: 44)
         .padding(.horizontal, NudgeSpace.xxl).padding(.top, NudgeSpace.s)
     }
 
-    private func button(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).storyHint().frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
-            .buttonStyle(.plain)
+    private func button(_ action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
+        Button(action: action) {
+            label().font(NudgeFont.chip).foregroundStyle(StoryColor.words)
+                .storyGlass(in: .rect(cornerRadius: 22)).contentShape(.rect(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
     }
 }
 
-/// Where a page's answers end on screen, from its top.
-struct StoryAnswersEnd: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+extension EnvironmentValues {
+    /// Where a page's answers end on screen, from its top.
+    @Entry var storyAnswersEnd: Binding<CGFloat?> = .constant(nil)
+}
+
+/// Something to type on the story's glass. It grows down as the words wrap, so you always see all you wrote, and
+/// Return moves on instead of adding a line.
+struct StoryTypeBox: View {
+    let title: String
+    var prompt: String?
+    @Binding var text: String
+    let limit: TypedLimit
+    let typing: FocusState<Bool>.Binding
+    let onReturn: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        // The largest text needs the whole width, so the count goes under it.
+        let layout =
+            textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: NudgeSpace.xs))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: NudgeSpace.xs))
+        layout {
+            TextField(title, text: $text, prompt: .storyPrompt(prompt ?? title), axis: .vertical)
+                // A small iPhone with the largest text shows five lines above the keyboard; a sixth scrolls to your place.
+                .lineLimit(1...5).focused(typing).accessibilityLabel(title)
+                .onChange(of: text, initial: true) { old, typed in
+                    let returned = ReminderTextField.returned(old: old, typed: typed)
+                    // Return's own line break goes; a pasted one becomes a space.
+                    let line =
+                        returned
+                        ? typed.filter { !$0.isNewline } : String(typed.map { $0.isNewline ? " " : $0 })
+                    let kept = limit.fitted(line, from: old)
+                    if kept != typed { text = kept }
+                    if returned { onReturn() }
+                }
+            StoryLimit(text: text, limit: limit)
+        }
+        .storyField(isFocused: typing.wrappedValue)
+    }
 }

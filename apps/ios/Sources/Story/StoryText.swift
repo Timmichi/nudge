@@ -6,6 +6,8 @@ struct StoryText: View {
     let flow: StoryFlow
     @State private var choosesWhen = false
     @State private var couldNotOpen = false
+    @ScaledMetric(relativeTo: .headline) private var bubble: CGFloat = 248
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.openURL) private var openURL
 
     private var isNight: Bool { StoryTime.isNight(hour: flow.hour) }
@@ -14,17 +16,29 @@ struct StoryText: View {
         StoryPage(
             title: "What could you text \(flow.name)?", line: "Write it your own way. Short is fine.", back: goBack
         ) {
-            VStack(spacing: NudgeSpace.xs) {
-                card.padding(.bottom, NudgeSpace.s)
+            VStack(spacing: NudgeSpace.s) {
+                question.padding(.bottom, NudgeSpace.m)
                 if isNight {
                     StoryButton("Remind me \(flow.morning.words(today: flow.today))") { flow.remind(flow.morning) }
-                    StoryQuietButton("Text now", action: send)
                 } else {
                     // A very long name would fill the button.
                     StoryButton("Text \(flow.name.count > 18 ? "them" : flow.name)", action: send)
                 }
                 if couldNotOpen { Text("Couldn't open Messages. Try again.").storyHint() }
-                StoryQuietButton("Not now") { choosesWhen = true }
+                if isNight {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: NudgeSpace.s) {
+                            textNow
+                            notNow
+                        }.fixedSize()
+                        VStack(spacing: NudgeSpace.s) {
+                            textNow
+                            notNow
+                        }
+                    }
+                } else {
+                    notNow
+                }
                 StoryQuietButton("\(flow.name) has something coming up") { flow.go(to: .comingUp) }
             }
         } foot: {
@@ -37,23 +51,33 @@ struct StoryText: View {
         }
     }
 
-    private var card: some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            HStack(alignment: .top, spacing: NudgeSpace.m) {
-                FriendFace(name: flow.fullName, photo: flow.photo, size: 42)
-                Text(flow.question).font(NudgeFont.rowTitle).frame(
-                    maxWidth: .infinity, minHeight: 42, alignment: .leading)
+    private var textNow: some View { StoryQuietButton("Text now", action: send) }
+    private var notNow: some View { StoryQuietButton("Not now") { choosesWhen = true } }
+
+    /// The question floats in one of Nudge's bubbles. The largest text wouldn't fit a circle, so it gets a glass card.
+    private var question: some View {
+        VStack(spacing: NudgeSpace.m) {
+            if textSize.isAccessibilitySize {
+                words.padding(NudgeSpace.l).storyGlass(in: .rect(cornerRadius: NudgeRadius.card))
+            } else {
+                words.padding(.horizontal, NudgeSpace.xxl).frame(width: bubble, height: bubble)
+                    .background { SoapBubble(size: bubble) }
+                    .modifier(Floating())
             }
-            Button(action: flow.askAnother) {
-                Text("Another question").font(NudgeFont.link).frame(minHeight: 44).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+            StoryQuietButton("Another question", systemImage: "dice", action: flow.askAnother)
         }
-        .foregroundStyle(StoryColor.ink)
-        .padding(NudgeSpace.l)
-        .background(StoryColor.card, in: .rect(cornerRadius: NudgeRadius.card))
-        // The card is white at dawn whatever mode the phone is in.
-        .environment(\.colorScheme, .light)
+    }
+
+    private var words: some View {
+        VStack(spacing: NudgeSpace.m) {
+            // The bubble is at dawn whatever mode the phone is in.
+            FriendFace(name: flow.fullName, photo: flow.photo, size: 48).environment(\.colorScheme, .light)
+            Text(flow.question).font(NudgeFont.bubbleTitleStandard).foregroundStyle(StoryColor.words)
+                .shadow(color: StoryColor.wordsShadow, radius: 7, y: 1)
+                .multilineTextAlignment(.center).id(flow.question).transition(.opacity)
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.default, value: flow.question)
     }
 
     private func goBack() {

@@ -72,45 +72,51 @@ public struct StoryRow: View {
     }
 }
 
-/// A quieter choice under the story's main button, or beside it.
+/// A quieter choice under the story's main button, or beside it: a small glass pill, as wide as its words.
 public struct StoryQuietButton: View {
     let title: String
+    let systemImage: String?
     let action: () -> Void
 
-    public init(_ title: String, action: @escaping () -> Void) {
+    public init(_ title: String, systemImage: String? = nil, action: @escaping () -> Void) {
         self.title = title
+        self.systemImage = systemImage
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            Text(title).storyHint().multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+            HStack(spacing: NudgeSpace.s) {
+                if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+                Text(title).multilineTextAlignment(.center)
+            }
+            .font(NudgeFont.chip).foregroundStyle(StoryColor.words)
+            .padding(.vertical, NudgeSpace.s).padding(.horizontal, NudgeSpace.xl)
+            .frame(minHeight: 44)
+            .storyGlass(in: .rect(cornerRadius: 22))
+            .contentShape(.rect(cornerRadius: 22))
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
     }
 }
 
 extension View {
-    /// The story's glass, the same at dawn whatever mode the phone is in. White once it's `isPicked`.
+    /// The story's glass, the same at dawn whatever mode the phone is in: it bends the painting behind it and lights up
+    /// under a finger. White once it's `isPicked`.
     public func storyGlass(in shape: some InsettableShape, isPicked: Bool = false) -> some View {
-        background {
-            if isPicked {
-                shape.fill(StoryColor.card)
-            } else {
-                shape.fill(StoryColor.glass)
-                    .background { Color.clear.nudgeGlass(.chip, in: shape) }
-                    .overlay(shape.strokeBorder(StoryColor.glassEdge))
-                    .environment(\.colorScheme, .dark)
-            }
-        }
+        background(isPicked ? StoryColor.card : StoryColor.glass, in: shape)
+            .glassEffect(isPicked ? .identity : .clear.interactive(), in: shape)
+            .overlay { shape.strokeBorder(StoryColor.glassEdge).opacity(isPicked ? 0 : 1).allowsHitTesting(false) }
+            .environment(\.colorScheme, .dark)
     }
 
     /// Round something to type in; a white edge while you do.
     public func storyField(isFocused: Bool) -> some View {
         font(NudgeFont.reply).foregroundStyle(StoryColor.words).tint(StoryColor.words)
             .padding(.vertical, 15).padding(.horizontal, 18)
-            .storyGlass(in: .rect(cornerRadius: 22))
+            // Behind, so the glass's dark look doesn't reach the keyboard.
+            .background { Color.clear.storyGlass(in: .rect(cornerRadius: 22)) }
             .overlay { if isFocused { RoundedRectangle(cornerRadius: 22).strokeBorder(StoryColor.card, lineWidth: 2) } }
     }
 }

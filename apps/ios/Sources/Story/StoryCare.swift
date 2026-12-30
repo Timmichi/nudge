@@ -50,13 +50,7 @@ struct StoryCare: View {
                 ?? "No schedule until you've talked"
         )
         .storyLine()
-        Button {
-            choosesHowOften = true
-        } label: {
-            Text("Change").storyLine().underline().fixedSize().frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Change how often")
+        StoryQuietButton("Change") { choosesHowOften = true }.fixedSize().accessibilityLabel("Change how often")
     }
 
     private func goBack() {

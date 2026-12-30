@@ -16,14 +16,27 @@ struct StoryComingUp: View {
 
     private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    private static let box = "box"
+
     var body: some View {
+        ScrollViewReader { page in screen(page) }
+    }
+
+    private func screen(_ page: ScrollViewProxy) -> some View {
         StoryPage(
             title: "What does \(flow.name) have coming up?",
             line: "I'll keep it in your notes, so you can ask about it.",
             back: goBack
         ) {
             VStack(alignment: .leading, spacing: NudgeSpace.l) {
-                field
+                field.id(Self.box)
+                    // With large text or a small iPhone, the end of what you type would be under the keyboard. To the
+                    // top, because the page's bottom still counts from before the keyboard.
+                    .onGeometryChange(for: Bool.self) { box in
+                        box.bounds(of: .scrollView).map { $0.maxY < box.size.height } ?? false
+                    } action: { isCut in
+                        if isCut, isTyping { withAnimation { page.scrollTo(Self.box, anchor: .top) } }
+                    }
                 if !isEmpty {
                     Text("When?").storyLine().accessibilityAddTraits(.isHeader)
                     StoryChips(
@@ -40,13 +53,10 @@ struct StoryComingUp: View {
     private func goBack() { flow.leaveNews(words) }
 
     private var field: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.xs) {
-            TextField("What is it?", text: $words, prompt: .storyPrompt("A trip, a new job…"))
-                .submitLabel(.done).focused($isTyping).limited($words, to: Self.limit)
-                .accessibilityLabel("What is it?")
-            StoryLimit(text: words, limit: Self.limit)
-        }
-        .storyField(isFocused: isTyping)
+        StoryTypeBox(
+            title: "What is it?", prompt: "A trip, a new job…", text: $words, limit: Self.limit, typing: $isTyping
+        ) { isTyping = false }
+        .submitLabel(.done)
     }
 
     private func dayTitle(_ day: String?) -> String {
