@@ -29,9 +29,9 @@ enum NudgeCalls {
     }
 
     /// `actionId`: this tap's id, the same on every try, so a resend answers the same change.
-    static func promise(_ api: Client, id: String, actionId: String, _ fields: PromiseCalls.Fields) async
-        -> Saving.Answer<Promised>
-    {
+    static func promise(
+        _ api: Client, id: String, actionId: String, _ fields: PromiseCalls.Fields, madeAt: Date
+    ) async -> Saving.Answer<Promised> {
         typealias Body = Operations.promiseNudge.Input.Body.jsonPayload
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
@@ -42,7 +42,7 @@ enum NudgeCalls {
             day: fields.day, time: fields.time,
             partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
             text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines), details: details, countsAs: kind,
-            place: fields.sentPlace, actionId: actionId)
+            place: fields.sentPlace, actionId: actionId, madeAt: madeAt)
         do {
             switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):

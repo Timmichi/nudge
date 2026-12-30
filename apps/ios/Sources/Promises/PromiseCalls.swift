@@ -406,6 +406,16 @@ extension PromiseCalls.Fields {
     }
 }
 
+extension PromiseItem {
+    /// One made on this phone, before the server has answered for it.
+    init(id: String, _ fields: PromiseCalls.Fields, friends: [Friend]) {
+        self.init(
+            id: id, text: fields.text, details: fields.details, countsAs: fields.countsAs, day: fields.day,
+            time: fields.time, place: fields.sentPlace, keptYourWord: false, state: "open", friends: friends,
+            firstDay: fields.day, partOfDay: fields.partOfDay)
+    }
+}
+
 extension PromiseCalls.Fields {
     /// Whether a save of `other` would leave these fields as they are: words trimmed, a place only where it's
     /// kept, anyone's order.

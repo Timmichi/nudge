@@ -115,7 +115,12 @@ struct ComingUpMonth: Identifiable, Equatable {
         case failed
     }
 
-    private(set) var state = State.loading
+    /// What the server has, with what's waiting on this phone.
+    var state: State { Self.with(waiting.all.filter { !$0.undone }, read, on: NudgeDay.of(.now)) }
+    /// As last read.
+    private var read = State.loading
+    /// The changes the server hasn't answered: Today's own list.
+    private let waiting: UnsentList<WaitingChange>
     /// Reminders with No day yet, newest first (spec 012, point 6).
     private(set) var noDayYet: [ReminderItem] = []
     /// Everything that repeats and still has a date to come, soonest first (spec 016, rule 9).
@@ -130,8 +135,12 @@ struct ComingUpMonth: Identifiable, Equatable {
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     /// - Parameter lastUpdated: told how each read went.
-    init(api: Client, lastUpdated: LastUpdated = LastUpdated()) {
+    init(
+        api: Client, waiting: UnsentList<WaitingChange> = UnsentList(key: "", defaults: nil),
+        lastUpdated: LastUpdated = LastUpdated()
+    ) {
         self.api = api
+        self.waiting = waiting
         self.lastUpdated = lastUpdated
     }
 
@@ -186,7 +195,7 @@ struct ComingUpMonth: Identifiable, Equatable {
     @discardableResult func openSaved() async -> Bool {
         let today = NudgeDay.of(.now)
         func showsAhead() -> Bool {
-            guard case .loaded(let days, _) = state else { return false }
+            guard case .loaded(let days, _) = read else { return false }
             return days.allSatisfy { $0.date > today }
         }
         guard !showsAhead() else { return true }
@@ -197,7 +206,7 @@ struct ComingUpMonth: Identifiable, Equatable {
             show(copy, savedFor: today, made: made)
             lastUpdated.opened(.comingUp)
         }
-        if case .loaded = state { return true }
+        if case .loaded = read { return true }
         return false
     }
 
@@ -217,22 +226,22 @@ struct ComingUpMonth: Identifiable, Equatable {
 
     func load() async {
         readsStarted += 1
-        let read = readsStarted
+        let started = readsStarted
         lastUpdated.started(.comingUp)
         defer { lastUpdated.ended(.comingUp) }
         do {
             let body = try await api.getComingUp().ok.body.json
-            guard read > readShown else { return }
-            readShown = read
+            guard started > readShown else { return }
+            readShown = started
             show(body)
             lastUpdated.answered(.comingUp)
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
-            guard !Task.isCancelled, read == readsStarted else { return }
+            guard !Task.isCancelled, started == readsStarted else { return }
             Self.log.error("GET /v1/coming-up failed: \(String(describing: type(of: error)), privacy: .public)")
             lastUpdated.missed(.comingUp)
             let opened = await openSaved()
-            if !opened { state = .failed }
+            if !opened { read = .failed }
         }
     }
 
@@ -252,13 +261,13 @@ struct ComingUpMonth: Identifiable, Equatable {
             Self.month(month.month, month.name, month.days.map(Self.day).filter { !$0.rows.isEmpty })
         }
         guard let today else {
-            state = .loaded(days: days, months: months)
+            read = .loaded(days: days, months: months)
             return
         }
         // Their next dates have moved since the server put them in order.
         repeating.sort { $0.next < $1.next }
         let next = (body.repeating ?? []).compactMap { RepeatItem($0, from: LocalDay.adding(1, to: today)) }
-        state = Self.saved(days, months, next, made, on: today)
+        read = Self.saved(days, months, next, made, on: today)
     }
 
     /// A saved copy as it reads on `today`: the days up to it are over or on Today, and what repeats is on its next date
@@ -275,6 +284,30 @@ struct ComingUpMonth: Identifiable, Equatable {
             let row = made.first { $0.date == item.next }?.rows.first { $0.regularId == item.id }
             rows[item.next, default: []].insert(row ?? .notMade(item), at: place ?? day.endIndex)
         }
+        return listed(rows, months, on: today)
+    }
+
+    /// The list less what's been answered, and with the promises made, since the server last knew.
+    private static func with(_ waiting: [WaitingChange], _ read: State, on today: String) -> State {
+        guard !waiting.isEmpty, case .loaded(let days, let months) = read else { return read }
+        var rows = Dictionary(uniqueKeysWithValues: (days + months.flatMap(\.days)).map { ($0.date, $0.rows) })
+        var gone: Set<String> = []
+        for change in waiting {
+            guard case .promise(let promise) = change.what else {
+                if change.hasUndo { gone.insert(change.bubbleId) }
+                continue
+            }
+            // shortcut: last of the day's promises whatever its time, until the server answers.
+            let day = rows[promise.day] ?? []
+            rows[promise.day, default: []].insert(
+                .promise(item(promise)), at: day.firstIndex { !$0.isPromise } ?? day.endIndex)
+        }
+        rows = rows.mapValues { $0.filter { !gone.contains($0.id) } }.filter { !$0.value.isEmpty }
+        return listed(rows, months, on: today)
+    }
+
+    /// The days after `today`: two weeks of them, then months.
+    private static func listed(_ rows: [String: [ComingUpRow]], _ months: [ComingUpMonth], on today: String) -> State {
         let ahead = rows.filter { $0.key > today }.map(ComingUpDay.init).sorted { $0.date < $1.date }
         let last = LocalDay.adding(14, to: today)
         let later = Dictionary(grouping: ahead.filter { $0.date > last }) { String($0.date.prefix(7)) }
@@ -316,6 +349,15 @@ struct ComingUpMonth: Identifiable, Equatable {
         if let promise { return .promise(item(promise)) }
         if let reminder { return .reminder(ReminderCalls.item(reminder)) }
         return notMade.flatMap { RepeatItem($0) }.map(ComingUpRow.notMade)
+    }
+
+    /// One the server hasn't answered for yet.
+    private static func item(_ promise: PromiseItem) -> ComingUpItem {
+        ComingUpItem(
+            id: promise.id, text: promise.text, details: promise.details, countsAs: promise.countsAs,
+            label: (["Promise"] + [promise.when].compactMap { $0 }).joined(separator: " · "),
+            friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) }, promise: promise,
+            shortSentence: promise.shortSentence)
     }
 
     private static func item(_ item: TodayBoard.Item, _ promise: PromiseItem) -> ComingUpItem {

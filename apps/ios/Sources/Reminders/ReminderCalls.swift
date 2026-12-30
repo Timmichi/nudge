@@ -3,16 +3,16 @@ import NudgeUI
 import OpenAPIRuntime
 
 /// A reminder as the server has it (specs/012-reminders): one title, for a friend or Just me, and any number of pings.
-struct ReminderItem: Equatable, Sendable, Identifiable {
+struct ReminderItem: Codable, Equatable, Sendable, Identifiable {
     /// One notification: a calendar day and a clock time in your time zone ("2026-12-18", "09:00").
-    struct Ping: Equatable, Hashable, Sendable {
+    struct Ping: Codable, Equatable, Hashable, Sendable {
         let day: String
         let time: String
         /// Already sent: a change keeps it, and it can't be changed.
         var sent = false
     }
     /// A new time of day leaves these as they are.
-    struct ByHand: Equatable, Sendable {
+    struct ByHand: Codable, Equatable, Sendable {
         let times: Bool
         let switched: Bool
     }

@@ -1,13 +1,14 @@
 import Foundation
+import Observation
 
 /// What the server hasn't answered yet, kept on the phone so it goes out later, even after the app is closed: the
 /// check-in's answers (specs/008-stars-streak, "The morning check-in") and Today's changes (specs/020-offline, "Saving").
-@MainActor final class UnsentList<Item: Codable & Identifiable> {
+@MainActor @Observable final class UnsentList<Item: Codable & Identifiable> {
     /// In the order they're sent.
     private(set) var all: [Item] = []
-    private let key: String
+    @ObservationIgnored private let key: String
     /// nil once they're forgotten, or for a list that's only in memory.
-    private var defaults: UserDefaults?
+    @ObservationIgnored private var defaults: UserDefaults?
 
     init(key: String, defaults: UserDefaults? = .standard) {
         self.key = key

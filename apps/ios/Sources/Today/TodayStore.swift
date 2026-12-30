@@ -531,9 +531,14 @@ import SwiftUI
     /// has it.
     func redraw() {
         guard let serverBoard else { return }
-        let waitingToGo = waiting.all.filter { !$0.undone && $0.leaves }.map(\.bubbleId)
-        var board = serverBoard.hiding(saving.union(saved).union(waitingToGo))
+        let waits = waiting.all.filter { !$0.undone }
+        let gone = waits.filter { $0.leaves(on: serverBoard.days.first?.date ?? "") }.map(\.bubbleId)
+        var board = serverBoard.hiding(saving.union(saved).union(gone))
         for (id, promise) in turning { board = board.promising(id, promise.sent, made: promise.made) }
+        for change in waits {
+            guard case .promise(let made) = change.what else { continue }
+            board = board.promising(made.id, .init(made), made: made)
+        }
         for (at, reminder) in board.reminders.enumerated() {
             if let answer = answering[reminder.id] { board.reminders[at].done = answer.done }
         }
@@ -743,12 +748,23 @@ import SwiftUI
             self?.turning[nudge.id] = nil
             self?.promising.remove(nudge.id)
         }
-        let again: () async -> Void = { [weak self] in await self?.promise(nudge, tap, today: today) }
+        let friends = nudge.friends.map {
+            PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
+        }
+        let change = WaitingChange(
+            id: tap.actionId, bubbleId: nudge.id,
+            what: .promise(PromiseItem(id: nudge.id, tap.fields, friends: friends)), madeAt: .now)
+        let promisedPill = Pill.Kind.promised(Self.promisedFor(tap.fields.day, today: today), bubbleId: nudge.id)
         await save(
-            "Promise", hiding: staysOnToday ? nil : nudge.id, bubble: nudge.id,
-            answered: answered, again: again
-        ) { [api] in
-            await NudgeCalls.promise(api, id: nudge.id, actionId: tap.actionId, tap.send())
+            "Promise", hiding: staysOnToday ? nil : nudge.id, bubble: nudge.id, answered: answered,
+            waiting: (change, promisedPill)
+        ) { [waiting, api] in
+            let fields = await tap.send()
+            await waiting.change(change.id) {
+                $0.what = .promise(PromiseItem(id: nudge.id, fields, friends: friends))
+            }
+            return await NudgeCalls.promise(
+                api, id: nudge.id, actionId: tap.actionId, fields, madeAt: change.madeAt)
         } then: { [weak self] answer in
             // As the server holds it: a promise made by an earlier try whose answer was lost keeps its own day and
             // bonus, and Add a time opens it before Today reads again.
@@ -762,6 +778,11 @@ import SwiftUI
                 .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id),
                 undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: tap.sentAt) })
             self?.askToNotify()
+        }
+        if case .promise(let made) = waiting[change.id]?.what {
+            dropEdits(of: nudge.id)
+            promised = made
+            askToNotify()
         }
     }
 
@@ -1206,7 +1227,11 @@ import SwiftUI
             starMoves += 1
             switch answer {
             case .saved(let changeId) where !undone:
-                if change.leaves { saved.insert(change.bubbleId) }
+                if case .promise(let made) = change.what {
+                    show(made, .init(made), today: serverBoard?.days.first?.date ?? made.day)
+                } else if change.hasUndo {
+                    saved.insert(change.bubbleId)
+                }
                 if pill?.undo?.changeId == id {
                     pill?.undo = Undo(bubbleId: change.undoes, changeId: changeId, stars: change.stars)
                 }

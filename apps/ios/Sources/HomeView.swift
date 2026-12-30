@@ -94,8 +94,8 @@ struct HomeView: View {
         let lastUpdated = LastUpdated(copySaved: copySaved)
         _lastUpdated = State(initialValue: lastUpdated)
         let friends = FriendsStore(api: api, lastUpdated: lastUpdated)
-        let today = TodayStore(
-            api: api, waiting: UnsentList(key: "changes-\(account)"), lastUpdated: lastUpdated)
+        let waiting = UnsentList<WaitingChange>(key: "changes-\(account)")
+        let today = TodayStore(api: api, waiting: waiting, lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
         _checkIn = State(
@@ -104,7 +104,7 @@ struct HomeView: View {
                     CheckInStore.today(shown: today.board?.days.first?.date)
                 })
         _flameScreens = State(initialValue: FlameScreens(account: account))
-        _comingUp = State(initialValue: ComingUpStore(api: api, lastUpdated: lastUpdated))
+        _comingUp = State(initialValue: ComingUpStore(api: api, waiting: waiting, lastUpdated: lastUpdated))
         _notes = State(
             initialValue: NoteListStore(
                 api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated))

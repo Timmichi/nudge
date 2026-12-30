@@ -42,13 +42,16 @@ import Testing
             + #""firstDay":"2026-12-08","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"friends":[]}"#
     }
 
+    private var api: Client {
+        APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
+    }
+
     /// The app opened: a store with this phone's list, and Today read.
-    private func opened() async -> TodayStore {
+    private func opened(_ waiting: UnsentList<WaitingChange>? = nil) async -> TodayStore {
         let store = TodayStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }),
-            clock: clock, retryPause: .zero, waiting: UnsentList(key: "changes-ana", defaults: defaults))
+            api: api, clock: clock, retryPause: .zero,
+            waiting: waiting ?? UnsentList(key: "changes-ana", defaults: defaults))
         await store.load()
         return store
     }
@@ -222,6 +225,66 @@ import Testing
         #expect(sent(to: "/v1/bubbles/\(made)/undo").map { $0["changeId"] } == ["change-\(made)"])
         #expect(open(store) == ["n1"])
         #expect(store.starTotal == 100)
+    }
+
+    /// The nudge promised, as the server answers.
+    private static func promised(_ id: String, day: String) -> FakeServer.Answer {
+        let made = bubble(id).replacingOccurrences(of: #""state":"done""#, with: #""state":"open""#)
+            .replacingOccurrences(of: "2026-12-08", with: day)
+        return .json(.ok, made.dropLast() + #","changeId":"change-\#(id)"}"#)
+    }
+
+    // Spec: Promise works with no connection. The nudge is a promise where it sits, with its card, still after a restart
+    // on a Today that hasn't heard, and a Did it on it goes after it. Break: the nudge back, a promise with nothing to
+    // open, or Did it sent first, which the server refuses.
+    @Test func aNudgePromisedWithNoConnectionIsAPromiseAtOnce() async throws {
+        server.today = Self.today(["n1", "p1"])
+        let store = await opened()
+        await store.promise(try item(store, "n1"), on: "2026-12-08", today: "2026-12-08")
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
+        #expect(store.pill?.undo?.waiting == true)
+        store.addTime("n1")
+        #expect(store.sheet?.id == "card-n1")
+
+        let again = await opened()
+        let promise = try #require(item(again, "n1").promise)
+        #expect(promise.text == "Basketball")
+        #expect(promise.friends.map(\.shortName) == ["Sam"])
+        await again.keep(promise)
+        #expect(open(again) == ["p1"])
+
+        server.then(Self.promised("n1", day: "2026-12-08"), for: "/v1/bubbles/n1/promise")
+        server.then(Self.kept("n1"), for: "/v1/bubbles/n1/done")
+        let before = server.requests.count
+        server.today = Self.today(["p1"], total: 180)
+        await again.load()
+        #expect(
+            server.requests.dropFirst(before).compactMap(\.path) == [
+                "/v1/bubbles/n1/promise", "/v1/bubbles/n1/done", "/v1/today",
+            ])
+        let tries = sent(to: "/v1/bubbles/n1/promise")
+        #expect(Set(tries.map { $0["actionId"] }).count == 1)
+        #expect(Set(tries.map { $0["madeAt"] }).count == 1 && tries.allSatisfy { $0["madeAt"] != nil })
+    }
+
+    // Promised for a later day, it leaves Today and Coming up has it, until Undo. Break: a promise made offline that
+    // shows nowhere, or one undone that stays on Coming up.
+    @Test func aNudgePromisedForALaterDayIsOnComingUp() async throws {
+        server.today = Self.today(["n1"])
+        let day = LocalDay.adding(2, to: NudgeDay.of(.now))
+        server.then(.json(.ok, #"{"days":[],"months":[],"noDayYet":[],"repeating":[]}"#), for: "/v1/coming-up")
+        let waiting = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults)
+        let store = await opened(waiting)
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        await comingUp.load()
+        await store.promise(try item(store, "n1"), on: day, today: "2026-12-08")
+        #expect(open(store) == [])
+        #expect(comingUp.state == .loaded(days: comingUp.with("sam"), months: []))
+        #expect(comingUp.promises.map(\.id) == ["n1"])
+        #expect(comingUp.with("sam").map(\.date) == [day])
+        await store.undo(try #require(store.pill?.undo))
+        #expect(comingUp.state == .loaded(days: [], months: []))
+        #expect(try item(store, "n1").nudge != nil)
     }
 
     // A sign-in that ended isn't a no: the change waits for the same account. Break: a 401 dropping what you did.
