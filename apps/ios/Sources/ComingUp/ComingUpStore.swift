@@ -293,10 +293,12 @@ struct ComingUpMonth: Identifiable, Equatable {
         var rows = Dictionary(uniqueKeysWithValues: (days + months.flatMap(\.days)).map { ($0.date, $0.rows) })
         var gone: Set<String> = []
         for change in waiting {
-            guard case .promise(let promise) = change.what else {
-                if change.hasUndo { gone.insert(change.bubbleId) }
+            guard let promise = change.made else {
+                if change.leaves(on: today) { gone.insert(change.bubbleId) }
                 continue
             }
+            // The server had it, though its answer never came.
+            guard !rows.values.joined().contains(where: { $0.id == promise.id }) else { continue }
             // shortcut: last of the day's promises whatever its time, until the server answers.
             let day = rows[promise.day] ?? []
             rows[promise.day, default: []].insert(
@@ -355,7 +357,7 @@ struct ComingUpMonth: Identifiable, Equatable {
     private static func item(_ promise: PromiseItem) -> ComingUpItem {
         ComingUpItem(
             id: promise.id, text: promise.text, details: promise.details, countsAs: promise.countsAs,
-            label: (["Promise"] + [promise.when].compactMap { $0 }).joined(separator: " · "),
+            label: promise.label,
             friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) }, promise: promise,
             shortSentence: promise.shortSentence)
     }

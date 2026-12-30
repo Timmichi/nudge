@@ -162,6 +162,32 @@ extension TodayBoard {
         }
     }
 
+    /// This board with a promise made on this phone last on its day, or on today once that has passed. As it is when
+    /// it's there already, or when its day is further off than the strip.
+    func adding(_ made: PromiseItem) -> TodayBoard {
+        guard promise(made.id) == nil, let today = days.first?.date,
+            let at = days.firstIndex(where: { $0.date == max(made.day, today) })
+        else { return self }
+        let item = Item(
+            id: made.id, kind: .promise, label: made.label, title: made.text, line: nil, stars: made.countsAs.stars,
+            countsAs: made.countsAs,
+            friends: made.openFriends.map { Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId) },
+            promise: made)
+        let day = days[at]
+        var faces = day.faces
+        for friend in item.friends {
+            let face = faces.firstIndex { $0.friendID == friend.id }
+            let one = Day.Face(
+                friendID: friend.id, name: face.map { faces[$0].name } ?? friend.shortName, contactId: friend.contactId,
+                count: (face.map { faces[$0].count } ?? 0) + 1)
+            if let face { faces[face] = one } else { faces.append(one) }
+        }
+        var board = self
+        board.days[at] = Day(
+            date: day.date, name: day.name, open: day.open + [item], faces: faces, done: day.done, total: day.total + 1)
+        return board
+    }
+
     /// This board with `id` changed, while it's still a nudge.
     private func changing(_ id: String, _ change: (Item, Nudge) -> Item) -> TodayBoard {
         var board = self

@@ -55,6 +55,9 @@ struct PromiseItem: Codable, Equatable, Sendable, Identifiable {
     /// What a one-line spot shows (a sheet's eyebrow, the Called off pill): the server's line, or the words alone.
     var line: String { shortSentence ?? text }
 
+    /// Its bubble's small line, as the server words it: "Promise · 6 PM".
+    var label: String { (["Promise"] + [when].compactMap { $0 }).joined(separator: " · ") }
+
     /// Remind me is on: the bubble shows a small bell.
     var reminds: Bool { reminder?.on == true }
 

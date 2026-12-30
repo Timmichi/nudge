@@ -525,7 +525,9 @@ import Testing
         ])
         let promise = try basketball(store)
         await store.delete(promise)
-        #expect(transport.requests.contains { $0.method == .delete && $0.path == "/v1/bubbles/p1" })
+        #expect(
+            transport.requests.contains { $0.method == .delete && $0.path?.hasPrefix("/v1/bubbles/p1?madeAt=") == true }
+        )
         #expect(
             store.pill?.kind
                 == .note("Deleted", detail: "In Settings → Recently deleted for 30 days", sentence: true))
