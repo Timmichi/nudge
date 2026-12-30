@@ -32,9 +32,9 @@ reminders tray and Nudge's own notifications.
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
    2026-12-22), and a ping whose time came while it was done isn't sent late. The latest swipe always wins and shows at
    once, however quick (Tim, 2026-12-23): swiped to done and straight back, or swiped again while the row is still green,
-   it shows what the last swipe asked for, and the saving follows behind, one at a time. If it can't be saved, the row
-   goes back to how the server has it, and Try again sends what the last swipe asked for. Undo of a tick shows at once
-   too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
+   it shows what the last swipe asked for, and the saving follows behind, one at a time. With no
+   connection the row keeps what the last swipe asked for, and it's sent later (`specs/020-offline`). Undo of a tick
+   shows at once too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
    The tray shows four rows and scrolls the rest: a drag that sets off up or down scrolls them wherever on a row it
    starts, and only one that sets off sideways swipes the row (Tim, 2026-12-23).
    Swiped left to delete, the red also shows faintly through the row itself, coming and going with the red beside it;

@@ -364,21 +364,26 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func isOpen(_ page: NotePageStore) -> Bool { open.contains { $0 === page } }
 
-    /// Before signing out: a note not saved yet is sent while it still can be, for up to 5 seconds. Answers what has to
-    /// come first, if anything. One still on its way then goes on.
-    func sendBeforeSignOut() async -> SignOut.First? {
+    /// Before signing out: a note not saved yet is sent while it still can be, for up to 5 seconds, along with `others`.
+    /// Answers what has to come first, if anything. One still on its way then goes on.
+    func sendBeforeSignOut(with others: @escaping @MainActor () async -> Void = {}) async -> SignOut.First? {
         crisisAtSignOut = false
         defer { crisisAtSignOut = nil }
         let limit = Task { [clock] in try? await clock.sleep(for: .seconds(5)) }
         Task {
+            async let rest: Void = others()
             await sendUnsent()
+            await rest
             limit.cancel()
         }
         await limit.value
         if crisisAtSignOut == true { return .crisis }
-        let unsaved = Set(kept.all.keys).union(kept.deleted.keys).count
+        let unsaved = unsavedCount
         return unsaved == 0 ? nil : .unsaved(unsaved)
     }
+
+    /// Notes with words or a delete the server doesn't have yet.
+    var unsavedCount: Int { Set(kept.all.keys).union(kept.deleted.keys).count }
 
     /// What isn't saved goes from this phone, and is never sent.
     func forget() {

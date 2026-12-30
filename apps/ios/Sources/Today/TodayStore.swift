@@ -953,6 +953,7 @@ import SwiftUI
         onTheirWay.remove(change.id)
         if case .failed(let neverLeft) = answer {
             if !neverLeft { waiting.change(change.id) { $0.mayHaveArrived = true } }
+            lastUpdated.missed(tab)
             redraw()
             return nil
         }
@@ -1186,6 +1187,7 @@ import SwiftUI
             answer = answer.waitingForSignIn
             if case .failed(let neverLeft) = answer {
                 if !neverLeft { waiting.change(id) { $0.mayHaveArrived = true } }
+                lastUpdated.missed(startedOn)
                 // An older answer for this bubble waiting for Try again is stale.
                 retries.removeAll { $0.bubble == change.sent.bubbleId }
                 redraw()
@@ -1284,6 +1286,7 @@ import SwiftUI
             return false
         }
         if !neverLeft { waiting.change(change.id) { $0.mayHaveArrived = true } }
+        lastUpdated.missed(tab)
         redraw()
         return true
     }

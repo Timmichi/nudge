@@ -194,6 +194,9 @@ import Observation
         return await task.value
     }
 
+    /// Answers kept on this phone.
+    var unsentCount: Int { unsent.all.count }
+
     /// Signing out: the answers kept on this phone go.
     func forget() { unsent.forget() }
 }

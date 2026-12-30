@@ -12,6 +12,8 @@ import NudgeUI
     @ObservationIgnored private var reading: [TabBar.Tab: Int] = [:]
     /// When this phone's copy of a tab was saved.
     @ObservationIgnored private let copySaved: (TabBar.Tab) -> Date?
+    /// How many changes are kept on this phone until the server answers.
+    @ObservationIgnored var waiting: () -> Int = { 0 }
 
     init(copySaved: @escaping (TabBar.Tab) -> Date? = { _ in nil }) { self.copySaved = copySaved }
 
@@ -29,7 +31,7 @@ import NudgeUI
     /// a tab moves to the new day this way and is read when you go back.
     func opened(_ tab: TabBar.Tab) { read[tab] = copySaved(tab) ?? read[tab] }
 
-    /// The tab's read failed: what it shows, if anything, stays.
+    /// The tab's read failed, or a change made on it got no answer: what it shows, if anything, stays.
     func missed(_ tab: TabBar.Tab) { behind.insert(tab) }
 
     /// Nudge opened at `opened` and has waited long enough for the tabs not read since.
@@ -41,9 +43,12 @@ import NudgeUI
             })
     }
 
-    /// "Can't reach Nudge · Last updated 9:10 PM", or the date ("Tue Dec 22") from before today's 3 AM.
+    /// "Can't reach Nudge · Last updated 9:10 PM", or the date ("Tue Dec 22") from before today's 3 AM. With changes
+    /// waiting it counts those instead.
     func line(for tab: TabBar.Tab, now: Date = .now) -> String? {
         guard behind.contains(tab), let last = read[tab] else { return nil }
+        let count = waiting()
+        if count > 0 { return "Can't reach Nudge · \(count == 1 ? "1 change" : "\(count) changes") will save later" }
         let when =
             NudgeDay.of(last) == NudgeDay.of(now)
             ? last.formatted(date: .omitted, time: .shortened) : Self.words(NudgeDay.of(last))
