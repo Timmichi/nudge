@@ -14,14 +14,24 @@ struct SetupReplay: View {
 
 /// "Practice" above every screen, and the way out.
 struct SetupPracticeBar: View {
+    var close = "Close"
+    /// Over the app's own sky, where the story's white words are too pale to read.
+    var onSky = false
     let onClose: () -> Void
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            Text("Practice").storyHint().frame(maxWidth: .infinity)
-                // The largest text would reach the button.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            Chip(systemImage: "xmark", label: "Close", action: onClose)
+            Group {
+                if onSky {
+                    Text("Practice").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
+                } else {
+                    Text("Practice").storyHint()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            // The largest text would reach the button.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            Chip(systemImage: "xmark", label: close, action: onClose)
         }
         .padding(.horizontal, NudgeSpace.page)
     }

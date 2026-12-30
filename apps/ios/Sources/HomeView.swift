@@ -23,6 +23,8 @@ struct HomeView: View {
     @State private var settingsShown = false
     /// Replay the setup, over Settings.
     @State private var setupShown = false
+    /// The tour of Today, over Settings.
+    @State private var tourShown = false
     /// The tabs, the drawer and the bottom (spec 009).
     @State private var chrome = ChromeState()
     @State private var friends: FriendsStore
@@ -201,7 +203,7 @@ struct HomeView: View {
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
                         of: crisisShown || chatShown || settingsShown || addFriendShown || checkIn.shown
-                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
+                            || notePage != nil || tourShown || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
                         initial: true
                     ) { _, now in today.covered = now }
                     .appFrame(
@@ -281,7 +283,8 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
-                            notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown
+                            notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown,
+                            tourShown: $tourShown
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }
@@ -299,6 +302,7 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 .environment(\.crisisShown, crisisShown)
+                .fullScreenCover(isPresented: $tourShown) { TourView { tourShown = false } }
                 .crisisScreen(
                     isPresented: Binding {
                         crisisShown
@@ -307,8 +311,8 @@ struct HomeView: View {
                         notes.crisisShown = false
                     }, speaking: speaking
                 )
-                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
-                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil)
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen, or the tour, to close.
+                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil || tourShown)
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
@@ -345,7 +349,7 @@ struct HomeView: View {
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown && !setupShown
-                            && flameScreens.showing == nil
+                            && !tourShown && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit, swipesAway: false
@@ -643,6 +647,7 @@ struct HomeView: View {
         let onSettings = settingsShown
         settingsShown = false
         setupShown = false
+        tourShown = false
         notificationsShown = false
         notificationsWaitForSettings = false
         chatShown = false

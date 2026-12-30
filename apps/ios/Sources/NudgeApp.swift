@@ -89,6 +89,8 @@ struct NudgeApp: App {
                 NotificationsSample(
                     oneOff: CommandLine.arguments.contains("-one-off"),
                     blocked: CommandLine.arguments.contains("-blocked"))
+            } else if CommandLine.arguments.contains("-tour") {
+                TourView {}
             } else if CommandLine.arguments.contains("-story") {
                 StorySample()
             } else if CommandLine.arguments.contains("-components") {

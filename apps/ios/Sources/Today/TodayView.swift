@@ -44,6 +44,8 @@ struct TodayView: View {
     var momentPeople: [Bubble.Person] = []
     /// Today's date, "2026-12-08": the all-clear moment plays once for it.
     var day = ""
+    /// The one-time hints show; not in the tour, where Nudge says it.
+    var hints = true
     /// Times an answer given here took the last open bubble off Today (`TodayStore.clears`): only these play the
     /// all-clear moment, not a board read again with nothing left (a new day, another phone).
     var clears = 0
@@ -490,7 +492,7 @@ struct TodayView: View {
     /// timed hint shows.
     private func showHint() async {
         let now = Date.now
-        guard shown, phase == .active, hintWords != nil, !voiceOver,
+        guard hints, shown, phase == .active, hintWords != nil, !voiceOver,
             BottomLine.hintDue(lastShown: Date(timeIntervalSince1970: hintShownAt), now: now)
         else { return }
         hintShownAt = now.timeIntervalSince1970
