@@ -200,6 +200,15 @@ enum Hope: String, CaseIterable {
         step = .text
     }
 
+    /// Back from what they have coming up: what you typed stays, and emptying the box takes it back.
+    func leaveNews(_ words: String) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard words != news else { return go(to: .text) }
+        guard words.isEmpty else { return tell(words, on: newsDay) }
+        forgetNews()
+        go(to: .text)
+    }
+
     private var questions: [String] { StoryQuestion.all(for: name, hasNews: !news.isEmpty) }
     var question: String { questions[asked] }
     func askAnother() { asked = (asked + 1) % questions.count }

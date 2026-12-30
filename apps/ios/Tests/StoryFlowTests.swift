@@ -132,6 +132,25 @@ import Testing
         #expect(flow.question == "What do you want to ask Leo about what's coming up?")
     }
 
+    /// Break: Back loses what you typed about Leo, or starts the questions over though you typed nothing.
+    @Test func goingBackKeepsWhatYouTyped() throws {
+        let flow = try leo()
+        flow.askAnother()
+        let question = flow.question
+        flow.go(to: .comingUp)
+        flow.leaveNews("")
+        #expect(flow.step == .text)
+        #expect(flow.question == question)
+
+        flow.tell("the wedding", on: "2026-12-31")
+        flow.leaveNews("a big show")
+        #expect(flow.news == "a big show")
+        #expect(flow.newsDay == "2026-12-31")
+        flow.leaveNews(" ")
+        #expect(flow.news.isEmpty)
+        #expect(flow.newsDay == nil)
+    }
+
     /// Break: a new friend gets what the one before has coming up, or a question about them.
     @Test func anotherFriendStartsOver() throws {
         let flow = try leo()

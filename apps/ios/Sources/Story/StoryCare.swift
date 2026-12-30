@@ -10,7 +10,7 @@ struct StoryCare: View {
         StoryPage(
             title: "What would you like with \(flow.name)?",
             line: flow.reminder.map {
-                "Your text is saved. I'll remind you \($0.words(today: flow.today))."
+                "I'll remind you \($0.words(today: flow.today))."
             } ?? "Pick any that fit.",
             back: goBack, skip: flow.skipCare
         ) {

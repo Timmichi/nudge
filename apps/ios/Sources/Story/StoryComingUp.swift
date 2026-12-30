@@ -37,6 +37,8 @@ struct StoryComingUp: View {
         }
     }
 
+    private func goBack() { flow.leaveNews(words) }
+
     private var field: some View {
         HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.xs) {
             TextField("What is it?", text: $words, prompt: .storyPrompt("A trip, a new job…"))
@@ -51,11 +53,5 @@ struct StoryComingUp: View {
         guard let day else { return "Later or not sure" }
         let word = StoryTime.word(for: day, today: flow.today)
         return word.prefix(1).uppercased() + word.dropFirst()
-    }
-
-    /// Emptying the box takes back what you said.
-    private func goBack() {
-        if isEmpty { flow.forgetNews() }
-        if let back = flow.back { flow.go(to: back) }
     }
 }
