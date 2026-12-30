@@ -69,6 +69,8 @@ struct Note: Codable, Equatable, Identifiable {
     private var reads = 0
     private var shown = 0
     private var lastChange = 0
+    /// The last read of the newest notes started.
+    private var lastLoad = 0
     private var rereading: Task<Void, Never>?
     /// The notes above and below each one taken off the list, so Undo puts it back in the same place.
     private var wasBetween: [String: (above: String?, below: String?)] = [:]
@@ -114,6 +116,7 @@ struct Note: Codable, Equatable, Identifiable {
     func load(whole: Bool = false) async {
         reads += 1
         let read = reads
+        lastLoad = read
         do {
             let fresh = try await page(before: nil)
             guard read > lastChange, read > shown else { return }
@@ -293,7 +296,7 @@ struct Note: Codable, Equatable, Identifiable {
             remove(page.id)
             takeCrisis(page)
             show(.deleted(page.id))
-            return await readIfOnCopy()
+            return await readIfBehind()
         }
         guard page.hasWords else {
             if page.isThere { return await delete(page) }
@@ -381,7 +384,7 @@ struct Note: Codable, Equatable, Identifiable {
             put(page.note)
             show(.couldntDelete(page.note))
         }
-        await readIfOnCopy()
+        await readIfBehind()
     }
 
     /// Try again on "Couldn't delete this note".
@@ -405,7 +408,7 @@ struct Note: Codable, Equatable, Identifiable {
         do {
             put(try Note(await api.restoreOneNote(path: .init(id: id)).ok.body.json))
             if message == shown { message = nil }
-            await readIfOnCopy()
+            await readIfBehind()
         } catch {
             Self.log.error(
                 "POST /v1/notes/one/:id/restore failed: \(String(describing: type(of: error)), privacy: .public)")
@@ -424,9 +427,12 @@ struct Note: Codable, Equatable, Identifiable {
         }
     }
 
-    /// A change drops the reads already out. If the list was still waiting for its first, or showing the copy, it's read
+    /// A change drops the reads already out. If the list was waiting for one of those, or is still the copy, it's read
     /// again.
-    private func readIfOnCopy() async { if shown == 0 { await load() } }
+    private func readIfBehind() async {
+        let dropped = lastLoad > shown && lastLoad <= lastChange
+        if shown == 0 || dropped { await load() }
+    }
 
     /// Nudge's own reading of a new note runs within seconds, and in the next minute for later ones: the list is read
     /// again then, so its tags show.

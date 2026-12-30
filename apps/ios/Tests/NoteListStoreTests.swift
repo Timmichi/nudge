@@ -251,4 +251,25 @@ import Testing
         await reading.value
         #expect(ids(notes) == ["a", "b", "d"])
     }
+
+    // A note swiped away while the list is being read. Break: the list never read again, so a new note is missing.
+    @Test func aReadDroppedByADeleteIsReadAgain() async throws {
+        let fresh = FakeServer.Held(Self.list([Self.note("a"), Self.note("new"), Self.note("b")]))
+        let server = FakeServer([Self.list([Self.note("a"), Self.note("b")]), .held(fresh)])
+        let notes = store(server)
+        await notes.load()
+        let reading = Task { await notes.load() }
+        await fresh.sent()
+        let deleted = FakeServer.Held(.json(.noContent, ""))
+        server.answers = [.held(deleted), Self.list([Self.note("new"), Self.note("b")])]
+        let swiped = try #require(await notes.note("a"))
+        let deleting = Task { await notes.delete(swiped) }
+        await deleted.sent()
+        fresh.release()
+        await reading.value
+        #expect(ids(notes) == ["b"])
+        deleted.release()
+        await deleting.value
+        #expect(ids(notes) == ["new", "b"])
+    }
 }
