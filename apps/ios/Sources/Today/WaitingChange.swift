@@ -1,8 +1,9 @@
 import Foundation
 import NudgeUI
 
-/// An answer given on Today, kept on this phone until the server has answered it (specs/020-offline, "Saving"). It
-/// holds ids only, never a friend's name or a promise's words.
+/// An answer given on Today, kept on this phone until the server has answered it (specs/020-offline, "Saving"). A
+/// promise's words are in it, as an unsent note's are, so never log one. A list this can't read is lost: a new field
+/// here, or in what it holds, has to be optional.
 struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     enum What: Codable, Equatable, Sendable {
         /// `day` is an earlier one ("I did it earlier"); nil is the day it was tapped.
@@ -15,12 +16,14 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case caughtUp(friendId: String, countsAs: CountsAs, day: String?)
         /// Another day for one that was called off or missed: a new promise.
         case newDay(String)
+        /// A nudge promised, as it shows until the server has made it. It keeps the nudge's id.
+        case promise(PromiseItem)
     }
 
     /// The tap's id, the same on every try, so the server counts it once. A new promise or a catch-up has it as its own.
     let id: String
     let bubbleId: String
-    let what: What
+    var what: What
     /// When you tapped: the server counts it for that day.
     let madeAt: Date
     /// What the bubble showed, in the header's total until the server says.
@@ -30,13 +33,19 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// Undo was tapped, but the server may have it: it's sent again to learn its change, then undone.
     var undone = false
 
-    /// Whether its bubble leaves Today. A new day's can still have someone else's part on it.
-    var leaves: Bool {
-        if case .newDay = what { false } else { true }
+    /// Whether its bubble leaves Today, when that's `today`. A new day's can still have someone else's part on it.
+    func leaves(on today: String) -> Bool {
+        switch what {
+        case .newDay: false
+        case .promise(let promise): promise.day > today
+        default: true
+        }
     }
 
     /// A new day has no Undo.
-    var hasUndo: Bool { leaves }
+    var hasUndo: Bool {
+        if case .newDay = what { false } else { true }
+    }
 
     /// The bubble the server's Undo takes back: a catch-up made one of its own.
     var undoes: String {
@@ -61,6 +70,10 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
             ).map(\.kept.changeId)
         case .newDay(let day):
             await PromiseCalls.newDay(api, id: bubbleId, newId: id, day: day, madeAt: madeAt).map { _ in id }
+        case .promise(let promise):
+            // With no change of its own (made before Undo could take it back), the server says no to an Undo.
+            await NudgeCalls.promise(api, id: bubbleId, actionId: id, .init(promise), madeAt: madeAt)
+                .map { $0.changeId ?? id }
         }
     }
 }
