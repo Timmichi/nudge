@@ -586,7 +586,8 @@ struct HomeView: View {
     private var tipsNow: Set<TabBar.Tab> {
         let waits =
             today.covered || chrome.searchOpen || today.sheet != nil || today.friendPage != nil
-            || today.question != nil || today.pill != nil || flameScreens.showing != nil
+            || today.question != nil || today.pill != nil || friends.done != nil || notes.message != nil
+            || !notes.unsaved.isEmpty || flameScreens.showing != nil
         return waits ? [] : tipsDue
     }
 

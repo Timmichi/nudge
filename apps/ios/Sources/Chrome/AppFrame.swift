@@ -83,27 +83,31 @@ private struct AppFrame: ViewModifier {
 
     /// The tab's tip over everything, once what it lights up is in view with the list at its top.
     private func tip(_ target: TabTipTarget, on tab: TabBar.Tab) -> some View {
-        GeometryReader { page in
-            let place = page[target.place]
-            // A tall row at the largest text runs under the tabs: only what shows is lit.
-            let bottom = tab == .notes ? place.maxY : page.size.height - NudgeChrome.bottomHeight
-            let lit = CGRect(
-                x: place.minX, y: place.minY, width: place.width, height: min(place.maxY, bottom) - place.minY)
-            let done = { withAnimation(NudgeMotion.settle) { onTipDone(tab) } }
-            ZStack {
-                if bottom - place.minY >= 44, chrome.listScroll[tab] ?? 0 <= 1 {
-                    TabTip(target.title, line: target.line, lit: lit, corner: target.corner) {
-                        done()
-                        target.action()
-                    } onDone: {
-                        done()
+        GeometryReader { safe in
+            GeometryReader { page in
+                let place = page[target.place]
+                // A tall row at the largest text runs under the tabs: only what shows is lit.
+                let bottom =
+                    tab == .notes
+                    ? place.maxY : page.size.height - safe.safeAreaInsets.bottom - NudgeChrome.bottomHeight
+                let lit = CGRect(
+                    x: place.minX, y: place.minY, width: place.width, height: min(place.maxY, bottom) - place.minY)
+                let done = { withAnimation(NudgeMotion.settle) { onTipDone(tab) } }
+                ZStack {
+                    if bottom - place.minY >= 44, chrome.listScroll[tab] ?? 0 <= 1 {
+                        TabTip(target.title, line: target.line, lit: lit, corner: target.corner) {
+                            done()
+                            target.action()
+                        } onDone: {
+                            done()
+                        }
+                        .onAppear { AccessibilityNotification.ScreenChanged().post() }
+                        .transition(.opacity)
                     }
-                    .onAppear { AccessibilityNotification.ScreenChanged().post() }
-                    .transition(.opacity)
                 }
             }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .transition(.opacity)
     }
 
