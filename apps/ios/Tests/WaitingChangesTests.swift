@@ -287,6 +287,107 @@ import Testing
         #expect(try item(store, "n1").nudge != nil)
     }
 
+    private static func new(_ day: String, id: String = "m1") -> PromiseItem {
+        .init(
+            id: id,
+            .init(text: "Call", details: "", countsAs: .call, day: day, time: "18:00", place: "", friendIds: ["sam"]),
+            friends: [.init(id: "sam", shortName: "Sam", contactId: nil, state: "open")])
+    }
+
+    // Spec: making a promise works with no connection. It's on Today at once with its time and stars, still after a
+    // restart, and goes out before Today is read, with the card's id, the time it was made and its Remind me, then the
+    // Did it on it. Break: a promise that shows nowhere, shows twice, or goes out twice as two.
+    @Test func aPromiseMadeWithNoConnectionIsOnTodayAtOnce() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        #expect(await store.make(Self.new("2026-12-08"), reminder: .off) == nil)
+        #expect(open(store) == ["p1", "m1"])
+
+        let again = await opened()
+        #expect(open(again) == ["p1", "m1"])
+        let made = try item(again, "m1")
+        #expect(made.label == "Promise · 6 PM")
+        #expect(made.stars == CountsAs.call.stars)
+        #expect(made.friends.map(\.shortName) == ["Sam"])
+        #expect(again.board?.days.first?.faces.map(\.count) == [1])
+        await again.keep(try #require(made.promise))
+        #expect(open(again) == ["p1"])
+
+        server.then(.json(.created, Self.bubble("m1")), for: "/v1/bubbles")
+        server.then(Self.kept("m1"), for: "/v1/bubbles/m1/done")
+        let before = server.requests.count
+        await again.load()
+        #expect(
+            server.requests.dropFirst(before).compactMap(\.path) == [
+                "/v1/bubbles", "/v1/bubbles/m1/done", "/v1/today",
+            ])
+        let tries = sent(to: "/v1/bubbles")
+        #expect(tries.count > 1 && tries.allSatisfy { $0["id"] == AnyHashable("m1") && $0["madeAt"] != nil })
+        #expect(Set(tries.map { $0["madeAt"] }).count == 1)
+        #expect(tries.last?["reminder"] == tries.first?["reminder"] && tries.last?["reminder"] != nil)
+    }
+
+    // Made for a later day, it's on Coming up on that day, and once when the server had it all along. Break: a promise
+    // for Thursday showing nowhere until the connection is back, or in two rows after an answer that got lost.
+    @Test func aPromiseMadeForALaterDayIsOnComingUpOnce() async throws {
+        server.today = Self.today([])
+        let day = LocalDay.adding(2, to: NudgeDay.of(.now))
+        let waiting = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults)
+        let store = await opened(waiting)
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        server.then(.json(.ok, #"{"days":[],"months":[],"noDayYet":[],"repeating":[]}"#), for: "/v1/coming-up")
+        await comingUp.load()
+        #expect(await store.make(Self.new(day), reminder: .on) == nil)
+        #expect(open(store) == [])
+        #expect(comingUp.with("sam").map(\.date) == [day])
+
+        let row = Self.bubble("m1").replacingOccurrences(of: "2026-12-08", with: day)
+            .replacingOccurrences(of: #""state":"done""#, with: #""state":"open""#)
+        server.then(
+            .json(
+                .ok,
+                #"{"days":[{"date":"\#(day)","name":"Thu","items":[{"type":"promise","promise":\#(row)}]}],"#
+                    + #""months":[],"noDayYet":[],"repeating":[]}"#), for: "/v1/coming-up")
+        await comingUp.load()
+        #expect(comingUp.promises.map(\.id) == ["m1"])
+        #expect(comingUp.promises.map(\.text) == ["Basketball"])
+    }
+
+    // The server's no is the card's to say, and nothing is left to send. Break: a promise that can't be made staying on
+    // Today, or sent again on every open.
+    @Test func aPromiseTheServerRefusesIsNotKept() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        server.then(.json(.badRequest, #"{"error":"past_day"}"#), for: "/v1/bubbles")
+        #expect(await store.make(Self.new("2026-12-08"), reminder: .on) != nil)
+        await store.load()
+        #expect(open(store) == ["p1"])
+        #expect(sent(to: "/v1/bubbles").count == 1)
+    }
+
+    // Spec: deleting a promise works with no connection: gone at once, still after a restart, and sent with the day it
+    // was tapped. Break: it coming back, "Couldn't save", or a late delete the server takes for one on its day.
+    @Test func aPromiseDeletedWithNoConnectionStaysGone() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        await store.delete(try #require(item(store, "p1").promise))
+        #expect(open(store) == ["p2"])
+        #expect(store.pill?.kind == .note("Deleted", detail: TodayStore.Pill.deletedTo, sentence: true))
+
+        let again = await opened()
+        #expect(open(again) == ["p2"])
+        let deletes = server.requests.filter { $0.method == .delete }.compactMap(\.path)
+        #expect(deletes.count > 1 && Set(deletes).count == 1)
+        let path = try #require(deletes.first)
+        #expect(path.hasPrefix("/v1/bubbles/p1?madeAt="))
+
+        server.then(.json(.noContent, ""), for: path)
+        server.today = Self.today(["p2"])
+        await again.load()
+        #expect(open(again) == ["p2"])
+        #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
     // A sign-in that ended isn't a no: the change waits for the same account. Break: a 401 dropping what you did.
     @Test func aSignInThatEndedKeepsTheChange() async throws {
         server.today = Self.today(["p1"])

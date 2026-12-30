@@ -89,7 +89,7 @@ struct PromiseSheet: View {
     @State private var sent: PromiseCalls.Fields?
     /// The ids a resend uses, so a retry never makes a second promise: it keeps its id for good, and the change that
     /// follows a made one gets a new action id once what's sent changes.
-    @State private var newId = UUID().uuidString
+    @State private var newId = UUID().uuidString.lowercased()
     @State private var actionId = UUID().uuidString
     /// A new promise's Who (specs/014-quick-promise): who's picked, and the name typed while choosing. Words typed for
     /// What stay in the draft while the last face is off, hidden behind the name filter, and show again on a pick.
@@ -1171,6 +1171,21 @@ struct PromiseSheet: View {
         problem = nil
         let repeats = newRepeat?.pick?.sent(from: draft.day)
         saving = true
+        // shortcut: one that repeats, or is made from a reminder, needs a connection: a repeat's dates are the server's,
+        // and a reminder doesn't wait on this phone yet.
+        if repeats == nil, sent == nil, case .new(_, _, _, nil) = mode {
+            let refused = await store.make(
+                PromiseItem(id: newId, draft.trimmed, friends: friends), reminder: newReminder)
+            saving = false
+            if let refused {
+                problem = InPlaceEdits.why(refused)
+                return await store.load()
+            }
+            close()
+            await store.load()
+            if let afterSave = store.afterSave { Task { await afterSave() } }
+            return store.askToNotify()
+        }
         let first = sent
         if let sent, sent != draft { actionId = UUID().uuidString }
         if sent == nil {

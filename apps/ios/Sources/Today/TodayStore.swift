@@ -474,7 +474,8 @@ import SwiftUI
     private func show(_ made: PromiseItem, _ sent: PromiseCalls.Fields, today: String) {
         // A read started before this still has the nudge: its answer no longer counts.
         readShown = readsStarted
-        if made.day <= today {
+        // A new one goes on its own day, as Today never had it.
+        if made.day <= today || serverBoard?.item(made.id) == nil {
             saved.remove(made.id)
             turning[made.id] = (sent, made)
         } else {
@@ -530,12 +531,17 @@ import SwiftUI
     func redraw() {
         guard let serverBoard else { return }
         let waits = waiting.all.filter { !$0.undone }
-        let gone = waits.filter { $0.leaves(on: serverBoard.days.first?.date ?? "") }.map(\.bubbleId)
-        var board = serverBoard.hiding(saving.union(saved).union(gone))
-        for (id, promise) in turning { board = board.promising(id, promise.sent, made: promise.made) }
+        var board = serverBoard
+        for (id, promise) in turning {
+            board = board.promising(id, promise.sent, made: promise.made)
+            if let made = promise.made { board = board.adding(made) }
+        }
+        board = board.hiding(saving.union(saved))
+        // In the order you made them, so one that's promised and then done is gone.
         for change in waits {
-            guard case .promise(let made) = change.what else { continue }
-            board = board.promising(made.id, .init(made), made: made)
+            if change.leaves(on: serverBoard.days.first?.date ?? "") { board = board.hiding([change.bubbleId]) }
+            guard let made = change.made else { continue }
+            board = board.promising(made.id, .init(made), made: made).adding(made)
         }
         for (at, reminder) in board.reminders.enumerated() {
             if let answer = answering[reminder.id] { board.reminders[at].done = answer.done }
@@ -869,11 +875,35 @@ import SwiftUI
 
     /// Delete, before its day: to Settings → Recently deleted, where it can be restored for 30 days.
     func delete(_ promise: PromiseItem) async {
-        await save("Delete", hiding: promise.id) { [api] in
-            await PromiseCalls.delete(api, id: promise.id)
+        let change = WaitingChange(
+            id: UUID().uuidString.lowercased(), bubbleId: promise.id, what: .delete, madeAt: .now)
+        let deleted = Pill.Kind.note("Deleted", detail: Pill.deletedTo, sentence: true)
+        await save("Delete", hiding: promise.id, waiting: (change, deleted)) { [api] in
+            await change.send(api)
         } then: { [weak self] _ in
-            self?.show(.note("Deleted", detail: Pill.deletedTo, sentence: true))
+            self?.show(deleted)
         }
+    }
+
+    /// Makes a new promise, from its card. With no answer it's kept on this phone, and shows on its day. Answers the
+    /// server's no, for the card to say; nil when there's none.
+    func make(_ promise: PromiseItem, reminder: NewReminder) async -> String? {
+        let change = WaitingChange(
+            id: promise.id, bubbleId: promise.id, what: .make(promise, reminder), madeAt: .now)
+        waiting.add([change])
+        onTheirWay.insert(change.id)
+        let answer = await Saving.send("Make", pause: retryPause, clock: clock) { [api] in await change.send(api) }
+            .waitingForSignIn
+        onTheirWay.remove(change.id)
+        if case .failed(let neverLeft) = answer {
+            if !neverLeft { waiting.change(change.id) { $0.mayHaveArrived = true } }
+            redraw()
+            return nil
+        }
+        waiting.remove(change.id)
+        // An answer that couldn't be read may well have saved: Today, read again, shows whether it did.
+        guard case .refused(let reason) = answer, reason != Saving.unreadable else { return nil }
+        return reason
     }
 
     /// "Add Sam to it?": the friends on this card join the promise already on that day.
@@ -1223,9 +1253,10 @@ import SwiftUI
             starMoves += 1
             switch answer {
             case .saved(let changeId) where !undone:
-                if case .promise(let made) = change.what {
-                    show(made, .init(made), today: serverBoard?.days.first?.date ?? made.day)
-                } else if change.hasUndo {
+                let today = serverBoard?.days.first?.date ?? ""
+                if let made = change.made {
+                    show(made, .init(made), today: today)
+                } else if change.leaves(on: today) {
                     saved.insert(change.bubbleId)
                 }
                 if pill?.undo?.changeId == id {

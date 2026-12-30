@@ -228,7 +228,8 @@ enum PromiseCalls {
     /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (a chat card
     ///   with no pings of its own), `.on` is on at the default pings, `.off` switches it off, `.pings` replaces the default.
     static func make(
-        _ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil, fromReminderId: String? = nil
+        _ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil, fromReminderId: String? = nil,
+        madeAt: Date? = nil
     ) async -> Saving.Answer<Bool> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
@@ -244,7 +245,7 @@ enum PromiseCalls {
                         day: fields.day, time: fields.time,
                         partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
                         place: fields.sentPlace, friendIds: fields.friendIds,
-                        reminder: reminder.map(\.sent), fromReminderId: fromReminderId)))
+                        reminder: reminder.map(\.sent), fromReminderId: fromReminderId, madeAt: madeAt)))
             {
             case .created: return .saved(true)
             case .ok: return .saved(false)
@@ -315,9 +316,9 @@ enum PromiseCalls {
     }
 
     /// DELETE /bubbles/:id: before its day, to Recently deleted for 30 days. Already deleted: the same answer.
-    static func delete(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
+    static func delete(_ api: Client, id: String, madeAt: Date? = nil) async -> Saving.Answer<Saving.Saved> {
         do {
-            switch try await api.deletePromise(path: .init(id: id)) {
+            switch try await api.deletePromise(path: .init(id: id), query: .init(madeAt: madeAt)) {
             case .noContent: return .saved(.init())
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -428,7 +429,7 @@ extension PromiseCalls.Fields {
 }
 
 /// A new promise's Remind me row (specs/012-reminders, spec 7).
-enum NewReminder: Equatable, Sendable {
+enum NewReminder: Codable, Equatable, Sendable {
     /// On at the server's default pings.
     case on
     case off
