@@ -5,21 +5,25 @@ import Observation
 /// What the first-time setup holds on the phone until you sign in (specs/019-first-setup, steps 3 to 6).
 struct SetupPicks {
     var friend: FriendsStore.NewFriend
+    /// What you're hoping for, kept with your account.
+    var hopes: [Hope] = []
     /// What's new with them, for a note on their page; empty saves none.
     var news = ""
     /// What you did from the first bubble; nil after "Not now".
     var did: CountsAs?
     /// The day you did it ("2026-12-27"), kept with it: signing in or trying again can come after midnight.
     var didOn = NudgeDay.of(.now)
+    /// Someone you miss, for later.
+    var missed: FriendsStore.NewFriend?
 }
 
-/// Saves the setup's picks once you're signed in, in order: the time zone, the friend, the note, then what you did
-/// (specs/019-first-setup, "Rules"). A part that's saved isn't sent again, so Try again carries on from the one that
+/// Saves the setup's picks once you're signed in, in order: the time zone and hopes, the friend, the note, what you did,
+/// then someone you miss (specs/019-first-setup, "Rules"). A part that's saved isn't sent again, so Try again carries on from the one that
 /// failed and never adds the friend twice.
 @MainActor @Observable final class SetupSaving {
     /// The part that couldn't be saved, for the words on screen.
     enum Part: Equatable {
-        case friend, news, did
+        case friend, news, did, missed
     }
 
     enum State: Equatable {
@@ -38,6 +42,7 @@ struct SetupPicks {
     private let clock: any Clock<Duration>
     private let retryPause: Duration
     @ObservationIgnored private(set) var friend: FriendItem?
+    @ObservationIgnored private(set) var missed: FriendItem?
     @ObservationIgnored private var newsSaved = false
     @ObservationIgnored private(set) var didSaved = false
     /// Made once, so a resend of either answers with what was already saved.
@@ -54,11 +59,13 @@ struct SetupPicks {
         self.retryPause = retryPause
     }
 
-    /// Closing the app now loses the note at most. Going through the setup again could save what you did twice.
+    /// Closing the app now loses the note or someone you miss at most. Going through the setup again could save what you
+    /// did twice.
     var isKept: Bool {
         switch state {
-        case .saved, .failed([.news]): true
-        default: false
+        case .saved: true
+        case .failed(let parts): !parts.contains(.friend) && !parts.contains(.did)
+        case .waiting, .saving: false
         }
     }
 
@@ -68,7 +75,10 @@ struct SetupPicks {
         if case .saved = state { return }
         state = .saving
         if friend == nil {
-            guard await AccountSync.send(timeZone: timeZone, to: api) == .ready else {
+            guard
+                await AccountSync.send(timeZone: timeZone, hopes: picks.hopes.isEmpty ? nil : picks.hopes, to: api)
+                    == .ready
+            else {
                 state = .failed(unsaved)
                 return
             }
@@ -81,6 +91,7 @@ struct SetupPicks {
         // What you did is saved even when the note can't be (today's note may be in Recently deleted): you did text them.
         await saveNews(for: friend.id)
         await saveDid(for: friend.id)
+        if missed == nil, let new = picks.missed { missed = await findOrAdd(new) }
         state = unsaved.isEmpty ? .saved(friend) : .failed(unsaved)
     }
 
@@ -93,6 +104,7 @@ struct SetupPicks {
         if friend == nil { parts.append(.friend) }
         if !newsSaved, !news.isEmpty { parts.append(.news) }
         if !didSaved, picks.did != nil { parts.append(.did) }
+        if missed == nil, picks.missed != nil { parts.append(.missed) }
         return parts
     }
 

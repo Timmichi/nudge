@@ -190,6 +190,8 @@ struct FriendGroup: Identifiable, Equatable {
         var rhythmDays: Int?
         var birthday: FriendItem.Birthday?
         var pronouns: FriendItem.Pronouns?
+        /// What you'd like with them, from the setup.
+        var hopes: [Hope] = []
     }
 
     /// What adding a friend came to.
@@ -208,7 +210,9 @@ struct FriendGroup: Identifiable, Equatable {
             firstName: friend.firstName, middleName: Self.sent(friend.middleName), lastName: Self.sent(friend.lastName),
             contactId: friend.contactId, rhythmDays: friend.rhythmDays,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
-            pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, startFresh: startFresh ? true : nil)
+            pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) },
+            hopes: friend.hopes.isEmpty ? nil : friend.hopes.compactMap { .init(rawValue: $0.rawValue) },
+            startFresh: startFresh ? true : nil)
         var added = Added.failed
         _ = await answered("POST /v1/friends") {
             switch try await api.addFriend(body: .json(body)) {

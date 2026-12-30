@@ -821,9 +821,13 @@ enum AccountSync {
 
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    static func send(timeZone: String, to api: Client) async -> Result {
+    /// `hopes` nil keeps the ones already saved.
+    static func send(timeZone: String, hopes: [Hope]? = nil, to api: Client) async -> Result {
         do {
-            switch try await api.putMe(body: .json(.init(timeZone: timeZone))) {
+            let hopes = hopes?.compactMap {
+                Operations.putMe.Input.Body.jsonPayload.hopesPayloadPayload(rawValue: $0.rawValue)
+            }
+            switch try await api.putMe(body: .json(.init(timeZone: timeZone, hopes: hopes))) {
             case .ok:
                 return .ready
             case .unauthorized:
