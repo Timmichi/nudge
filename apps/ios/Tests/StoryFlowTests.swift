@@ -20,7 +20,7 @@ import Testing
         flow.pick(contact(""))
         #expect(flow.step == .name)
         flow.type(first: " Leo ", last: "")
-        #expect(flow.step == .comingUp)
+        #expect(flow.step == .text)
         #expect(flow.friend.firstName == "Leo")
         #expect(flow.numbers.count == 1)
     }
