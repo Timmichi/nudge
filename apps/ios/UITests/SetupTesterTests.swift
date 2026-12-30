@@ -2,11 +2,12 @@ import XCTest
 
 /// Taps through each setup in the tester, from the light to Done. Red when one of them can't be finished.
 final class SetupTesterTests: XCTestCase {
+    @MainActor func testBoth() { finish("Night into clean sky", hello: "Hi, Nudge") }
     @MainActor func testTray() { finish("Painting with a tray") }
     @MainActor func testMorning() { finish("Night into morning") }
     @MainActor func testModern() { finish("Clean sky") }
 
-    @MainActor private func finish(_ look: String) {
+    @MainActor private func finish(_ look: String, hello: String = "Maybe I was") {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-setups"]
@@ -20,12 +21,12 @@ final class SetupTesterTests: XCTestCase {
         tap(look)
         // The painted opening asks for the light twice: far away, then over Earth.
         let hint = app.staticTexts["Tap the light"]
-        for _ in 0..<(look == "Clean sky" ? 1 : 2) {
+        for _ in 0..<(look.contains("lean sky") ? 1 : 2) {
             XCTAssertTrue(hint.waitForExistence(timeout: 30))
             tap("The light")
             XCTAssertTrue(hint.waitForNonExistence(timeout: 5))
         }
-        tap("Maybe I was")
+        tap(hello)
         tap("Know what to say")
         tap("Next")
         tap("Type a name")

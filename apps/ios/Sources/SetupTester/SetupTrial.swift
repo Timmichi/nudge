@@ -4,20 +4,24 @@
 
     /// The looks Tim is choosing between for the first setup (2026-12-30). Throwaway: the one picked gets built properly.
     enum TrialLook: String, CaseIterable, Identifiable {
-        case tray, morning, modern
+        case both, tray, morning, modern
 
         var id: String { rawValue }
         var title: String {
             switch self {
+            case .both: "Night into clean sky"
             case .tray: "Painting with a tray"
             case .morning: "Night into morning"
             case .modern: "Clean sky"
             }
         }
         /// Where Nudge's feet are, as a share of the screen's height. The tray moves, so it says its own.
-        var feet: CGFloat { self == .morning ? 0.33 : 0.215 }
+        var feet: CGFloat { self == .morning || self == .both ? 0.33 : 0.215 }
+        /// Starts in the clean night with the light, not in the painting.
+        var opensClean: Bool { self == .modern || self == .both }
         var detail: String {
             switch self {
+            case .both: "Stars, the village, then Today's sky. The light is your friend's."
             case .tray: "The painting fills the screen. Answers come up in glass."
             case .morning: "The painting melts into Today's sky as the sun comes up."
             case .modern: "No painting. Stars, then Today's sky."
@@ -68,13 +72,20 @@
         var body: some View {
             ZStack {
                 TrialScene(
-                    look: look, step: step, trayTop: isOpening ? nil : trayTop, isTight: isTight, trick: $trick)
+                    look: look, step: step, trayTop: isOpening ? nil : trayTop, isTight: isTight, trick: $trick,
+                    friend: isOpening ? nil : .init(name: flow.fullName, photo: flow.photo))
                 if !isOpening {
                     if look == .tray { tray } else if step.isFullPicture { fullPicture } else { page }
                 }
-                if look == .modern {
+                if look.opensClean {
                     // It fades out by itself, once it has said hello.
-                    if isOpening || step == .hello { ModernOpening(onHello: greet).allowsHitTesting(isOpening) }
+                    if isOpening || step == .hello {
+                        ModernOpening(
+                            lines: look == .both ? Self.friendsLight : ModernOpening.signal, keepsLight: look == .both,
+                            onHello: greet
+                        )
+                        .allowsHitTesting(isOpening)
+                    }
                 } else if isOpening {
                     StoryArrival(onAccount: nil, onSkip: skip, onEnd: {})
                         .environment(\.storyLanded, Binding(get: { !isOpening }, set: { if $0 { greet() } }))
@@ -83,6 +94,8 @@
             }
             .animation(move, value: step)
             .animation(move, value: isTight)
+            // Always a morning, even on a phone set to dark (Tim, 2026-12-30).
+            .preferredColorScheme(look == .both ? .light : nil)
             .sensoryFeedback(.selection, trigger: flow.hopes)
             .sensoryFeedback(.impact(weight: .light), trigger: step)
         }
@@ -120,7 +133,13 @@
         private var fullPicture: some View {
             let (title, line, button) =
                 step == .bye
-                ? (Self.goodbye, comingBack, "Done") : (Self.greeting, Self.reason, "Maybe I was")
+                ? (Self.goodbye, comingBack, "Done")
+                : look == .both
+                    ? (
+                        "I'm Nudge. I followed the light to you.", "One comes on when you think of a friend.",
+                        "Hi, Nudge"
+                    )
+                    : (Self.greeting, Self.reason, "Maybe I was")
             let next = step == .bye ? onEnd : { go(to: .hopes) }
             return Group { full(title, line, button, next) }.id(step)
         }
@@ -128,7 +147,7 @@
         private func full(_ title: String, _ line: String, _ button: String, _ next: @escaping () -> Void) -> some View
         {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                if look == .morning {
+                if look == .morning || (look == .both && step == .hello) {
                     Text(title).storyTitle().arrives(0)
                     Text(line).storyLine().arrives(2)
                     Spacer()
@@ -151,6 +170,12 @@
         private static let greeting = "I'm Nudge. I heard you from way out there."
         private static let goodbye = "Go live your day."
         private static let reason = "It sounded like you were hoping for something."
+
+        /// What the light is: it comes on when you think of a friend.
+        private static let friendsLight = [
+            "Far away, Nudge saw a light come on.", "Someone was thinking of a friend.", "So it followed the light.",
+            "And it led to you.",
+        ]
 
         /// Cards on Today's sky, under the picture.
         private var page: some View {
@@ -266,16 +291,25 @@
                 switch step {
                 case .hello: ("", nil)
                 case .hopes: ("What are you hoping for?", "Pick as many as you like.")
-                case .friend: ("Who should we start with?", "One friend is enough for today.")
+                case .friend:
+                    look == .both
+                        ? ("Whose light was it?", "Someone you've been thinking about.")
+                        : ("Who should we start with?", "One friend is enough for today.")
                 case .name: ("What's their name?", nil)
                 case .question: (flow.question, "Write it your own way. Short is fine.")
                 case .wish: ("What would you like with \(name)?", "Pick any that fit.")
-                case .often: ("How often should I bring up \(name)?", "You can change this any time.")
+                case .often:
+                    (
+                        "How often should I bring up \(name)?",
+                        look == .both ? "That's how you keep their light on." : "You can change this any time."
+                    )
                 case .bye:
                     (Self.goodbye, comingBack)
                 }
             return VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                if step == .question {
+                if step == .question, look == .both {
+                    Text("So it was \(name)'s light.").font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.inkSoft)
+                } else if step == .question {
                     HStack(spacing: NudgeSpace.s) {
                         FriendFace(name: flow.fullName, photo: flow.photo, size: 32)
                         Text(name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.inkSoft)
@@ -290,7 +324,11 @@
             .arrives(0)
         }
 
-        private var comingBack: String { "I'll be back \(back(in: flow.rhythmDays)) with a thought about \(name)." }
+        private var comingBack: String {
+            look == .both
+                ? "\(name)'s light is on. I'll be back \(back(in: flow.rhythmDays)) to help you keep it that way."
+                : "I'll be back \(back(in: flow.rhythmDays)) with a thought about \(name)."
+        }
 
         private func back(in days: Int?) -> String {
             switch days {

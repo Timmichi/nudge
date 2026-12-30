@@ -11,6 +11,8 @@
         /// The keyboard is up, or the letters are very big: the picture makes room.
         let isTight: Bool
         let trick: Binding<NudgeFilm.Move?>
+        /// Whose light it is, once the opening is over; the name is empty until someone is picked.
+        var friend: FriendLight.Friend?
 
         var body: some View {
             GeometryReader { screen in
@@ -24,13 +26,22 @@
                         NudgeSky()
                         painting
                             .overlay { SkyLife(stars: 1 - morning, motes: 1) }
-                            .offset(y: isOpen ? -Self.lift * size.height : 0)
                             .mask(alignment: .top) { melt(size.height) }
+                            .offset(y: isMelted ? -Self.lift * size.height : 0)
+                    case .both:
+                        NudgeSky()
+                        RisingBubbles().opacity(morning)
+                        painting
+                            .overlay { SkyLife(stars: 1 - morning, motes: 1) }
+                            .mask(alignment: .top) { melt(size.height) }
+                            .offset(y: isMelted ? -Self.lift * size.height : 0)
+                            .opacity(step == .bye ? 0 : 1)
                     case .modern:
                         NudgeSky()
                         RisingBubbles()
                     }
                     StoryStage { NudgeFilm(.idle, trick: trick, height: 260).standing(at: nudge(in: size)) }
+                    if look == .both { FriendLight(friend: friend, step: step, isTight: isTight) }
                 }
             }
             .ignoresSafeArea()
@@ -54,12 +65,16 @@
             .modifier(Breathing())
         }
 
-        /// Solid at the top, then gone: what's under it is Today's sky.
+        /// The combined look says goodbye on a clean sky, so its painting never comes back down.
+        private var isMelted: Bool { look == .both ? step != .hello : isOpen }
+
+        /// Solid at the top, then gone: what's under it is Today's sky. It moves with the painting, so the painting's
+        /// own bottom edge never shows on the way up.
         private func melt(_ height: CGFloat) -> some View {
             VStack(spacing: 0) {
-                Color.black.frame(height: isOpen ? height * (isTight ? 0.06 : 0.27) : height * 1.2)
+                Color.black.frame(height: height * (isMelted ? Self.lift + (isTight ? 0.06 : 0.27) : 1))
                 LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: height * (isTight ? 0.1 : 0.14))
+                    .frame(height: height * (isMelted ? (isTight ? 0.1 : 0.14) : 0))
             }
         }
 
@@ -73,7 +88,8 @@
             case .tray:
                 guard let trayTop else { return StoryArrival.nudge }
                 return spot(trayTop + 4, isTight ? 0.24 : step.isFullPicture ? 0.8 : 0.46)
-            case .morning:
+            case .both where step == .bye: return spot(size.height * 0.56, 0.95)
+            case .morning, .both:
                 if !isOpen { return StoryArrival.nudge }
                 return spot(size.height * (isTight ? 0.13 : look.feet), isTight ? 0.2 : 0.46)
             case .modern:
@@ -150,6 +166,43 @@
         private func travels(_ gone: Double) -> Bool { gone > 0 }
     }
 
+    /// The light Nudge followed. Once you say whose it was, it's that friend's bubble, and it glows more with each answer.
+    struct FriendLight: View {
+        struct Friend {
+            let name: String
+            let photo: Image?
+        }
+        let friend: Friend?
+        let step: TrialStep
+        let isTight: Bool
+
+        private var isTheirs: Bool { step.rawValue >= TrialStep.question.rawValue }
+        private var width: CGFloat { step == .bye ? 104 : isTight ? 44 : 72 }
+        private var place: UnitPoint {
+            if step == .hello { return UnitPoint(x: 0.76, y: 0.5) }
+            if step == .bye { return UnitPoint(x: 0.78, y: 0.2) }
+            return isTight ? UnitPoint(x: 0.66, y: 0.1) : UnitPoint(x: 0.77, y: 0.2)
+        }
+
+        var body: some View {
+            GeometryReader { screen in
+                ZStack {
+                    StoryLight(size: isTight ? 0.6 : 1).opacity(isTheirs ? 0 : 1)
+                    Circle().fill(StoryColor.gold).blur(radius: 18)
+                        .frame(width: width * 1.5, height: width * 1.5)
+                        .opacity(isTheirs ? 0.6 + 0.12 * Double(step.rawValue - TrialStep.question.rawValue) : 0)
+                    if isTheirs, let friend {
+                        SoapBubble(size: width)
+                            .overlay { FriendFace(name: friend.name, photo: friend.photo, size: width * 0.72) }
+                            .transition(.scale(scale: 0.2).combined(with: .opacity))
+                    }
+                }
+                .modifier(Floating())
+                .position(x: screen.size.width * place.x, y: screen.size.height * place.y)
+            }
+        }
+    }
+
     /// Soap bubbles drifting up behind the modern look's cards.
     private struct RisingBubbles: View {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -178,11 +231,21 @@
 
     /// The modern look's own opening: a clean night, the light, stars running past, and down into Today's sky.
     struct ModernOpening: View {
+        static let signal = [
+            "Nudge heard something, very far away.", "So it followed the light.",
+            "Past planets, all the way to Earth.", "It's coming from you.",
+        ]
+        /// What it says before the light is tapped, then on the way.
+        let lines: [String]
+        /// The light stays on as the friend's, so it moves to its place beside Nudge.
+        let keepsLight: Bool
         let onHello: () -> Void
-        @State private var line = "Nudge heard something, very far away."
+        @State private var at = 0
+        private var line: String { lines[at] }
         @State private var left: Date?
         @State private var night = 1.0
         @State private var light = 1.0
+        @State private var isLanded = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         private static let flight = 4.6
@@ -199,9 +262,14 @@
                 .buttonStyle(.plain)
                 .accessibilityLabel("The light")
                 .disabled(left != nil)
+                .containerRelativeFrame(.horizontal)
+                .visualEffect { [isLanded, keepsLight] view, place in
+                    view.offset(x: isLanded && keepsLight ? place.size.width * 0.26 : 0)
+                }
                 VStack(alignment: .leading) {
                     Text(line).storyTitle().id(line).transition(.swapped)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .opacity(isLanded ? 0 : 1)
                     Spacer()
                     if left == nil {
                         Text("Tap the light").storyHint().frame(maxWidth: .infinity).transition(.opacity)
@@ -229,14 +297,19 @@
         }
 
         private func fly() async throws {
-            line = "So it followed the light."
+            at = 1
             if !reduceMotion { withAnimation(.easeIn(duration: 2.2)) { light = 0.35 } }
             try await Task.sleep(for: .seconds(2.4))
-            line = "Past planets, all the way to Earth."
+            at = 2
             if !reduceMotion { withAnimation(.easeInOut(duration: 2.2)) { light = 1.5 } }
             try await Task.sleep(for: .seconds(2.4))
-            line = "It's coming from you."
+            at = 3
             try await Task.sleep(for: .seconds(1.8))
+            withAnimation(.easeInOut(duration: reduceMotion ? 0.2 : 0.5)) {
+                isLanded = true
+                if keepsLight { light = 0.77 }
+            }
+            try await Task.sleep(for: .seconds(0.35))
             onHello()
             withAnimation(.easeInOut(duration: reduceMotion ? 0.3 : 1.4)) { night = 0 }
         }
