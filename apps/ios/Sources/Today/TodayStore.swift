@@ -1194,6 +1194,7 @@ import SwiftUI
     /// Keeps a change from a card on this phone while it's sent, ahead of an answer to the same bubble that waits for
     /// it. Whether an earlier one is still to go first.
     func startWaiting(_ change: WaitingChange) async -> Bool {
+        moveStars(by: change.stars)
         waiting.add([change]) { $0.bubbleId == change.bubbleId && onTheirWay.contains($0.id) }
         onTheirWay.insert(change.id)
         return await isBehindAnother(change)
@@ -1204,6 +1205,7 @@ import SwiftUI
         onTheirWay.remove(change.id)
         guard case .failed(let neverLeft) = answer else {
             waiting.remove(change.id)
+            if case .refused = answer { moveStars(by: -change.stars) }
             return false
         }
         if !neverLeft { waiting.change(change.id) { $0.mayHaveArrived = true } }
