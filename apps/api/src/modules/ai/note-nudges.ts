@@ -10,7 +10,7 @@ import { checkWritten, quoteIn } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { hasOtherMarker } from "./contact-details.js";
-import { askCounted, formatOf, hiding, HOW_TO_WRITE, nameSent, parsed, type Ai, type Read } from "./nudges.js";
+import { askCounted, formatOf, hiding, HOPES_RULE, hopesSent, HOW_TO_WRITE, nameSent, parsed, type Ai, type Read } from "./nudges.js";
 import { lineSent, savedNotes } from "./saved-notes.js";
 
 // One line that could be a nudge for one friend tonight: `key` and `dated` as the rules need them.
@@ -31,6 +31,7 @@ export interface FriendNotesToWrite {
   lines: NoteLineToWrite[];
   facts: string[];
   patterns: string[];
+  hopes: string[];
 }
 
 // A nudge from a line, written and checked.
@@ -81,7 +82,7 @@ interface Sent {
 
 const oldestFirst = (a: NoteLineToWrite, b: NoteLineToWrite): number => (a.written < b.written ? -1 : a.written > b.written ? 1 : 0);
 
-function requestFor(day: string, given: FriendNotesToWrite[]): Sent {
+function requestFor(day: string, given: FriendNotesToWrite[], userHopes: string[]): Sent {
   // Oldest first, as every job sends them.
   const friends = given.map((f) => ({ ...f, lines: f.lines.toSorted(oldestFirst) }));
   const hide = hiding();
@@ -103,6 +104,9 @@ function requestFor(day: string, given: FriendNotesToWrite[]): Sent {
     // What Nudge knows after the lines.
     return { type: "text" as const, text: savedNotes(nameSent(friend.shortName, hide), entries) };
   });
+  // Everyone is listed, or Claude takes a friend who isn't as not up for a nudge tonight.
+  const theirs = friends.map((f) => ({ friend: nameSent(f.shortName, hide), hopes: hopesSent(f.hopes).hopes ?? [] }));
+  const hopes = { ...hopesSent(userHopes), ...(theirs.some((f) => f.hopes.length > 0) ? { friends: theirs } : {}) };
   return {
     lines,
     request: {
@@ -110,8 +114,8 @@ function requestFor(day: string, given: FriendNotesToWrite[]): Sent {
       // About 300 tokens a line covers a short nudge with room to spare.
       max_tokens: Math.min(16_000, 500 + 300 * lines.size),
       output_config: { effort: "low", format: formatOf(Answer) },
-      system: SYSTEM,
-      messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify({ day }) }, ...blocks] }],
+      system: Object.keys(hopes).length === 0 ? SYSTEM : SYSTEM + HOPES_RULE,
+      messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify({ day, ...hopes }) }, ...blocks] }],
     },
   };
 }
@@ -145,10 +149,11 @@ export async function writeNoteNudges(
   day: string,
   friends: FriendNotesToWrite[],
   now: Date,
+  hopes: string[],
 ): Promise<{ result: CallResult | null; nudges: WrittenNote[] }> {
   const sending = friends.filter((f) => f.lines.length > 0);
   if (sending.length === 0) return { result: null, nudges: [] };
-  const sent = requestFor(day, sending);
+  const sent = requestFor(day, sending, hopes);
   const asked = await askCounted(ai, db, user, "nightly_nudges", sent.request, readerFor(sent), now);
   return { result: asked.result, nudges: asked.value ?? [] };
 }

@@ -33,9 +33,15 @@ export const CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(CONSENT
 export const SEARCH_CONSENT_VERSION = 3;
 export const SEARCH_CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(SEARCH_CONSENT_VERSION)}, false)`;
 
+// "What are you hoping for?" in the first setup (specs/019-first-setup, "What gets saved").
+export const hopeChoices = ["closer", "steady", "back", "words", "gentle", "else"] as const;
+export type Hope = (typeof hopeChoices)[number];
+
 export interface Account {
   id: string;
   timeZone: string;
+  // Empty when never asked.
+  hopes: Hope[];
   // Next day's pretend days (specs/006-nudges "The rules"); todayFor adds them. Always 0 in production.
   daysAhead: number;
   // Allow on the consent sheet's current words (specs/010-nudge-agent, decision 8): checked by the chat, tidying, Text
@@ -53,8 +59,9 @@ export interface Account {
 export interface UserStore {
   find(id: string): Promise<Account | null>;
   // Makes the account the first time, updates its time zone after that. `now` is when the app last opened: Nudge's
-  // review and due-today notifications go quiet 72 hours after it (specs/012-reminders, spec 9).
-  saveTimeZone(id: string, timeZone: string, now: Date): Promise<Account>;
+  // review and due-today notifications go quiet 72 hours after it (specs/012-reminders, spec 9). Without `hopes` the
+  // ones saved stay.
+  saveTimeZone(id: string, timeZone: string, now: Date, hopes?: Hope[]): Promise<Account>;
   // Changes only the settings given; null when you have no account yet.
   saveNotifications(id: string, changes: { [K in keyof Notifications]?: Notifications[K] | undefined }): Promise<Account | null>;
   // Deletes your account row and, through ON DELETE CASCADE, every row of yours. Deleting an account that's
@@ -67,7 +74,7 @@ export interface UserStore {
 
 // pretendDays: staging and the Mac read days_ahead; production never does, so a value there could never move its days.
 export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): UserStore {
-  const columns = `id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
+  const columns = `id, time_zone as "timeZone", hopes, ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
     ${CONSENTED_SQL} as "agentConsent", ${SEARCH_CONSENTED_SQL} as "searchConsent", agent_paused_until as "agentPausedUntil",
     json_build_object('reviewOn', review_on, 'reviewAt', to_char(review_at, 'HH24:MI'), 'stillOpenOn', still_open_on,
       'stillOpenAt', to_char(still_open_at, 'HH24:MI'), 'checkInWarningOn', check_in_warning_on) as notifications`;
@@ -76,12 +83,13 @@ export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): Us
       const result = await pool.query<Account>(`select ${columns} from users where id = $1`, [id]);
       return result.rows[0] ?? null;
     },
-    async saveTimeZone(id, timeZone, now) {
+    async saveTimeZone(id, timeZone, now, hopes) {
       const result = await pool.query<Account>(
-        `insert into users (id, time_zone, opened_at) values ($1, $2, $3)
-         on conflict (id) do update set time_zone = excluded.time_zone, opened_at = excluded.opened_at
+        `insert into users (id, time_zone, opened_at, hopes) values ($1, $2, $3, coalesce($4::text[], '{}'))
+         on conflict (id) do update set time_zone = excluded.time_zone, opened_at = excluded.opened_at,
+           hopes = coalesce($4::text[], users.hopes)
          returning ${columns}`,
-        [id, timeZone, now],
+        [id, timeZone, now, hopes ?? null],
       );
       const row = result.rows[0];
       if (row === undefined) throw new Error("saving the account returned no row");
