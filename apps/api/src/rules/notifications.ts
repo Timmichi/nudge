@@ -4,7 +4,7 @@ import { pingNudgeDay, type Ping } from "./reminders.js";
 import { joined, shortened } from "./sentences.js";
 import { addDays } from "./today.js";
 
-// The evening review and the due-today one go quiet 3 days after the app last opened, until the next open (spec 9).
+// The evening review goes quiet 3 days after the app last opened, until the next open (spec 9).
 export const QUIET_AFTER_HOURS = 72;
 
 // Within the hour after `at` (HH:MM) on your clock, `time` (HH:MM) included, across midnight too. A run missed at
