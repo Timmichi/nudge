@@ -25,15 +25,20 @@ const la = (local: string) => new Date(new Date(`${local}Z`).getTime() + 8 * 360
 const TAPPED = la("2026-12-30T01:00:00");
 const WEDNESDAY = la("2026-12-30T12:00:00");
 
-// On Tuesday: a promise to call Mom, a nudge about Mom for that day only, and Mom isn't due for weeks. Nudge has an
-// idea for her on Wednesday.
-async function tuesday() {
+// On Tuesday: a promise to call Mom, a nudge about Mom for that day only, and neither Mom nor Mia due for weeks. `late`:
+// also Monday's promise to Mia, not kept. Nudge has an idea for each of them on Wednesday.
+async function tuesday(late = false) {
   accounts.clock.now = la("2026-12-09T12:00:00");
   const who = await signedUp("America/Los_Angeles");
   const mom = await friend(who, "Mom");
   await dueBubble(pool, who.id, mom, "2026-12-09", "2027-01-20");
+  const mia = await friend(who, "Mia");
+  await dueBubble(pool, who.id, mia, "2026-12-09", "2027-01-20");
   accounts.clock.now = la("2026-12-28T12:00:00");
   const promise = (await make(who, { friendIds: [mom], day: "2026-12-29", text: "Call Mom", countsAs: "call" })).json<{ id: string }>().id;
+  const monday = late
+    ? (await make(who, { friendIds: [mia], day: "2026-12-28", text: "Call Mia", countsAs: "call" })).json<{ id: string }>().id
+    : "";
   const idea = async (friendId: string, text: string, day: string) => {
     const made = await pool.query<{ id: string }>(
       "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'just_in_time', $1, 'text', $2) returning id",
@@ -45,6 +50,7 @@ async function tuesday() {
   };
   const nudge = await idea(mom, "Ask about the trip", "2026-12-29");
   await idea(mom, "Ask about the garden", "2026-12-30");
+  await idea(mia, "Ask about the new job", "2026-12-30");
   const send = (path: string, body: object, madeAt?: Date) =>
     call(who, "POST", path, { ...body, ...(madeAt === undefined ? {} : { madeAt: madeAt.toISOString() }) });
   const today = async () => (await call(who, "GET", "/v1/today")).json<{ streak: object; stars: object }>();
@@ -52,6 +58,7 @@ async function tuesday() {
     who,
     mom,
     promise,
+    monday,
     nudge,
     // The app's own id for the answer it sends.
     id: randomUUID(),
@@ -78,11 +85,14 @@ async function tuesday() {
 }
 type Someone = Awaited<ReturnType<typeof tuesday>>;
 
-const ANSWERS: [string, (s: Someone, madeAt?: Date) => ReturnType<Someone["send"]>][] = [
+// The last word: whether it needs Monday's promise.
+const ANSWERS: [string, (s: Someone, madeAt?: Date) => ReturnType<Someone["send"]>, late?: boolean][] = [
   ["Did it on a promise", (s, at) => s.send(`/v1/bubbles/${s.promise}/done`, { actionId: s.id }, at)],
+  ["Did it on a late promise", (s, at) => s.send(`/v1/bubbles/${s.monday}/done`, { actionId: s.id }, at), true],
   ["Did it on a nudge that ended at 3 AM", (s, at) => s.send(`/v1/bubbles/${s.nudge}/done`, { actionId: s.id }, at)],
   ["Skip", (s, at) => s.send(`/v1/bubbles/${s.nudge}/skip`, { actionId: s.id }, at)],
   ["Call it off on its day", (s, at) => s.send(`/v1/bubbles/${s.promise}/call-off`, { actionId: s.id, countsAsBroken: true }, at)],
+  ["Let it go", (s, at) => s.send(`/v1/bubbles/${s.monday}/let-go`, { actionId: s.id }, at), true],
   ["Mom cancelled", (s, at) => s.send(`/v1/bubbles/${s.promise}/friend-cancelled`, { friendId: s.mom }, at)],
   ["We caught up", (s, at) => s.send(`/v1/friends/${s.mom}/caught-up`, { id: s.id, countsAs: "call" }, at)],
 ];
@@ -90,11 +100,11 @@ const ANSWERS: [string, (s: Someone, madeAt?: Date) => ReturnType<Someone["send"
 describe("an answer tapped on Tuesday night and sent on Wednesday", () => {
   // Break: counting it for Wednesday (its stars, its catch-up, a miss for Tuesday, or the flame), refusing it because
   // Tuesday's nudge had ended by then, or ending Wednesday's idea for the same friend.
-  it.each(ANSWERS)("%s leaves what it leaves when it's sent at once", async (_name, answer) => {
-    const live = await tuesday();
+  it.each(ANSWERS)("%s leaves what it leaves when it's sent at once", async (_name, answer, withLate) => {
+    const live = await tuesday(withLate);
     accounts.clock.now = TAPPED;
     expect((await answer(live)).statusCode).toBeLessThan(300);
-    const late = await tuesday();
+    const late = await tuesday(withLate);
     accounts.clock.now = WEDNESDAY;
     // Wednesday's Today is read first, which settles Tuesday.
     await late.today();
@@ -115,14 +125,15 @@ describe("an answer tapped on Tuesday night and sent on Wednesday", () => {
 });
 
 describe("how late an answer can be", () => {
-  // Break: the limit off by a day, or a refused answer changing something. Tuesday to the next Monday is 6 days.
-  it.each(ANSWERS)("%s is taken 6 days later, and refused with nothing changed on the 7th", async (_name, answer) => {
-    const sixth = await tuesday();
+  // Break: the limit off by a day, a refused answer changing something, or a late promise refused because it had turned
+  // missed for good before the answer got here. Tuesday to the next Monday is 6 days.
+  it.each(ANSWERS)("%s is taken 6 days later, and refused with nothing changed on the 7th", async (_name, answer, withLate) => {
+    const sixth = await tuesday(withLate);
     accounts.clock.now = la("2027-01-04T12:00:00");
     await sixth.today();
     expect((await answer(sixth, TAPPED)).statusCode).toBeLessThan(300);
 
-    const seventh = await tuesday();
+    const seventh = await tuesday(withLate);
     accounts.clock.now = la("2027-01-05T12:00:00");
     const before = await seventh.left();
     const refused = await answer(seventh, TAPPED);
@@ -131,13 +142,25 @@ describe("how late an answer can be", () => {
   });
 
   // Break: telling you it couldn't be saved when it was, and only the server's reply got lost.
-  it.each(ANSWERS)("%s already saved is answered again when it's sent after the 7th day", async (_name, answer) => {
-    const s = await tuesday();
+  it.each(ANSWERS)("%s already saved is answered again when it's sent after the 7th day", async (_name, answer, withLate) => {
+    const s = await tuesday(withLate);
     accounts.clock.now = WEDNESDAY;
     await answer(s, TAPPED);
     accounts.clock.now = la("2027-01-06T12:00:00");
     const before = await s.left();
     expect((await answer(s, TAPPED)).statusCode).toBe(200);
+    expect(await s.left()).toEqual(before);
+  });
+
+  // Break: taking Did it on any promise marked missed, and undoing that you let go of it.
+  it("a promise you let go of stays let go when Did it gets here later", async () => {
+    const s = await tuesday(true);
+    accounts.clock.now = WEDNESDAY;
+    await s.send(`/v1/bubbles/${s.monday}/let-go`, { actionId: randomUUID() });
+    accounts.clock.now = la("2027-01-04T12:00:00");
+    const before = await s.left();
+    const refused = await s.send(`/v1/bubbles/${s.monday}/done`, { actionId: randomUUID() }, TAPPED);
+    expect([refused.statusCode, refused.json()]).toEqual([409, { error: "not_open" }]);
     expect(await s.left()).toEqual(before);
   });
 

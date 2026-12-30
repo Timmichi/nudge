@@ -1,9 +1,10 @@
 import type pg from "pg";
-import { doneFrom } from "../../rules/late.js";
+import { doneFrom, missedSince } from "../../rules/late.js";
 import { starsOf } from "../../rules/promises.js";
 import { staysOnToday } from "../../rules/today.js";
 import { answerable, fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
+import { isAnswered } from "./let-go.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
@@ -82,11 +83,18 @@ export function doneStore(pool: pg.Pool): DoneStore {
         const named = friendIds?.map((f) => f.toLowerCase());
         // A friend named who isn't on it (or isn't yours) is 404, like any id that isn't yours.
         if (named?.some((f) => !bubble.rows.some((r) => r.friend?.id === f))) return { status: "not_found" };
+        // A promise still open when you tapped it, and missed for good before it got here (checkin/passed-days.ts).
+        const missed = bubble.kind === "promise" && bubble.day !== null && missedSince(bubble.day, today, arrivedOn);
+        const yours: YourRow[] = [];
+        for (const r of bubble.rows) {
+          if (answerable(bubble, r, today)) yours.push(r);
+          else if (missed && r.state === "missed" && !(await isAnswered(db, userId, bubble.id, r.friend?.id ?? null))) yours.push(r);
+        }
         // The rows to keep: your open ones, or only those named, open or cancelled by that friend ("I went anyway").
         const rows = bubble.rows.filter((r) =>
           named === undefined
-            ? answerable(bubble, r, today)
-            : r.friend !== null && named.includes(r.friend.id) && (answerable(bubble, r, today) || (r.state === "friend_cancelled" && r.doneOn === null)),
+            ? yours.includes(r)
+            : r.friend !== null && named.includes(r.friend.id) && (yours.includes(r) || (r.state === "friend_cancelled" && r.doneOn === null)),
         );
         if (rows.length === 0 || (named !== undefined && rows.length !== named.length)) return { status: "not_open" };
         // "I went anyway" isn't for a part Pick a new day made up: the make-up is the one to keep.
@@ -96,7 +104,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
         if (bubble.kind !== "caught_up" && bubble.day !== null && bubble.day < today && !staysOnToday(bubble, today)) {
           return { status: "in_check_in" };
         }
-        const lateFrom = bubble.kind === "promise" && staysOnToday(bubble, today) && rows.every((r) => r.state === "open") ? bubble.day : null;
+        const lateFrom = bubble.kind === "promise" && staysOnToday(bubble, today) && rows.every((r) => yours.includes(r)) ? bubble.day : null;
         const from = lateFrom === null ? today : doneFrom({ day: lateFrom, promisedOn: rows.map((r) => r.promisedOn) }, today);
         if (on !== today && (on > today || on < from)) return { status: "bad_day" };
         const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, on, arrivedOn, today);
@@ -140,7 +148,7 @@ export async function keepRows(
   const awards = [];
   for (const row of rows) {
     await db.query(
-      `update bubble_members set state = case when state in ('open', 'expired') then 'done' else state end, done_on = $4
+      `update bubble_members set state = case when state in ('open', 'expired', 'missed') then 'done' else state end, done_on = $4
        where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
       [bubble.id, userId, row.friend?.id ?? null, day],
     );
@@ -155,7 +163,7 @@ export async function keepRows(
      where id = $1 and (draft_friend_id is null or draft_friend_id = any($2::uuid[]))`,
     [bubble.id, kept],
   );
-  const caughtUp = rows.flatMap((r) => ((r.state === "open" || r.state === "expired") && r.friend !== null ? [r.friend.id] : []));
+  const caughtUp = rows.flatMap((r) => (r.state !== "friend_cancelled" && r.friend !== null ? [r.friend.id] : []));
   const missedPromise = bubble.kind === "promise" && bubble.day !== null && bubble.day < tapped;
   // "Catch up with Mom" after you let go of a promise has no due day.
   const heldIdeas = missedPromise || (bubble.nudgeType === "rhythm" && bubble.dueOn === null);

@@ -204,7 +204,7 @@ internal protocol APIProtocol: Sendable {
     func takeBackPromise(_ input: Operations.takeBackPromise.Input) async throws -> Operations.takeBackPromise.Output
     /// Let it go: end a promise whose day has passed, as a miss
     ///
-    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise. madeAt: when it was tapped, for one sent later: it counts for that day. 409 too_old when that was more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
@@ -1084,7 +1084,7 @@ extension APIProtocol {
     }
     /// Let it go: end a promise whose day has passed, as a miss
     ///
-    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise. madeAt: when it was tapped, for one sent later: it counts for that day. 409 too_old when that was more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
