@@ -13,8 +13,7 @@ struct NudgeApp: App {
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
         private static var isGalleryLaunch: Bool {
-            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings", "-notes", "-setup", "-story"].contains
-            {
+            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings", "-notes", "-story"].contains {
                 CommandLine.arguments.contains($0)
             }
         }
@@ -90,8 +89,6 @@ struct NudgeApp: App {
                 NotificationsSample(
                     oneOff: CommandLine.arguments.contains("-one-off"),
                     blocked: CommandLine.arguments.contains("-blocked"))
-            } else if CommandLine.arguments.contains("-setup") {
-                SetupSample()
             } else if CommandLine.arguments.contains("-story") {
                 StorySample()
             } else if CommandLine.arguments.contains("-components") {
