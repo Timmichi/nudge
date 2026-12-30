@@ -36,7 +36,7 @@ import Testing
         #expect(gate().screen(for: .signedIn(userID: me)) == .home(me))
     }
 
-    // Break: signed out on the flame, you're left on screens that can't save anything.
+    // Break: signed out on the last screen, you're left on one that can't save anything.
     @Test func signedOutOnTheLastScreensGoesToTheSignIn() {
         let gate = gate()
         gate.follow(.signedOut)
@@ -73,9 +73,9 @@ import Testing
         #expect(!self.gate().asksToNotify)
     }
 
-    // Break: closing the app on the flame, before Today could ask, means iOS never asks.
+    // Break: closing the app after "Tell me on Friday", before Today could ask, means iOS never asks.
     @Test func theQuestionIsKeptWhenTheAppCloses() {
-        gate().saved(asksToNotify: true)
+        gate().finish(asksToNotify: true)
         #expect(gate().asksToNotify)
     }
 

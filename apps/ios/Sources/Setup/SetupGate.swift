@@ -17,8 +17,8 @@ import Observation
     }
     /// Your friend is saved; the last screens still show.
     private var isSaved = false
-    /// What the setup saved leads to a notification, so Today asks iOS's question once nothing covers it. Kept on this
-    /// phone until then: the app may close first.
+    /// You tapped "Tell me on Friday", so Today asks iOS's question once nothing covers it. Kept on this phone until then:
+    /// the app may close first.
     var asksToNotify: Bool {
         didSet { defaults.set(asksToNotify, forKey: Self.asksToNotifyKey) }
     }
@@ -69,8 +69,7 @@ import Observation
     }
 
     /// Your friend is saved. The last screens still show, but closing the app now doesn't bring the setup back.
-    func saved(asksToNotify: Bool = false) {
-        self.asksToNotify = asksToNotify
+    func saved() {
         isSaved = true
         defaults.set(true, forKey: Self.finishedKey)
     }

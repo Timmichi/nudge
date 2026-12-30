@@ -1,7 +1,7 @@
 # 019 First setup: spec
 
-Status: Tim approved the story on the try-out page on 2026-12-29. Nothing below is in the app yet. Until it is, the app
-has the earlier setup ("In the app today", at the end).
+Status: Tim approved the story on the try-out page on 2026-12-29, and screens 1 to 9 are in the app. Still to come: the
+tour, Leo's hopes on Leo's page, and hopes in the overnight ideas.
 
 You see a small light, follow it to Earth and find out it's yours: Nudge heard it and came. Then you use it once, on one
 real friend. It takes a few minutes and ends on Today. It shows what Nudge is for, and it must never feel like a list of
@@ -146,10 +146,3 @@ other rules hang on them. You can change Leo's on Leo's page, next to how often.
 - Pictures: light and dark, a short, a long and a 60-letter name, the largest text, Reduce Motion.
 - By eye, frame by frame, on a small and a large iPhone: the antennae, the hop out and the closed eyes.
 - On a real iPhone, and the app's size before and after.
-
-## In the app today
-
-The earlier setup stays until the story replaces it. Its steps, as the code numbers them (1 and 2 were never built): 3 pick
-a friend, 4 how close, 5 what's new with them, 6 your first bubble, 7 Sign in with Apple, 8 your flame, 9 a promise, 10 Tell
-Nudge. The rules above for who sees it, saving, crisis words and Replay are its rules too. In practice its flame step shows
-the flame and stars you have now, and its promise step says where to make one.

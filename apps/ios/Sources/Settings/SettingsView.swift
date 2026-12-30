@@ -106,7 +106,7 @@ struct SettingsView: View {
             }
         }
         .fullScreenCover(isPresented: setupShown) {
-            if let session { SetupReplay(api: session.api) { setupShown.wrappedValue = false } }
+            SetupReplay { setupShown.wrappedValue = false }
         }
         .navigationDestination(isPresented: notificationsShown) {
             if let notifications { NotificationsView(store: notifications) }

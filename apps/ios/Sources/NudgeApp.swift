@@ -57,7 +57,7 @@ struct NudgeApp: App {
             // -settings: Settings (add -sheet for the delete sheet);
             // -notes: Notes with made-up notes (add -empty, -many, -one-friend or -failing);
             // -notifications: Settings › Notifications (add -one-off or -blocked);
-            // -setup: the first setup (add -step 2 for What's new); -story: the new one, as far as it's built.
+            // -story: the first setup, with no server (add -hopes to start after the talk).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
             } else if CommandLine.arguments.contains("-today") {
@@ -119,7 +119,7 @@ struct RootView: View {
         Group {
             switch setup.screen(for: session?.state) {
             case .setup:
-                FirstSetup(session: session, onSaved: setup.saved, onEnd: setup.finish)
+                FirstSetup(session: session, onSaved: setup.saved, onEnd: { setup.finish(asksToNotify: $0) })
             case .signIn:
                 SignInView(session: session)
             case .loading:

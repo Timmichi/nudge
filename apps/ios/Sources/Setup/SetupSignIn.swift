@@ -69,24 +69,6 @@ struct SetupNotSaved: View {
     }
 }
 
-/// Apple's own button, for the setup and for signing in later.
-struct AppleSignInButton: View {
-    let session: SessionStore?
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        SignInWithAppleButton(.signIn) { request in
-            session?.prepare(request)
-        } onCompletion: { result in
-            Task { await session?.complete(result) }
-        }
-        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-        .frame(height: 50)
-        .clipShape(.capsule)
-        .disabled(session?.isSigningIn == true)
-    }
-}
-
 extension SetupChoice {
     /// Xcode builds only: signs in without Apple, for the simulator and UI tests.
     @MainActor static func testSignIn(_ session: SessionStore?) -> SetupChoice? {

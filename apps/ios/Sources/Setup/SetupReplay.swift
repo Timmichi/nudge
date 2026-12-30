@@ -1,31 +1,25 @@
 import NudgeUI
 import SwiftUI
 
-/// Settings › Replay the setup: the same screens as practice, over an account that already has things in it
-/// (specs/019-first-setup, "Rules"). It saves nothing and only reads your flame and stars.
+/// Settings › Replay the setup: the same screens as practice (specs/019-first-setup, "Rules"). It saves nothing.
 struct SetupReplay: View {
-    let api: Client
     let onEnd: () -> Void
-    @State private var flow = SetupFlow(practice: true)
+    @State private var flow = StoryFlow(practice: true)
 
     var body: some View {
-        SetupView(flow: flow, onEnd: onEnd)
-            .overlay(alignment: .top) { SetupPracticeBar(onClose: onEnd) }
-            .task {
-                if case .loaded(let board) = await TodayBoard.load(from: api) { flow.practise(with: board) }
-            }
+        StoryView(flow: flow, onEnd: { _ in onEnd() })
+            .safeAreaInset(edge: .top, spacing: 0) { SetupPracticeBar(onClose: onEnd) }
     }
 }
 
-/// "Practice" on every screen, and the way out, level with the setup's Back button.
+/// "Practice" above every screen, and the way out.
 struct SetupPracticeBar: View {
     let onClose: () -> Void
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            Text("Practice").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.inkSoft)
-                .frame(maxWidth: .infinity)
-                // The largest text would reach the title below.
+            Text("Practice").storyHint().frame(maxWidth: .infinity)
+                // The largest text would reach the button.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Chip(systemImage: "xmark", label: "Close", action: onClose)
         }
