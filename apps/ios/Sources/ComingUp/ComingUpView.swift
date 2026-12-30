@@ -217,11 +217,14 @@ struct ComingUpView: View {
     }
 
     private func promiseRow(_ item: ComingUpItem) -> some View {
-        PromiseRow(
+        let open = item.promise.map { promise in { onOpen(promise) } }
+        return PromiseRow(
             title: item.title, detail: item.detail,
             people: item.friends.map {
                 Bubble.Person(name: $0.name, shortName: $0.name, photo: photos.photo(for: $0.contactId))
-            }, repeats: item.repeats, action: item.promise.map { promise in { onOpen(promise) } })
+            }, repeats: item.repeats, action: open
+        )
+        .comingUpTip("Tap a plan to open it.", action: open)
     }
 
     /// A reminder with its friend's face, "For Sam" or "Just me", and its next ping; tapped, its card.
@@ -230,6 +233,7 @@ struct ComingUpView: View {
             what: reminder.what, detail: forWhom(reminder.friendId), nextPing: ReminderWords.nextPing(reminder),
             person: reminder.friendId.flatMap(friend).map(photos.person), repeats: reminder.repeats
         ) { onOpenReminder(reminder) }
+        .comingUpTip("Tap a reminder to open it.") { onOpenReminder(reminder) }
     }
 
     /// A date not made yet looks like one that is.
@@ -238,12 +242,16 @@ struct ComingUpView: View {
         if let countsAs = item.countsAs {
             PromiseRow(
                 title: item.line, detail: [countsAs.title, item.clock].compactMap(\.self).joined(separator: " · "),
-                people: people, repeats: item.words, action: openRepeat(item))
+                people: people, repeats: item.words, action: openRepeat(item)
+            )
+            .comingUpTip("Tap a plan to open it.", action: openRepeat(item))
         } else {
             ReminderAheadRow(
                 what: item.text, detail: forWhom(item.friendIds.first),
                 nextPing: ReminderWords.nextPing(item.pings, on: item.next), person: people.first, repeats: item.words,
-                action: openRepeat(item))
+                action: openRepeat(item)
+            )
+            .comingUpTip("Tap a reminder to open it.", action: openRepeat(item))
         }
     }
 
@@ -259,5 +267,12 @@ struct ComingUpView: View {
     private func quiet(_ words: String) -> some View {
         Text(words).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
             .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl).padding(.horizontal, NudgeSpace.l)
+    }
+}
+
+extension View {
+    /// Every kind of row can be the first one ahead, so each carries the tab's tip.
+    fileprivate func comingUpTip(_ line: String, action: (() -> Void)?) -> some View {
+        tabTip(.comingUp, "What's after today", line: line, action: action)
     }
 }

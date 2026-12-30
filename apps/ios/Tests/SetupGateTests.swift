@@ -99,6 +99,17 @@ import Testing
         #expect(!first.offersTour)
     }
 
+    // Break: a tab's tip comes back after it was answered, takes the others with it, or shows to the next person.
+    @Test func eachTabsTipIsDueOnceToWhoeverDidTheSetup() {
+        #expect(gate().tipsDue.isEmpty)
+        gate().saved()
+        #expect(gate().tipsDue == [.comingUp, .friends, .notes])
+        gate().tipsDue.remove(.friends)
+        #expect(gate().tipsDue == [.comingUp, .notes])
+        gate().follow(.signedOut)
+        #expect(gate().tipsDue.isEmpty)
+    }
+
     // Break: a build without a server shows a setup that can't sign in, instead of saying what's missing.
     @Test func aBuildWithoutAServerSaysSo() {
         #expect(gate().screen(for: nil) == .signIn)

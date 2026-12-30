@@ -9,10 +9,11 @@ extension View {
     /// - Parameters:
     ///   - speaking: the mic's listening; nil in the samples, where the mic does nothing.
     ///   - reopenChat: tapping the action bar opens today's chat instead of the box when it answers true.
+    ///   - onTipDone: a tab's tip was answered.
     ///   - friends: your friends, closest first, for the suggestions over the box and the list on @.
     func appFrame(
         chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, tray: AnyView = AnyView(EmptyView()),
-        question: AnyView? = nil,
+        question: AnyView? = nil, onTipDone: @escaping (TabBar.Tab) -> Void = { _ in },
         friends: [FriendItem] = [], photos: ContactPhotos = ContactPhotos(),
         onPromise: @escaping () -> Void,
         onReminder: @escaping () -> Void = {}, onNote: @escaping () -> Void = {},
@@ -23,7 +24,8 @@ extension View {
         modifier(
             AppFrame(
                 chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, question: question,
-                friends: friends, photos: photos, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
+                onTipDone: onTipDone, friends: friends, photos: photos, onPromise: onPromise, onReminder: onReminder,
+                onNote: onNote,
                 onSend: onSend, onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
     }
 }
@@ -34,6 +36,7 @@ private struct AppFrame: ViewModifier {
     let remindersLeft: Int?
     let tray: AnyView
     let question: AnyView?
+    let onTipDone: (TabBar.Tab) -> Void
     let friends: [FriendItem]
     let photos: ContactPhotos
     let onPromise: () -> Void
@@ -70,9 +73,42 @@ private struct AppFrame: ViewModifier {
                 }
                 .animation(pill == nil ? NudgeMotion.pillOut : NudgeMotion.pillIn, value: pill?.id)
             }
+            .overlayPreferenceValue(TabTipTarget.Key.self) { targets in
+                if let target = targets[chrome.tab] { tip(target, on: chrome.tab) }
+            }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)
         { drawer }
+    }
+
+    /// The tab's tip over everything, once what it lights up is in view with the list at its top.
+    private func tip(_ target: TabTipTarget, on tab: TabBar.Tab) -> some View {
+        GeometryReader { safe in
+            GeometryReader { page in
+                let place = page[target.place]
+                // A tall row at the largest text runs under the tabs: only what shows is lit.
+                let bottom =
+                    tab == .notes
+                    ? place.maxY : page.size.height - safe.safeAreaInsets.bottom - NudgeChrome.bottomHeight
+                let lit = CGRect(
+                    x: place.minX, y: place.minY, width: place.width, height: min(place.maxY, bottom) - place.minY)
+                let done = { withAnimation(NudgeMotion.settle) { onTipDone(tab) } }
+                ZStack {
+                    if bottom - place.minY >= 44, chrome.listScroll[tab] ?? 0 <= 1 {
+                        TabTip(target.title, line: target.line, lit: lit, corner: target.corner) {
+                            done()
+                            target.action()
+                        } onDone: {
+                            done()
+                        }
+                        .onAppear { AccessibilityNotification.ScreenChanged().post() }
+                        .transition(.opacity)
+                    }
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .transition(.opacity)
     }
 
     @ViewBuilder private var veil: some View {

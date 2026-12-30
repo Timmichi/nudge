@@ -66,7 +66,10 @@ struct SettingsView: View {
                         SettingsRow("Replay the setup", subtitle: "Practice. Nothing is saved.") {
                             setupShown.wrappedValue = true
                         }
-                        SettingsRow("Show me around", subtitle: "A short tour of Today. Nothing is saved.") {
+                        SettingsRow(
+                            "Show me around",
+                            subtitle: "A short tour of Today, then a tip on each tab. Nothing is saved."
+                        ) {
                             tourShown.wrappedValue = true
                         }
                     }

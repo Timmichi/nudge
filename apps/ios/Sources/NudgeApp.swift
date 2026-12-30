@@ -129,7 +129,7 @@ struct RootView: View {
                     HomeView(
                         api: session.api, account: userID.uuidString, isTestUser: session.isTestUser,
                         copySaved: session.copySaved, asksToNotify: $setup.asksToNotify,
-                        offersTour: $setup.offersTour, signOut: session.signOut
+                        offersTour: $setup.offersTour, tipsDue: $setup.tipsDue, signOut: session.signOut
                     )
                     .id(userID)
                     // For Settings › Staging's "Copy sign-in for the chat inspector" (StagingTodayGroup).
