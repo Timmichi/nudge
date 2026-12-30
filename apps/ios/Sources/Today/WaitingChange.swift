@@ -61,6 +61,14 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         if case .change(_, let promise) = what { promise } else { nil }
     }
 
+    /// Done on the day it was tapped, not on an earlier one.
+    var doneToday: Bool {
+        switch what {
+        case .done(_, let day), .caughtUp(_, _, let day, _): day == nil
+        default: false
+        }
+    }
+
     /// A deleted promise is put back from Recently deleted, and a change has its own Undo on the card.
     var hasUndo: Bool {
         switch what {
