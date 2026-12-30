@@ -77,19 +77,25 @@ import Testing
         #expect(
             await eventually { screen.keyboard.field(for: page) != nil && screen.scroll != nil && screen.endIsInSight },
             "As it grows")
-        // Counted from the keyboard: it can still grow here, and the page goes up with it a moment later.
-        func fromKeyboard() -> CGFloat? { screen.scroll.map { $0.contentOffset.y - $0.adjustedContentInset.bottom } }
-        var place = fromKeyboard()
+        // The keyboard can still change height here, and the page may move as far as it does, no further.
+        func place() -> (page: CGFloat, keyboard: CGFloat)? {
+            screen.scroll.map { ($0.contentOffset.y, $0.adjustedContentInset.bottom) }
+        }
+        var before = place()
         while let field = screen.keyboard.field(for: page) {
             #expect(field.tintColor == .clear)
-            if screen.cursorIsInSight { place = fromKeyboard() }
+            if screen.cursorIsInSight { before = place() }
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await eventually { screen.field?.isFirstResponder == true })
         try await Task.sleep(for: .seconds(1))
         #expect(screen.cursorIsInSight && screen.rowIsInSight)
         #expect(screen.field?.tintColor != .clear)
-        #expect(abs(try #require(fromKeyboard()) - (try #require(place))) <= 1, "Once it's there")
+        let (was, now) = (try #require(before), try #require(place()))
+        let (moved, taller) = (now.page - was.page, now.keyboard - was.keyboard)
+        #expect(
+            (min(0, taller) - 1...max(0, taller) + 1).contains(moved),
+            "Once it's there: \(was), then \(now)")
     }
 
     // Break: Edit on one note and then a tap on another, before the keyboard is up, opening the first over the second.
