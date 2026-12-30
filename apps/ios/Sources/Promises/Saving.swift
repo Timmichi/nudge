@@ -11,8 +11,9 @@ enum Saving {
         case saved(Value)
         /// The server said no, with its reason (`locked_on_its_day`, `too_late`…): trying again won't change it.
         case refused(String)
-        /// Never got an answer, after the retries.
-        case failed
+        /// Never got an answer, after the retries. `neverLeft`: there was no connection to send it on, on any try, so
+        /// the server can't have it.
+        case failed(neverLeft: Bool)
     }
 
     /// A save whose answer has nothing the screen needs.
@@ -29,13 +30,18 @@ enum Saving {
     ) async -> Answer<Value> {
         var answer = await attempt()
         var tries = 0
+        var neverLeft = true
         while case .failed = answer, tries < retries, !Task.isCancelled {
             tries += 1
+            if case .failed(false) = answer { neverLeft = false }
             // Left the screen while waiting: no more tries.
             do { try await clock.sleep(for: pause) } catch { break }
             answer = await attempt()
         }
-        if case .failed = answer { log.error("\(name, privacy: .public) couldn't be saved") }
+        if case .failed(let lastNeverLeft) = answer {
+            log.error("\(name, privacy: .public) couldn't be saved")
+            return .failed(neverLeft: neverLeft && lastNeverLeft)
+        }
         return answer
     }
 
@@ -45,7 +51,7 @@ enum Saving {
     /// An answer the API doesn't list: a server error (5xx), a timeout (408) or "too many" (429) is worth trying
     /// again; anything else the server said is its answer.
     static func undocumented<Value>(_ status: Int) -> Answer<Value> {
-        status >= 500 || status == 408 || status == 429 ? .failed : .refused("http_\(status)")
+        status >= 500 || status == 408 || status == 429 ? .failed(neverLeft: false) : .refused("http_\(status)")
     }
 
     /// A call that threw. An answer that came but couldn't be read is final, since trying again would read the same;
@@ -55,6 +61,14 @@ enum Saving {
         // The server answered (a response came) but it couldn't be read, whatever the reason.
         if let client = error as? ClientError, client.response != nil { return .refused(unreadable) }
         let cause = (error as? ClientError)?.underlyingError ?? error
-        return cause is DecodingError ? .refused(unreadable) : .failed
+        return cause is DecodingError
+            ? .refused(unreadable)
+            : .failed(neverLeft: (cause as? URLError).map { noConnection.contains($0.code) } ?? false)
     }
+
+    /// iOS had no way to reach the server at all.
+    private static let noConnection: Set<URLError.Code> = [
+        .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed,
+        .internationalRoamingOff,
+    ]
 }

@@ -1263,7 +1263,7 @@ extension Saving.Answer {
         switch self {
         case .saved(let value): .saved(change(value))
         case .refused(let reason): .refused(reason)
-        case .failed: .failed
+        case .failed(let neverLeft): .failed(neverLeft: neverLeft)
         }
     }
 }

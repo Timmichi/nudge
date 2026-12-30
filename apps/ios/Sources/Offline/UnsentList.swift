@@ -1,0 +1,43 @@
+import Foundation
+
+/// What the server hasn't answered yet, kept on the phone so it goes out later, even after the app is closed: the
+/// check-in's answers (specs/008-stars-streak, "The morning check-in").
+@MainActor final class UnsentList<Item: Codable & Identifiable> {
+    /// In the order they're sent.
+    private(set) var all: [Item] = []
+    private let key: String
+    /// nil once they're forgotten.
+    private var defaults: UserDefaults?
+
+    init(key: String, defaults: UserDefaults = .standard) {
+        self.key = key
+        self.defaults = defaults
+        if let data = defaults.data(forKey: key), let kept = try? JSONDecoder().decode([Item].self, from: data) {
+            all = kept
+        }
+    }
+
+    func add(_ items: [Item]) {
+        all += items
+        write()
+    }
+
+    func remove(_ id: Item.ID) { keep { $0.id != id } }
+
+    func keep(where stays: (Item) -> Bool) {
+        all = all.filter(stays)
+        write()
+    }
+
+    /// Signing out: nothing stays on the phone, and a send still on its way writes nothing back.
+    func forget() {
+        all = []
+        defaults?.removeObject(forKey: key)
+        defaults = nil
+    }
+
+    private func write() {
+        guard let defaults, let data = try? JSONEncoder().encode(all) else { return }
+        defaults.set(data, forKey: key)
+    }
+}

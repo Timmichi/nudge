@@ -108,13 +108,14 @@ struct CheckInPick: Equatable, Sendable {
 }
 
 /// One row's answer on its way to the server. The same `actionId` goes with every try, so it never counts twice.
-struct CheckInSend: Equatable, Codable, Sendable {
+struct CheckInSend: Equatable, Codable, Identifiable, Sendable {
     let actionId: String
     let day: String
     let bubbleId: String
     let friendId: String
     let given: CheckInGiven
 
+    var id: String { actionId }
     var rowId: String { CheckInRow.id(day: day, bubbleId: bubbleId, friendId: friendId) }
 }
 
