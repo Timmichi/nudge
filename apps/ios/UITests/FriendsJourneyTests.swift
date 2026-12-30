@@ -155,6 +155,49 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
     }
 
+    // specs/019-first-setup, screen 7: "You can change Leo's on Leo's page, next to how often."
+    // Break: the row not opening its sheet, a pick not reaching the server, or the page not showing what was saved.
+    @MainActor
+    func testChangingWhatYoudLikeWithAFriend() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addAFriendOnToday(app)
+        app.textFields["First name"].typeText("Leo\n")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch.tap()
+        app.buttons["Add Leo"].tap()
+
+        let leo = app.buttons["Leo"]
+        XCTAssertTrue(leo.waitForExistence(timeout: 10), "Leo should be in the list")
+        leo.tap()
+        let row = app.buttons["What you'd like"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Leo's page should have the row")
+        XCTAssertEqual(row.value as? String, "None")
+        row.tap()
+        let closer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get closer'")).firstMatch
+        XCTAssertTrue(closer.waitForExistence(timeout: 5), "The row should open its sheet")
+        closer.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Go gently'")).firstMatch.tap()
+        attachScreenshot(named: "hopes-sheet")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(closer.waitForNonExistence(timeout: 10), "Save should close the sheet")
+        XCTAssertEqual(row.value as? String, "Get closer, Go gently")
+        attachScreenshot(named: "hopes-row")
+        XCTAssertGreaterThan(row.frame.height, 60, "The row should grow for its second line")
+
+        // Read from the server again, not from what the page remembers.
+        app.launchArguments = []
+        app.launch()
+        app.buttons["Friends"].firstMatch.tap()
+        XCTAssertTrue(leo.waitForExistence(timeout: 10), "Leo should still be in the list")
+        leo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Leo's page should open again")
+        row.tap()
+        XCTAssertTrue(closer.waitForExistence(timeout: 5), "The sheet should open again")
+        XCTAssertTrue(closer.isSelected, "Get closer should still be picked")
+    }
+
     // specs/003-friends, "Pronouns": the last row on Add a friend and Edit friend, saved, changed and cleared through the
     // real server. Break: the pick not saved or not read back, a second tap not clearing it, or the sheet jumping when a
     // choice is picked (the board: "The row never changes height").
