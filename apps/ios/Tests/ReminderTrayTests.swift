@@ -1013,8 +1013,8 @@ import Testing
     }
 
     // From /code-review: a tick whose answer came but couldn't be read may well have saved; Today, read again, tells
-    // which, and the row stays as it says. One that got no answer at all goes back. Break: the row put back after the
-    // read, so a saved tick shows still to do.
+    // which, and the row stays as it says. One that got no answer at all stays done, and is sent later
+    // (specs/020-offline, "Saving"). Break: the row put back after the read, so a saved tick shows still to do.
     @Test func aTickWithAnUnreadableAnswerShowsWhatTodaySays() async throws {
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
         var done = gym
@@ -1031,7 +1031,7 @@ import Testing
             clock.advance(by: .seconds(1))
         }
         await ticking.value
-        #expect(offline.board?.reminders.map(\.done) == [false])
+        #expect(offline.board?.reminders.map(\.done) == [true])
     }
 
     // From /code-review: typing in a done one's details bubble, Today read again with it still under Done keeps the

@@ -246,7 +246,7 @@ import SwiftUI
     var allowingRoll = false
     private var saved: Set<String> = []
     /// Did it and Skip the server hasn't answered (specs/020-offline, "Saving").
-    private let waiting: UnsentList<WaitingChange>
+    let waiting: UnsentList<WaitingChange>
     /// Of those, the ones on their way now.
     private var onTheirWay: Set<String> = []
     private var sendingWaiting: Task<Void, Never>?
@@ -559,6 +559,7 @@ import SwiftUI
             if let changed = change.changed, !saving.union(saved).contains(changed.id) {
                 board = board.changing(to: changed)
             }
+            board.reminders = board.reminders.map { $0.id == change.bubbleId ? change.shown($0) : $0 }
             guard let made = change.made else { continue }
             board = board.promising(made.id, .init(made), made: made).adding(made)
         }
@@ -1014,13 +1015,15 @@ import SwiftUI
             then: { [weak self] (reminder: ReminderItem?) in
                 guard let self else { return }
                 if let reminder { savedReminder(reminder) }
-                if change.reminder == nil, change.regularId == nil {
-                    // The newest, as a promise may have been changed before it was done.
-                    if let undone = waiting.answered.last(where: { $0.hasUndo && $0.undoes == id }) {
-                        waiting.dropAnswered([undone.id])
-                    }
-                    showAgain(id)
+                // The newest, as a promise may have been changed before it was done.
+                if change.regularId == nil,
+                    let undone = waiting.answered.last(where: {
+                        $0.hasUndo && $0.undoes == id && $0.reminderUndo == change.reminder
+                    })
+                {
+                    waiting.dropAnswered([undone.id])
                 }
+                if change.reminder == nil, change.regularId == nil { showAgain(id) }
                 // Undone, a call-off's "Still want to?" or new day no longer applies.
                 if self.sheet?.promiseId == id { self.sheet = nil }
             }
@@ -1100,18 +1103,21 @@ import SwiftUI
     /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered. With `answered`,
     /// that runs at the answer instead, and ends it unless something else goes in it.
     /// `waiting`: a change that's kept on this phone until it's answered. With no answer its bubble stays gone and its
-    /// pill shows, with an Undo; it goes out before Today is next read.
+    /// pill shows, if it has one and is still `wanted`, with an Undo; it goes out before Today is next read.
     @discardableResult
     func save<Value: Sendable>(
         _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
         turn: ReminderTurn? = nil, answered: (() -> Void)? = nil, again: (() async -> Void)? = nil,
         wanted: () -> Bool = { true }, ended: () -> Bool = { false },
-        waiting change: (sent: WaitingChange, pill: Pill.Kind)? = nil,
+        waiting change: (sent: WaitingChange, pill: Pill.Kind?)? = nil,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
         if let change {
-            waiting.add([change.sent])
+            // A second swipe goes in the first one's turn, ahead of what already waits for that turn to end.
+            waiting.add([change.sent]) {
+                turn?.came == true && $0.bubbleId == change.sent.bubbleId && onTheirWay.contains($0.id)
+            }
             onTheirWay.insert(change.sent.id)
         }
         if let hiding {
@@ -1132,7 +1138,7 @@ import SwiftUI
         await turn?.comes()
         var answer: Saving.Answer<Value>
         // What still waits about this bubble goes first, or this waits too.
-        let about = (bubble ?? hiding).map { String($0.prefix { $0 != "/" }) }
+        let about = (bubble ?? hiding ?? turn?.id).map { String($0.prefix { $0 != "/" }) }
         var isBehind = false
         if let change {
             isBehind = await isBehindAnother(change.sent.bubbleId, before: change.sent.id)
@@ -1158,9 +1164,10 @@ import SwiftUI
                 // An older answer for this bubble waiting for Try again is stale.
                 retries.removeAll { $0.bubble == change.sent.bubbleId }
                 redraw()
+                guard let pill = change.pill, wanted() else { return false }
                 answerTab = startedOn
                 show(
-                    change.pill,
+                    pill,
                     undo: change.sent.hasUndo
                         ? Undo(bubbleId: change.sent.bubbleId, changeId: id, stars: change.sent.stars, waiting: true)
                         : nil)
@@ -1256,11 +1263,14 @@ import SwiftUI
     }
 
     /// Whether an earlier change to the same bubble still waits, once those have been sent: they go in the order made.
-    private func isBehindAnother(_ bubbleId: String, before id: String? = nil) async -> Bool {
-        func waits() -> Bool { waiting.all.prefix { $0.id != id }.contains { $0.bubbles.contains(bubbleId) } }
-        guard waits() else { return false }
+    func isBehindAnother(_ bubbleId: String, before id: String? = nil) async -> Bool {
+        func before() -> [WaitingChange] {
+            waiting.all.prefix { $0.id != id }.filter { $0.bubbles.contains(bubbleId) }
+        }
+        guard !before().isEmpty else { return false }
         await sendWaiting()
-        return waits()
+        // One on its way from its own tap has gone out already, so what can't wait goes after it.
+        return before().contains { id != nil || !onTheirWay.contains($0.id) }
     }
 
     /// Undo of a change still waiting: one the server can't have leaves the list; one it may have is undone there.
@@ -1319,8 +1329,7 @@ import SwiftUI
             // Read after the send: Undo may have been tapped meanwhile.
             let undone = waiting[id]?.undone == true
             if undone, case .saved(let changeId) = answer {
-                answer = await PromiseCalls.undo(api, id: change.undoes, changeId: changeId)
-                    .map { _ in changeId }.waitingForSignIn
+                answer = await change.undo(api, changeId).waitingForSignIn
             }
             onTheirWay.remove(id)
             // Signed out meanwhile.
@@ -1347,9 +1356,12 @@ import SwiftUI
                     serverBoard = serverBoard?.changing(to: changed)
                 } else if change.leaves(on: today) {
                     saved.insert(change.bubbleId)
+                } else if let row = serverBoard?.reminders.first(where: { $0.id == change.bubbleId }) {
+                    savedReminder(change.shown(row))
                 }
                 if pill?.undo?.changeId == id {
-                    pill?.undo = Undo(bubbleId: change.undoes, changeId: changeId, stars: change.stars)
+                    pill?.undo = Undo(
+                        bubbleId: change.undoes, changeId: changeId, stars: change.stars, reminder: change.reminderUndo)
                 }
             case .refused(let reason):
                 if !undone { moveStars(by: -change.stars) }

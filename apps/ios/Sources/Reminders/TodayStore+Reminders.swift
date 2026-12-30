@@ -262,12 +262,14 @@ extension TodayStore {
         let undoing = done == asked ? undoing : nil
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
+        let ticked = Pill.Kind.note("Done", detail: reminder.what)
+        let change = WaitingChange(id: actionId, bubbleId: id, what: .tick(done), madeAt: .now)
         var last = false
         await save(
             done ? "Reminder done" : "Reminder not done", hiding: nil, bubble: id, turn: turn,
             answered: { last = self.settled(reminder, done, in: turn) },
             again: { [weak self] in await self?.answer(reminder, done: done) },
-            wanted: { last && !saving.contains(id) },
+            wanted: { last && !saving.contains(id) }, waiting: (change, done ? ticked : nil),
             { [api] in
                 if let undoing { return await ReminderCalls.undo(api, id: id, actionId: undoing) }
                 return done
@@ -285,7 +287,7 @@ extension TodayStore {
                     self.sheet = .count(CountAsk(reminder: reminder))
                 }
                 let undo = self.undo(.done, id, actionId, since: started, in: turn)
-                guard saved.repeats != nil else { return self.show(.note("Done", detail: reminder.what), undo: undo) }
+                guard saved.repeats != nil else { return self.show(ticked, undo: undo) }
                 let next = ReminderWords.nextOne(saved, today: self.reminderToday)
                 self.show(.note("Done", detail: next, sentence: true), undo: undo)
             }
@@ -340,6 +342,8 @@ extension TodayStore {
         let turn = takeTurn(reminder.id)
         await turn.comes()
         defer { turn.end() }
+        // Its tick or new day still waits on this phone: that goes first.
+        guard await !isBehindAnother(reminder.id) else { return .failed(neverLeft: true) }
         let answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
             if reminder.regularId == nil, let repeats = fields.repeats {
                 return await RegularCalls.makeReminder(
@@ -373,38 +377,50 @@ extension TodayStore {
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
         let today = reminderToday
         let day = choice.day(from: today)
-        let actionId = UUID().uuidString
         dropStale(of: reminder.id)
         dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
         let turn = takeTurn(reminder.id)
-        await save("Reminder new day", hiding: reminder.id, turn: turn) { [api] in
-            await ReminderCalls.newDay(api, id: reminder.id, actionId: actionId, day: day)
+        var moved = reminder
+        moved.day = day
+        moved.daysLate = nil
+        if reminder.regularId == nil { moved.happensOn = day }
+        moved.pings =
+            if let day, let from = reminder.day { ReminderCardPings.moved(reminder.pings, from: from, to: day) } else {
+                []
+            }
+        let change = WaitingChange(
+            id: UUID().uuidString, bubbleId: reminder.id, what: .reminderDay(moved), madeAt: .now)
+        let title = day.map { "Moved to \(MoveCost.words($0, today: today))" } ?? "Moved to No day yet"
+        let movedPill = Pill.Kind.note(title, detail: reminder.what)
+        await save("Reminder new day", hiding: reminder.id, turn: turn, waiting: (change, movedPill)) { [api] in
+            await change.send(api)
         } then: { [weak self] _ in
             guard let self else { return }
-            let title = day.map { "Moved to \(MoveCost.words($0, today: today))" } ?? "Moved to No day yet"
-            self.show(
-                .note(title, detail: reminder.what),
-                undo: self.undo(.newDay, reminder.id, actionId, since: turn.began, in: turn))
+            self.show(movedPill, undo: self.undo(.newDay, reminder.id, change.id, since: turn.began, in: turn))
         }
     }
 
-    /// Delete, from a swipe or "Still need it?": 30 days in Recently deleted; Undo brings it back. Answers whether it
-    /// was deleted.
+    /// Delete, from a swipe or "Still need it?": 30 days in Recently deleted; Undo brings it back. Answers whether
+    /// it's gone: deleted, or waiting on this phone to be.
     @discardableResult
     func delete(_ reminder: ReminderItem) async -> Bool {
         dropStale(of: reminder.id)
         dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
         dropRetries(of: Self.repeating(reminder.id))
-        return await save("Delete reminder", hiding: reminder.id, turn: takeTurn(reminder.id)) { [api] in
-            await ReminderCalls.delete(api, id: reminder.id)
+        // Its own id: deleting it again after an Undo gets a new pill with its full 6 s.
+        let change = WaitingChange(
+            id: UUID().uuidString, bubbleId: reminder.id, what: .deleteReminder, madeAt: .now)
+        let deleted = Pill.Kind.note("Deleted", detail: Pill.deletedTo, sentence: true)
+        let answered = await save(
+            "Delete reminder", hiding: reminder.id, turn: takeTurn(reminder.id), waiting: (change, deleted)
+        ) { [api] in
+            await change.send(api)
         } then: { [weak self] _ in
-            self?.show(
-                .note("Deleted", detail: Pill.deletedTo, sentence: true),
-                // The pill's own id: deleting it again after an Undo gets a new pill with its full 6 s.
-                undo: Undo(bubbleId: reminder.id, changeId: UUID().uuidString, reminder: .delete))
+            self?.show(deleted, undo: Undo(bubbleId: reminder.id, changeId: change.id, reminder: .delete))
         }
+        return answered || waiting[change.id] != nil
     }
 }
 
@@ -423,7 +439,7 @@ struct ReminderAnswer {
     /// When its turn first came, which can be a while after it was made on a slow connection: the server's 10 s for an
     /// Undo count from then, also when it's sent again.
     private(set) var began = ContinuousClock.now
-    private var came = false
+    private(set) var came = false
     private var before: Task<Void, Never>?
     private var over: Task<Void, Never>?
     private var ending: AsyncStream<Void>.Continuation?

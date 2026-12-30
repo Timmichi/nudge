@@ -1,0 +1,137 @@
+import Foundation
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// What you do to a reminder with no connection (specs/020-offline, "Saving"): it shows at once, is kept on the phone and
+/// is sent later.
+@MainActor struct WaitingRemindersTests {
+    private let server = FakeServer([])
+    private let waiting = UnsentList<WaitingChange>(
+        key: "changes-ana", defaults: UserDefaults(suiteName: "waiting-\(UUID().uuidString)")!)
+
+    private var api: Client {
+        APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
+    }
+
+    private static let today = NudgeDay.of(.now)
+
+    private static func reminder(day: String? = today, done: Bool = false) -> String {
+        #"{"id":"r1","friendId":null,"what":"Call Mom","details":"","happensOn":null,"#
+            + #""day":\#(day.map { #""\#($0)""# } ?? "null"),"pings":[],"promiseId":null,"on":true,"#
+            + #""done":\#(done),"daysLate":null}"#
+    }
+
+    /// Today with 100 stars and these reminders in the tray.
+    private static func today(_ reminders: String...) -> FakeServer.Answer {
+        .json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"\#(today)","name":"Tue","bubbles":[],"#
+                + #""friends":[],"done":0,"total":0}],"stars":{"total":100,"week":0,"weekLimit":400},"streak":null,"#
+                + #""reminders":[\#(reminders.joined(separator: ","))]}"#)
+    }
+
+    /// The app opened on one reminder, with no connection from here on but for reading Today.
+    private func opened() async throws -> (TodayStore, ReminderItem) {
+        server.today = Self.today(Self.reminder())
+        let store = TodayStore(api: api, clock: ManualClock(), retryPause: .zero, waiting: waiting)
+        await store.load()
+        return (store, try #require(store.board?.reminders.first))
+    }
+
+    private func sent(to path: String) -> [[String: AnyHashable]] {
+        zip(server.requests, server.bodies).compactMap { request, body in
+            guard request.path == path else { return nil }
+            return try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: AnyHashable]
+        }
+    }
+
+    // Ticked with no connection: it's under Done with its Undo, and stays there on a Today read before the server has it.
+    // It's sent as the same tick until it's answered. Break: "Couldn't save", the row back to do, or a new tick each time.
+    @Test func aTickWithNoConnectionStaysDone() async throws {
+        let (store, row) = try await opened()
+        await store.markDone(row)
+        #expect(store.board?.reminders.map(\.done) == [true])
+        #expect(store.pill?.kind == .note("Done", detail: "Call Mom") && store.pill?.undo != nil)
+        await store.load()
+        #expect(store.board?.reminders.map(\.done) == [true])
+
+        server.then(.json(.ok, Self.reminder(done: true)), for: "/v1/reminders/r1/done")
+        server.today = Self.today(Self.reminder(done: true))
+        await store.load()
+        #expect(waiting.all.isEmpty)
+        #expect(store.board?.reminders.map(\.done) == [true])
+        #expect(Set(sent(to: "/v1/reminders/r1/done").map { $0["actionId"] }).count == 1)
+    }
+
+    // Undo of a tick that went out meanwhile is the reminder's own. Break: a bubble's Undo sent for it, which the server
+    // has no bubble for.
+    @Test func undoAfterItsSentIsTheRemindersOwn() async throws {
+        let (store, row) = try await opened()
+        await store.markDone(row)
+        server.then(.json(.ok, Self.reminder(done: true)), for: "/v1/reminders/r1/done")
+        server.today = Self.today(Self.reminder(done: true))
+        await store.load()
+        server.then(.json(.ok, Self.reminder()), for: "/v1/reminders/r1/undo")
+        server.today = Self.today(Self.reminder())
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.board?.reminders.map(\.done) == [false])
+        #expect(
+            sent(to: "/v1/reminders/r1/undo").map { $0["actionId"] }
+                == [sent(to: "/v1/reminders/r1/done").last?["actionId"]])
+    }
+
+    // Deleted with no connection: gone, and Undo brings it back with nothing left to send. Break: the row sliding back as
+    // if it failed, or a delete that goes out after its Undo.
+    @Test func aDeleteWithNoConnectionCanBeUndone() async throws {
+        let (store, row) = try await opened()
+        let deleted = await store.delete(row)
+        #expect(deleted)
+        #expect(store.board?.reminders.isEmpty == true)
+        #expect(store.pill?.kind == .note("Deleted", detail: TodayStore.Pill.deletedTo, sentence: true))
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+        let left = waiting.all.filter { !$0.undone }
+        #expect(left.isEmpty)
+    }
+
+    // New day with no connection: off Today and on that day on Coming up, sent with when you tapped. Break: on neither, or
+    // still on the day it left.
+    @Test func aNewDayWithNoConnectionIsOnComingUp() async throws {
+        let (store, row) = try await opened()
+        let tomorrow = LocalDay.adding(1, to: Self.today)
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        server.then(
+            .json(.ok, #"{"days":[],"months":[],"noDayYet":[\#(Self.reminder(day: nil))],"repeating":[]}"#),
+            for: "/v1/coming-up")
+        await comingUp.load()
+        await store.newDay(row, .tomorrow)
+        #expect(store.board?.reminders.isEmpty == true)
+        guard case .loaded(let days, _) = comingUp.state else { return #expect(Bool(false), "Coming up isn't read") }
+        #expect(days.map(\.date) == [tomorrow] && days.flatMap(\.reminders).map(\.id) == ["r1"])
+        #expect(comingUp.noDayYet.isEmpty)
+        let body = try #require(sent(to: "/v1/reminders/r1/new-day").first)
+        #expect(body["day"] as? String == tomorrow && body["madeAt"] != nil)
+    }
+
+    // No day yet with no connection keeps it in the tray, below the line. Break: gone from Today, or still on today.
+    @Test func noDayYetWithNoConnectionStaysInTheTray() async throws {
+        let (store, row) = try await opened()
+        await store.newDay(row, .noDayYet)
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+        #expect(store.board?.reminders.map(\.day) == [nil])
+        #expect(store.pill?.kind == .note("Moved to No day yet", detail: "Call Mom"))
+    }
+
+    // New words can't wait on the phone yet, so they don't go past a tick that does. Break: the words saved on the server
+    // while the tick before them is still here.
+    @Test func newWordsDontPassAWaitingTick() async throws {
+        let (store, row) = try await opened()
+        await store.markDone(row)
+        server.then(.json(.ok, Self.reminder()), for: "/v1/reminders/r1")
+        _ = await store.changeWords(row, from: "Call Mom", to: "Call Dad")
+        #expect(sent(to: "/v1/reminders/r1").isEmpty)
+    }
+}

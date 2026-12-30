@@ -228,10 +228,15 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// POST /v1/reminders/:id/new-day: one ping on `day` at 9 AM, or No day yet (nil). Undo with the same `actionId`.
-    static func newDay(_ api: Client, id: String, actionId: String, day: String?) async -> Saving.Answer<ReminderItem> {
+    /// POST /v1/reminders/:id/new-day: its pings move with it to `day`, or No day yet (nil) and none. Undo with the same
+    /// `actionId`. `madeAt`: when you tapped (nil: now).
+    static func newDay(
+        _ api: Client, id: String, actionId: String, day: String?, madeAt: Date? = nil
+    ) async -> Saving.Answer<ReminderItem> {
         do {
-            switch try await api.reminderNewDay(path: .init(id: id), body: .json(.init(actionId: actionId, day: day))) {
+            switch try await api.reminderNewDay(
+                path: .init(id: id), body: .json(.init(actionId: actionId, day: day, madeAt: madeAt)))
+            {
             case .ok(let ok): return .saved(item(try ok.body.json))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")

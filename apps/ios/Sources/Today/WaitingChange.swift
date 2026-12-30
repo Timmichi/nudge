@@ -24,6 +24,11 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case change(from: PromiseItem, to: PromiseItem)
         /// Deleted, before its day.
         case delete
+        /// A reminder ticked, or swiped back (false). `bubbleId` is the reminder's, as in the next two.
+        case tick(Bool)
+        /// New day on "Still need it?": the reminder as it shows until the server has moved it.
+        case reminderDay(ReminderItem)
+        case deleteReminder
     }
 
     /// The tap's id, the same on every try, so the server counts it once. A new promise or a catch-up has it as its own.
@@ -39,11 +44,14 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// Undo was tapped, but the server may have it: it's sent again to learn its change, then undone.
     var undone = false
 
-    /// Whether its bubble leaves Today, when that's `today`. A new day's can still have someone else's part on it.
+    /// Whether its bubble, or its reminder's row, leaves Today, when that's `today`. A new day's can still have someone
+    /// else's part on it.
     func leaves(on today: String) -> Bool {
         switch what {
-        case .newDay, .change: false
+        case .newDay, .change, .tick: false
         case .promise(let promise), .make(let promise, _): promise.day > today
+        // No day yet stays in the tray.
+        case .reminderDay(let moved): (moved.day ?? "") > today
         default: true
         }
     }
@@ -61,6 +69,18 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         if case .change(_, let promise) = what { promise } else { nil }
     }
 
+    /// A reminder's row as it shows until the server has this.
+    func shown(_ reminder: ReminderItem) -> ReminderItem {
+        switch what {
+        case .tick(let done):
+            var ticked = reminder
+            ticked.done = done
+            return ticked
+        case .reminderDay(let moved): return moved
+        default: return reminder
+        }
+    }
+
     /// Done on the day it was tapped, not on an earlier one.
     var doneToday: Bool {
         switch what {
@@ -75,7 +95,7 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// A deleted promise is put back from Recently deleted, and a change has its own Undo on the card.
     var hasUndo: Bool {
         switch what {
-        case .newDay, .make, .change, .delete: false
+        case .newDay, .make, .change, .delete, .tick(false): false
         default: true
         }
     }
@@ -83,6 +103,25 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// The bubble the server's Undo takes back: a catch-up made one of its own.
     var undoes: String {
         if case .caughtUp = what { id } else { bubbleId }
+    }
+
+    /// A reminder's own Undo; nil for a bubble's.
+    var reminderUndo: TodayStore.ReminderUndo? {
+        switch what {
+        case .tick: .done
+        case .reminderDay: .newDay
+        case .deleteReminder: .delete
+        default: nil
+        }
+    }
+
+    /// Undo once the server has it as `changeId`.
+    func undo(_ api: Client, _ changeId: String) async -> Saving.Answer<String> {
+        switch reminderUndo {
+        case nil: await PromiseCalls.undo(api, id: undoes, changeId: changeId).map { _ in changeId }
+        case .delete: await ReminderCalls.restore(api, id: bubbleId).map { _ in changeId }
+        default: await ReminderCalls.undo(api, id: bubbleId, actionId: changeId).map { _ in changeId }
+        }
     }
 
     /// Sends it, and answers the change Undo takes back.
@@ -114,6 +153,11 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
                 api, id: bubbleId, actionId: id, from: .init(before), to: .init(after), madeAt: madeAt
             ).map { $0 ?? id }
         case .delete: await PromiseCalls.delete(api, id: bubbleId, madeAt: madeAt).map { _ in id }
+        case .tick(true): await ReminderCalls.done(api, id: bubbleId, actionId: id).map { _ in id }
+        case .tick(false): await ReminderCalls.notDone(api, id: bubbleId, actionId: id).map { _ in id }
+        case .reminderDay(let moved):
+            await ReminderCalls.newDay(api, id: bubbleId, actionId: id, day: moved.day, madeAt: madeAt).map { _ in id }
+        case .deleteReminder: await ReminderCalls.delete(api, id: bubbleId).map { _ in id }
         }
     }
 }
