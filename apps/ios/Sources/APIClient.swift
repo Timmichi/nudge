@@ -6,10 +6,12 @@ import OpenAPIURLSession
 /// The app's only way to call the API: the client generated from apps/api/openapi.json (Generated/).
 enum APIClient {
     /// `accessToken` returns the current Supabase session's token, or nil when signed out. If it throws (the
-    /// session couldn't be refreshed), the call fails instead of going out without a token.
+    /// session couldn't be refreshed), the call fails instead of going out without a token. `copy` keeps what the pages
+    /// read, for opening with no connection; one with nobody signed in keeps nothing.
     static func make(
         config: AppConfig,
         transport: any ClientTransport = URLSessionTransport(),
+        copy: SavedCopy = SavedCopy(),
         accessToken: @escaping @Sendable () async throws -> SessionToken?
     ) -> Client {
         Client(
@@ -18,7 +20,7 @@ enum APIClient {
             // which the default ISO 8601 reader refuses.
             configuration: .init(dateTranscoder: .iso8601WithFractionalSeconds),
             transport: transport,
-            middlewares: [BearerTokenMiddleware(accessToken: accessToken)]
+            middlewares: [copy, BearerTokenMiddleware(accessToken: accessToken)]
         )
     }
 }

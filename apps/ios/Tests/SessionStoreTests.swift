@@ -229,6 +229,31 @@ struct SessionStoreTests {
         #expect(supabase.requests.count == 1)
     }
 
+    // Spec 020, "Saving": signing out removes the copies, and so does a sign-in that ends by itself; the SDK says both
+    // the same way. Break: friends' names and notes staying on the phone after sign-out, or none saved while signed in.
+    @Test func copiesAreKeptWhileSignedInAndGoWithTheSignIn() async throws {
+        let copy = SavedCopy.temporary()
+        let store = makeStore(FakeSupabase(), copy: copy)
+        let watching = Task { await store.watch() }
+        defer { watching.cancel() }
+        try await waitFor { store.state == .signedOut }
+        store.prepare(ASAuthorizationAppleIDProvider().createRequest())
+        try await store.signIn(appleIDToken: "apple-id-token")
+        try await waitFor { store.state == .signedIn(userID: FakeSupabase.userID) }
+
+        let api = APIClient.make(
+            config: config, transport: StubTransport(json: #"{"groups":[]}"#), copy: copy, accessToken: { realToken })
+        _ = try await api.listFriends().ok
+        _ = try await SavedCopy.$reading.withValue(true) { try await api.listFriends().ok }
+
+        await store.signOut()
+        try await waitFor { store.state == .signedOut }
+        copy.open(for: FakeSupabase.userID)
+        await #expect(throws: (any Error).self) {
+            try await SavedCopy.$reading.withValue(true) { try await api.listFriends().ok }
+        }
+    }
+
     @Test func aStagingBuildDropsATestSignInSavedByAnXcodeBuild() async throws {
         // Xcode's build and the Staging build are the same app to iOS, so they share the Keychain and settings.
         let supabase = FakeSupabase(anonymous: true)
@@ -273,11 +298,12 @@ struct SessionStoreTests {
 
     private func makeStore(
         _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil,
-        keepsTestSessions: Bool = true
+        keepsTestSessions: Bool = true, copy: SavedCopy = .temporary()
     ) -> SessionStore {
         SessionStore(
             config: config, localStorage: keychain, defaults: defaults ?? freshDefaults(),
-            forgetSavedSession: { keychain.removeAll() }, keepsTestSessions: keepsTestSessions, fetch: supabase.fetch
+            forgetSavedSession: { keychain.removeAll() }, keepsTestSessions: keepsTestSessions, copy: copy,
+            fetch: supabase.fetch
         )
     }
 
