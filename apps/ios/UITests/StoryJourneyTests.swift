@@ -3,7 +3,8 @@ import XCTest
 /// The setup's story (specs/019-first-setup), tapped through from the light. Run by hand with the "Nudge Journeys"
 /// scheme; it needs no server.
 final class StoryJourneyTests: XCTestCase {
-    /// Break: the light can't be tapped, VoiceOver finds Nudge over it, Skip only works on its letters, the flight never lands, or a reply doesn't bring Nudge's next line.
+    /// Break: the light can't be tapped, VoiceOver finds Nudge over it, Skip only works on its letters, the flight never
+    /// lands, or a reply doesn't bring Nudge's next line.
     @MainActor
     func testTheLightLeadsToTheTalkWithNudge() throws {
         let app = XCUIApplication()
@@ -18,8 +19,10 @@ final class StoryJourneyTests: XCTestCase {
         let skip = app.buttons["Skip"]
         skip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(
-            app.buttons["I already have an account"].waitForExistence(timeout: 10),
-            "Skip should work just above its letters too; here it starts the story over")
+            app.staticTexts["What are you hoping for?"].waitForExistence(timeout: 10),
+            "Skip should work just above its letters too")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(light.waitForExistence(timeout: 10), "Back should start the story over")
         light.tap()
         XCTAssertTrue(app.staticTexts["Tap the light"].waitForExistence(timeout: 40), "The flight should reach Earth")
         light.tap()
