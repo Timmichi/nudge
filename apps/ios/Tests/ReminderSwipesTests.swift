@@ -109,6 +109,8 @@ import Testing
 
         server.lost = []
         await store.load()
+        // The swipe back can still be on its way: `back` ended with the tick's own save.
+        #expect(await eventually { server.log.contains("POST r1/not-done") })
         #expect(server.log.filter { $0.hasPrefix("POST") } == ["POST r1/done", "POST r1/not-done"])
         #expect(done(store)["r1"] == false && server.done["r1"] == false)
     }
