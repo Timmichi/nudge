@@ -61,7 +61,7 @@ Design A, "The day and its pings" (Tim, 2026-12-22)
 - [ ] **A6. The tray: the bell line, Change the day, a time for a day-only reminder.** Shows: screenshots by A6.
 - [ ] **A7. The chat's reminder card:** the day row and ping sentences. Shows: a screenshot.
 
-- [ ] **P1. API: the 6 PM notification names today's open promises with no reminder today** (spec, point 9). Shows: rule and
+- [x] **P1. API: the 6 PM notification names today's open promises with no reminder today** (spec, point 9). Shows: rule and
   integration tests for a promise with no time of day, one with a reminder, one turned off by hand, one already kept, and
   one with a friend due the same day.
 
