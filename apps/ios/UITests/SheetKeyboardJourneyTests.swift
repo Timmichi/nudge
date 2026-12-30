@@ -12,10 +12,10 @@ final class SheetKeyboardJourneyTests: XCTestCase {
     /// time or day page.
     @MainActor
     func testThePromiseCardsButtonsNeverMove() throws {
-        let app = try launchWithJeun()
+        let app = try launchWithJane()
 
-        // Tim's steps: Friends → Jeun → Make a promise.
-        app.buttons["Jeun"].press(forDuration: 1)
+        // Tim's steps: Friends → Jane → Make a promise.
+        app.buttons["Jane"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
         let what = app.descendants(matching: .any)["title-words"]
@@ -74,8 +74,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
     /// the keyboard.
     @MainActor
     func testAFittedSheetsButtonsStayPut() throws {
-        let app = try launchWithJeun()
-        app.buttons["Jeun"].press(forDuration: 1)
+        let app = try launchWithJane()
+        app.buttons["Jane"].press(forDuration: 1)
         app.buttons["We caught up"].tap()
         let field = app.textFields["Optional"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "We caught up should open its sheet")
@@ -118,8 +118,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
     /// where Return only adds a line, so "Promise it" stays under it.
     @MainActor
     func testTheKeyboardStripShowsTheButtons() throws {
-        let app = try launchWithJeun()
-        app.buttons["Jeun"].press(forDuration: 1)
+        let app = try launchWithJane()
+        app.buttons["Jane"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         // Details is below the fold (New promise fits, I5): swipe the sheet up from its grabber first.
         // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
@@ -159,8 +159,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
     /// sheet shrinking back under what was just typed once the keyboard goes, any of the three ways.
     @MainActor
     func testTheKeyboardGoesThreeWaysAndTheSheetKeepsItsHeight() throws {
-        let app = try launchWithJeun()
-        app.buttons["Jeun"].press(forDuration: 1)
+        let app = try launchWithJane()
+        app.buttons["Jane"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
         let what = app.descendants(matching: .any)["title-words"]
@@ -191,9 +191,9 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         }
     }
 
-    /// Signs in fresh and adds Jeun, landing on Friends with Jeun in the list.
+    /// Signs in fresh and adds Jane, landing on Friends with Jane in the list.
     @MainActor
-    private func launchWithJeun() throws -> XCUIApplication {
+    private func launchWithJane() throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -208,12 +208,12 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         }
         try XCTUnwrap(onScreen, "Should land on Today, with Add a friend").tap()
         // The keyboard covers the sheet's Next; its own "next" key does the same.
-        app.textFields["First name"].typeText("Jeun\n")
+        app.textFields["First name"].typeText("Jane\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
-        app.buttons["Add Jeun"].tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
+        app.buttons["Add Jane"].tap()
+        XCTAssertTrue(app.buttons["Jane"].waitForExistence(timeout: 10), "Jane should be in the list")
         return app
     }
 

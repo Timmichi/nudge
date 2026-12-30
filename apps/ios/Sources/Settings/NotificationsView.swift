@@ -81,7 +81,7 @@ struct NotificationChoices: View {
                         .foregroundStyle(NudgeColor.danger)
                 }
                 Text(
-                    "If you haven't opened Nudge for 3 days, Evening review and Due today stop until you're back. "
+                    "If you haven't opened Nudge for 3 days, Evening review stops until you're back. "
                         + "To stop everything from Nudge, use iOS Settings."
                 )
                 .font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.quiet).opacity(blocked ? 0.5 : 1)
