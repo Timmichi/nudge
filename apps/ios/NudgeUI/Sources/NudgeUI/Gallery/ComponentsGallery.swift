@@ -42,6 +42,8 @@ public struct ComponentsGallery: View {
                 NudgeFilmStates()
                 Text("Setup story").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StorySceneStates()
+                StoryWordsStates()
+                StorySpeechStates()
                 Text("Flame going out, saved and out").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 FlameScreenStates()
