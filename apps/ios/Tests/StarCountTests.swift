@@ -86,6 +86,21 @@ import Testing
         #expect(effects.bursts.count == 1 && effects.drawing([all[1]], on: today, moment: moment).map(\.id) == ["Mom"])
     }
 
+    /// Leo done at the week's limit on stars: the bubble showed 40 and the server paid none, so the total falls back. Leo
+    /// stays lit, with Reduce Motion too, until a refused save puts his bubble back. Breaks if the light goes with the
+    /// stars, or stays for a save that didn't happen.
+    @Test(arguments: [false, true]) func theFriendStaysLitWhenNoStarsArePaid(reduceMotion: Bool) {
+        let effects = DoneEffects()
+        let moment = TodayStore.Moment(bubbleId: "Leo", kind: .done(stars: 40), counted: true)
+        effects.owe(moment, reduceMotion: reduceMotion)
+        effects.play(moment, with: [.init(name: "Leo")], at: .zero, reduceMotion: reduceMotion)
+        effects.fell(by: 40)
+        #expect(effects.stars.isEmpty && effects.owed == 0)
+        #expect(effects.lit.flatMap(\.people).map(\.name) == ["Leo"])
+        effects.cameBack(["Leo"])
+        #expect(effects.lit.isEmpty)
+    }
+
     private let today = "2026-12-28"
     private let all = ["Leo", "Mom", "Sam"].map {
         Bubble(id: $0, kind: .promise, eyebrow: "Promise", title: "Call", stars: 40, people: [.init(name: $0)])

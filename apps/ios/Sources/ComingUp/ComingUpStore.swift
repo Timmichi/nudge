@@ -22,7 +22,7 @@ struct ComingUpItem: Identifiable, Equatable {
     let friends: [Friend]
     /// Everything its card shows, to open it.
     var promise: PromiseItem? = nil
-    /// The server's one-line line: "Dinner with Noah", "Text Jeun", "Ski trip with Sam +2" (docs/copy.md, "Names in
+    /// The server's one-line line: "Dinner with Noah", "Text Jane", "Ski trip with Sam +2" (docs/copy.md, "Names in
     /// sentences").
     var shortSentence: String? = nil
     /// How often it comes back, in the server's words ("Every Tue"); nil when it doesn't.

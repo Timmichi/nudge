@@ -4,7 +4,7 @@ import XCTest
 /// Journeys" scheme against `pnpm dev`, like the other journeys. The card comes from `-sample-chat`: the local API has
 /// no AI key.
 final class ChatCardEditJourneyTests: XCTestCase {
-    /// The card has nobody on it, so it asks "Who's it for?" and Promise it waits until Jeun is picked. With the keyboard
+    /// The card has nobody on it, so it asks "Who's it for?" and Promise it waits until Jane is picked. With the keyboard
     /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; tap Evening; Promise it. Break: a promise
     /// for nobody sent to the server, which refuses it, a tray pick not reaching the card, the row being changed under
     /// the tray or the card's words under the header, Return not keeping the words, the card changing height at any step
@@ -17,7 +17,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons["test-sign-in-button"].tap()
         let bar = app.buttons["Tell Nudge anything"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
-        addJeun(app)
+        addJane(app)
         bar.tap()
 
         let (sample, pick) = Self.days()
@@ -64,12 +64,12 @@ final class ChatCardEditJourneyTests: XCTestCase {
 
         XCTAssertFalse(app.buttons["Promise it"].firstMatch.isEnabled, "Promise it should wait for a friend")
         app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Jeun"].firstMatch.waitForExistence(timeout: 3), "The tray should show your friends")
+        XCTAssertTrue(app.buttons["Jane"].firstMatch.waitForExistence(timeout: 3), "The tray should show your friends")
         attachScreenshot(named: "3-who-tray")
         let who = app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.frame
         XCTAssertGreaterThanOrEqual(who.minY, app.buttons["Done"].firstMatch.frame.maxY, "Its row should stay in sight")
         XCTAssertLessThanOrEqual(who.maxY, app.staticTexts["Changing who it's for"].frame.minY, "Not under the tray")
-        app.buttons["Jeun"].firstMatch.tap()
+        app.buttons["Jane"].firstMatch.tap()
         app.buttons["Keep it"].firstMatch.tap()
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Picking who shouldn't change the card's height")
 
@@ -294,21 +294,21 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons["test-sign-in-button"].tap()
         let bar = app.buttons["Tell Nudge anything"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
-        addJeun(app)
+        addJane(app)
         bar.tap()
         tapKeys("Dinner friday", in: app)
         app.buttons["Send"].firstMatch.tap()
         let allow = app.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "The first send asks for the OK")
         allow.tap()
-        promiseToJeun(app)
+        promiseToJane(app)
         let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Promised · '"))
         XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 10), "The first one should save")
 
         app.textFields.matching(NSPredicate(format: "placeholderValue == 'Tell Nudge anything…'")).firstMatch.tap()
         tapKeys("Dinner friday", in: app)
         app.buttons["Send"].firstMatch.tap()
-        promiseToJeun(app)
+        promiseToJane(app)
         let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You already promised this'"))
             .firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 5), "The second one should ask first")
@@ -336,9 +336,9 @@ final class ChatCardEditJourneyTests: XCTestCase {
         return (all.filter(\.isHittable).last) ?? all.last
     }
 
-    /// Picks Jeun on the newest card, then Promise it.
+    /// Picks Jane on the newest card, then Promise it.
     @MainActor
-    private func promiseToJeun(_ app: XCUIApplication) {
+    private func promiseToJane(_ app: XCUIApplication) {
         let who = app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch
         XCTAssertTrue(who.waitForExistence(timeout: 15), "Nudge should answer with a card for nobody")
         // With the keyboard up the card runs on behind the box: a drag drops it.
@@ -351,7 +351,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         who.tap()
         XCTAssertTrue(
             app.staticTexts["Nobody picked yet"].waitForExistence(timeout: 3), "The tray says nobody's picked")
-        app.buttons["Jeun"].firstMatch.tap()
+        app.buttons["Jane"].firstMatch.tap()
         app.buttons["Keep it"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Promise it"].firstMatch.waitForExistence(timeout: 3), "Promise it should show")
         guard let promise = newestPromiseIt(app) else { return }
@@ -373,7 +373,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func addJeun(_ app: XCUIApplication) { add("Jeun", app) }
+    private func addJane(_ app: XCUIApplication) { add("Jane", app) }
 
     /// Adds `name` from the empty Today, then goes back to Today.
     @MainActor

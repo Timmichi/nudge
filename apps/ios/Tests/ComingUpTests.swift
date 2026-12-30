@@ -30,11 +30,11 @@ import Testing
     }
 
     // Break: dropping the months' days, so a month line opens empty, or mixing the next 14 days into the months; a
-    // row naming its friends apart from the server's line ("Text them with Jeun"; docs/copy.md, "Names in sentences").
+    // row naming its friends apart from the server's line ("Text them with Jane"; docs/copy.md, "Names in sentences").
     @Test func keepsTheDaysAndEachMonthsDays() async {
-        let textJeun = Self.promise("a", "Text them", friends: ["Jeun"], line: "Text Jeun")
+        let textJane = Self.promise("a", "Text them", friends: ["Jane"], line: "Text Jane")
         let json =
-            #"{"days":[{"date":"2026-12-12","name":"Sat","items":[\#(textJeun)]}],"#
+            #"{"days":[{"date":"2026-12-12","name":"Sat","items":[\#(textJane)]}],"#
             + #""months":[{"month":"2027-01","name":"January","count":1,"days":[{"date":"2027-01-09","name":"Sat","#
             + #""items":[\#(Self.promise("b", "Ski trip"))]}]}],"noDayYet":[]}"#
         let store = ComingUpStore(
@@ -45,8 +45,8 @@ import Testing
             return
         }
         #expect(days.map(\.date) == ["2026-12-12"])
-        #expect(days.first?.items.first?.title == "Text Jeun")
-        #expect(days.first?.items.first?.promise?.line == "Text Jeun")
+        #expect(days.first?.items.first?.title == "Text Jane")
+        #expect(days.first?.items.first?.promise?.line == "Text Jane")
         #expect(months.map(\.name) == ["January"])
         #expect(months.first?.days.first?.items.map(\.text) == ["Ski trip"])
         // Each row carries its promise, so tapping it opens the card. Break: a row with nothing to open.
@@ -113,10 +113,10 @@ import Testing
         #expect(dinner.matches("dinn"))
         #expect(dinner.matches("boxes"))
         #expect(!dinner.matches("Priya"))
-        // The words the row shows (from /code-review). Break: "text j" hiding the row that reads "Text Jeun".
-        var textJeun = Self.item(text: "Text them", friends: ["Jeun"])
-        textJeun.shortSentence = "Text Jeun"
-        #expect(textJeun.matches("text j"))
+        // The words the row shows (from /code-review). Break: "text j" hiding the row that reads "Text Jane".
+        var textJane = Self.item(text: "Text them", friends: ["Jane"])
+        textJane.shortSentence = "Text Jane"
+        #expect(textJane.matches("text j"))
     }
 
     // Break: VoiceOver reads "1 reminders, collapsed" (docs/copy.md: digits, and the right singular).

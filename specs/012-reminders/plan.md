@@ -69,7 +69,7 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   flight, the old zone until the app opens). At least once: a ping is claimed, sent, then marked; one claimed over
   5 minutes ago and not marked is sent again, and the APNs `collapse-id` is the ping's id, so a repeat replaces the
   first. Over an hour late, it isn't sent. The same job sends Nudge's own (spec 9), skipping the evening review
-  and the 6 PM due one when `opened_at` is over 72 hours old. `check_in_warning_on` is the switch for the flame's two.
+  when `opened_at` is over 72 hours old. `check_in_warning_on` is the switch for the flame's two.
 - **APNs** with Node's own `http2` and `crypto` (an ES256 token from the .p8 key): no new package. A token Apple
   calls gone (410) is deleted.
 - Tests: two accounts on every route; a fake APNs and clock; a crash between send and mark; two runs at once.

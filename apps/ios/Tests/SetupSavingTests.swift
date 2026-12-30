@@ -119,6 +119,8 @@ import Testing
         await saving.save()
         #expect(calls(server).last == "POST /v1/friends/leo/caught-up")
         #expect(saving.state == .failed([.news]))
+        // Break: closing the app now brings the setup back, and the text is saved again.
+        #expect(saving.isKept)
     }
 
     // Break: only the note named when the text you sent isn't saved either.
@@ -130,6 +132,7 @@ import Testing
         let saving = saving(server)
         await saving.save()
         #expect(saving.state == .failed([.news, .did]))
+        #expect(!saving.isKept)
     }
 
     // Break: "Couldn't save Leo" when Leo was added and only the list couldn't be read after it.
@@ -203,6 +206,55 @@ import Testing
             Issue.record("not saved: \(saving.state)")
             return
         }
+    }
+
+    // Spec, "What gets saved" and "Saved in order": hopes go with the account and with Leo, and someone you miss comes
+    // last. Break: hopes picked in the story never sent, or a second friend saved before what you did for the first.
+    @Test func savesHopesAndSomeoneYouMiss() async throws {
+        let priya = Self.friend("priya", first: "Priya")
+        let server = FakeServer([
+            Self.account, Self.list(), Self.added, Self.list(Self.leo), Self.texted,
+            Self.list(Self.leo), .json(.created, priya), Self.list(Self.leo, priya),
+        ])
+        var leo = Self.picks.friend
+        leo.hopes = [.closer]
+        let saving = saving(
+            server,
+            SetupPicks(friend: leo, hopes: [.closer, .back], did: .text, missed: .init(firstName: "Priya")))
+        await saving.save()
+        #expect(
+            calls(server) == [
+                "PUT /v1/me", "GET /v1/friends", "POST /v1/friends", "GET /v1/friends",
+                "POST /v1/friends/leo/caught-up", "GET /v1/friends", "POST /v1/friends", "GET /v1/friends",
+            ])
+        #expect(try Self.hopes(in: server.bodies[0]) == ["closer", "back"])
+        #expect(try Self.hopes(in: #require(server.bodies.first { $0.contains("\"Leo\"") })) == ["closer"])
+        #expect(saving.missed?.id == "priya")
+        guard case .saved = saving.state else {
+            Issue.record("not saved: \(saving.state)")
+            return
+        }
+    }
+
+    // Break: a setup that didn't ask what you're hoping for sends an empty list, which clears the ones you have.
+    @Test func hopesNeverAskedAreLeftAlone() async throws {
+        let server = FakeServer([Self.account, Self.list(Self.leo)])
+        await saving(server, SetupPicks(friend: Self.picks.friend)).save()
+        #expect(try Self.hopes(in: #require(server.bodies.first)) == nil)
+    }
+
+    // Break: someone you miss who couldn't be added is lost without a word.
+    @Test func saysWhenSomeoneYouMissIsntSaved() async {
+        let server = FakeServer([Self.account, Self.list(Self.leo), .offline])
+        let saving = saving(server, SetupPicks(friend: Self.picks.friend, missed: .init(firstName: "Priya")))
+        await saving.save()
+        #expect(saving.state == .failed([.missed]))
+        // Closing the app now mustn't bring the setup back: it would save your text to Leo a second time.
+        #expect(saving.isKept)
+    }
+
+    private static func hopes(in body: String) throws -> [String]? {
+        try (JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])?["hopes"] as? [String]
     }
 
     // The server's rule for the same person. Break: two people called Leo Park, each with their own contact, made one.
