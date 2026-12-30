@@ -47,13 +47,14 @@ enum PromiseCalls {
     }
 
     /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's). `day` is an
-    /// earlier one ("I did it earlier", on a late promise); nil is today.
+    /// earlier one ("I did it earlier", on a late promise); nil is the day of `madeAt`, when you tapped.
     static func keep(
-        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil
+        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil, madeAt: Date
     ) async -> Saving.Answer<Kept> {
         do {
             switch try await api.keepBubble(
-                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds, day: day)))
+                path: .init(id: id),
+                body: .json(.init(actionId: actionId, friendIds: friendIds, madeAt: madeAt, day: day)))
             {
             case .ok(let ok):
                 let body = try ok.body.json

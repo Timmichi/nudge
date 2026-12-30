@@ -177,11 +177,12 @@ extension ManualClock {
 }
 
 extension FakeServer {
-    /// What was sent: "PATCH /v1/regulars/r1 {"time":"19:00"}", without a move's action id.
+    /// What was sent: "PATCH /v1/regulars/r1 {"time":"19:00"}", without an action's id and time.
     var changes: [String] {
         zip(requests, bodies).filter { $0.0.method != .get }.map { request, body in
             var json = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]) ?? [:]
             json["actionId"] = nil
+            json["madeAt"] = nil
             let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
             let data = (try? JSONSerialization.data(withJSONObject: json, options: options)) ?? Data()
             return "\(request.method.rawValue) \(request.path ?? "") \(String(decoding: data, as: UTF8.self))"
