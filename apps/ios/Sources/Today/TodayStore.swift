@@ -561,7 +561,9 @@ import SwiftUI
             if let changed = change.changed, !saving.union(saved).contains(changed.id) {
                 board = board.changing(to: changed)
             }
-            board.reminders = board.reminders.map { $0.id == change.bubbleId ? change.shown($0) : $0 }
+            if !saving.union(saved).contains(change.bubbleId) {
+                board.reminders = change.shown(in: board.reminders, on: serverBoard.days.first?.date ?? "")
+            }
             guard let made = change.made else { continue }
             board = board.promising(made.id, .init(made), made: made).adding(made)
         }
@@ -1360,8 +1362,9 @@ import SwiftUI
                     serverBoard = serverBoard?.changing(to: changed)
                 } else if change.leaves(on: today) {
                     saved.insert(change.bubbleId)
-                } else if let row = serverBoard?.reminders.first(where: { $0.id == change.bubbleId }) {
-                    savedReminder(change.shown(row))
+                } else if let rows = serverBoard?.reminders {
+                    readShown = readsStarted
+                    serverBoard?.reminders = change.shown(in: rows, on: today)
                 }
                 if pill?.undo?.changeId == id {
                     pill?.undo = Undo(

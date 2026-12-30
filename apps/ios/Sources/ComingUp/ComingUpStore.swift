@@ -126,8 +126,10 @@ struct ComingUpMonth: Identifiable, Equatable {
     var noDayYet: [ReminderItem] {
         sinceRead.reduce(noDayYetRead) { list, change in
             guard change.reminderUndo != nil, change.what != .tick(false) else { return list }
-            let rest = list.filter { $0.id != change.bubbleId }
-            if case .reminderDay(let moved) = change.what, moved.day == nil { return [moved] + rest }
+            var rest = list.filter { $0.id != change.bubbleId }
+            if let reminder = change.reminder, reminder.day == nil {
+                rest.insert(reminder, at: list.firstIndex { $0.id == reminder.id } ?? 0)
+            }
             return rest
         }
     }
@@ -318,9 +320,13 @@ struct ComingUpMonth: Identifiable, Equatable {
                 if done { gone.insert(change.bubbleId) } else { gone.remove(change.bubbleId) }
                 continue
             }
-            if case .reminderDay(let moved) = change.what {
-                rows = rows.mapValues { $0.filter { $0.id != moved.id } }
-                if let day = moved.day { rows[day, default: []].append(.reminder(moved)) }
+            if let reminder = change.reminder {
+                // Where it was, unless its day changed.
+                let old = reminder.day.flatMap { rows[$0]?.firstIndex { $0.id == reminder.id } }
+                rows = rows.mapValues { $0.filter { $0.id != reminder.id } }
+                if let day = reminder.day {
+                    rows[day, default: []].insert(.reminder(reminder), at: old ?? rows[day]?.count ?? 0)
+                }
                 continue
             }
             guard let promise = change.made else {

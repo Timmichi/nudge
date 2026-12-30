@@ -10,6 +10,8 @@ struct ReminderItem: Codable, Equatable, Sendable, Identifiable {
         let time: String
         /// Already sent: a change keeps it, and it can't be changed.
         var sent = false
+        /// Nudge's day it rings on: before 3 AM, the day before.
+        var nudgeDay: String? { ReminderWords.moment(self).map(NudgeDay.of) }
     }
     /// A new time of day leaves these as they are.
     struct ByHand: Codable, Equatable, Sendable {
@@ -55,6 +57,30 @@ extension ReminderItem {
         return open
     }
 
+    /// As a change leaves it, until the server has that.
+    func changed(to fields: ReminderDraft) -> ReminderItem {
+        var changed = self
+        changed.friendId = fields.friendId
+        changed.what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.happensOn = fields.happensOn
+        changed.pings = fields.pings ?? pings
+        changed.day = changed.happensOn ?? changed.pings.compactMap(\.nudgeDay).max()
+        if changed.day != day { changed.daysLate = nil }
+        // Moved later it's off the tray until then, though a ping has rung. A first WHEN IT HAPPENS isn't a move.
+        let isFirst = day != nil && happensOn == nil && changed.pings == pings
+        if changed.happensOn != happensOn, let later = changed.day, later > day ?? "", !isFirst {
+            changed.pings.removeAll(where: \.sent)
+        }
+        return changed
+    }
+
+    /// In the tray on `today`, as the server works it out: with no day, or from its day or its first ping's.
+    func inTray(on today: String) -> Bool {
+        guard let day else { return true }
+        return ([day] + pings.compactMap(\.nudgeDay)).contains { $0 <= today }
+    }
+
     /// Search in Coming up (spec 012, point 6): its friend's name, its words and details.
     func matches(_ typed: String, friendName: String?) -> Bool {
         ([what, details] + [friendName].compactMap(\.self)).contains { $0.localizedStandardContains(typed) }
@@ -86,6 +112,15 @@ struct ReminderDraft: Equatable, Sendable {
         var plain = self
         plain.fromBubbleId = nil
         return plain
+    }
+}
+
+extension ReminderDraft {
+    /// As it is, to change some of it.
+    init(_ reminder: ReminderItem) {
+        self.init(
+            what: reminder.what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
+            pings: reminder.pings)
     }
 }
 
@@ -168,8 +203,10 @@ enum ReminderCalls {
     /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one. Sent with an `actionId`, it
     /// has an Undo (`undo`); any change ends the last one's. One date of a repeat goes to `RegularCalls.changeReminder`,
     /// and one that starts to repeat to `RegularCalls.makeReminder`.
+    /// `madeAt`: when you made the change; its day and pings are judged as of then.
     static func change(
-        _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now
+        _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now,
+        madeAt: Date? = nil
     ) async -> Saving.Answer<ReminderItem> {
         if let regularId = was.regularId {
             return await RegularCalls.changeReminder(api, was, of: regularId, to: fields, actionId: actionId)
@@ -188,7 +225,7 @@ enum ReminderCalls {
                 ? nil
                 : pings.filter { !$0.sent && (ReminderWords.moment($0).map { $0 > now } ?? true) }
                     .map { .init(day: $0.day, time: $0.time) },
-            remove: remove.isEmpty ? nil : remove)
+            remove: remove.isEmpty ? nil : remove, madeAt: madeAt)
         do {
             switch try await api.changeReminder(path: .init(id: was.id), body: .json(body)) {
             case .ok(let ok): return .saved(item(try ok.body.json))

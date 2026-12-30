@@ -29,6 +29,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         /// New day on "Still need it?": the reminder as it shows until the server has moved it.
         case reminderDay(ReminderItem)
         case deleteReminder
+        /// From what it was to what it is. A move from its row has an Undo.
+        case changeReminder(ReminderItem, to: ReminderItem, hasUndo: Bool)
     }
 
     /// The tap's id, the same on every try, so the server counts it once. A new promise or a catch-up has it as its own.
@@ -50,8 +52,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         switch what {
         case .newDay, .change, .tick: false
         case .promise(let promise), .make(let promise, _): promise.day > today
-        // No day yet stays in the tray.
-        case .reminderDay(let moved): (moved.day ?? "") > today
+        case .reminderDay(let reminder), .changeReminder(_, let reminder, _):
+            !reminder.inTray(on: today)
         default: true
         }
     }
@@ -69,6 +71,23 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         if case .change(_, let promise) = what { promise } else { nil }
     }
 
+    /// The reminder as it's moved or changed here, until the server has it.
+    var reminder: ReminderItem? {
+        switch what {
+        case .reminderDay(let reminder), .changeReminder(_, let reminder, _): reminder
+        default: nil
+        }
+    }
+
+    /// The tray's rows until the server has this: its own as it leaves it, or one moved to `today`.
+    func shown(in rows: [ReminderItem], on today: String) -> [ReminderItem] {
+        if let reminder, reminder.inTray(on: today), !rows.contains(where: { $0.id == reminder.id }) {
+            // shortcut: last in the tray whatever its time, until the server answers.
+            return rows + [reminder]
+        }
+        return rows.map { $0.id == bubbleId ? shown($0) : $0 }
+    }
+
     /// A reminder's row as it shows until the server has this.
     func shown(_ reminder: ReminderItem) -> ReminderItem {
         switch what {
@@ -76,8 +95,7 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
             var ticked = reminder
             ticked.done = done
             return ticked
-        case .reminderDay(let moved): return moved
-        default: return reminder
+        default: return self.reminder ?? reminder
         }
     }
 
@@ -96,6 +114,7 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     var hasUndo: Bool {
         switch what {
         case .newDay, .make, .change, .delete, .tick(false): false
+        case .changeReminder(_, _, let hasUndo): hasUndo
         default: true
         }
     }
@@ -111,6 +130,7 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case .tick: .done
         case .reminderDay: .newDay
         case .deleteReminder: .delete
+        case .changeReminder: .moved
         default: nil
         }
     }
@@ -158,6 +178,10 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case .reminderDay(let moved):
             await ReminderCalls.newDay(api, id: bubbleId, actionId: id, day: moved.day, madeAt: madeAt).map { _ in id }
         case .deleteReminder: await ReminderCalls.delete(api, id: bubbleId).map { _ in id }
+        case .changeReminder(let before, let after, let hasUndo):
+            await ReminderCalls.change(
+                api, before, to: .init(after), actionId: hasUndo ? id : nil, now: madeAt, madeAt: madeAt
+            ).map { _ in id }
         }
     }
 }

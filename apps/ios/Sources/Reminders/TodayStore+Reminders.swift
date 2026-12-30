@@ -37,6 +37,15 @@ extension TodayStore {
         if saved, pings { await askPush() }
     }
 
+    /// A change to keep on this phone until it's answered; nil for one that repeats.
+    /// shortcut: that needs a connection, since its other dates are the server's.
+    private func changing(_ reminder: ReminderItem, to fields: ReminderDraft, hasUndo: Bool = false) -> WaitingChange? {
+        guard reminder.regularId == nil, fields.repeats == nil else { return nil }
+        return WaitingChange(
+            id: UUID().uuidString, bubbleId: reminder.id,
+            what: .changeReminder(reminder, to: reminder.changed(to: fields), hasUndo: hasUndo), madeAt: .now)
+    }
+
     /// Make it a reminder instead, on a promise before its day (spec 8): it leaves Today at once, called off at no cost,
     /// and its reminder joins the tray on its day. No Undo: the reminder can be made a promise again from its menu.
     func makeReminderInstead(_ promise: PromiseItem) async {
@@ -126,16 +135,21 @@ extension TodayStore {
         guard !what.isEmpty, what != was else { return true }
         var before = reminder
         before.what = was
-        let fields = ReminderDraft(
-            what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
-            pings: reminder.pings)
+        var fields = ReminderDraft(reminder)
+        fields.what = what
         dropBeforeChange(of: reminder.id)
-        return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api, before] in
-            await ReminderCalls.change(api, before, to: fields)
+        let change = changing(before, to: fields)
+        let done = await save(
+            "Change reminder words", hiding: nil, turn: takeTurn(reminder.id), waiting: change.map { ($0, nil) }
+        ) { [api, before, fields] in
+            await ReminderCalls.change(api, before, to: fields, madeAt: change?.madeAt)
         } then: { [weak self] in
             self?.savedReminder($0)
         }
+        return done || isWaiting(change)
     }
+
+    private func isWaiting(_ change: WaitingChange?) -> Bool { change.flatMap { waiting[$0.id] } != nil }
 
     /// The due day and pings, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from
     /// the tray): only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is
@@ -149,9 +163,7 @@ extension TodayStore {
         _ reminder: ReminderItem, pill: (title: String, detail: String?)? = nil, in turn: ReminderTurn? = nil,
         askPush: () async -> Void = {}, _ change: (inout ReminderDraft) -> Void
     ) async -> Bool {
-        let before = ReminderDraft(
-            what: reminder.what, details: reminder.details, friendId: reminder.friendId,
-            happensOn: reminder.happensOn, pings: reminder.pings)
+        let before = ReminderDraft(reminder)
         var changed = before
         change(&changed)
         guard changed != before else {
@@ -163,23 +175,29 @@ extension TodayStore {
         // Only a new day has an Undo on one that repeats.
         let everyDate =
             reminder.regularId != nil && RegularCalls.ReminderChange(reminder, to: fields)?.isEveryDates == true
-        let actionId = pill == nil || everyDate ? nil : UUID().uuidString
+        let waits = changing(reminder, to: fields, hasUndo: pill != nil)
+        let actionId = pill == nil || everyDate ? nil : waits?.id ?? UUID().uuidString
+        let movedPill = pill.map {
+            Pill.Kind.note($0.title, detail: $0.detail ?? reminder.what, sentence: $0.detail != nil)
+        }
         var pings = false
         let turn = turn ?? takeTurn(reminder.id)
-        let done = await save("Change reminder", hiding: nil, turn: turn) { [api] in
-            await ReminderCalls.change(api, reminder, to: fields, actionId: actionId)
+        let done = await save(
+            "Change reminder", hiding: nil, turn: turn, waiting: waits.map { ($0, movedPill) }
+        ) { [api] in
+            await ReminderCalls.change(api, reminder, to: fields, actionId: actionId, madeAt: waits?.madeAt)
         } then: { [weak self] reminder in
             pings = !reminder.pings.isEmpty
             self?.savedReminder(reminder)
             // A tick or a delete made since has the pill.
-            guard let self, let pill, !self.overtaken(reminder.id) else { return }
+            guard let self, let movedPill, !self.overtaken(reminder.id) else { return }
             guard let actionId else { return self.show(.note("Reminder changed", detail: reminder.what)) }
-            self.show(
-                .note(pill.title, detail: pill.detail ?? reminder.what, sentence: pill.detail != nil),
-                undo: self.undo(.moved, reminder.id, actionId, since: turn.began, in: turn))
+            self.show(movedPill, undo: self.undo(.moved, reminder.id, actionId, since: turn.began, in: turn))
         }
-        if done, pings { await askPush() }
-        return done
+        let kept = isWaiting(waits)
+        if kept { pings = waits?.reminder?.pings.isEmpty == false }
+        if pings { await askPush() }
+        return done || kept
     }
 
     /// ✓ on "Day and pings". It can open on a change still being saved, so once its turn comes it's compared with the
@@ -349,15 +367,24 @@ extension TodayStore {
         let turn = takeTurn(reminder.id)
         await turn.comes()
         defer { turn.end() }
-        // Its tick or new day still waits on this phone: that goes first.
-        guard await !isBehindAnother(reminder.id) else { return .failed(neverLeft: true) }
-        let answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
-            if reminder.regularId == nil, let repeats = fields.repeats {
-                return await RegularCalls.makeReminder(
-                    api, actionId: repeatId, fields, repeats: repeats, again: again, from: reminder)
+        let change = changing(reminder, to: fields)
+        // What still waits on this phone about it goes first.
+        let isBehind = if let change { await startWaiting(change) } else { await isBehindAnother(reminder.id) }
+        var answer = Saving.Answer<ReminderItem>.failed(neverLeft: true)
+        if !isBehind {
+            answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
+                if reminder.regularId == nil, let repeats = fields.repeats {
+                    return await RegularCalls.makeReminder(
+                        api, actionId: repeatId, fields, repeats: repeats, again: again, from: reminder)
+                }
+                return await ReminderCalls.change(api, reminder, to: fields, madeAt: change?.madeAt)
             }
-            return await ReminderCalls.change(api, reminder, to: fields)
         }
+        // Kept on this phone, that counts as saved.
+        if let change, stillWaits(change, after: answer.waitingForSignIn) {
+            return .saved(reminder.changed(to: fields))
+        }
+        guard change != nil || !isBehind else { return answer }
         if case .saved(let reminder) = answer {
             savedReminder(reminder)
             // Read again when its card needs it.

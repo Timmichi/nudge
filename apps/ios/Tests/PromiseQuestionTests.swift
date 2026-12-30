@@ -144,27 +144,31 @@ import Testing
         #expect(store.board?.reminders.map(\.id) == ["r1"])
     }
 
-    // The same from the tray, while the new words can't be saved either. Break: Try again sending the promise too.
+    // The same from the tray with no connection, where the new words wait on this phone. Break: Try again still promising
+    // the old words.
     @Test func changingTheWordsInTheTrayEndsTryAgainToo() async throws {
         let (store, transport) = await asked(
             "Call Sam", then: Array(repeating: .offline, count: 9))
         Task { await store.promiseAsked(on: "2026-12-22") }
         #expect(await eventually { store.pill?.kind == .couldntSave && store.question == nil })
         await store.changeWords(reminder("Call Sam"), from: "Call Sam", to: "Call Sam about Friday")
-        #expect(store.pill?.kind == .couldntSave)
+        #expect(store.pill?.kind != .couldntSave)
         await store.tryAgain()
         #expect(transport.requests.filter { $0.method == .post }.count == 3)
     }
 
-    // From /code-review: the card's change can't be saved either, so the reminder still has the words the promise is made
+    // From /code-review: the server refuses the card's change, so the reminder still has the words the promise is made
     // from. Break: Try again no longer making the promise.
     @Test func aCardsChangeThatIsNotSavedLeavesThePromiseToTryAgain() async throws {
-        let (store, transport) = await asked("Call Sam", then: Array(repeating: .offline, count: 9))
+        let (store, transport) = await asked(
+            "Call Sam",
+            then: Array(repeating: .offline, count: 3) + [.json(.badRequest, #"{"error":"bad_request"}"#)]
+                + Array(repeating: .offline, count: 3))
         Task { await store.promiseAsked(on: "2026-12-22") }
         #expect(await eventually { store.pill?.kind == .couldntSave && store.question == nil })
         let words = ReminderDraft(what: "Call Sam about Friday", friendId: "sam", happensOn: nil, pings: [])
-        guard case .failed = await store.sendChange(reminder("Call Sam"), to: words) else {
-            Issue.record("the change was saved")
+        guard case .refused = await store.sendChange(reminder("Call Sam"), to: words) else {
+            Issue.record("the change wasn't refused")
             return
         }
         #expect(store.pill?.kind == .couldntSave)
@@ -177,8 +181,10 @@ import Testing
     @Test func changingTheReminderWhileTryAgainIsSendingEndsItToo() async throws {
         let first = FakeServer.Held(.json(.internalServerError, "{}"))
         let (store, transport) = await asked("Call Sam", then: Array(repeating: .offline, count: 6) + [.held(first)])
+        // One that repeats needs a connection, so its words wait for Try again.
         let other = ReminderItem(
-            id: "r2", friendId: nil, what: "Water plants", details: "", happensOn: nil, day: "2026-12-22", pings: [])
+            id: "r2", friendId: nil, what: "Water plants", details: "", happensOn: nil, day: "2026-12-22", pings: [],
+            regularId: "w1")
         await store.changeWords(other, from: "Water plants", to: "Water the plants")
         Task { await store.promiseAsked(on: "2026-12-22") }
         #expect(await eventually { transport.requests.count == 7 && store.question == nil })
