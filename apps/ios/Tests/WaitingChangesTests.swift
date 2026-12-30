@@ -788,6 +788,40 @@ import Testing
         #expect(waitingIds() == [])
     }
 
+    // The server no longer has the promise you undid (an earlier Undo got through and its answer was lost), or its answer
+    // can't be read. Break: the Did it that went with it sent anyway, with stars for something you undid.
+    @Test(arguments: [
+        FakeServer.Answer.json(.notFound, #"{"error":"not_found"}"#), .json(.ok, "{"),
+    ]) func whatFollowsStaysUndone(answer: FakeServer.Answer) async throws {
+        server.today = Self.today(["n1"])
+        let store = await opened()
+        server.then(.json(.internalServerError, "{}"), for: "/v1/bubbles/n1/promise")
+        await store.promise(try item(store, "n1"), on: "2026-12-08", today: "2026-12-08")
+        let undo = try #require(store.pill?.undo)
+        await store.keep(try #require(item(store, "n1").promise))
+        await store.undo(undo)
+
+        server.answers = [Self.promised("n1", day: "2026-12-08"), answer]
+        let before = sent(to: "/v1/bubbles/n1/done").count
+        await store.load()
+        #expect(sent(to: "/v1/bubbles/n1/done").count == before)
+        #expect(waitingIds() == [] && store.refused.all.isEmpty)
+    }
+
+    // Too late to undo, so it's done after all. Break: its stars missing and its bubble back until Today is read again.
+    @Test func tooLateToUndoIsDoneAgain() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        server.then(.json(.internalServerError, "{}"), for: "/v1/bubbles/p1/done")
+        await store.keep(try #require(item(store, "p1").promise))
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.starTotal == 100 && open(store) == ["p1"])
+
+        server.answers = [Self.kept("p1"), .json(.conflict, #"{"error":"too_late"}"#)]
+        await store.sendWaiting()
+        #expect(store.starTotal == 180 && open(store) == [])
+    }
+
     // Break: a long promise's words filling the screen in a pill that doesn't go by itself.
     @Test func aLongNameIsCutInThePill() {
         let long = String(repeating: "Order a cake ", count: 10)

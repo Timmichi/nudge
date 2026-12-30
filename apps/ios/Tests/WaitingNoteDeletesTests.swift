@@ -184,6 +184,46 @@ import Testing
         #expect(KeptNotes(account: "ana", defaults: defaults).deleted.isEmpty)
     }
 
+    // The same from the note's own page, while its restore is being sent. Break: the delete sent alongside the restore,
+    // which can reach the server first, so the note comes back.
+    @Test func deletedFromItsPageWhileItsRestoreIsSentStaysGone() async {
+        let server = FakeServer([Self.list, Self.broken])
+        let store = await deleted(server)
+        let slow = FakeServer.Held(.json(.ok, Self.note("b", "Words of b") + "}"))
+        server.answers = [.held(slow)]
+        let undoing = Task { await store.undoDelete() }
+        await slow.sent()
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        let page = store.page(list.notes[1])
+        #expect(await page.delete())
+        await store.left(page)
+        let sent = ["DELETE /v1/notes/one/b", "POST /v1/notes/one/b/restore"]
+        #expect(changes(server) == sent && store.message?.kind == .deleted("b"))
+        server.answers = [Self.gone]
+        slow.release()
+        await undoing.value
+        #expect(changes(server) == sent + ["DELETE /v1/notes/one/b"])
+        #expect(words(store) == ["Words of a", "Words of c"])
+        #expect(KeptNotes(account: "ana", defaults: defaults).deleted.isEmpty)
+    }
+
+    // Typed in a note you brought back, before its restore got through. Break: "This note is in Recently deleted" on a
+    // note you already restored; or a Try again that does nothing.
+    @Test func wordsWaitForTheRestore() async {
+        let server = FakeServer([Self.list, Self.broken, Self.broken])
+        let store = await deleted(server)
+        await store.undoDelete()
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        let page = store.page(list.notes[1])
+        page.type("New words")
+        await page.flush()
+        #expect(!changes(server).contains("PUT /v1/notes/one/b"))
+        server.answers = [.json(.ok, Self.note("b", "Words of b") + "}"), Self.saved("New words")]
+        await page.tryAgain()
+        #expect(changes(server).suffix(2) == ["POST /v1/notes/one/b/restore", "PUT /v1/notes/one/b"])
+        #expect(page.problem == nil && !page.unsent)
+    }
+
     // Undone while the delete is being sent, and that never left the phone. Break: a restore of a note that was never
     // deleted, which fails and takes it off the list.
     @Test func undoOfADeleteThatNeverLeftKeepsTheNote() async {

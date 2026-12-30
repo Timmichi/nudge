@@ -302,6 +302,7 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func make(_ note: Note, isNew: Bool = false) -> NotePageStore {
         let page = NotePageStore(api: api, note: note, isNew: isNew, kept: kept, friends: friends, clock: clock)
+        page.beforeTryAgain = { [weak self] in await self?.restoreUndone(note.id) }
         // Once it's left, the list reads itself again.
         page.onReread = { [weak self, weak page] in
             if let self, let page, self.showing === page { await self.load() }
@@ -411,12 +412,6 @@ struct Note: Codable, Equatable, Identifiable {
     private func delete(_ page: NotePageStore, again: Bool = false) async {
         open.removeAll { $0 === page }
         remove(page.id)
-        // Deleted again after Undo, with the first delete or its restore still out: that sees to it once it's answered.
-        guard !kept.deletesOut.contains(page.id) else {
-            let neverLeft = kept.deleted[page.id]?.neverLeft ?? true
-            kept.keepDeleted(.init(note: page.note, neverLeft: neverLeft), id: page.id)
-            return show(.deleted(page.id))
-        }
         let gone = await page.delete()
         takeCrisis(page)
         if kept.deleted[page.id]?.undone == true {
@@ -498,8 +493,10 @@ struct Note: Codable, Equatable, Identifiable {
             guard reason != Saving.unreadable else { break }
             remove(id)
             show(.couldntRestore(id))
-        case .failed: break
+        case .failed: return await readIfBehind()
         }
+        // Words typed while it waited.
+        if let page = showing?.id == id ? showing : open.first(where: { $0.id == id }) { await finish(page) }
         await readIfBehind()
     }
 
