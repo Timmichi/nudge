@@ -461,7 +461,7 @@ emails are masked first. Lines with the gate's crisis words are never sent.
 | Chat: three ideas (a message asking for ideas, or a quick reply after them) | What Nudge knows; dated lines in the next 30 days; the newest from the last 30 days | 20 lines |
 | Chat: the other friends it's about (up to 2, as background) | What Nudge knows; their newest lines | 5 lines each |
 | Rhythm ideas overnight, and rerolls | What Nudge knows; the newest lines from the last 30 days (today they get neither) | 10 lines |
-| Overnight nudges from notes | The lines that could be a nudge tonight (below), with What Nudge knows as background | 10 lines a friend |
+| Overnight nudges from notes | The lines that could be a nudge tonight (below), with What Nudge knows as background, and what you said you hope for (019) | 10 lines a friend |
 | Text draft | The line the nudge came from, if any; up to 5 lines from the last 14 days | 6 lines |
 | Reading a line | Each new or changed line once, with up to 2 tagged lines above it | every new line, once |
 | Tidy | Only the words from the mic, before they're saved | none |
