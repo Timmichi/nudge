@@ -208,8 +208,14 @@ enum MilestoneColor {
 
 /// The first setup's story (specs/019-first-setup), at dawn whatever mode the phone is in.
 public enum StoryColor {
+    /// The light, which is also your stars.
+    public static let gold = Color(hex: 0xFFD27A)
     static let night = Color(hex: 0x0C0E28)
     static let form = Color(hex: 0x0E102C).opacity(0.44)
+    static let soap: [Color] = [
+        Color(hex: 0x96E1FF).opacity(0.26), Color(hex: 0xFFD696).opacity(0.2), Color(hex: 0xFFAAE1).opacity(0.24),
+        Color(hex: 0xAAA0FF).opacity(0.26), Color(hex: 0x96F0DC).opacity(0.22), Color(hex: 0x96E1FF).opacity(0.26),
+    ]
 }
 
 extension StreakFlame.Tier {
