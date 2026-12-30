@@ -3,6 +3,7 @@
 // ("Did it another day") is kept the moment it's made, so it has nothing to remind; each date of a repeating promise gets
 // one from its repeat's Remind me (specs/016-repeats, 11). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
 // own: the promise names who it's with.
+import { dayAt } from "../../rules/day.js";
 import type { Timing } from "../../rules/part-of-day.js";
 import {
   allToCome,
@@ -55,18 +56,21 @@ export interface PromiseReminder {
 
 // The promise's pings: the ones sent, or the default for its day and timing. With the row on, a sent ping not still to
 // come is refused (null); switched off, such a ping is left out, since it can never come (from the Claude review on
-// #583). The row starts off with no ping to come (the default has passed, spec "Smaller rules").
+// #583). The row starts off with no ping to come (the default has passed, spec "Smaller rules"). `tappedAt` is when you
+// chose them: one still to come then and passed since is left out too, and a promise whose day has passed gets no default.
 export async function promiseReminderOf(
   db: Db,
   userId: string,
   now: Date,
   promise: { day: string } & Timing,
   choice: ReminderChoice,
+  tappedAt: Date = now,
 ): Promise<PromiseReminder | null> {
   const timeZone = await timeZoneOf(db, userId);
-  const asked = unique(choice.pings ?? defaultPromisePings(timeZone, now, promise));
-  if (choice.on && choice.pings !== null && !allToCome(timeZone, asked, now)) return null;
-  const pings = choice.on ? asked : asked.filter((ping) => allToCome(timeZone, [ping], now));
+  const passed = promise.day < dayAt(timeZone, now).date;
+  const asked = unique(choice.pings ?? (passed ? [] : defaultPromisePings(timeZone, now, promise)));
+  if (choice.on && choice.pings !== null && !allToCome(timeZone, asked, tappedAt)) return null;
+  const pings = asked.filter((ping) => allToCome(timeZone, [ping], now));
   return { pings, on: choice.on && pings.length > 0, byHand: choice.on !== remindsByDefault(promise) };
 }
 

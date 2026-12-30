@@ -6632,7 +6632,7 @@ internal enum Operations {
     }
     /// Make a promise, for 1 to 5 friends
     ///
-    /// friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. time or partOfDay, never both (400). Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time or a part of the day and off with neither; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
+    /// friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. time or partOfDay, never both (400). Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time or a part of the day and off with neither; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come. madeAt: when it was tapped, for one sent later: both are judged as of then (the day as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
     ///
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
@@ -6741,6 +6741,8 @@ internal enum Operations {
                     internal var reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/fromReminderId`.
                     internal var fromReminderId: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -6755,6 +6757,7 @@ internal enum Operations {
                     ///   - friendIds:
                     ///   - reminder:
                     ///   - fromReminderId:
+                    ///   - madeAt:
                     internal init(
                         id: Swift.String,
                         text: Swift.String,
@@ -6766,7 +6769,8 @@ internal enum Operations {
                         place: Swift.String? = nil,
                         friendIds: [Swift.String],
                         reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload? = nil,
-                        fromReminderId: Swift.String? = nil
+                        fromReminderId: Swift.String? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.id = id
                         self.text = text
@@ -6779,6 +6783,7 @@ internal enum Operations {
                         self.friendIds = friendIds
                         self.reminder = reminder
                         self.fromReminderId = fromReminderId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
@@ -6792,6 +6797,7 @@ internal enum Operations {
                         case friendIds
                         case reminder
                         case fromReminderId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/content/application\/json`.
@@ -7229,7 +7235,7 @@ internal enum Operations {
     }
     /// Change a promise (words, details, kind, day, time of day, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time, partOfDay or place. A time and a part of the day replace each other: sending one clears the other, and both is 400. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and past its first day ends the Kept your word bonus until it's moved back to that day or before it (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. With another part of the day, or a time in place of one, pings you didn't pick become the new choice's own. 409 not_open when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.
+    /// Only the fields sent change; remove clears time, partOfDay or place. A time and a part of the day replace each other: sending one clears the other, and both is 400. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and past its first day ends the Kept your word bonus until it's moved back to that day or before it (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. With another part of the day, or a time in place of one, pings you didn't pick become the new choice's own. 409 not_open when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not. madeAt: when it was tapped, for one sent later: its day and the new one are judged as of then (as of now once that was more than 6 days ago).
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -7316,6 +7322,8 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/reminder`.
                     internal var reminder: Operations.changePromise.Input.Body.jsonPayload.reminderPayload?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -7330,6 +7338,7 @@ internal enum Operations {
                     ///   - remove:
                     ///   - actionId:
                     ///   - reminder:
+                    ///   - madeAt:
                     internal init(
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
@@ -7341,7 +7350,8 @@ internal enum Operations {
                         friendIds: [Swift.String]? = nil,
                         remove: Operations.changePromise.Input.Body.jsonPayload.removePayload? = nil,
                         actionId: Swift.String? = nil,
-                        reminder: Operations.changePromise.Input.Body.jsonPayload.reminderPayload? = nil
+                        reminder: Operations.changePromise.Input.Body.jsonPayload.reminderPayload? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.text = text
                         self.details = details
@@ -7354,6 +7364,7 @@ internal enum Operations {
                         self.remove = remove
                         self.actionId = actionId
                         self.reminder = reminder
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case text
@@ -7367,6 +7378,7 @@ internal enum Operations {
                         case remove
                         case actionId
                         case reminder
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/content/application\/json`.
@@ -8107,7 +8119,7 @@ internal enum Operations {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). time or partOfDay, never both (400). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). time or partOfDay, never both (400). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered. madeAt: when it was tapped, as for a change; a nudge that ended since then can still be promised.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -8175,6 +8187,8 @@ internal enum Operations {
                     internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -8186,6 +8200,7 @@ internal enum Operations {
                     ///   - countsAs:
                     ///   - place:
                     ///   - actionId:
+                    ///   - madeAt:
                     internal init(
                         day: Swift.String,
                         time: Swift.String? = nil,
@@ -8194,7 +8209,8 @@ internal enum Operations {
                         details: Swift.String? = nil,
                         countsAs: Operations.promiseNudge.Input.Body.jsonPayload.countsAsPayload? = nil,
                         place: Swift.String? = nil,
-                        actionId: Swift.String? = nil
+                        actionId: Swift.String? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.day = day
                         self.time = time
@@ -8204,6 +8220,7 @@ internal enum Operations {
                         self.countsAs = countsAs
                         self.place = place
                         self.actionId = actionId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case day
@@ -8214,6 +8231,7 @@ internal enum Operations {
                         case countsAs
                         case place
                         case actionId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/content/application\/json`.
@@ -10831,7 +10849,7 @@ internal enum Operations {
     }
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day, or bad_request for a day with another date of its repeat or for both a time and a partOfDay; 409 nothing_to_make_up, id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day, or bad_request for a day with another date of its repeat or for both a time and a partOfDay; 409 nothing_to_make_up, id_taken. madeAt: when it was tapped, for one sent later: past_day is judged as of then.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
@@ -10883,6 +10901,8 @@ internal enum Operations {
                     internal var partOfDay: Operations.pickNewDay.Input.Body.jsonPayload.partOfDayPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/friendIds`.
                     internal var friendIds: [Swift.String]?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -10891,18 +10911,21 @@ internal enum Operations {
                     ///   - time:
                     ///   - partOfDay:
                     ///   - friendIds:
+                    ///   - madeAt:
                     internal init(
                         id: Swift.String,
                         day: Swift.String,
                         time: Swift.String? = nil,
                         partOfDay: Operations.pickNewDay.Input.Body.jsonPayload.partOfDayPayload? = nil,
-                        friendIds: [Swift.String]? = nil
+                        friendIds: [Swift.String]? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.id = id
                         self.day = day
                         self.time = time
                         self.partOfDay = partOfDay
                         self.friendIds = friendIds
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
@@ -10910,6 +10933,7 @@ internal enum Operations {
                         case time
                         case partOfDay
                         case friendIds
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/content/application\/json`.
@@ -26120,7 +26144,7 @@ internal enum Operations {
     }
     /// Make a reminder, for a friend or Just me
     ///
-    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today. madeAt: when it was tapped, for one sent later: both are judged as of then (the day as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
     ///
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
@@ -26182,6 +26206,8 @@ internal enum Operations {
                     internal var pings: Operations.makeReminder.Input.Body.jsonPayload.pingsPayload?
                     /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/fromBubbleId`.
                     internal var fromBubbleId: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -26192,6 +26218,7 @@ internal enum Operations {
                     ///   - happensOn:
                     ///   - pings:
                     ///   - fromBubbleId:
+                    ///   - madeAt:
                     internal init(
                         actionId: Swift.String,
                         friendId: Swift.String? = nil,
@@ -26199,7 +26226,8 @@ internal enum Operations {
                         details: Swift.String? = nil,
                         happensOn: Swift.String? = nil,
                         pings: Operations.makeReminder.Input.Body.jsonPayload.pingsPayload? = nil,
-                        fromBubbleId: Swift.String? = nil
+                        fromBubbleId: Swift.String? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.actionId = actionId
                         self.friendId = friendId
@@ -26208,6 +26236,7 @@ internal enum Operations {
                         self.happensOn = happensOn
                         self.pings = pings
                         self.fromBubbleId = fromBubbleId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
@@ -26217,6 +26246,7 @@ internal enum Operations {
                         case happensOn
                         case pings
                         case fromBubbleId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/content/application\/json`.
@@ -26655,7 +26685,7 @@ internal enum Operations {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. One date of a repeat keeps its day whatever its pings, and happensOn is 400 bad_request. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. One date of a repeat keeps its day whatever its pings, and happensOn is 400 bad_request. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over. madeAt: as when making one.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -26739,6 +26769,8 @@ internal enum Operations {
                     internal typealias removePayload = [Operations.changeReminder.Input.Body.jsonPayload.removePayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/remove`.
                     internal var remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -26750,6 +26782,7 @@ internal enum Operations {
                     ///   - pings:
                     ///   - on:
                     ///   - remove:
+                    ///   - madeAt:
                     internal init(
                         actionId: Swift.String? = nil,
                         what: Swift.String? = nil,
@@ -26758,7 +26791,8 @@ internal enum Operations {
                         happensOn: Swift.String? = nil,
                         pings: Operations.changeReminder.Input.Body.jsonPayload.pingsPayload? = nil,
                         on: Swift.Bool? = nil,
-                        remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload? = nil
+                        remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.actionId = actionId
                         self.what = what
@@ -26768,6 +26802,7 @@ internal enum Operations {
                         self.pings = pings
                         self.on = on
                         self.remove = remove
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
@@ -26778,6 +26813,7 @@ internal enum Operations {
                         case pings
                         case on
                         case remove
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/content/application\/json`.
@@ -28617,7 +28653,7 @@ internal enum Operations {
     }
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
-    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today. One date of a repeat has no WHEN IT HAPPENS and no No day yet (400 bad_request), and can't move onto another of its repeat's dates (400 same_rule_day).
+    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today (before the day of madeAt, for one sent later). One date of a repeat has no WHEN IT HAPPENS and no No day yet (400 bad_request), and can't move onto another of its repeat's dates (400 same_rule_day).
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
@@ -28657,21 +28693,27 @@ internal enum Operations {
                     internal var actionId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/new-day/POST/requestBody/json/day`.
                     internal var day: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/new-day/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
                     ///   - day:
+                    ///   - madeAt:
                     internal init(
                         actionId: Swift.String,
-                        day: Swift.String? = nil
+                        day: Swift.String? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.actionId = actionId
                         self.day = day
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
                         case day
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/reminders/{id}/new-day/POST/requestBody/content/application\/json`.
