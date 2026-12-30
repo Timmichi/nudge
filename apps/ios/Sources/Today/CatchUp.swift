@@ -73,7 +73,8 @@ extension TodayStore {
         let done = startDone(item.id, countsAs, with: [friend], shown: countsAs.stars)
         let change = WaitingChange(
             id: UUID().uuidString.lowercased(), bubbleId: item.id,
-            what: .caughtUp(friendId: friend.id, countsAs: countsAs, day: day), madeAt: .now, stars: countsAs.stars)
+            what: .caughtUp(friendId: friend.id, countsAs: countsAs, day: day), madeAt: .now, stars: countsAs.stars,
+            name: item.sheetTitle)
         await save(
             "Caught up", hiding: item.id, stars: done.moved,
             waiting: (change, .done(countsAs, done.names, stars: countsAs.stars, keptYourWord: 0))
@@ -95,7 +96,7 @@ extension TodayStore {
         let change = WaitingChange(
             id: id, bubbleId: nudgeToCatchUp(with: friendId) ?? id,
             what: .caughtUp(friendId: friendId, countsAs: countsAs, day: day, details: details), madeAt: .now,
-            stars: countsAs.stars)
+            stars: countsAs.stars, name: "Catch up with \(name)")
         var answer = Saving.Answer<CatchUpCalls.Made>.failed(neverLeft: true)
         if await !startWaiting(change) {
             answer = await CatchUpCalls.caughtUp(

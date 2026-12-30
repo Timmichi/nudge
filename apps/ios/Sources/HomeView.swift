@@ -95,7 +95,8 @@ struct HomeView: View {
         _lastUpdated = State(initialValue: lastUpdated)
         let friends = FriendsStore(api: api, lastUpdated: lastUpdated)
         let waiting = UnsentList<WaitingChange>(key: "changes-\(account)")
-        let today = TodayStore(api: api, waiting: waiting, lastUpdated: lastUpdated)
+        let today = TodayStore(
+            api: api, waiting: waiting, refused: UnsentList(key: "refused-\(account)"), lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
         _checkIn = State(

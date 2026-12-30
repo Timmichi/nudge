@@ -300,7 +300,7 @@ extension TodayStore {
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         let ticked = Pill.Kind.note("Done", detail: reminder.what)
-        let change = WaitingChange(id: actionId, bubbleId: id, what: .tick(done), madeAt: .now)
+        let change = WaitingChange(id: actionId, bubbleId: id, what: .tick(done), madeAt: .now, name: reminder.what)
         var last = false
         await save(
             done ? "Reminder done" : "Reminder not done", hiding: nil, bubble: id, turn: turn,
@@ -464,7 +464,7 @@ extension TodayStore {
         dropRetries(of: Self.repeating(reminder.id))
         // Its own id: deleting it again after an Undo gets a new pill with its full 6 s.
         let change = WaitingChange(
-            id: UUID().uuidString, bubbleId: reminder.id, what: .deleteReminder, madeAt: .now)
+            id: UUID().uuidString, bubbleId: reminder.id, what: .deleteReminder, madeAt: .now, name: reminder.what)
         let deleted = Pill.Kind.note("Deleted", detail: Pill.deletedTo, sentence: true)
         let answered = await save(
             "Delete reminder", hiding: reminder.id, turn: takeTurn(reminder.id), waiting: (change, deleted)

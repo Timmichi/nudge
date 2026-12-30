@@ -60,7 +60,8 @@ private struct NotesPill: ViewModifier {
     }
 
     private var pill: (id: String, view: ToastStack)? {
-        if let today, let said = today.pill, said.tab == .notes {
+        // One that stays until it's closed makes way for a note's own, which goes by itself.
+        if let today, let said = today.pill, said.tab == .notes, !said.stays || store.message == nil {
             return ("said \(said.id)", TodayPill(pill: said, store: today).body)
         }
         if let message = store.message, let pill = store.pill { return ("notes \(message.id)", pill) }
