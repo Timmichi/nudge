@@ -61,6 +61,10 @@ Design A, "The day and its pings" (Tim, 2026-12-22)
 - [ ] **A6. The tray: the bell line, Change the day, a time for a day-only reminder.** Shows: screenshots by A6.
 - [ ] **A7. The chat's reminder card:** the day row and ping sentences. Shows: a screenshot.
 
+- [ ] **P1. API: the 6 PM notification names today's open promises with no reminder today** (spec, point 9). Shows: rule and
+  integration tests for a promise with no time of day, one with a reminder, one turned off by hand, one already kept, and
+  one with a friend due the same day.
+
 - [ ] **8. F: the setup in `plan.md`** (the APNs key into Railway, Push Notifications on the app id).
 - [ ] **9. F: on your iPhone** (Nudge Staging against staging, after S6 and 8): make a reminder for two minutes from
   now and lock the phone; it pings once. Make "Dinner with Noah" for tonight, see the bell, move it and see its reminder move;
