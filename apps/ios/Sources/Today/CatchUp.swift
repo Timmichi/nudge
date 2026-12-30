@@ -70,7 +70,7 @@ extension TodayStore {
     /// was the answer to that very suggestion. `day` is an earlier one ("I did it earlier"); nil is today.
     func caughtUp(_ item: TodayBoard.Item, by countsAs: CountsAs, on day: String? = nil) async {
         guard let friend = item.friends.first else { return }
-        let done = startDone(item.id, countsAs, with: plainName(friend.shortName), shown: countsAs.stars)
+        let done = startDone(item.id, countsAs, with: [friend], shown: countsAs.stars)
         let change = WaitingChange(
             id: UUID().uuidString.lowercased(), bubbleId: item.id,
             what: .caughtUp(friendId: friend.id, countsAs: countsAs, day: day), madeAt: .now, stars: countsAs.stars,

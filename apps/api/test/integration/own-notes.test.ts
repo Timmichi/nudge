@@ -292,8 +292,7 @@ describe("the flame's two", () => {
 });
 
 describe("going quiet", () => {
-  // Spec 9 and acceptance: after 3 days without opening Nudge, the review and the due-today one go quiet, and both come back
-  // on the next open. Opened Monday 10 AM; Thursday 8 PM is over 72 hours on. Break: the quiet rule missing, or kept
+  // Spec 9 and acceptance: after 3 days without opening Nudge, the review goes quiet, and comes back on the next open. Opened Monday 10 AM; Thursday 8 PM is over 72 hours on. Break: the quiet rule missing, or kept
   // after an open (PUT /v1/me on launch).
   it("stops after 3 days without an open, and comes back on the next", async () => {
     const { who, got } = await person();
@@ -305,6 +304,17 @@ describe("going quiet", () => {
     accounts.clock.now = new Date("2026-12-14T15:00:00Z");
     await notes(at("2026-12-18T01:00:20Z"));
     expect(got().map((n) => n.title)).toEqual(["Tomorrow: Gym with Sam"]);
+  });
+
+  // Spec 9 (Tim, 2026-12-29): opened Monday 10 AM, Leo is due Friday, over 3 days on. Break: the quiet rule on the
+  // due-today one too, or a second one the next day for the same friend.
+  it("still says who is due today, on that day only", async () => {
+    const { who, got } = await person();
+    await dueBubble(pool, who.id, await friend(who, "Leo"), "2026-12-11", "2026-12-18");
+    await notes(at("2026-12-18T01:00:20Z"));
+    await notes(at("2026-12-18T23:00:20Z"));
+    await notes(at("2026-12-19T23:00:20Z"));
+    expect(got().map((n) => n.title)).toEqual(["Leo is due today"]);
   });
 });
 

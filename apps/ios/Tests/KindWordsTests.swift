@@ -18,7 +18,7 @@ struct KindWordsTests {
 
     // Spec 8: only a confident guess shows. Break: a line shown for words that point two ways, or for none, or for
     // a word found inside another ("calling" isn't "call", "gifted" isn't "gift").
-    @Test(arguments: ["Call Sam about dinner", "Gym", "", "Jeun", "recalled", "Get her a ring"])
+    @Test(arguments: ["Call Sam about dinner", "Gym", "", "Jane", "recalled", "Get her a ring"])
     func noGuessWhenUnsure(_ words: String) {
         #expect(KindWords.guess(words) == nil)
     }
