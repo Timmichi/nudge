@@ -909,6 +909,20 @@ struct NudgeUISnapshotTests {
             ToastOwnWordsStates(), named: "toast-own-words-largest-text", .light, typeSize: .accessibility5)
     }
 
+    /// The tips on Friends and Notes (specs/019-first-setup, "After the tour"). Break: the panel over the thing it
+    /// lights up, or its point aimed beside it.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func tabTip(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            TabTipStates(), named: "tab-tip-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a long name cut, or "Got it" pushed off the panel, once the text is as large as it goes.
+    @Test func tabTipLargestText() async throws {
+        try await assertSnapshot(
+            TabTipStates(longName: true), named: "tab-tip-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Pills too narrow for one line, as in a page title's place: a done, Kept your word and Full week. Break: a line
     /// ending on the star with its "+80" alone on the next, or "Full week" losing its star to a line of its own.
     @Test(arguments: [ColorScheme.light, .dark])

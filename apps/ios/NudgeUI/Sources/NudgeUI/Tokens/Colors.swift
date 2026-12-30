@@ -139,6 +139,8 @@ public enum NudgeColor {
     public static let toastEdge = Color(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0.12)
     /// The words on a toast's white Undo, ink in both modes.
     public static let toastActionInk = Color(hex: 0x1C2742)
+    /// Over the whole screen behind a `TabTip`.
+    public static let tipDim = Color(light: 0x1C2742, lightAlpha: 0.4, dark: 0x000000, darkAlpha: 0.6)
     /// The gold "Kept your word" pill: its lighter end, its brown words and its warm shadow.
     public static let goldLight = Color(hex: 0xF7D774)
     public static let goldInk = Color(hex: 0x5A3B00)
