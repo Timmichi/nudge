@@ -210,7 +210,8 @@ Priya's birthday Sat Dec 19):
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
 - **What it is sent** (question B): for each friend needing an idea, their short name (no surname, no birthday,
   no contact details), the rhythm, the due day's date and weekday ("due Sat Dec 19", 6d), and the last 10 bubbles
-  with them (title, kind, what happened to it). A reroll adds
+  with them (title, kind, what happened to it), plus what you said you hope for, with your friends and with them
+  (`specs/019-first-setup`, "What the answers change"; a reroll isn't sent these). A reroll adds
   the current idea and how to roll ("tell Nudge" adds your words). Phone numbers and emails in any of it are swapped for
   markers ("[phone 1]", `specs/010-nudge-agent`, decision 11) and never put back: an idea holding a marker is thrown
   away. Only with Allow on Nudge's consent sheet

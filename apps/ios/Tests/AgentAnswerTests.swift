@@ -91,7 +91,7 @@ import Testing
     }
 
     /// Each card shows who it's for and how it counts the way the spec says (Tim, 2026-12-18, #590), and a change stays
-    /// one card (spec 010, "Change it by talking, in place"). Break: the chat dropping an idea's friends ("Send Jeun a
+    /// one card (spec 010, "Change it by talking, in place"). Break: the chat dropping an idea's friends ("Send Jane a
     /// photo" for Just you), a promise for nobody that doesn't ask who it's for, or a change shown as a second card.
     @Test(arguments: AgentAnswerTests.cases) func thePhoneShowsWhatTheServerMeant(_ saved: Case) async {
         let server = FakeServer([])
