@@ -1472,8 +1472,10 @@ import SwiftUI
                 }
             case .refused(let reason):
                 if !undone { moveStars(by: -change.stars) }
-                guard reason != Saving.unreadable else { break }
-                if arrived {
+                // Only too late to undo leaves what it made there for the later ones.
+                if arrived, reason == "too_late" {
+                    // It's done after all, and the last read may have counted it already: Today is read again.
+                    readTooSoon = true
                     for later in later(than: change, undone: true) {
                         moveStars(by: later.stars)
                         waiting.change(later.id) {
@@ -1481,11 +1483,13 @@ import SwiftUI
                             $0.undoneWith = nil
                         }
                     }
-                } else {
-                    dropLater(than: change, undone: undone)
+                } else if undone {
+                    dropLater(than: change, undone: true)
                 }
+                guard reason != Saving.unreadable else { break }
                 // One you undid says nothing, unless it's too late to undo.
                 if !undone {
+                    dropLater(than: change)
                     refuse(change, Self.why(reason))
                 } else if reason == "too_late" {
                     show(.note("Couldn't save that", detail: Self.why(reason), sentence: true))

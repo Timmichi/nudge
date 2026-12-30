@@ -83,6 +83,8 @@ import os
 
     /// The list is read again too: closed from here and opened with no connection, Nudge shows its saved copy.
     var onReread: () async -> Void = {}
+    /// Try again sends what the words wait for first: an Undo of this note's delete.
+    var beforeTryAgain: () async -> Void = {}
     private let api: Client
     private let clock: any Clock<Duration>
     /// Where the words wait on this phone until they're saved.
@@ -233,8 +235,10 @@ import os
         if case .couldntChange(let changes) = problem {
             // The toast goes while it's out, so a second tap doesn't send it twice.
             problem = nil
+            await beforeTryAgain()
             await change(changes)
         } else {
+            await beforeTryAgain()
             await save()
         }
     }
@@ -318,6 +322,12 @@ import os
     func save() async {
         while let out = saving { await out.value }
         guard edited, !deleted else { return }
+        // Undo of its delete still waits, so to the server it's in Recently deleted: the words go after that.
+        guard kept?.deleted[id]?.undone != true else {
+            cutOff = true
+            problem = .couldntSave
+            return
+        }
         // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
         let task = Task {
             await send(tries: 2)
@@ -331,6 +341,13 @@ import os
     /// the page goes there for 30 days. With no connection both wait on this phone (specs/020-offline, "Saving"). Answers
     /// whether it's gone from the list; words the server won't take stop it. An emptied one goes with its last words.
     func delete() async -> Bool {
+        let neverLeft = kept?.deleted[id]?.neverLeft ?? true
+        // Deleted again after Undo, with the first delete or its restore still out: the list sees to it once that's
+        // answered.
+        if kept?.deletesOut.contains(id) == true {
+            keepDeleted(neverLeft: neverLeft)
+            return waits(neverLeft: neverLeft)
+        }
         deleting = true
         kept?.deletesOut.insert(id)
         defer {
@@ -338,7 +355,6 @@ import os
             kept?.deletesOut.remove(id)
         }
         // Kept before it's sent, so closing Nudge now doesn't lose it.
-        let neverLeft = kept?.deleted[id]?.neverLeft ?? true
         keepDeleted(neverLeft: neverLeft)
         await finish()
         // Undo took it back meanwhile, or whoever was signed in left.
@@ -367,8 +383,11 @@ import os
             if kept?.isGone(id) == true { kept?.keepDeleted(nil, id: id) }
             deleted = true
             edited = false
-            unsent = false
-            keep()
+            // Words kept here that aren't this page's were typed after Undo, on the page opened since: they stay.
+            if unsent {
+                unsent = false
+                keep()
+            }
             waiting?.cancel()
             problem = nil
             return true
