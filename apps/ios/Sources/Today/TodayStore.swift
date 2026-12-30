@@ -57,6 +57,8 @@ import SwiftUI
         var regularId: String?
         /// The nudge a kept promise answered too ("Yes, that was it"), which comes back with it.
         var nudge: Nudge?
+        /// Not saved yet: `changeId` is the id of the change waiting on this phone.
+        var waiting = false
 
         struct Nudge: Equatable {
             let id: String
@@ -251,7 +253,7 @@ import SwiftUI
     private var onTheirWay: Set<String> = []
     private var sendingWaiting: Task<Void, Never>?
     /// The stars of what's waiting, which the server's total doesn't have yet.
-    private var waitingStars: Int { waiting.all.reduce(0) { $0 + $1.stars } }
+    private var waitingStars: Int { waiting.all.reduce(0) { $0 + ($1.undone ? 0 : $1.stars) } }
     /// Reads of Today that follow an answer, still on their way.
     private var readsAfterAnswer = 0
     /// An answer, or the read after it, is on its way: what it does to the flame isn't known yet.
@@ -529,7 +531,7 @@ import SwiftUI
     /// has it.
     func redraw() {
         guard let serverBoard else { return }
-        let waitingToGo = waiting.all.map(\.bubbleId)
+        let waitingToGo = waiting.all.filter { !$0.undone }.map(\.bubbleId)
         var board = serverBoard.hiding(saving.union(saved).union(waitingToGo))
         for (id, promise) in turning { board = board.promising(id, promise.sent, made: promise.made) }
         for (at, reminder) in board.reminders.enumerated() {
@@ -870,6 +872,7 @@ import SwiftUI
         pill = nil
         undos += 1
         starMoves += 1
+        if change.waiting { return await takeBack(change.changeId) }
         // A tick's shows at once, like a swipe back.
         if change.reminder == .done, let ticked = board?.reminders.first(where: { $0.id == change.bubbleId }) {
             return await answer(ticked, done: false, undoing: change.changeId)
@@ -1004,7 +1007,7 @@ import SwiftUI
     /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered. With `answered`,
     /// that runs at the answer instead, and ends it unless something else goes in it.
     /// `waiting`: a change that's kept on this phone until it's answered. With no answer its bubble stays gone and its
-    /// pill shows; it goes out before Today is next read.
+    /// pill shows, with an Undo; it goes out before Today is next read.
     @discardableResult
     func save<Value: Sendable>(
         _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
@@ -1044,12 +1047,15 @@ import SwiftUI
             let id = change.sent.id
             onTheirWay.remove(id)
             answer = answer.waitingForSignIn
-            if case .failed = answer {
+            if case .failed(let neverLeft) = answer {
+                if !neverLeft { waiting.change(id) { $0.mayHaveArrived = true } }
                 // An older answer for this bubble waiting for Try again is stale.
                 retries.removeAll { $0.bubble == change.sent.bubbleId }
                 redraw()
                 answerTab = startedOn
-                show(change.pill)
+                show(
+                    change.pill,
+                    undo: Undo(bubbleId: change.sent.bubbleId, changeId: id, stars: change.sent.stars, waiting: true))
                 answerTab = nil
                 return false
             }
@@ -1114,6 +1120,19 @@ import SwiftUI
         }
     }
 
+    /// Undo of a change still waiting: one the server can't have leaves the list; one it may have is undone there.
+    private func takeBack(_ id: String) async {
+        guard let change = waiting[id], !change.undone else { return }
+        moveStars(by: -change.stars)
+        guard change.mayHaveArrived || onTheirWay.contains(id) else {
+            waiting.remove(id)
+            return redraw()
+        }
+        waiting.change(id) { $0.undone = true }
+        redraw()
+        await load()
+    }
+
     /// Signing out: nothing waiting stays on the phone.
     func forgetWaiting() { waiting.forget() }
 
@@ -1139,13 +1158,20 @@ import SwiftUI
                 continue
             }
             onTheirWay.insert(id)
-            let answer = await change.send(api).waitingForSignIn
+            var answer = await change.send(api).waitingForSignIn
+            // Read after the send: Undo may have been tapped meanwhile.
+            let undone = waiting[id]?.undone == true
+            if undone, case .saved(let changeId) = answer {
+                answer = await PromiseCalls.undo(api, id: change.bubbleId, changeId: changeId)
+                    .map { _ in changeId }.waitingForSignIn
+            }
             onTheirWay.remove(id)
             // Signed out meanwhile.
             guard waiting[id] != nil else { continue }
             if case .failed(let neverLeft) = answer {
                 // No connection at all: the rest can't go either.
                 if neverLeft { break }
+                waiting.change(id) { $0.mayHaveArrived = true }
                 stuck.insert(change.bubbleId)
                 continue
             }
@@ -1154,13 +1180,18 @@ import SwiftUI
             // A read from before this doesn't have it.
             starMoves += 1
             switch answer {
-            case .saved: saved.insert(change.bubbleId)
+            case .saved(let changeId) where !undone:
+                saved.insert(change.bubbleId)
+                if pill?.undo?.changeId == id {
+                    pill?.undo = Undo(bubbleId: change.bubbleId, changeId: changeId, stars: change.stars)
+                }
             case .refused(let reason):
-                moveStars(by: -change.stars)
-                if reason != Saving.unreadable {
+                if !undone { moveStars(by: -change.stars) }
+                // One you undid says nothing, unless it's too late to undo.
+                if reason != Saving.unreadable, !undone || reason == "too_late" {
                     show(.note("Couldn't save that", detail: Self.why(reason), sentence: true))
                 }
-            case .failed: break
+            default: break
             }
             redraw()
         }
