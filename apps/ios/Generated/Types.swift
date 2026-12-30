@@ -134,7 +134,7 @@ internal protocol APIProtocol: Sendable {
     func changePromise(_ input: Operations.changePromise.Input) async throws -> Operations.changePromise.Output
     /// Delete a promise: it waits 30 days in Recently deleted
     ///
-    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204. madeAt: when it was tapped, for one sent later: its day is judged as of then, and 409 not_open if any friend's part has its answer by the time it arrives, on its day or after.
     ///
     /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
@@ -918,16 +918,18 @@ extension APIProtocol {
     }
     /// Delete a promise: it waits 30 days in Recently deleted
     ///
-    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204. madeAt: when it was tapped, for one sent later: its day is judged as of then, and 409 not_open if any friend's part has its answer by the time it arrives, on its day or after.
     ///
     /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
     internal func deletePromise(
         path: Operations.deletePromise.Input.Path,
+        query: Operations.deletePromise.Input.Query = .init(),
         headers: Operations.deletePromise.Input.Headers = .init()
     ) async throws -> Operations.deletePromise.Output {
         try await deletePromise(Operations.deletePromise.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }
