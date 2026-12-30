@@ -141,13 +141,54 @@ import Testing
         #expect(body["id"] as? String == asked.id && body["madeAt"] != nil)
     }
 
-    // New words can't wait on the phone yet, so they don't go past a tick that does. Break: the words saved on the server
-    // while the tick before them is still here.
-    @Test func newWordsDontPassAWaitingTick() async throws {
+    // New words with no connection show at once and wait behind a tick from before, so the server gets both in order.
+    // Break: the words back as they were, or saved on the server while the tick before them is still here.
+    @Test func newWordsWaitBehindATick() async throws {
         let (store, row) = try await opened()
         await store.markDone(row)
         server.then(.json(.ok, Self.reminder()), for: "/v1/reminders/r1")
-        _ = await store.changeWords(row, from: "Call Mom", to: "Call Dad")
+        let changed = await store.changeWords(row, from: "Call Mom", to: "Call Dad")
+        #expect(changed && store.board?.reminders.map(\.what) == ["Call Dad"])
         #expect(sent(to: "/v1/reminders/r1").isEmpty)
+
+        server.then(.json(.ok, Self.reminder(done: true)), for: "/v1/reminders/r1/done")
+        await store.load()
+        #expect(waiting.all.isEmpty)
+        let body = try #require(sent(to: "/v1/reminders/r1").first)
+        #expect(body["what"] as? String == "Call Dad" && body["madeAt"] != nil && body["pings"] == nil)
+    }
+
+    // Moved from its row with no connection, though an early ping has rung: off Today, on its new day on Coming up, and
+    // Undo puts it back with nothing left to send. Break: "Couldn't save", or the row kept in the tray by the old ping.
+    @Test func aMoveFromItsRowWithNoConnectionLeavesTheTray() async throws {
+        let (store, plain) = try await opened()
+        var row = plain
+        row.pings = [.init(day: LocalDay.adding(-1, to: Self.today), time: "09:00", sent: true)]
+        let friday = LocalDay.adding(3, to: Self.today)
+        let moved = await store.changeInRow(row, pill: (title: "Moved", detail: nil)) { $0.happensOn = friday }
+        // Its first WHEN IT HAPPENS isn't a move, so it stays.
+        #expect(moved && store.board?.reminders.map(\.happensOn) == [friday])
+        await store.undo(try #require(store.pill?.undo))
+
+        row.happensOn = Self.today
+        await store.changeInRow(row, pill: (title: "Moved", detail: nil)) { $0.happensOn = friday }
+        #expect(store.board?.reminders.isEmpty == true)
+        #expect(store.pill?.kind == .note("Moved", detail: "Call Mom"))
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+    }
+
+    // Changed on its card with no connection: it counts as saved, so the card closes, and shows the change. Break: the
+    // card held open on "Couldn't save · Try again".
+    @Test func aCardsChangeWithNoConnectionIsKept() async throws {
+        let (store, row) = try await opened()
+        var words = ReminderDraft(row)
+        words.details = "About Friday"
+        guard case .saved(let kept) = await store.sendChange(row, to: words) else {
+            Issue.record("The card stays open")
+            return
+        }
+        #expect(kept.details == "About Friday" && store.board?.reminders.map(\.details) == ["About Friday"])
+        #expect(waiting.all.count == 1)
     }
 }
