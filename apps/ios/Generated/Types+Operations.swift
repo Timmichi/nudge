@@ -7793,7 +7793,7 @@ internal enum Operations {
     }
     /// Delete a promise: it waits 30 days in Recently deleted
     ///
-    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204. madeAt: when it was tapped, for one sent later: its day is judged as of then, and 409 not_open if any friend's part has its answer by the time it arrives, on its day or after.
     ///
     /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
@@ -7813,6 +7813,19 @@ internal enum Operations {
                 }
             }
             internal var path: Operations.deletePromise.Input.Path
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/query`.
+            internal struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/query/madeAt`.
+                internal var madeAt: Foundation.Date?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - madeAt:
+                internal init(madeAt: Foundation.Date? = nil) {
+                    self.madeAt = madeAt
+                }
+            }
+            internal var query: Operations.deletePromise.Input.Query
             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/header`.
             internal struct Headers: Sendable, Hashable {
                 internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deletePromise.AcceptableContentType>]
@@ -7829,12 +7842,15 @@ internal enum Operations {
             ///
             /// - Parameters:
             ///   - path:
+            ///   - query:
             ///   - headers:
             internal init(
                 path: Operations.deletePromise.Input.Path,
+                query: Operations.deletePromise.Input.Query = .init(),
                 headers: Operations.deletePromise.Input.Headers = .init()
             ) {
                 self.path = path
+                self.query = query
                 self.headers = headers
             }
         }

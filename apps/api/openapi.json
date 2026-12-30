@@ -5300,8 +5300,18 @@
       "delete": {
         "operationId": "deletePromise",
         "summary": "Delete a promise: it waits 30 days in Recently deleted",
-        "description": "Only an open promise, only before its day (409 on_its_day: on its day it's \"I can't make it\" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.",
+        "description": "Only an open promise, only before its day (409 on_its_day: on its day it's \"I can't make it\" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204. madeAt: when it was tapped, for one sent later: its day is judged as of then, and 409 not_open if any friend's part has its answer by the time it arrives, on its day or after.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "in": "query",
+            "name": "madeAt",
+            "required": false
+          },
           {
             "schema": {
               "type": "string"
