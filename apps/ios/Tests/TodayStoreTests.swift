@@ -139,7 +139,7 @@ import Testing
         let (store, _) = await store(then: [.offline, .offline, .offline])
         let promise = try basketball(store)
         store.tab = .comingUp
-        let keeping = Task { await store.keep(promise) }
+        let keeping = Task { await store.keep(promise, ticked: "n1") }
         await clock.waitForSleepers()
         store.tab = .today
         clock.advance(by: .seconds(1))
@@ -157,7 +157,7 @@ import Testing
     @Test func aSaveThatCantGetThroughPutsTheBoardBack() async throws {
         let (store, transport) = await store(then: [.offline, .json(.serviceUnavailable, "{}"), .offline])
         let promise = try basketball(store)
-        let keeping = Task { await store.keep(promise) }
+        let keeping = Task { await store.keep(promise, ticked: "n1") }
         // The quiet retries wait a second each.
         for _ in 0..<2 {
             await clock.waitForSleepers()
@@ -187,7 +187,7 @@ import Testing
         let open = try #require(store.board?.days.first).open.compactMap(\.promise)
         // p1 can't get through: its first try finds no one, and it waits to try again.
         transport.answers = [.offline]
-        let first = Task { await store.keep(open[0]) }
+        let first = Task { await store.keep(open[0], ticked: "n1") }
         await clock.waitForSleepers()
         // Meanwhile p2 is kept, and Today (read again) has only p1 left.
         transport.answers = [Self.kept, Self.today(["p1"])]
@@ -240,7 +240,8 @@ import Testing
         // The done pill's 6 s run out first, so the only sleeps left are the retries'.
         clock.advance(by: .seconds(6))
         transport.answers = [.offline, .offline, .offline]
-        let keeping = Task { await store.keep(promise) }
+        // One that answers a nudge too still waits for Try again.
+        let keeping = Task { await store.keep(promise, ticked: "n1") }
         for _ in 0..<2 {
             await clock.waitForSleepers()
             clock.advance(by: .seconds(1))

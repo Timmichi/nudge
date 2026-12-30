@@ -1,21 +1,23 @@
 import Foundation
 
 /// What the server hasn't answered yet, kept on the phone so it goes out later, even after the app is closed: the
-/// check-in's answers (specs/008-stars-streak, "The morning check-in").
+/// check-in's answers (specs/008-stars-streak, "The morning check-in") and Today's changes (specs/020-offline, "Saving").
 @MainActor final class UnsentList<Item: Codable & Identifiable> {
     /// In the order they're sent.
     private(set) var all: [Item] = []
     private let key: String
-    /// nil once they're forgotten.
+    /// nil once they're forgotten, or for a list that's only in memory.
     private var defaults: UserDefaults?
 
-    init(key: String, defaults: UserDefaults = .standard) {
+    init(key: String, defaults: UserDefaults? = .standard) {
         self.key = key
         self.defaults = defaults
-        if let data = defaults.data(forKey: key), let kept = try? JSONDecoder().decode([Item].self, from: data) {
+        if let data = defaults?.data(forKey: key), let kept = try? JSONDecoder().decode([Item].self, from: data) {
             all = kept
         }
     }
+
+    subscript(id: Item.ID) -> Item? { all.first { $0.id == id } }
 
     func add(_ items: [Item]) {
         all += items
