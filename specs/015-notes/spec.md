@@ -18,6 +18,8 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 "Routes" below describe the app as it is; the new ones are shown to Tim before they're built.
 
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
+- **A note about a friend earns 10 stars** (Tim, 2026-12-30; not built yet). The rule: `specs/008-stars-streak/spec.md`,
+  "Stars".
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
 - **New note** is a pencil in a glass circle at the bottom right, with no words (VoiceOver: "New note"). The action bar's
   orb, search and the pencil sit side by side (Tim, 2026-12-24). + Note on Today opens the same page. However you leave a new note with words in it (Done, back,

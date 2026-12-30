@@ -88,6 +88,15 @@ included (`specs/003-friends/spec.md`, "Friend history").
 - **Being late never takes stars.** Finishing a day's reminders earns none, and nor does a long streak.
 - **A bubble with several friends** pays each friend's page in full, and your own total once: the most any one of them
   earned.
+- **A note about a friend earns 10** (Tim, 2026-12-30; not built yet). Stars work the same for every friend, with or
+  without a rhythm, and Nudge never asks you to record a text. A new note line with a friend's name on it earns 10 for
+  that friend, on the day it was written, inside the limits above:
+  - Several lines about Sam in one day: 10 in all.
+  - A note about Sam and a call with Sam the same day: 20.
+  - Lines about Sam and about Jane: 10 each. One line that names both pays like a bubble with several friends.
+  - A line about nobody earns none, and nor does changing an old line.
+  - Taking the name off, or deleting the line, keeps the stars.
+  - A note is not a catch-up: it never moves a due day or the streak, and it isn't a row in the friend's history.
 - A bubble shows live what it would still add, never ★ 0, and the weekly limit never rewrites it. The done pill says why
   when nothing was added ("Already got stars for Noah today", "Full week of stars").
 - Wave costs 200, other moves 400 and $0.99. Not built here.
@@ -221,6 +230,8 @@ on Monday and it asks "You already promised to meet up with Noah on Mon."
   friend and why (`far_away`, `let_go`, `break`, `removed`). One per user and day. The last 6 days can be written again;
   older rows never change.
 - **`star_events`** gains the reason `first_friend`; the week and the total are still sums of `amount`.
+- **`star_events`**, for a note's stars (2026-12-30; shown to Tim before it's built): the reason `note` and the source `note`,
+  with a friend and no bubble, at most one per user, friend and day. No new table or column.
 - **`check_in_days`** loses its closing time. An answer is kept per question, so one is never asked twice.
 - **Going:** `pip_changes`, `friends.pips`, `users.streak_lost`. They're dropped in a later migration, once every build in use has
   stopped reading them. Until then the server sends `pips` worked out from the tag: Caught up and Due 5, Drifting 2, Far away 1.
@@ -291,6 +302,9 @@ When they open:
 ## Questions for the founder
 
 1. Can a promise be kept on a day before you made it, when you log an earlier day? Built as no.
+2. Where does a note's "+10 ★" show? Notes save themselves, so there's no tap to hang it on. To draw first: one pill when
+   you leave the note.
+3. Does a name Nudge put on a line earn the same as one you put there? Written as yes.
 
 Tim agreed to the rest on 2026-12-26 (`docs/decisions/2026-12-26-the-flames-open-questions.md`).
 
@@ -305,6 +319,8 @@ Tim agreed to the rest on 2026-12-26 (`docs/decisions/2026-12-26-the-flames-open
 - fast-check: a friend never earns more than their biggest thing plus 10 in a day; a week never passes 400; the streak never grows on a
   day someone is late, and never survives a third day late; logging a day late and logging it on time give the same streak,
   stars and due day; any order of done and Undo ends the same as doing only what's left.
+- A note line about Sam pays 10; a second line that day pays none; a call the same day brings Sam's day to 20; a line
+  about nobody pays none; Sam's due day and the streak are the same with the note and without it.
 - A promise whose kind changed on its day or later is kept with no Kept your word and never shows it on offer; changed back, it
   earns it. Yes on "Was this that call?" never pays or records the call twice.
 - Nothing becomes late before 3 AM. User B can't read or answer A's check-in.

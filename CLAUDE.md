@@ -44,7 +44,7 @@
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
 | Nudge agent | The AI behind the action bar, the chat and Ask Nudge. It only proposes; the user taps to save. On screen just "Nudge". In code `agent`. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
-| Star | Points earned by completing a bubble, plus 100 once for adding your first friend. A running count. Nothing to spend them on yet. |
+| Star | Points earned by completing a bubble or writing a note about a friend, plus 100 once for adding your first friend. A running count. Nothing to spend them on yet. |
 | Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 
