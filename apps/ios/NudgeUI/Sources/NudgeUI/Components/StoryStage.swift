@@ -57,14 +57,17 @@ public struct StoryBackdrop: View {
     let place: Place
     let pan: CGFloat
     let isForm: Bool
+    let isShaded: Bool
 
     /// - Parameters:
     ///   - pan: how far it has slid sideways, as a share of its width, up to 0.05 either way.
     ///   - isForm: darker all over, behind something to fill in.
-    public init(_ place: Place, pan: CGFloat = 0, isForm: Bool = false) {
+    ///   - isShaded: darker at the top and bottom, behind white words.
+    public init(_ place: Place, pan: CGFloat = 0, isForm: Bool = false, isShaded: Bool = true) {
         self.place = place
         self.pan = pan
         self.isForm = isForm
+        self.isShaded = isShaded
     }
 
     public var body: some View {
@@ -76,7 +79,7 @@ public struct StoryBackdrop: View {
                 .offset(x: pan * screen.size.width, y: place != .sky ? -0.047 * screen.size.height : 0)
                 .id(place)
                 .transition(.opacity)
-            shade
+            if isShaded { shade }
         }
         .clipped()
         .ignoresSafeArea()

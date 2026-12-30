@@ -22,6 +22,7 @@ struct StoryArrival: View {
     @State private var bursts: [Burst] = []
     @State private var play = StoryPlay()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.storyLanded) private var landed
 
     private static let atEarth = StorySpot(196, 400, size: 1.5)
     private static let onGrass = StorySpot(112, 604, size: 1.25)
@@ -195,7 +196,7 @@ struct StoryArrival: View {
                 Color.clear
                 // A long title in large text reaches over the light, which still has to take its tap.
                 if !line.isEmpty { Text(line).storyTitle().id(line).transition(.swapped).allowsHitTesting(false) }
-                if part == .hello { StoryHello(play: play, onEnd: onEnd).transition(.swapped) }
+                if part == .hello, landed == nil { StoryHello(play: play, onEnd: onEnd).transition(.swapped) }
             }
             .padding(.top, NudgeSpace.m)
             VStack(spacing: NudgeSpace.xs) {
@@ -271,6 +272,7 @@ struct StoryArrival: View {
                 withAnimation(reduceMotion ? nil : .linear(duration: NudgeShip.hopTime)) { out = 1 }
                 if !reduceMotion { try await Task.sleep(for: .seconds(NudgeShip.hopTime)) }
                 play.touch()
+                landed?.wrappedValue = true
             }
         } catch {}  // Only a cancelled wait: the next part, or leaving, has taken over.
     }

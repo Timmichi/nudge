@@ -102,6 +102,8 @@ extension EnvironmentValues {
     @Entry var storyAnswersEnd: Binding<CGFloat?> = .constant(nil)
     /// Scrolls the page a box is on.
     @Entry var storyScroll: ScrollViewProxy?
+    /// Set true once Nudge has landed, for the setup tester's own greeting in place of the talk. Nil in the real setup.
+    @Entry var storyLanded: Binding<Bool>?
 }
 
 /// Something to type on the story's glass. It grows down as the words wrap, so you always see all you wrote, and
