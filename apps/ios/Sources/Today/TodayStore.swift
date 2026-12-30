@@ -250,6 +250,8 @@ import SwiftUI
     /// Of those, the ones on their way now.
     private var onTheirWay: Set<String> = []
     private var sendingWaiting: Task<Void, Never>?
+    /// A read didn't wait for all of it: Today is read again once it's answered.
+    private var readTooSoon = false
     /// The stars of what's waiting, which the server's total doesn't have yet.
     private var waitingStars: Int { waitingStars(on: serverBoard) }
 
@@ -404,10 +406,10 @@ import SwiftUI
         return true
     }
 
-    /// Reads Today, once what's waiting has been sent. A failed read keeps the board already showing, or opens the
-    /// saved one; the next one tries again.
+    /// Reads Today, once what's waiting has been sent, or after 5 s of that on a weak signal. A failed read keeps the
+    /// board already showing, or opens the saved one; the next one tries again.
     func load() async {
-        await sendWaiting()
+        await sendWaiting(upTo: .seconds(5))
         let settled = saved
         readsStarted += 1
         let read = readsStarted
@@ -467,6 +469,8 @@ import SwiftUI
 
     /// One for a day further off than Today has isn't known to have changed.
     private func stillOpen(_ promise: PromiseItem, on board: TodayBoard) -> Bool {
+        // Made or changed here, and the server hasn't heard.
+        if waiting.all.contains(where: { !$0.undone && ($0.made ?? $0.changed)?.id == promise.id }) { return true }
         guard let last = board.days.last?.date, promise.day <= last else { return true }
         return board.days.contains { $0.open.contains { $0.id == promise.id && $0.promise?.day == promise.day } }
     }
@@ -873,18 +877,29 @@ import SwiftUI
         }
     }
 
-    /// Pick a new day: a new promise that makes up for this one.
-    func newDay(_ promise: PromiseItem, day: String) async {
-        let change = WaitingChange(
-            id: UUID().uuidString.lowercased(), bubbleId: promise.id, what: .newDay(day), madeAt: .now)
+    /// Pick a new day: a new promise that makes up for this one, for whoever `cancelled` or everyone it didn't happen
+    /// with.
+    func newDay(_ promise: PromiseItem, day: String, cancelled: PromiseItem.Friend? = nil) async {
+        let id = UUID().uuidString.lowercased()
+        var fields = PromiseCalls.Fields(promise)
+        fields.day = day
+        fields.time = nil
+        fields.partOfDay = nil
+        let friends = cancelled.map { [$0] } ?? promise.friends.filter { $0.state != "done" }
+        let made = PromiseItem(
+            id: id, fields,
+            friends: friends.map { .init(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open") })
+        let change = WaitingChange(id: id, bubbleId: promise.id, what: .newDay(made), madeAt: .now)
         let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
         // The new promise is for the friends whose part didn't happen, not always all of them: its words only.
         let promised = Pill.Kind.note("Promised for \(when)", detail: promise.text)
         await save("New day", hiding: nil, waiting: (change, promised)) { [api] in
             await change.send(api)
         } then: { [weak self] _ in
-            self?.show(promised)
-            self?.askToNotify()
+            guard let self else { return }
+            show(made, .init(made), today: serverBoard?.days.first?.date ?? "")
+            show(promised)
+            askToNotify()
         }
     }
 
@@ -915,7 +930,7 @@ import SwiftUI
             redraw()
             return nil
         }
-        waiting.remove(change.id)
+        settle(change.id, answer)
         // An answer that couldn't be read may well have saved: Today, read again, shows whether it did.
         guard case .refused(let reason) = answer, reason != Saving.unreadable else { return nil }
         return reason
@@ -999,7 +1014,13 @@ import SwiftUI
             then: { [weak self] (reminder: ReminderItem?) in
                 guard let self else { return }
                 if let reminder { savedReminder(reminder) }
-                if change.reminder == nil, change.regularId == nil { showAgain(id) }
+                if change.reminder == nil, change.regularId == nil {
+                    // The newest, as a promise may have been changed before it was done.
+                    if let undone = waiting.answered.last(where: { $0.hasUndo && $0.undoes == id }) {
+                        waiting.dropAnswered([undone.id])
+                    }
+                    showAgain(id)
+                }
                 // Undone, a call-off's "Still want to?" or new day no longer applies.
                 if self.sheet?.promiseId == id { self.sheet = nil }
             }
@@ -1110,7 +1131,15 @@ import SwiftUI
         unanswered += 1
         await turn?.comes()
         var answer: Saving.Answer<Value>
-        if let change, await isBehindAnother(change.sent) {
+        // What still waits about this bubble goes first, or this waits too.
+        let about = (bubble ?? hiding).map { String($0.prefix { $0 != "/" }) }
+        var isBehind = false
+        if let change {
+            isBehind = await isBehindAnother(change.sent.bubbleId, before: change.sent.id)
+        } else if let about {
+            isBehind = await isBehindAnother(about)
+        }
+        if isBehind {
             answer = .failed(neverLeft: true)
         } else {
             answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
@@ -1138,7 +1167,7 @@ import SwiftUI
                 answerTab = nil
                 return false
             }
-            waiting.remove(id)
+            settle(id, answer)
         }
         switch answer {
         case .saved(let value):
@@ -1205,14 +1234,14 @@ import SwiftUI
         moveStars(by: change.stars)
         waiting.add([change]) { $0.bubbleId == change.bubbleId && onTheirWay.contains($0.id) }
         onTheirWay.insert(change.id)
-        return await isBehindAnother(change)
+        return await isBehindAnother(change.bubbleId, before: change.id)
     }
 
     /// Whether a change from a card, now that its send is over, stays on this phone: it does with no answer.
     func stillWaits<Value>(_ change: WaitingChange, after answer: Saving.Answer<Value>) -> Bool {
         onTheirWay.remove(change.id)
         guard case .failed(let neverLeft) = answer else {
-            waiting.remove(change.id)
+            settle(change.id, answer)
             if case .refused = answer { moveStars(by: -change.stars) }
             return false
         }
@@ -1221,9 +1250,14 @@ import SwiftUI
         return true
     }
 
+    /// Answered, so it's off the list. Saved, Coming up keeps it until it's read again.
+    private func settle<Value>(_ id: String, _ answer: Saving.Answer<Value>) {
+        if case .saved = answer { waiting.answer(id) } else { waiting.remove(id) }
+    }
+
     /// Whether an earlier change to the same bubble still waits, once those have been sent: they go in the order made.
-    private func isBehindAnother(_ change: WaitingChange) async -> Bool {
-        func waits() -> Bool { waiting.all.prefix { $0.id != change.id }.contains { $0.bubbleId == change.bubbleId } }
+    private func isBehindAnother(_ bubbleId: String, before id: String? = nil) async -> Bool {
+        func waits() -> Bool { waiting.all.prefix { $0.id != id }.contains { $0.bubbles.contains(bubbleId) } }
         guard waits() else { return false }
         await sendWaiting()
         return waits()
@@ -1239,6 +1273,8 @@ import SwiftUI
         }
         waiting.change(id) { $0.undone = true }
         redraw()
+        // The run on its way may have passed it already: the read's own run asks for its Undo.
+        await sendingWaiting?.value
         await load()
     }
 
@@ -1246,24 +1282,36 @@ import SwiftUI
     func forgetWaiting() { waiting.forget() }
 
     /// Sends what's waiting, in order. One that can't get through holds up only later ones about the same bubble.
-    func sendWaiting() async {
+    /// `longest`: how long to wait for that; the rest still goes, and Today is read again after it.
+    func sendWaiting(upTo longest: Duration? = nil) async {
         guard !waiting.all.isEmpty else { return }
-        if sendingWaiting == nil {
-            sendingWaiting = Task {
-                await sendEachWaiting()
+        let run =
+            sendingWaiting
+            ?? Task {
+                let answered = await sendEachWaiting()
                 sendingWaiting = nil
+                defer { readTooSoon = false }
+                if answered, readTooSoon { Task { await load() } }
             }
+        sendingWaiting = run
+        guard let longest else { return await run.value }
+        let limit = Task { [clock] in try? await clock.sleep(for: longest) }
+        Task {
+            await run.value
+            limit.cancel()
         }
-        await sendingWaiting?.value
+        await limit.value
+        if sendingWaiting == run { readTooSoon = true }
     }
 
-    private func sendEachWaiting() async {
+    /// Whether the server answered any.
+    private func sendEachWaiting() async -> Bool {
         var stuck: Set<String> = []
         var answered = false
         for id in waiting.all.map(\.id) {
             guard let change = waiting[id] else { continue }
-            guard !onTheirWay.contains(id), !stuck.contains(change.bubbleId) else {
-                stuck.insert(change.bubbleId)
+            guard !onTheirWay.contains(id), stuck.isDisjoint(with: change.bubbles) else {
+                stuck.formUnion(change.bubbles)
                 continue
             }
             onTheirWay.insert(id)
@@ -1281,10 +1329,10 @@ import SwiftUI
                 // No connection at all: the rest can't go either.
                 if neverLeft { break }
                 waiting.change(id) { $0.mayHaveArrived = true }
-                stuck.insert(change.bubbleId)
+                stuck.formUnion(change.bubbles)
                 continue
             }
-            waiting.remove(id)
+            if undone { waiting.remove(id) } else { settle(id, answer) }
             answered = true
             // A read from before this doesn't have it.
             starMoves += 1
@@ -1314,6 +1362,7 @@ import SwiftUI
             redraw()
         }
         if answered, let afterSave { Task { await afterSave() } }
+        return answered
     }
 
     /// Moves the header's stars, and this week's, when they're known.

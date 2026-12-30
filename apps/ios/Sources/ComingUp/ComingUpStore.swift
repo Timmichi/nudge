@@ -116,7 +116,7 @@ struct ComingUpMonth: Identifiable, Equatable {
     }
 
     /// What the server has, with what's waiting on this phone.
-    var state: State { Self.with(waiting.all.filter { !$0.undone }, read, on: NudgeDay.of(.now)) }
+    var state: State { Self.with((waiting.answered + waiting.all).filter { !$0.undone }, read, on: NudgeDay.of(.now)) }
     /// As last read.
     private var read = State.loading
     /// The changes the server hasn't answered: Today's own list.
@@ -228,12 +228,15 @@ struct ComingUpMonth: Identifiable, Equatable {
         readsStarted += 1
         let started = readsStarted
         lastUpdated.started(.comingUp)
+        // This read has these; one answered after it started may not be on it.
+        let answered = waiting.answered.map(\.id)
         defer { lastUpdated.ended(.comingUp) }
         do {
             let body = try await api.getComingUp().ok.body.json
             guard started > readShown else { return }
             readShown = started
             show(body)
+            waiting.dropAnswered(answered)
             lastUpdated.answered(.comingUp)
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.

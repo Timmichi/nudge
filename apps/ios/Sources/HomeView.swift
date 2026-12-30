@@ -651,7 +651,7 @@ struct HomeView: View {
             today.goToDay = 0
         case .checkIn:
             checkIn.opensOnNextRead = true
-            Task { await checkIn.read() }
+            Task { await readCheckIn() }
         case .notificationSettings:
             chrome.drawerOpen = false
             settingsShown = true
