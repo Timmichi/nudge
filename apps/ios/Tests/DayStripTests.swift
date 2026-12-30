@@ -59,11 +59,11 @@ struct DayStripTests {
         #expect(share < 0.25, "The count covers \(share) of the strip's height")
     }
 
-    /// The strip with Wed picked, so today shows as its pill: Jeun on today, `done` of 4 answered.
+    /// The strip with Wed picked, so today shows as its pill: Jane on today, `done` of 4 answered.
     private func todayPill(done: Int, text: DynamicTypeSize) -> Pixels? {
         render(
             DayStrip(
-                date: "Tue, Nov 24", todayFaces: [StripFace(name: "Jeun", count: 2)], done: done, total: 4,
+                date: "Tue, Nov 24", todayFaces: [StripFace(name: "Jane", count: 2)], done: done, total: 4,
                 days: [StripDay(id: "wed", name: "Wed", faces: [])], selected: 1, onSelect: { _ in }
             )
             .dynamicTypeSize(text))

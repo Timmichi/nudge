@@ -288,6 +288,9 @@ extension View {
 
     fileprivate func settingsRowPadding(hasSubtitle: Bool) -> some View {
         padding(.vertical, hasSubtitle ? NudgeSpace.m : 15).frame(minHeight: 52)
+            // A row that gains its second line while it's showing grows for it, never squeezed back to one line. One
+            // without can still give its room to the words around it ("See all 5" under what Nudge knows).
+            .fixedSize(horizontal: false, vertical: hasSubtitle)
     }
 }
 

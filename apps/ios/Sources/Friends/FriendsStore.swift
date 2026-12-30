@@ -40,6 +40,8 @@ struct FriendItem: Identifiable, Equatable {
     var rhythmDueOn: String? = nil
     /// A less often rhythm waiting for the next catch-up, or nil.
     var nextRhythm: Int? = nil
+    /// What you'd like with them (specs/019-first-setup, screen 7); empty when never picked.
+    var hopes: [Hope] = []
     /// "Nudges about Noah a day": 1, 2 or 3.
     var nudgesADay = 1
     var birthdayNudges = true
@@ -216,6 +218,8 @@ struct FriendGroup: Identifiable, Equatable {
         var rhythmDays: Int?
         var birthday: FriendItem.Birthday?
         var pronouns: FriendItem.Pronouns?
+        /// What you'd like with them, from the setup.
+        var hopes: [Hope] = []
     }
 
     /// What adding a friend came to.
@@ -234,7 +238,9 @@ struct FriendGroup: Identifiable, Equatable {
             firstName: friend.firstName, middleName: Self.sent(friend.middleName), lastName: Self.sent(friend.lastName),
             contactId: friend.contactId, rhythmDays: friend.rhythmDays,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
-            pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, startFresh: startFresh ? true : nil)
+            pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) },
+            hopes: friend.hopes.isEmpty ? nil : friend.hopes.compactMap { .init(rawValue: $0.rawValue) },
+            startFresh: startFresh ? true : nil)
         var added = Added.failed
         _ = await answered("POST /v1/friends") {
             switch try await api.addFriend(body: .json(body)) {
@@ -292,6 +298,8 @@ struct FriendGroup: Identifiable, Equatable {
         var birthday: FriendItem.Birthday??
         /// `.some(nil)` clears them.
         var pronouns: FriendItem.Pronouns??
+        /// Empty clears them.
+        var hopes: [Hope]?
         var nudgesADay: Int?
         var birthdayNudges: Bool?
 
@@ -329,6 +337,7 @@ struct FriendGroup: Identifiable, Equatable {
             birthday: change.birthday.flatMap { $0 }.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil,
             pronouns: change.pronouns.flatMap { $0 }.flatMap { .init(rawValue: $0.rawValue) },
+            hopes: change.hopes.map { $0.compactMap { .init(rawValue: $0.rawValue) } },
             remove: removed.isEmpty ? nil : removed, nudgesADay: change.nudgesADay,
             birthdayNudges: change.birthdayNudges)
         let changed = await answered("PATCH /v1/friends/:id") {
@@ -534,7 +543,8 @@ struct FriendGroup: Identifiable, Equatable {
         FriendItem(
             id: friend.id, name: friend.shortName, firstName: friend.firstName, middleName: friend.middleName,
             lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
-            rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm, nudgesADay: friend.nudgesADay,
+            rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm,
+            hopes: (friend.hopes ?? []).compactMap { Hope(rawValue: $0.rawValue) }, nudgesADay: friend.nudgesADay,
             birthdayNudges: friend.birthdayNudges, lastCaughtUpOn: friend.lastCaughtUpOn,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, pips: friend.pips,

@@ -86,7 +86,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// - Parameters:
     ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label. Always one
     ///     line: when it's too long it ends in "…".
-    ///   - eyebrowEnd: the eyebrow's last part, which always shows whole after it ("with Jeun · Today" after a long
+    ///   - eyebrowEnd: the eyebrow's last part, which always shows whole after it ("with Jane · Today" after a long
     ///     promise's words).
     ///   - eyebrowTint: maroon on a promise's own sheet (board "Exploring · one-tap promise and the promise sheet").
     ///   - title: the question or heading ("Call off this promise?").
@@ -554,14 +554,14 @@ private struct SheetTitleField: View {
         .lineLimit(slides && onReturn?.findsNames == true ? 1...1 : 1...100)
         .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
         .submitLabel(onReturn?.label ?? .done)
-        // A name typed to find someone isn't corrected: autocorrect would change "Jeun" to "Jean", and the word it
-        // holds came back into What after the pick ("jeu" then "Dinner" made "jeuDinner", Tim 2026-12-16).
+        // A name typed to find someone isn't corrected: autocorrect can change part of a name, and the word it
+        // holds came back into What after the pick ("jan" then "Dinner" made "janDinner", Tim 2026-12-16).
         .autocorrectionDisabled(onReturn?.findsNames == true)
         .focused($typing)
         .accessibilityIdentifier("sheet-title-field")
         // Words changed from outside: the field shows them. A frame later when the change comes from a Return the
         // field is still running (a face picked, so the title holds What): set at once, iOS drops it and the field
-        // keeps the name typed to search (Tim, 2026-12-16, "Jeun").
+        // keeps the name typed to search (Tim, 2026-12-16, "Jane").
         .onChange(of: text, initial: true) { _, now in
             words = now
             guard now != shown else { return }
@@ -1007,12 +1007,12 @@ private struct SheetHeight<Sheet: View>: View {
     NudgeColor.sky.ignoresSafeArea()
         .nudgeSheet(isPresented: $shown) {
             NudgeSheet(
-                eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
+                eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jane · Today",
                 title: "Call off this promise?",
-                message: "It's today, so calling it off puts out your flame. If Jeun cancelled, it doesn't."
+                message: "It's today, so calling it off puts out your flame. If Jane cancelled, it doesn't."
             ) {
                 NudgeButton("Keep the promise") {}
-                NudgeButton("Jeun cancelled", detail: "Costs nothing", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Jane cancelled", detail: "Costs nothing", person: .init(name: "Jane"), kind: .setAside) {}
                 NudgeButton("Call it off", detail: "Puts out your flame", systemImage: "xmark", kind: .setAside) {}
             }
         }
@@ -1040,7 +1040,7 @@ private struct SheetHeight<Sheet: View>: View {
     NudgeColor.sky.ignoresSafeArea()
         .nudgeSheet(isPresented: $shown, height: .full) {
             NudgeSheet(eyebrow: "Who is it with?") {
-                ForEach(["Jeun", "Noah", "Priya", "Sam"], id: \.self) { name in
+                ForEach(["Jane", "Noah", "Priya", "Sam"], id: \.self) { name in
                     NudgeField("Friend") { Text(name) }
                 }
             } footer: {
