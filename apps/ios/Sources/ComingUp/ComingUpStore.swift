@@ -123,12 +123,17 @@ struct ComingUpMonth: Identifiable, Equatable {
     /// The same, by id, as the cards read them.
     private(set) var repeats: [String: PromiseCalls.RepeatDates] = [:]
     private let api: Client
+    private let lastUpdated: LastUpdated
     /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
     private var readsStarted = 0
     private var readShown = 0
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    init(api: Client) { self.api = api }
+    /// - Parameter lastUpdated: told how each read went.
+    init(api: Client, lastUpdated: LastUpdated = LastUpdated()) {
+        self.api = api
+        self.lastUpdated = lastUpdated
+    }
 
     private var daysAhead: [ComingUpDay] {
         guard case .loaded(let days, let months) = state else { return [] }
@@ -188,7 +193,10 @@ struct ComingUpMonth: Identifiable, Equatable {
         let (copy, made) = await SavedCopy.$reading.withValue(true) {
             (try? await api.getComingUp().ok.body.json, await madeOnToday())
         }
-        if let copy, !showsAhead() { show(copy, savedFor: today, made: made) }
+        if let copy, !showsAhead() {
+            show(copy, savedFor: today, made: made)
+            lastUpdated.opened(.comingUp)
+        }
         if case .loaded = state { return true }
         return false
     }
@@ -210,15 +218,19 @@ struct ComingUpMonth: Identifiable, Equatable {
     func load() async {
         readsStarted += 1
         let read = readsStarted
+        lastUpdated.started(.comingUp)
+        defer { lastUpdated.ended(.comingUp) }
         do {
             let body = try await api.getComingUp().ok.body.json
             guard read > readShown else { return }
             readShown = read
             show(body)
+            lastUpdated.answered(.comingUp)
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
             guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/coming-up failed: \(String(describing: type(of: error)), privacy: .public)")
+            lastUpdated.missed(.comingUp)
             let opened = await openSaved()
             if !opened { state = .failed }
         }

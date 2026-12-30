@@ -86,7 +86,7 @@ import UIKit
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
             accessToken: { realToken })
-        return HomeView(api: api, account: "voice-over-test", isTestUser: false, signOut: {})
+        return HomeView(api: api, account: "voice-over-test", isTestUser: false, copySaved: { _ in nil }, signOut: {})
             .environment(PushNotifications())
     }
 }

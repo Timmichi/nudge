@@ -16,6 +16,8 @@ struct HomeView: View {
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
+    /// When each tab was last read, for the line under its title.
+    @State private var lastUpdated: LastUpdated
     @State private var settingsShown = false
     /// The tabs, the drawer and the bottom (spec 009).
     @State private var chrome = ChromeState()
@@ -57,6 +59,8 @@ struct HomeView: View {
     @State private var sends = TimeZoneSends()
     /// Bumped to send the time zone again.
     @State private var attempt = 0
+    /// The latest attempt the server answered.
+    @State private var answeredAttempt: Int?
     /// Bumped after a time-zone send (see the task below), so Today loads in the zone the server has.
     @State private var refresh = 0
     /// The zone the server last accepted: the one its "today" is in.
@@ -66,13 +70,20 @@ struct HomeView: View {
     @Environment(PushNotifications.self) private var push
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// - Parameter account: who's signed in, so the chat and the note kept on this phone are theirs alone.
-    init(api: Client, account: String, isTestUser: Bool, signOut: @escaping () async -> Void) {
+    /// - Parameters:
+    ///   - account: who's signed in, so the chat and the note kept on this phone are theirs alone.
+    ///   - copySaved: when the copy a tab opens with was saved.
+    init(
+        api: Client, account: String, isTestUser: Bool, copySaved: @escaping (TabBar.Tab) -> Date?,
+        signOut: @escaping () async -> Void
+    ) {
         self.api = api
         self.isTestUser = isTestUser
         self.signOut = signOut
-        let friends = FriendsStore(api: api)
-        let today = TodayStore(api: api)
+        let lastUpdated = LastUpdated(copySaved: copySaved)
+        _lastUpdated = State(initialValue: lastUpdated)
+        let friends = FriendsStore(api: api, lastUpdated: lastUpdated)
+        let today = TodayStore(api: api, lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
         _checkIn = State(
@@ -81,8 +92,10 @@ struct HomeView: View {
                     CheckInStore.today(shown: today.board?.days.first?.date)
                 })
         _flameScreens = State(initialValue: FlameScreens(account: account))
-        _comingUp = State(initialValue: ComingUpStore(api: api))
-        _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
+        _comingUp = State(initialValue: ComingUpStore(api: api, lastUpdated: lastUpdated))
+        _notes = State(
+            initialValue: NoteListStore(
+                api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -429,13 +442,16 @@ struct HomeView: View {
                 .nudgeSky()
             }
         }
+        .environment(lastUpdated)
         .task(id: attempt) {
+            let opened = Date.now
             let zone = TimeZone.current.identifier
             guard let result = await sends.send({ [api] in await AccountSync.send(timeZone: zone, to: api) }) else {
                 return
             }
             // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
             guard !Task.isCancelled else { return }
+            if result != .failed { answeredAttempt = attempt }
             // Once Today shows, a resend that couldn't get through (offline, say) leaves it showing; the next one
             // tries again. Any other answer, a refused sign-in included, replaces it.
             // Today loads again once the server has this zone, or when it already had it and only this send failed (the
@@ -444,6 +460,7 @@ struct HomeView: View {
             if result == .ready { savedZone = zone }
             if result == .ready || (result == .failed && zone == savedZone) { refresh += 1 }
             if result == .failed {
+                lastUpdated.waited(since: opened, answered: false)
                 await openSaved()
                 if account == .ready { return }
             }
@@ -451,7 +468,9 @@ struct HomeView: View {
         }
         // A slow server: 2 seconds after each open, Nudge shows what this phone last read (specs/020-offline, "Opening").
         .task(id: attempt) {
+            let opened = Date.now
             guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            lastUpdated.waited(since: opened, answered: answeredAttempt == attempt)
             await openSaved()
         }
         // The connection came back while Nudge is open: everything is read again.

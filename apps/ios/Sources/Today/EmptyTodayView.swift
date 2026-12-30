@@ -24,6 +24,7 @@ struct EmptyTodayView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// On screen long enough for the scroll bar to flash.
     @State private var settled = false
+    @Environment(LastUpdated.self) private var lastUpdated: LastUpdated?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,6 +34,7 @@ struct EmptyTodayView: View {
             )
             .padding(.top, 2)
             .nudgeFadesUnderGlass()
+            OfflineLine(lastUpdated?.line(for: .today), onSoftPage: false).nudgeFadesUnderGlass()
             if !typeSize.isAccessibilitySize { strip }
             GeometryReader { page in
                 ScrollView {

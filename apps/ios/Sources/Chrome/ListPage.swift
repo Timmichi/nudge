@@ -96,12 +96,15 @@ struct ListTabsHeader: View {
     let onMenu: () -> Void
     /// Friends' Add a friend, at the right of the bar on Friends only.
     let onAddFriend: () -> Void
+    @Environment(LastUpdated.self) private var lastUpdated: LastUpdated?
 
     var body: some View {
         let tab = chrome.listTab
         let shown = chrome.tab != .today
         let collapse = shown ? HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0) : 0
-        PageHeaderBar(title: tab.rawValue, collapse: collapse, onMenu: onMenu) {
+        PageHeaderBar(
+            title: tab.rawValue, collapse: collapse, offline: lastUpdated?.line(for: tab), onMenu: onMenu
+        ) {
             if shown && tab == .friends {
                 Chip(systemImage: "person.badge.plus", label: "Add a friend", action: onAddFriend)
                     // In and out with the page, not on the tab bar's spring.

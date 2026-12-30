@@ -340,7 +340,7 @@ import Testing
                 + #""friends":[],"done":0,"total":0}],"streak":null}"#)
         let server = FakeServer(Array(repeating: rest, count: 200))
         server.then(answer, for: Self.messages)
-        let home = HomeView(api: api(server), account: account, isTestUser: false, signOut: {})
+        let home = HomeView(api: api(server), account: account, isTestUser: false, copySaved: { _ in nil }, signOut: {})
         try await onScreen(home.environment(push)) { try await check($0, server) }
     }
 
