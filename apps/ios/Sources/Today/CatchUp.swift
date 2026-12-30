@@ -91,10 +91,9 @@ extension TodayStore {
     func caughtUp(
         with friendId: String, name: String, id: UUID, by countsAs: CountsAs, details: String?, on day: String?
     ) async -> Saving.Answer<CatchUpCalls.Made> {
-        let nudge = board?.days.first?.open.first { $0.kind == .rhythm && $0.friends.contains { $0.id == friendId } }
         let id = id.uuidString.lowercased()
         let change = WaitingChange(
-            id: id, bubbleId: nudge?.id ?? id,
+            id: id, bubbleId: nudgeToCatchUp(with: friendId) ?? id,
             what: .caughtUp(friendId: friendId, countsAs: countsAs, day: day, details: details), madeAt: .now,
             stars: countsAs.stars)
         var answer = Saving.Answer<CatchUpCalls.Made>.failed(neverLeft: true)
@@ -110,6 +109,11 @@ extension TodayStore {
                 undo: Undo(bubbleId: change.bubbleId, changeId: id, stars: change.stars, waiting: true))
         }
         return answer
+    }
+
+    /// "Catch up with Leo" on Today, which any catch-up with them answers.
+    func nudgeToCatchUp(with friendId: String) -> String? {
+        board?.days.first?.open.first { $0.kind == .rhythm && $0.friends.contains { $0.id == friendId } }?.id
     }
 
     /// Done from Show up now or welcome back: "Catch up with Leo" catches you up by what you opened, a text or a call;

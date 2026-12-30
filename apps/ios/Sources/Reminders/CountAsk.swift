@@ -23,8 +23,15 @@ extension TodayStore {
     func countCatchUp(_ asked: CountAsk, with friend: FriendItem, as kind: CountsAs) async {
         let started = ContinuousClock.now
         let name = plainName(friend.name)
-        await save("Count a reminder", hiding: nil, bubble: asked.id) { [api] in
-            await PromiseCalls.caughtUp(api, friendId: friend.id, id: asked.id, countsAs: kind)
+        let change = WaitingChange(
+            id: asked.id, bubbleId: nudgeToCatchUp(with: friend.id) ?? asked.id,
+            what: .caughtUp(friendId: friend.id, countsAs: kind, day: nil), madeAt: .now, stars: kind.stars)
+        await save(
+            "Count a reminder", hiding: nil, bubble: asked.id, stars: change.stars,
+            waiting: (change, .done(kind, name, stars: change.stars, keptYourWord: 0))
+        ) { [api] in
+            await PromiseCalls.caughtUp(
+                api, friendId: friend.id, id: asked.id, countsAs: kind, madeAt: change.madeAt)
         } then: { [weak self] counted in
             guard let self else { return }
             self.show(
@@ -38,13 +45,18 @@ extension TodayStore {
 }
 
 extension PromiseCalls {
-    /// POST /friends/:id/caught-up, done today. A resend with the same `id` answers the catch-up already made.
-    static func caughtUp(_ api: Client, friendId: String, id: String, countsAs: CountsAs) async -> Saving.Answer<Kept> {
+    /// POST /friends/:id/caught-up, done the day you tapped. A resend with the same `id` answers the catch-up already
+    /// made.
+    static func caughtUp(
+        _ api: Client, friendId: String, id: String, countsAs: CountsAs, madeAt: Date
+    ) async -> Saving.Answer<Kept> {
         guard let kind = Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload(rawValue: countsAs.rawValue) else {
             return .refused("bad_request")
         }
         do {
-            switch try await api.caughtUp(path: .init(id: friendId), body: .json(.init(id: id, countsAs: kind))) {
+            switch try await api.caughtUp(
+                path: .init(id: friendId), body: .json(.init(id: id, countsAs: kind, madeAt: madeAt)))
+            {
             case .created(let created):
                 let body = try created.body.json
                 return .saved(

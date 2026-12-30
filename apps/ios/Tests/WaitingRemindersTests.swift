@@ -18,8 +18,8 @@ import Testing
 
     private static let today = NudgeDay.of(.now)
 
-    private static func reminder(day: String? = today, done: Bool = false) -> String {
-        #"{"id":"r1","friendId":null,"what":"Call Mom","details":"","happensOn":null,"#
+    private static func reminder(friend: Bool = false, day: String? = today, done: Bool = false) -> String {
+        #"{"id":"r1","friendId":\#(friend ? #""mom""# : "null"),"what":"Call Mom","details":"","happensOn":null,"#
             + #""day":\#(day.map { #""\#($0)""# } ?? "null"),"pings":[],"promiseId":null,"on":true,"#
             + #""done":\#(done),"daysLate":null}"#
     }
@@ -34,8 +34,8 @@ import Testing
     }
 
     /// The app opened on one reminder, with no connection from here on but for reading Today.
-    private func opened() async throws -> (TodayStore, ReminderItem) {
-        server.today = Self.today(Self.reminder())
+    private func opened(friend: Bool = false) async throws -> (TodayStore, ReminderItem) {
+        server.today = Self.today(Self.reminder(friend: friend))
         let store = TodayStore(api: api, clock: ManualClock(), retryPause: .zero, waiting: waiting)
         await store.load()
         return (store, try #require(store.board?.reminders.first))
@@ -123,6 +123,22 @@ import Testing
         #expect(store.board?.reminders.map(\.id) == ["r1"])
         #expect(store.board?.reminders.map(\.day) == [nil])
         #expect(store.pill?.kind == .note("Moved to No day yet", detail: "Call Mom"))
+    }
+
+    // Ticked and counted with no connection: asked right away, the stars go up, and both are sent later, the catch-up for
+    // when you said so. Break: the question only once it's saved, or the catch-up lost.
+    @Test func countingATickWithNoConnectionWaits() async throws {
+        let (store, row) = try await opened(friend: true)
+        await store.markDone(row)
+        guard case .count(let asked)? = store.sheet else { return #expect(Bool(false), "Nothing was asked") }
+        let mom = FriendItem(
+            id: "mom", name: "Mom", firstName: "Mom", middleName: nil, lastName: nil, contactId: nil, rhythmDays: 7,
+            birthday: nil, pips: 0, onBreak: nil, status: "")
+        await store.countCatchUp(asked, with: mom, as: .call)
+        #expect(store.starTotal == 100 + CountsAs.call.stars)
+        #expect(waiting.all.count == 2)
+        let body = try #require(sent(to: "/v1/friends/mom/caught-up").first)
+        #expect(body["id"] as? String == asked.id && body["madeAt"] != nil)
     }
 
     // New words can't wait on the phone yet, so they don't go past a tick that does. Break: the words saved on the server
