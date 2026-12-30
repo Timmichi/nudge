@@ -730,6 +730,12 @@
             "nullable": true,
             "type": "string"
           },
+          "nextDates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "remind": {
             "type": "object",
             "properties": {
@@ -1862,6 +1868,12 @@
           "next": {
             "nullable": true,
             "type": "string"
+          },
+          "nextDates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "remind": {
             "type": "object",

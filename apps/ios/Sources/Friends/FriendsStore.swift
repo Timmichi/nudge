@@ -191,7 +191,7 @@ struct FriendGroup: Identifiable, Equatable {
     func repeats(with id: String) async -> [RepeatItem]? {
         do {
             return try await api.listRegulars(query: .init(friendId: id)).ok.body.json.regulars
-                .compactMap(RepeatItem.init)
+                .compactMap { RepeatItem($0) }
         } catch {
             guard !Task.isCancelled else { return nil }
             Self.log.error("GET /v1/regulars failed: \(String(describing: type(of: error)), privacy: .public)")

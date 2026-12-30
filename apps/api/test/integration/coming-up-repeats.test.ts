@@ -38,6 +38,7 @@ interface Repeating {
   friendIds: string[];
   words: string;
   next: string;
+  nextDates: string[];
 }
 interface Answer {
   days: Listed[];
@@ -104,6 +105,23 @@ describe("a repeating promise in Coming up", () => {
     expect(await comingUp(a)).toMatchObject({ days: [{ date: "2026-12-26" }], months: [january] });
     expect((await call(a, "POST", `/v1/bubbles/${friday}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
     expect(await comingUp(a)).toMatchObject({ days: [], months: [january] });
+  });
+
+  // For a phone with no connection: what is next on each day until Mon Dec 21. Break: a date you skipped among them, one
+  // past the last date, or fewer than the week an offline phone shows.
+  it("says its next date for each of the next 7 days", async () => {
+    const a = await signedUp("America/New_York");
+    const june = await friend(a, "June");
+    const gym = await repeats(a, "Gym", [june], monWedFri);
+    await repeats(a, "Walk", [june], { every: "day", endsOn: "2026-12-16" });
+    await repeats(a, "Rent", [], { every: "month", monthDay: 22 });
+    expect((await call(a, "POST", `/v1/regulars/${gym}/skip`, { actionId: randomUUID(), day: "2026-12-16" })).statusCode).toBe(200);
+    const dates = Object.fromEntries((await comingUp(a)).repeating.map(({ text, nextDates }) => [text, nextDates]));
+    expect(dates).toEqual({
+      Gym: ["2026-12-14", "2026-12-18", "2026-12-21"],
+      Walk: ["2026-12-14", "2026-12-15", "2026-12-16"],
+      Rent: ["2026-12-22"],
+    });
   });
 
   // Tuesday's Gym is moved to Friday, before the next Tuesday. Break: the next Tuesday there too, though Friday's is next.

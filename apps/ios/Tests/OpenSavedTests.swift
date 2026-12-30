@@ -109,6 +109,76 @@ import Testing
         #expect(days.map(\.date) == [Self.day(1)])
     }
 
+    /// Something that repeats, by its next dates on the days from when it was read.
+    private static func regular(_ id: String, countsAs: String?, next dates: [Int]) -> String {
+        let dates = dates.map { "\"\(day($0))\"" }
+        return
+            #"{"id":"\#(id)","friendIds":[],"text":"\#(id)","details":"","countsAs":\#(countsAs.map { "\"\($0)\"" } ?? "null"),"#
+            + #""place":null,"time":null,"repeat":{"every":"day","startsOn":"2026-12-01"},"words":"","next":\#(dates[0]),"#
+            + #""nextDates":[\#(dates.joined(separator: ","))],"remind":{"on":false,"pings":null},"endedAt":null,"recent":null}"#
+    }
+
+    // Read 2 days ago, when Gym's next date was today's and Vitamins' was yesterday's. Break: either one gone from Coming
+    // up now its day is here, on today's list instead of its next day, or Rent there twice.
+    @Test func whatRepeatsIsOnItsNextDateInTheCopy() async throws {
+        let gym = Self.regular("Gym", countsAs: "meet_up", next: [0, 7])
+        let vitamins = Self.regular("Vitamins", countsAs: nil, next: Array(-2...5))
+        let rent = Self.regular("Rent", countsAs: nil, next: [20])
+        let on = { (ahead: Int, item: String) in
+            #"{"date":"\#(Self.day(ahead))","name":"Tue","items":[{"type":"repeat","repeat":\#(item)}]}"#
+        }
+        let month = String(Self.day(20).prefix(7))
+        let read = FakeServer.Answer.json(
+            .ok,
+            #"{"days":[\#(on(-1, vitamins)),\#(on(0, gym))],"months":[{"month":"\#(month)","name":"Later","count":0,"#
+                + #""days":[\#(on(20, rent))]}],"noDayYet":[],"repeating":[\#(gym),\#(vitamins),\#(rent)]}"#)
+        _ = try await api([read]).getComingUp().ok
+
+        let store = ComingUpStore(api: api([]))
+        await store.load()
+        guard case .loaded(let days, let months) = store.state else {
+            Issue.record("expected Coming up, got \(store.state)")
+            return
+        }
+        #expect(
+            days.map { "\($0.date) \($0.rows.map(\.id))" } == [
+                "\(Self.day(1)) [\"Vitamins\"]", "\(Self.day(7)) [\"Gym\"]",
+            ])
+        #expect(months.map(\.name) == ["Later"])
+        #expect(months.first?.days.flatMap(\.rows).map(\.id) == ["Rent"])
+        #expect(store.repeating.map(\.next) == [Self.day(0), Self.day(0), Self.day(20)])
+    }
+
+    // Read yesterday, Gym's day: its next is 2 days ahead, moved to 7 PM that once, and Walk's is tomorrow. Break: that
+    // Gym at its usual 6 PM in Coming up while Today says 7 PM, or Gym still above Walk in Repeating.
+    @Test func aDateChangedByItselfIsAsYouChangedItInTheCopy() async throws {
+        let gym = Self.regular("Gym", countsAs: "meet_up", next: [-1, 2])
+        let walk = Self.regular("Walk", countsAs: "meet_up", next: [1])
+        let made = Self.bubble("gym-once", Self.day(2)).replacingOccurrences(
+            of: #""time":null,"state":"open","label":"Promise""#,
+            with: #""time":"19:00","state":"open","label":"Promise · 7 PM","repeat":{"words":"Mon","regularId":"Gym"}"#)
+        let days = (-1..<6).map { ahead in
+            #"{"date":"\#(Self.day(ahead))","name":"Tue","bubbles":[\#(ahead == 2 ? made : "")],"friends":[],"#
+                + #""done":0,"total":0,"reminders":[]}"#
+        }
+        let reading = api([
+            .json(.ok, #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(days.joined(separator: ","))]}"#),
+            .json(.ok, #"{"days":[],"months":[],"noDayYet":[],"repeating":[\#(gym),\#(walk)]}"#),
+        ])
+        _ = try await reading.getToday().ok
+        _ = try await reading.getComingUp().ok
+
+        let store = ComingUpStore(api: api([]))
+        await store.load()
+        guard case .loaded(let ahead, _) = store.state else {
+            Issue.record("expected Coming up, got \(store.state)")
+            return
+        }
+        #expect(ahead.map { $0.rows.map(\.id) } == [["Walk"], ["gym-once"]])
+        #expect(ahead.last?.items.first?.detail == "Meet up · 7 PM")
+        #expect(store.repeating.map(\.id) == ["Walk", "Gym"])
+    }
+
     // Spec: a copy more than 6 days old has no Today left, and says when it was read. Break: day 6 already refused, or
     // day 7 showing an empty or old board.
     @Test(arguments: [(6, true), (7, false)]) func aCopyLastsSixDays(daysAgo: Int, opens: Bool) async throws {

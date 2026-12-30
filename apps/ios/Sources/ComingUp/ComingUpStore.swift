@@ -58,6 +58,15 @@ enum ComingUpRow: Identifiable, Equatable {
         }
     }
 
+    /// The repeat it's a date of; nil for one that doesn't repeat.
+    var regularId: String? {
+        switch self {
+        case .promise(let item): item.promise?.repeats?.regularId
+        case .reminder(let reminder): reminder.regularId
+        case .notMade(let item): item.id
+        }
+    }
+
     var isPromise: Bool {
         switch self {
         case .promise: true
@@ -176,10 +185,26 @@ struct ComingUpMonth: Identifiable, Equatable {
             return days.allSatisfy { $0.date > today }
         }
         guard !showsAhead() else { return true }
-        let copy = try? await SavedCopy.$reading.withValue(true) { try await api.getComingUp().ok.body.json }
-        if let copy, !showsAhead() { show(copy, after: today) }
+        let (copy, made) = await SavedCopy.$reading.withValue(true) {
+            (try? await api.getComingUp().ok.body.json, await madeOnToday())
+        }
+        if let copy, !showsAhead() { show(copy, savedFor: today, made: made) }
         if case .loaded = state { return true }
         return false
+    }
+
+    /// The dates Today's days have, each with its own time, words and friends: one changed by itself isn't as its repeat
+    /// says.
+    private func madeOnToday() async -> [ComingUpDay] {
+        guard case .loaded(let board) = await TodayBoard.load(from: api),
+            let days = try? await api.getToday().ok.body.json.days
+        else { return [] }
+        return zip(board.days, days).map { day, read in
+            ComingUpDay(
+                date: day.date,
+                rows: day.open.compactMap { item in item.promise.map { .promise(Self.item(item, $0)) } }
+                    + (read.reminders ?? []).map { .reminder(ReminderCalls.item($0)) })
+        }
     }
 
     func load() async {
@@ -199,20 +224,59 @@ struct ComingUpMonth: Identifiable, Equatable {
         }
     }
 
-    /// - Parameter today: with a saved copy, the days up to this one are over or on Today.
-    private func show(_ body: Operations.getComingUp.Output.Ok.Body.jsonPayload, after today: String = "") {
+    /// - Parameters:
+    ///   - today: with a saved copy, the day it's shown on.
+    ///   - made: with a saved copy, what Today's copy has on each day.
+    private func show(
+        _ body: Operations.getComingUp.Output.Ok.Body.jsonPayload, savedFor today: String? = nil,
+        made: [ComingUpDay] = []
+    ) {
         noDayYet = body.noDayYet.map(ReminderCalls.item)
-        repeating = (body.repeating ?? []).compactMap(RepeatItem.init)
+        repeating = (body.repeating ?? []).compactMap { RepeatItem($0) }
         repeats = PromiseCalls.plans(body).repeats
         // A day left with nothing this build shows isn't listed, and a month counts what it shows.
-        state = .loaded(
-            days: body.days.map(Self.day).filter { !$0.rows.isEmpty && $0.date > today },
-            months: body.months.compactMap { month in
-                let days = month.days.map(Self.day).filter { !$0.rows.isEmpty && $0.date > today }
-                let count = days.reduce(0) { $0 + $1.rows.count }
-                return days.isEmpty
-                    ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
+        let days = body.days.map(Self.day).filter { !$0.rows.isEmpty }
+        let months = body.months.compactMap { month in
+            Self.month(month.month, month.name, month.days.map(Self.day).filter { !$0.rows.isEmpty })
+        }
+        guard let today else {
+            state = .loaded(days: days, months: months)
+            return
+        }
+        // Their next dates have moved since the server put them in order.
+        repeating.sort { $0.next < $1.next }
+        let next = (body.repeating ?? []).compactMap { RepeatItem($0, from: LocalDay.adding(1, to: today)) }
+        state = Self.saved(days, months, next, made, on: today)
+    }
+
+    /// A saved copy as it reads on `today`: the days up to it are over or on Today, and what repeats is on its next date
+    /// after it, which the copy has no row for when it was another then.
+    private static func saved(
+        _ days: [ComingUpDay], _ months: [ComingUpMonth], _ repeating: [RepeatItem], _ made: [ComingUpDay],
+        on today: String
+    ) -> State {
+        var rows = Dictionary(uniqueKeysWithValues: (days + months.flatMap(\.days)).map { ($0.date, $0.rows) })
+        for item in repeating where rows[item.next]?.contains(where: { $0.regularId == item.id }) != true {
+            let day = rows[item.next] ?? []
+            // shortcut: last of the day's promises or reminders whatever its time, until the server answers.
+            let place = item.isPromise ? day.firstIndex { !$0.isPromise } : nil
+            let row = made.first { $0.date == item.next }?.rows.first { $0.regularId == item.id }
+            rows[item.next, default: []].insert(row ?? .notMade(item), at: place ?? day.endIndex)
+        }
+        let ahead = rows.filter { $0.key > today }.map(ComingUpDay.init).sorted { $0.date < $1.date }
+        let last = LocalDay.adding(14, to: today)
+        let later = Dictionary(grouping: ahead.filter { $0.date > last }) { String($0.date.prefix(7)) }
+        return .loaded(
+            days: ahead.filter { $0.date <= last },
+            months: later.sorted { $0.key < $1.key }.compactMap { key, days in
+                let name = months.first { $0.month == key }?.name
+                return month(key, name ?? LocalDay.words("\(key)-01", .dateTime.month(.wide)), days)
             })
+    }
+
+    private static func month(_ month: String, _ name: String, _ days: [ComingUpDay]) -> ComingUpMonth? {
+        guard !days.isEmpty else { return nil }
+        return ComingUpMonth(month: month, name: name, count: days.reduce(0) { $0 + $1.rows.count }, days: days)
     }
 
     private typealias Day = Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload
@@ -239,7 +303,14 @@ struct ComingUpMonth: Identifiable, Equatable {
     ) -> ComingUpRow? {
         if let promise { return .promise(item(promise)) }
         if let reminder { return .reminder(ReminderCalls.item(reminder)) }
-        return notMade.flatMap(RepeatItem.init).map(ComingUpRow.notMade)
+        return notMade.flatMap { RepeatItem($0) }.map(ComingUpRow.notMade)
+    }
+
+    private static func item(_ item: TodayBoard.Item, _ promise: PromiseItem) -> ComingUpItem {
+        ComingUpItem(
+            id: item.id, text: promise.text, details: promise.details, countsAs: item.countsAs, label: item.label,
+            friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) }, promise: promise,
+            shortSentence: item.shortSentence, repeats: promise.repeats?.words)
     }
 
     private static func item(_ promise: Components.Schemas.Bubble) -> ComingUpItem {
