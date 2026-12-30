@@ -139,6 +139,43 @@ import Testing
         #expect(store.message == nil)
     }
 
+    // Undo while the delete itself is out: the restore goes once that's answered. Break: the restore there first, so the
+    // note ends up in Recently deleted and off the list.
+    @Test func undoWhileTheDeleteIsSentRestoresItAfter() async {
+        let server = FakeServer([Self.list, .offline])
+        let store = await deleted(server)
+        let slow = FakeServer.Held(Self.gone)
+        server.answers = [.held(slow), .json(.ok, Self.note("b", "Words of b") + "}")]
+        let sending = Task { await store.sendUnsent() }
+        await slow.sent()
+        await store.undoDelete()
+        #expect(words(store) == ["Words of a", "Words of b", "Words of c"] && store.message == nil)
+        #expect(changes(server).last == "DELETE /v1/notes/one/b")
+        slow.release()
+        await sending.value
+        #expect(changes(server).last == "POST /v1/notes/one/b/restore")
+        #expect(words(store) == ["Words of a", "Words of b", "Words of c"] && store.message == nil)
+    }
+
+    // Two deletes waiting, and Undo of one while the other is sent. Break: the one you undid deleted anyway.
+    @Test func undoWhileAnotherDeleteIsSentKeepsIt() async {
+        let server = FakeServer([Self.list, .offline, .offline])
+        let store = store(server)
+        await store.load()
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        for note in list.notes.prefix(2) { await store.delete(note) }
+        #expect(store.message?.kind == .deleted("b"))
+        let slow = FakeServer.Held(Self.gone)
+        server.answers = [.held(slow), Self.gone]
+        let sending = Task { await store.sendUnsent() }
+        await slow.sent()
+        await store.undoDelete()
+        slow.release()
+        await sending.value
+        #expect(words(store) == ["Words of b", "Words of c"])
+        #expect(changes(server) == ["a", "b", "a"].map { "DELETE /v1/notes/one/\($0)" })
+    }
+
     // Break: a delete the server refuses later leaving the note gone here and still there, with nothing to say so.
     @Test func aDeleteRefusedLaterComesBack() async {
         let server = FakeServer([Self.list, .offline])

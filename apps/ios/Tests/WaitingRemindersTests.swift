@@ -125,6 +125,54 @@ import Testing
         #expect(store.pill?.kind == .note("Moved to No day yet", detail: "Call Mom"))
     }
 
+    // Swiped back while the tick from before is being sent: the server gets the tick first, so the last swipe wins.
+    // Break: both sent at once, which can leave it done.
+    @Test func aSwipeBackGoesAfterATickBeingSent() async throws {
+        let (store, row) = try await opened()
+        await store.markDone(row)
+        let slow = FakeServer.Held(.json(.ok, Self.reminder(done: true)))
+        server.then(.held(slow), for: "/v1/reminders/r1/done")
+        server.then(.json(.ok, Self.reminder()), for: "/v1/reminders/r1/not-done")
+        let sending = Task { await store.sendWaiting() }
+        await slow.sent()
+        let back = Task { await store.notDone(row) }
+        #expect(await eventually { store.board?.reminders.map(\.done) == [false] })
+        #expect(waiting.all.map(\.what) == [.tick(true), .tick(false)])
+        for _ in 0..<50 { await Task.yield() }
+        #expect(!server.requests.contains { $0.path == "/v1/reminders/r1/not-done" })
+        slow.release()
+        _ = await (sending.value, back.value)
+        #expect(server.requests.contains { $0.path == "/v1/reminders/r1/not-done" } && waiting.all.isEmpty)
+    }
+
+    // Ticked and swiped back with no connection, one with no day is still on Coming up. Break: gone from No day yet until
+    // both are sent.
+    @Test func aSwipeBackPutsItBackUnderNoDayYet() async throws {
+        let (store, row) = try await opened()
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        server.then(
+            .json(.ok, #"{"days":[],"months":[],"noDayYet":[\#(Self.reminder(day: nil))],"repeating":[]}"#),
+            for: "/v1/coming-up")
+        await comingUp.load()
+        await store.markDone(row)
+        #expect(comingUp.noDayYet.isEmpty)
+        await store.notDone(row)
+        #expect(comingUp.noDayYet.map(\.id) == ["r1"])
+    }
+
+    // Undo of Remind me takes what you changed on it since too. Break: the reminder still in the tray after Undo, then
+    // "Couldn't save" for one you undid.
+    @Test func undoOfRemindMeTakesItsChangesToo() async throws {
+        let (store, _) = try await opened()
+        await store.remindMe(friendId: nil, what: "Basketball")
+        let undo = try #require(store.pill?.undo)
+        let made = try #require(store.board?.reminders.last)
+        #expect(await store.changeWords(made, from: "Basketball", to: "Tennis"))
+        #expect(store.board?.reminders.map(\.what) == ["Call Mom", "Tennis"])
+        await store.undo(undo)
+        #expect(store.board?.reminders.map(\.what) == ["Call Mom"] && waiting.all.isEmpty)
+    }
+
     // Ticked and counted with no connection: asked right away, the stars go up, and both are sent later, the catch-up for
     // when you said so. Break: the question only once it's saved, or the catch-up lost.
     @Test func countingATickWithNoConnectionWaits() async throws {
