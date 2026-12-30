@@ -64,6 +64,8 @@ export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repe
 };
 
 export interface NewReminder {
+  // null: the database makes one.
+  id: string | null;
   actionId: string;
   friendId: string | null;
   what: string;
@@ -98,7 +100,7 @@ type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 export type Made =
   | { status: "made" | "resent"; reminder: Reminder }
   | Refused
-  | { status: "not_open" | "not_skippable" | "bad_request" };
+  | { status: "not_open" | "not_skippable" | "bad_request" | "id_taken" };
 // not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; no_undo: an actionId sent for a
 // promise's own reminder, whose Remind me Undo wouldn't switch back; past_day: WHEN IT HAPPENS sent for a day before
 // today; one_date: WHEN IT HAPPENS sent for one date of a repeat, which has none.
@@ -273,6 +275,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
 
     make(userId, timeZone, now, made, tap = tapOf({ timeZone }, undefined, now)) {
       return inTransaction(pool, async (db) => {
+        // One at a time for you, so a resend that arrives with the first waits, and answers what the first made.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const existing = await db.query<{ id: string }>("select id from reminders where user_id = $1 and action_id = $2", [
           userId,
           made.actionId,
@@ -283,6 +287,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           // A resend of one since deleted is not found, as a promise's is.
           return reminder === null || reminder.deleted ? { status: "not_found" } : { status: "resent", reminder: shown(reminder) };
         }
+        if (made.id !== null && (await db.query("select 1 from reminders where id = $1", [made.id])).rowCount !== 0) return { status: "id_taken" };
         if (beforeToday(tap.today, made.happensOn)) return { status: "bad_request" };
         if (!(await allYourFriends(db, userId, made.friendId === null ? [] : [made.friendId]))) return { status: "not_found" };
         // A day with no time has no ping (Tim, 2026-12-22): it waits in the tray on its day.
@@ -295,21 +300,13 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           if (skipped.status !== "answered") return { status: skipped.status };
         }
         const inserted = await db.query<{ id: string }>(
-          `insert into reminders (user_id, friend_id, what, details, happens_on, day, action_id)
-           values ($1, $2, $3, $4, $5, $6, $7)
-           on conflict (user_id, action_id) do nothing returning id`,
-          [userId, made.friendId, made.what, made.details, made.happensOn, day, made.actionId],
+          `insert into reminders (id, user_id, friend_id, what, details, happens_on, day, action_id)
+           values (coalesce($8, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7)
+           returning id`,
+          [userId, made.friendId, made.what, made.details, made.happensOn, day, made.actionId, made.id],
         );
         const id = inserted.rows[0]?.id;
-        // The same actionId saved by a resend that got in first: that one is the reminder.
-        if (id === undefined) {
-          const first = await db.query<{ id: string }>("select id from reminders where user_id = $1 and action_id = $2", [
-            userId,
-            made.actionId,
-          ]);
-          const reminder = await read(db, userId, first.rows[0]?.id ?? "");
-          return reminder === null || reminder.deleted ? { status: "not_found" } : { status: "resent", reminder: shown(reminder) };
-        }
+        if (id === undefined) throw new Error("making the reminder returned no row");
         await addPings(db, id, pings.filter((ping) => allToCome(timeZone, [ping], now)));
         const reminder = await read(db, userId, id);
         if (reminder === null) throw new Error("a reminder just made can't be read");

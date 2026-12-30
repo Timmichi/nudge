@@ -19,7 +19,10 @@ export const What = z
   .refine((s) => !s.includes("\u0000"));
 const Pings = z.array(Ping).max(20);
 const NewReminder = z.object({
-  // The app's id for this reminder: a resend with it answers the reminder already made.
+  // The reminder's own id, made by the app so it can be changed before the server has it (specs/020-offline). Left out:
+  // the server makes one.
+  id: z.uuid().optional(),
+  // The app's id for this request: a resend with it answers the reminder already made.
   actionId: z.uuid(),
   // Left out: Just me.
   friendId: z.uuid().optional(),
@@ -51,7 +54,8 @@ const ChangeReminder = z.object({
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_ping", "no_ping"]) });
 // The nudge it answers can't be Skipped: answered already or not on today's board (not_open), or a rhythm nudge or a
 // promise (not_skippable).
-const NotSkippable = z.object({ error: z.enum(["not_open", "not_skippable"]) });
+// id_taken: the id sent is another reminder's.
+const NotMade = z.object({ error: z.enum(["not_open", "not_skippable", "id_taken"]) });
 
 export const present = (reminder: Reminder): z.infer<typeof ReminderShape> => reminder;
 
@@ -76,10 +80,11 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
             "as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the " +
             "friend isn't yours, or for a resend of one since deleted. fromBubbleId " +
             "(Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't " +
-            "yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.",
+            "yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made. id: the reminder's id, " +
+            "made by the app; 409 id_taken when it's another reminder's.",
           security: [{ bearerAuth: [] }],
           body: NewReminder,
-          response: { 200: ReminderShape, 201: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSkippable },
+          response: { 200: ReminderShape, 201: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotMade },
         },
       },
       async (request, reply) => {
@@ -89,6 +94,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         const moment = clock();
         const fromBubble = body.fromBubbleId === undefined ? null : { id: body.fromBubbleId, today: tapOf(account, body.madeAt, moment).tappedOn };
         const made = await reminders.make(account.id, account.timeZone, moment, {
+          id: body.id ?? null,
           actionId: body.actionId,
           friendId: body.friendId?.toLowerCase() ?? null,
           what: body.what,
@@ -100,7 +106,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         if (made.status === "made") return reply.code(201).send(present(made.reminder));
         if (made.status === "resent") return reply.code(200).send(present(made.reminder));
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (made.status === "not_open" || made.status === "not_skippable") return reply.code(409).send({ error: made.status });
+        if (made.status === "not_open" || made.status === "not_skippable" || made.status === "id_taken") return reply.code(409).send({ error: made.status });
         return reply.code(400).send({ error: made.status });
       },
     );

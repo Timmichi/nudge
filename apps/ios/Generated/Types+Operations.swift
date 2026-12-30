@@ -26144,7 +26144,7 @@ internal enum Operations {
     }
     /// Make a reminder, for a friend or Just me
     ///
-    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today. madeAt: when it was tapped, for one sent later: both are judged as of then (the day as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today. madeAt: when it was tapped, for one sent later: both are judged as of then (the day as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made. id: the reminder's id, made by the app; 409 id_taken when it's another reminder's.
     ///
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
@@ -26167,6 +26167,8 @@ internal enum Operations {
             internal enum Body: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json`.
                 internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/id`.
+                    internal var id: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/friendId`.
@@ -26211,6 +26213,7 @@ internal enum Operations {
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
+                    ///   - id:
                     ///   - actionId:
                     ///   - friendId:
                     ///   - what:
@@ -26220,6 +26223,7 @@ internal enum Operations {
                     ///   - fromBubbleId:
                     ///   - madeAt:
                     internal init(
+                        id: Swift.String? = nil,
                         actionId: Swift.String,
                         friendId: Swift.String? = nil,
                         what: Swift.String,
@@ -26229,6 +26233,7 @@ internal enum Operations {
                         fromBubbleId: Swift.String? = nil,
                         madeAt: Foundation.Date? = nil
                     ) {
+                        self.id = id
                         self.actionId = actionId
                         self.friendId = friendId
                         self.what = what
@@ -26239,6 +26244,7 @@ internal enum Operations {
                         self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
+                        case id
                         case actionId
                         case friendId
                         case what
@@ -26590,6 +26596,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case not_open = "not_open"
                             case not_skippable = "not_skippable"
+                            case id_taken = "id_taken"
                         }
                         /// - Remark: Generated from `#/paths/v1/reminders/POST/responses/409/content/json/error`.
                         internal var error: Operations.makeReminder.Output.Conflict.Body.jsonPayload.errorPayload

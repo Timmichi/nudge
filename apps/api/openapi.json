@@ -12650,7 +12650,7 @@
       "post": {
         "operationId": "makeReminder",
         "summary": "Make a reminder, for a friend or Just me",
-        "description": "pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today. madeAt: when it was tapped, for one sent later: both are judged as of then (the day as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.",
+        "description": "pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today. madeAt: when it was tapped, for one sent later: both are judged as of then (the day as of now once that was more than 6 days ago), and a ping whose time has passed since is left out; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made. id: the reminder's id, made by the app; 409 id_taken when it's another reminder's.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12658,6 +12658,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "actionId": {
                     "type": "string",
                     "format": "uuid",
@@ -12825,7 +12830,8 @@
                       "type": "string",
                       "enum": [
                         "not_open",
-                        "not_skippable"
+                        "not_skippable",
+                        "id_taken"
                       ]
                     }
                   },
