@@ -24,7 +24,9 @@ struct StoryFriend: View {
                     StoryBubbleChoice(title: flow.fullName, size: 124, isPicked: true) {
                         flow.go(to: .text)
                     } picture: {
+                        // A lit face, whatever mode the phone is in.
                         FriendFace(name: flow.fullName, photo: flow.photo, size: 108)
+                            .environment(\.colorScheme, .light)
                     }
                 }
                 HStack(alignment: .top, spacing: NudgeSpace.xxl) {

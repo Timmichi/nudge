@@ -21,30 +21,32 @@ struct StoryPage<Content: View, Foot: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             StoryTop(back: back, skip: skip)
-            ScrollView {
-                VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                    if let intro {
-                        Text(intro).font(NudgeFont.rowTitle).foregroundStyle(StoryColor.ink)
-                            .padding(.vertical, NudgeSpace.m).padding(.horizontal, NudgeSpace.l)
-                            .background(StoryColor.card, in: .rect(cornerRadius: 20))
-                            .padding(.bottom, NudgeSpace.s)
+            ScrollViewReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                        if let intro {
+                            Text(intro).font(NudgeFont.rowTitle).foregroundStyle(StoryColor.ink)
+                                .padding(.vertical, NudgeSpace.m).padding(.horizontal, NudgeSpace.l)
+                                .background(StoryColor.card, in: .rect(cornerRadius: 20))
+                                .padding(.bottom, NudgeSpace.s)
+                        }
+                        Text(title).storyTitle().accessibilityFocused($onTitle)
+                            // Any larger, a small iPhone breaks "remembered" in two.
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                        if let line { Text(line).storyLine() }
+                        content.padding(.top, NudgeSpace.m).environment(\.storyScroll, page)
+                        // Pinned, the largest text's buttons would cover the answers.
+                        if textSize.isAccessibilitySize { buttons }
                     }
-                    Text(title).storyTitle().accessibilityFocused($onTitle)
-                        // Any larger, a small iPhone breaks "remembered" in two.
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                    if let line { Text(line).storyLine() }
-                    content.padding(.top, NudgeSpace.m)
-                    // Pinned, the largest text's buttons would cover the answers.
-                    if textSize.isAccessibilitySize { buttons }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, NudgeSpace.m)
-                .padding(.horizontal, NudgeSpace.xxl)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.frame(in: .global).maxY
-                } action: {
-                    answersEnd.wrappedValue = $0
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, NudgeSpace.m)
+                    .padding(.horizontal, NudgeSpace.xxl)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .global).maxY
+                    } action: {
+                        answersEnd.wrappedValue = $0
+                    }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -98,6 +100,8 @@ struct StoryTop: View {
 extension EnvironmentValues {
     /// Where a page's answers end on screen, from its top.
     @Entry var storyAnswersEnd: Binding<CGFloat?> = .constant(nil)
+    /// Scrolls the page a box is on.
+    @Entry var storyScroll: ScrollViewProxy?
 }
 
 /// Something to type on the story's glass. It grows down as the words wrap, so you always see all you wrote, and
@@ -110,6 +114,13 @@ struct StoryTypeBox: View {
     let typing: FocusState<Bool>.Binding
     let onReturn: () -> Void
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.storyScroll) private var page
+
+    private struct Place: Equatable {
+        let height: CGFloat
+        let page: CGFloat
+        let isCut: Bool
+    }
 
     var body: some View {
         // The largest text needs the whole width, so the count goes under it.
@@ -134,5 +145,17 @@ struct StoryTypeBox: View {
             StoryLimit(text: text, limit: limit)
         }
         .storyField(isFocused: typing.wrappedValue)
+        .id(title)
+        // With large text or a small iPhone, the end of what you type would be under the keyboard. Only when the box
+        // grows or the keyboard opens, so you can still drag the page. To the top, because the page's bottom still
+        // counts from before the keyboard.
+        .onGeometryChange(for: Place.self) { box in
+            let seen = box.bounds(of: .scrollView)
+            return Place(
+                height: box.size.height, page: seen?.height ?? 0, isCut: (seen?.maxY ?? .infinity) < box.size.height)
+        } action: { old, new in
+            guard new.isCut, typing.wrappedValue, old.height != new.height || old.page != new.page else { return }
+            withAnimation { page?.scrollTo(title, anchor: .top) }
+        }
     }
 }

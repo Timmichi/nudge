@@ -7,7 +7,6 @@ struct StoryText: View {
     @State private var choosesWhen = false
     @State private var couldNotOpen = false
     @ScaledMetric(relativeTo: .headline) private var bubble: CGFloat = 248
-    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.openURL) private var openURL
 
     private var isNight: Bool { StoryTime.isNight(hour: flow.hour) }
@@ -54,15 +53,14 @@ struct StoryText: View {
     private var textNow: some View { StoryQuietButton("Text now", action: send) }
     private var notNow: some View { StoryQuietButton("Not now") { choosesWhen = true } }
 
-    /// The question floats in one of Nudge's bubbles. The largest text wouldn't fit a circle, so it gets a glass card.
+    /// The question floats in one of Nudge's bubbles. Where large text needs a wider one than the screen, it's a card.
     private var question: some View {
         VStack(spacing: NudgeSpace.m) {
-            if textSize.isAccessibilitySize {
-                words.padding(NudgeSpace.l).storyGlass(in: .rect(cornerRadius: NudgeRadius.card))
-            } else {
+            ViewThatFits(in: .horizontal) {
                 words.padding(.horizontal, NudgeSpace.xxl).frame(width: bubble, height: bubble)
                     .background { SoapBubble(size: bubble) }
                     .modifier(Floating())
+                words.padding(NudgeSpace.l).storyGlass(in: .rect(cornerRadius: NudgeRadius.card))
             }
             StoryQuietButton("Another question", systemImage: "dice", action: flow.askAnother)
         }
