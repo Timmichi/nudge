@@ -65,31 +65,37 @@ extension AnyTransition {
 public struct PageHeaderBar<Trailing: View>: View {
     let title: String
     let collapse: CGFloat
+    let offline: String?
     let onMenu: () -> Void
     let trailing: Trailing
 
     /// - Parameters:
     ///   - collapse: `HeaderCollapse.progress(scrolled:)`.
+    ///   - offline: the words of the line under the name (`OfflineLine`); nil for no line.
     ///   - trailing: Friends' Add a friend (spec 009, open A); nothing on the other tabs.
     public init(
-        title: String, collapse: CGFloat, onMenu: @escaping () -> Void,
+        title: String, collapse: CGFloat, offline: String? = nil, onMenu: @escaping () -> Void,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.title = title
         self.collapse = collapse
+        self.offline = offline
         self.onMenu = onMenu
         self.trailing = trailing()
     }
 
     public var body: some View {
-        HStack(spacing: 10) {
-            MenuButton(onSoftPage: true, action: onMenu)
-            PageName(title)
-            Spacer(minLength: NudgeSpace.xs)
-            trailing
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                MenuButton(onSoftPage: true, action: onMenu)
+                PageName(title)
+                Spacer(minLength: NudgeSpace.xs)
+                trailing
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, NudgeChrome.headerSide)
+            OfflineLine(offline, onSoftPage: true)
         }
-        .frame(minHeight: 44)
-        .padding(.horizontal, NudgeChrome.headerSide)
         // The status bar's blank strip sits above the bar, so the top needs less than the bottom to look even.
         .padding(.top, 2)
         .padding(.bottom, NudgeSpace.m)

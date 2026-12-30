@@ -165,6 +165,23 @@ struct NudgeUISnapshotTests {
             WontUseMarkStates(markedOnly: true), named: "wont-use-mark-largest-text", .light, typeSize: .accessibility5)
     }
 
+    /// The line under a tab's title with no connection (specs/020-offline; picture approved 2026-12-29), on Today's sky
+    /// and on the other tabs. Break: the line off the menu's left edge, beside the title instead of under it, or as
+    /// dark on the soft page as on the sky.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func offlineLine(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            OfflineLineStates(), named: "offline-line-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The same at the largest text size. Break: the words cut short instead of going on to a second line.
+    @Test func offlineLineLargestText() async throws {
+        try await assertSnapshot(
+            PageHeaderBar(
+                title: "Notes", collapse: 0, offline: "Can't reach Nudge · 2 changes will save later", onMenu: {}),
+            named: "offline-line-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])
