@@ -164,6 +164,7 @@ struct PromiseSheet: View {
             guard store.sheet != nil else { return }
             let edits = store.editing(
                 promise.id, promise: true, from: original, repeating: current?.repeats == nil ? nil : current)
+            edits.card = current.flatMap { $0.repeats == nil ? ($0, known) : nil }
             edits.typing = typing
             edits.change(newValue)
         }

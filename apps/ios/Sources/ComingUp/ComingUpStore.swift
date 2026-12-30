@@ -293,6 +293,15 @@ struct ComingUpMonth: Identifiable, Equatable {
         var rows = Dictionary(uniqueKeysWithValues: (days + months.flatMap(\.days)).map { ($0.date, $0.rows) })
         var gone: Set<String> = []
         for change in waiting {
+            if let promise = change.changed {
+                // Where it was, unless its day changed.
+                let old = rows[promise.day]?.firstIndex { $0.id == promise.id }
+                rows = rows.mapValues { $0.filter { $0.id != promise.id } }
+                let day = rows[promise.day] ?? []
+                rows[promise.day, default: []].insert(
+                    .promise(item(promise)), at: old ?? day.firstIndex { !$0.isPromise } ?? day.endIndex)
+                continue
+            }
             guard let promise = change.made else {
                 if change.leaves(on: today) { gone.insert(change.bubbleId) }
                 continue

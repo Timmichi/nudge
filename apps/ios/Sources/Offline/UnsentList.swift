@@ -20,8 +20,9 @@ import Observation
 
     subscript(id: Item.ID) -> Item? { all.first { $0.id == id } }
 
-    func add(_ items: [Item]) {
-        all += items
+    /// Last, or ahead of the first one that goes after it.
+    func add(_ items: [Item], before later: (Item) -> Bool = { _ in false }) {
+        all.insert(contentsOf: items, at: all.firstIndex(where: later) ?? all.endIndex)
         write()
     }
 

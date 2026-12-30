@@ -34,12 +34,31 @@ extension TodayStore {
         return outcome
     }
 
-    /// Saves a change to a promise from its sheet in place; Today and Coming up read again once it's saved.
+    /// Saves a change to a promise from its sheet in place; Today and Coming up read again once it's saved. With its
+    /// `card`, a change with no answer is kept on this phone and shows as saved; it goes out before Today is next read.
     func changePromise(
-        _ id: String, actionId: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
+        _ id: String, actionId: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields,
+        card: (promise: PromiseItem, known: [PromiseItem.Friend])? = nil
     ) async -> InPlaceEdits.Outcome {
-        let answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
-            await PromiseCalls.changed(api, id: id, actionId: actionId, from: before, to: after)
+        let change = card.map { card in
+            WaitingChange(
+                id: actionId, bubbleId: id,
+                what: .change(
+                    from: card.promise.with(before, known: card.known), to: card.promise.with(after, known: card.known)),
+                madeAt: .now)
+        }
+        var answer: Saving.Answer<Operations.changePromise.Output.Ok.Body.jsonPayload>
+        if let change, await startWaiting(change) {
+            answer = .failed(neverLeft: true)
+        } else {
+            answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
+                await PromiseCalls.changed(
+                    api, id: id, actionId: actionId, from: before, to: after, madeAt: change?.madeAt)
+            }
+        }
+        if let change {
+            answer = answer.waitingForSignIn
+            if stillWaits(change, after: answer) { return .saved(changeId: nil) }
         }
         await readAgain(after: answer)
         switch answer {
@@ -89,7 +108,8 @@ extension TodayStore {
                 return await self.changeDate(id, every: every, actionId: actionId, from: before, to: after)
             }
             return promise
-                ? await self.changePromise(id, actionId: actionId, from: before, to: after)
+                ? await self.changePromise(
+                    id, actionId: actionId, from: before, to: after, card: self.inPlace[id]?.card)
                 : await self.change(id, actionId: actionId, from: before, to: after)
         } undoMove: { [weak self] changeId in
             await self?.undoMove(id, changeId: changeId) ?? .failed
@@ -164,16 +184,24 @@ extension TodayBoard {
 
     /// This board with a promise made on this phone last on its day, or on today once that has passed. As it is when
     /// it's there already, or when its day is further off than the strip.
-    func adding(_ made: PromiseItem) -> TodayBoard {
+    /// `was`: the bubble it had, when it's a change, and `at` its place when that stays.
+    func adding(_ made: PromiseItem, was: Item? = nil, at place: Int? = nil) -> TodayBoard {
         guard promise(made.id) == nil, let today = days.first?.date,
             let at = days.firstIndex(where: { $0.date == max(made.day, today) })
         else { return self }
         let item = Item(
-            id: made.id, kind: .promise, label: made.label, title: made.text, line: nil, stars: made.countsAs.stars,
+            id: made.id, kind: .promise,
+            // The server's own label can say more ("2 days late").
+            label: was.flatMap { $0.promise?.label == made.label ? $0.label : nil } ?? made.label, title: made.text,
+            line: was?.line,
+            stars: was.flatMap { $0.countsAs == made.countsAs ? $0.stars : nil } ?? made.countsAs.stars,
             countsAs: made.countsAs,
             friends: made.openFriends.map { Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId) },
-            promise: made)
+            promise: made, renewsRhythmFor: was?.renewsRhythmFor.filter(made.openFriends.map(\.id).contains) ?? [],
+            daysLate: was?.daysLate, doneFrom: was?.doneFrom)
         let day = days[at]
+        var open = day.open
+        open.insert(item, at: place ?? open.endIndex)
         var faces = day.faces
         for friend in item.friends {
             let face = faces.firstIndex { $0.friendID == friend.id }
@@ -184,8 +212,28 @@ extension TodayBoard {
         }
         var board = self
         board.days[at] = Day(
-            date: day.date, name: day.name, open: day.open + [item], faces: faces, done: day.done, total: day.total + 1)
+            date: day.date, name: day.name, open: open, faces: faces, done: day.done, total: day.total + 1)
         return board
+    }
+
+    /// This board with a promise as changed here: where it was, or last on its new day. One that isn't on this board
+    /// is added when its day is.
+    func changing(to promise: PromiseItem) -> TodayBoard {
+        guard let old = item(promise.id), let from = days.firstIndex(where: { $0.open.contains { $0.id == old.id } }),
+            let place = days[from].open.firstIndex(where: { $0.id == old.id })
+        else { return adding(promise) }
+        var board = self
+        let day = days[from]
+        board.days[from] = Day(
+            date: day.date, name: day.name, open: day.open.filter { $0.id != old.id },
+            faces: day.faces.compactMap { face in
+                guard old.friends.contains(where: { $0.id == face.friendID }) else { return face }
+                return face.count > 1
+                    ? Day.Face(
+                        friendID: face.friendID, name: face.name, contactId: face.contactId, count: face.count - 1)
+                    : nil
+            }, done: day.done, total: day.total - 1)
+        return board.adding(promise, was: old, at: old.promise?.day == promise.day ? place : nil)
     }
 
     /// This board with `id` changed, while it's still a nudge.
