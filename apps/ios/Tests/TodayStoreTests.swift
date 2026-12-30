@@ -438,7 +438,7 @@ import Testing
         #expect(await store.callOff(try basketball(store), onItsDay: false) == false)
         #expect(
             store.pill?.kind
-                == .note("Couldn't save that", detail: "It's today, so calling it off \(cost).", sentence: true))
+                == .refused("Basketball with Sam", why: "It's today, so calling it off \(cost).", next: false))
     }
 
     // specs/008-stars-streak: a late promise is a missed one, and letting go of it puts the flame out, so calling it off

@@ -420,6 +420,14 @@ struct TodayPill: View {
                 Toast(
                     "Promised for \(day)", systemImage: "calendar.badge.checkmark",
                     next: .init("Add a time") { store.addTime(id) }, undo: undo))
+        case .refused(let name, let why, let next):
+            return only(
+                Toast(
+                    name.map { "Couldn't save “\($0)”" } ?? "Couldn't save that", detail: why,
+                    next: .init(next ? "Next" : "Close") { store.closeRefused() }))
+        case .refusedSeveral(let count):
+            return only(
+                Toast("Couldn't save \(count) changes", detail: "Tap to see each one.", tap: store.openRefused))
         case .couldntSave:
             return only(Toast("Couldn't save · Try again", systemImage: "arrow.clockwise", tap: tryAgain))
         case .couldntSaveChange(let words):

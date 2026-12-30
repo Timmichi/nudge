@@ -47,6 +47,14 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     var mayHaveArrived = false
     /// Undo was tapped, but the server may have it: it's sent again to learn its change, then undone.
     var undone = false
+    /// What the pill calls it if the server says no; nil for one that has its words in `what`.
+    var name: String?
+
+    /// Short enough for the pill's title.
+    var shownName: String? {
+        guard let name = name ?? made?.line ?? changed?.line ?? reminder?.what else { return nil }
+        return name.count > 40 ? name.prefix(39).trimmingCharacters(in: .whitespaces) + "…" : name
+    }
 
     /// Whether its bubble, or its reminder's row, leaves Today, when that's `today`. A new day's can still have someone
     /// else's part on it.
@@ -66,6 +74,11 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case .promise(let promise), .make(let promise, _), .newDay(let promise): promise
         default: nil
         }
+    }
+
+    /// The id of what isn't on the server until it has this.
+    var makes: String? {
+        if case .makeReminder(let reminder) = what { reminder.id } else { made?.id }
     }
 
     /// The promise as changed here, until the server has the change.
@@ -190,6 +203,13 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
             ).map { _ in id }
         }
     }
+}
+
+/// A change the server said no to, until you've closed the pill that says so.
+struct RefusedChange: Codable, Identifiable {
+    let id: String
+    let name: String?
+    let why: String?
 }
 
 extension Saving.Answer {

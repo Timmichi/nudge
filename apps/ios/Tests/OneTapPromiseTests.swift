@@ -311,7 +311,7 @@ import Testing
         await store.promise(before, on: day, today: "2026-12-15")
         #expect(store.board?.item("n1") == before)
         #expect(
-            store.pill?.kind == .note("Couldn't save that", detail: "It was already answered.", sentence: true))
+            store.pill?.kind == .refused("Bring Noah some soup", why: "It was already answered.", next: false))
     }
 
     // While it saves there's no card to answer, so the bubble doesn't lift. Break (from /code-review): Call it off and
@@ -451,7 +451,7 @@ import Testing
         await store.load()
         #expect(store.board?.item("n1") == before)
         #expect(
-            store.pill?.kind == .note("Couldn't save that", detail: "It was already answered.", sentence: true))
+            store.pill?.kind == .refused("Bring Noah some soup", why: "It was already answered.", next: false))
     }
 
     // Undo's time runs from when the promise first goes, and stays there on a resend. Break (from /code-review): time

@@ -25,7 +25,8 @@ extension TodayStore {
         let name = plainName(friend.name)
         let change = WaitingChange(
             id: asked.id, bubbleId: nudgeToCatchUp(with: friend.id) ?? asked.id,
-            what: .caughtUp(friendId: friend.id, countsAs: kind, day: nil), madeAt: .now, stars: kind.stars)
+            what: .caughtUp(friendId: friend.id, countsAs: kind, day: nil), madeAt: .now, stars: kind.stars,
+            name: "Catch up with \(name)")
         await save(
             "Count a reminder", hiding: nil, bubble: asked.id, stars: change.stars,
             waiting: (change, .done(kind, name, stars: change.stars, keptYourWord: 0))

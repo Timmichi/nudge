@@ -53,7 +53,8 @@ import Testing
     private func opened(_ waiting: UnsentList<WaitingChange>? = nil) async -> TodayStore {
         let store = TodayStore(
             api: api, clock: clock, retryPause: .zero,
-            waiting: waiting ?? UnsentList(key: "changes-ana", defaults: defaults))
+            waiting: waiting ?? UnsentList(key: "changes-ana", defaults: defaults),
+            refused: UnsentList(key: "refused-ana", defaults: defaults))
         await store.load()
         return store
     }
@@ -161,9 +162,8 @@ import Testing
         await store.load()
         #expect(open(store) == ["p2"])
         #expect(store.starTotal == 260)
-        #expect(
-            store.pill?.kind
-                == .note("Couldn't save that", detail: "It was already answered.", sentence: true))
+        // The last Did it's own pill, with its Undo, shows ahead of this one.
+        #expect(store.refused.all.map(\.why) == ["It was already answered."])
     }
 
     // Called off with no connection, it still asks "Still want to?". The new day goes after the call-off it makes up
@@ -682,8 +682,58 @@ import Testing
         server.then(.json(.conflict, #"{"error":"not_open"}"#), for: "/v1/bubbles/p1")
         await store.load()
         #expect(try item(store, "p1").title == "Basketball")
-        #expect(store.pill?.kind == .note("Couldn't save that", detail: "It was already answered.", sentence: true))
+        #expect(store.pill?.kind == .refused("Tennis", why: "It was already answered.", next: false))
         #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
+    // Spec: "a pill stays until you close it", and "several at once share one pill": a tap shows each and its reason.
+    // Break: a no that goes by itself after 6 s or when Nudge is closed, only the last one said, or one that can't be
+    // closed.
+    @Test func whatTheServerRefusesIsSaidUntilYouCloseIt() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        for id in ["p1", "p2"] { await store.keep(try #require(item(store, id).promise)) }
+        server.then(.json(.conflict, #"{"error":"not_open"}"#), for: "/v1/bubbles/p1/done")
+        server.then(.json(.conflict, #"{"error":"too_old"}"#), for: "/v1/bubbles/p2/done")
+        await store.load()
+        #expect(store.pill?.kind == .refusedSeveral(2) && store.starTotal == 100)
+        await clock.waitForSleepers()
+        clock.advance(by: .seconds(60))
+
+        let later = await opened()
+        #expect(later.pill?.kind == .refusedSeveral(2))
+        later.openRefused()
+        #expect(later.pill?.kind == .refused("Basketball", why: "It was already answered.", next: true))
+        later.closeRefused()
+        #expect(later.pill?.kind == .refused("Basketball", why: "That was more than 6 days ago.", next: false))
+        later.closeRefused()
+        #expect(later.pill == nil)
+        #expect(await opened().pill == nil)
+    }
+
+    // Spec: "later changes to something that was never saved go with it, in the same pill". Break: a Did it sent for a
+    // promise the server never made, a second pill for it, or its stars left in the total.
+    @Test func whatFollowsAPromiseNeverSavedGoesWithIt() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        #expect(await store.make(Self.new("2026-12-08"), reminder: .off) == nil)
+        await store.keep(try #require(item(store, "m1").promise))
+        #expect(store.starTotal != 100)
+        server.then(.json(.badRequest, #"{"error":"past_day"}"#), for: "/v1/bubbles")
+        await store.load()
+        let name = Self.new("2026-12-08").line
+        #expect(
+            store.pill?.kind == .refused(name, why: "That day has passed. Pick another.", next: false))
+        #expect(open(store) == ["p1"] && store.starTotal == 100)
+        #expect(sent(to: "/v1/bubbles/m1/done").isEmpty)
+        #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
+    // Break: a long promise's words filling the screen in a pill that doesn't go by itself.
+    @Test func aLongNameIsCutInThePill() {
+        let long = String(repeating: "Order a cake ", count: 10)
+        let change = WaitingChange(id: "c", bubbleId: "p1", what: .skip, madeAt: .now, name: long)
+        #expect(change.shownName == "Order a cake Order a cake Order a cake…")
     }
 
     // A sign-in that ended isn't a no: the change waits for the same account. Break: a 401 dropping what you did.
