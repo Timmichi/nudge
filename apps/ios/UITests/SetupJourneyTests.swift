@@ -23,13 +23,15 @@ final class SetupJourneyTests: XCTestCase {
         tap(app.buttons["Type a name"])
         type("Leo", in: app)
         tap(app.buttons["Next"])
-        tap(app.buttons["Work or school"])
-        tap(app.buttons["An interview"])
+        tap(app.buttons["Leo has something coming up"])
+        let what = app.textFields["What is it?"]
+        tap(what)
+        what.typeText("the wedding\n")
         tap(app.buttons["Tomorrow"])
 
         // From 10 PM to 8 AM the first button is the reminder.
         let send = app.buttons["Text Leo"]
-        tap(send.waitForExistence(timeout: 5) ? send : app.buttons["Send now"])
+        tap(send.waitForExistence(timeout: 5) ? send : app.buttons["Text now"])
         let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
         XCTAssertTrue(messages.wait(for: .runningForeground, timeout: 10))
         app.activate()
@@ -61,7 +63,7 @@ final class SetupJourneyTests: XCTestCase {
         XCTAssertTrue(button(app, "Priya").exists, "The one you miss should be too")
         attachScreenshot(named: "6-friends")
         tap(app.buttons["Notes"].firstMatch)
-        XCTAssertTrue(element(app, "Interview on").waitForExistence(timeout: 10), "Leo's interview should be a note")
+        XCTAssertTrue(element(app, "wedding on").waitForExistence(timeout: 10), "The wedding should be a note")
         attachScreenshot(named: "7-notes")
     }
 
@@ -107,7 +109,6 @@ final class SetupJourneyTests: XCTestCase {
         tap(app.buttons["Type a name"])
         type("Leo", in: app)
         tap(app.buttons["Next"])
-        tap(app.buttons["I'm not sure"])
         tap(app.buttons["Not now"])
         tap(app.buttons["No thanks"])
         attachScreenshot(named: "3-care")

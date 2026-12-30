@@ -22,7 +22,7 @@ struct StoryFriend: View {
             VStack(spacing: NudgeSpace.xl) {
                 if !flow.friend.firstName.isEmpty {
                     StoryBubbleChoice(title: flow.fullName, size: 124, isPicked: true) {
-                        flow.go(to: .comingUp)
+                        flow.go(to: .text)
                     } picture: {
                         FriendFace(name: flow.fullName, photo: flow.photo, size: 108)
                     }

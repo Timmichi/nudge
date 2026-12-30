@@ -29,7 +29,8 @@ enum Hope: String, CaseIterable {
         case arrival
         case hopes, help
         case friend, name, missed
-        case comingUp, text, didText
+        /// What you could text them, and what they have coming up if you say so.
+        case text, comingUp, didText
         /// Your light reaching your friend, once you've texted.
         case light
         /// What you'd like with them, and how often.
@@ -42,7 +43,7 @@ enum Hope: String, CaseIterable {
     private(set) var step: Step {
         // The one you start with isn't also someone for later.
         didSet {
-            if step == .comingUp, let missed, Self.fullName(of: missed).lowercased() == fullName.lowercased() {
+            if step == .text, let missed, Self.fullName(of: missed).lowercased() == fullName.lowercased() {
                 self.missed = nil
             }
         }
@@ -58,14 +59,11 @@ enum Hope: String, CaseIterable {
     private(set) var numbers: [ContactNumbers.Number] = []
     /// Someone you miss, saved for later.
     private(set) var missed: FriendsStore.NewFriend?
-    /// What your friend has coming up, and when; nil until you say, and when you skip it.
-    private(set) var news: StoryNews?
+    /// What your friend has coming up, in your words, and when; empty unless you say.
+    private(set) var news = ""
     private(set) var newsDay: String?
-    /// What you wrote for "Something else".
-    private(set) var typedNews = ""
-    var text = ""
-    /// Which of the three texts it is.
-    private var draft = 0
+    /// Which of the questions you're on.
+    private var asked = 0
     /// When you asked to be reminded to text them.
     private(set) var reminder: StoryReminder?
     /// When Messages opened, and the same once you've said you sent it: that's the day it counts.
@@ -103,8 +101,8 @@ enum Hope: String, CaseIterable {
         case .help: .hopes
         case .friend: hopes.isEmpty ? .hopes : .help
         case .name, .missed: .friend
-        case .comingUp: .friend
-        case .text: .comingUp
+        case .text: .friend
+        case .comingUp: .text
         case .didText, .light, .goodbye: nil
         // Once you've texted, the next screen would only ask whether you want to.
         case .care: textedAt == nil ? .text : nil
@@ -129,7 +127,7 @@ enum Hope: String, CaseIterable {
                 firstName: Self.fitted(contact.firstName), middleName: Self.fitted(contact.middleName),
                 lastName: Self.fitted(contact.lastName), contactId: contact.id, birthday: contact.birthday),
             photo: contact.photo, numbers: contact.numbers)
-        step = friend.firstName.isEmpty ? .name : .comingUp
+        step = friend.firstName.isEmpty ? .name : .text
     }
 
     /// A typed name. For a contact without one, or with this same one, it's still that contact. Any other name is
@@ -142,7 +140,7 @@ enum Hope: String, CaseIterable {
         } else if friend.firstName != first || friend.lastName != last {
             meet(.init(firstName: first, lastName: last))
         }
-        step = .comingUp
+        step = .text
     }
 
     /// Back from typing a name. A contact with no name yet goes too, so the next name typed doesn't get its number.
@@ -173,14 +171,14 @@ enum Hope: String, CaseIterable {
         rhythmPicked = nil
     }
 
-    /// What they have coming up and the text made from it, for someone new or when it was about suicide or self-harm.
+    /// What they have coming up, for someone new or when it was about suicide or self-harm.
     func forgetNews() {
-        tell(nil)
-        typedNews = ""
-        text = ""
+        news = ""
+        newsDay = nil
+        asked = 0
     }
 
-    // MARK: What they have coming up, and the text
+    // MARK: What you could text them
 
     var today: String { StoryTime.today(now()) }
     var hour: Int { StoryTime.hour(now()) }
@@ -189,72 +187,22 @@ enum Hope: String, CaseIterable {
     var morning: StoryReminder { .morning(today: today, hour: hour) }
     var evening: StoryReminder? { .evening(today: today, hour: hour) }
 
-    /// "I'm not sure" needs no day, so it goes on. Nil is "Work or school" before you say which.
-    func tell(_ news: StoryNews?) {
-        if news != self.news {
-            self.news = news
-            newsDay = nil
-            text = ""
-        }
-        if news == .unsure { goToText() }
-    }
-
-    func typeNews(_ words: String) {
-        guard words != typedNews else { return }
-        typedNews = words
-        text = ""
-    }
-
-    /// Nil for "Later or not sure".
-    func pickDay(_ day: String?) {
-        if day != newsDay { text = "" }
-        newsDay = day
-        goToText()
-    }
-
-    func skipNews() {
-        tell(nil)
-        goToText()
-    }
-
-    private func goToText() {
-        if news == .other, CrisisWords.match(typedNews) {
+    /// What they have coming up, and a day or nil for "Later or not sure". The crisis screen shows, and nothing is kept,
+    /// when it's about suicide or self-harm.
+    func tell(_ words: String, on day: String?) {
+        guard !CrisisWords.match(words) else {
             crisisShown = true
             return
         }
-        if text.isEmpty {
-            draft = 0
-            text = drafts[0]
-        }
+        news = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        newsDay = day
+        asked = 0
         step = .text
     }
 
-    private var drafts: [String] { drafts(on: today) }
-
-    private func drafts(on day: String) -> [String] {
-        (news ?? .unsure).texts(
-            to: name, when: newsDay.map { StoryTime.word(for: $0, today: day) },
-            typed: typedNews.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    /// The text as it reads on the day you send it: "Good luck tomorrow!" is "Good luck today!" by then. Your own words
-    /// stay as you wrote them.
-    func text(on day: String) -> String {
-        guard text == drafts[draft] else { return text }
-        if let newsDay, newsDay < day { return StoryNews.unsure.texts(to: name, when: nil)[1] }
-        return drafts(on: day)[draft]
-    }
-
-    func sayItDifferently() {
-        draft = (draft + 1) % drafts.count
-        text = drafts[draft]
-    }
-
-    /// False, with the crisis screen up, when it's about suicide or self-harm.
-    func mayUseText() -> Bool {
-        crisisShown = CrisisWords.match(text)
-        return !crisisShown
-    }
+    private var questions: [String] { StoryQuestion.all(for: name, hasNews: !news.isEmpty) }
+    var question: String { questions[asked] }
+    func askAnother() { asked = (asked + 1) % questions.count }
 
     func openedMessages() {
         openedMessagesAt = now()
@@ -267,9 +215,8 @@ enum Hope: String, CaseIterable {
         step = .light
     }
 
-    /// Nil for "No thanks", which keeps nothing you wrote.
+    /// Nil for "No thanks".
     func remind(_ reminder: StoryReminder?) {
-        guard reminder == nil || mayUseText() else { return }
         self.reminder = reminder
         textedAt = nil
         step = .care

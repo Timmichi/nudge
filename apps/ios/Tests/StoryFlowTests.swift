@@ -72,7 +72,7 @@ import Testing
         flow.go(to: .friend)
         flow.miss(first: "Priya", last: "", startNow: false)
         #expect(flow.missed?.firstName == "Priya")
-        flow.go(to: .comingUp)
+        flow.go(to: .text)
         #expect(flow.missed == nil)
         // Under a fuller name too.
         flow.miss(first: "Priya", last: "", startNow: false)
@@ -82,23 +82,22 @@ import Testing
 
     // MARK: Screens 5 and 6
 
-    /// Break: picking Leo from Contacts a second time wipes the interview you told Nudge about.
+    /// Break: picking Leo from Contacts a second time wipes the wedding you told Nudge about.
     @Test func theSameContactKeepsWhatYouSaid() throws {
         let leo = contact("Leo")
         let flow = StoryFlow(at: .friend)
         flow.pick(leo)
-        flow.tell(.interview)
+        flow.tell("the wedding", on: nil)
         flow.go(to: .friend)
         flow.pick(leo)
-        #expect(flow.news == .interview)
+        #expect(flow.news == "the wedding")
         flow.pick(contact("Leo"))
-        #expect(flow.news == nil)
+        #expect(flow.news.isEmpty)
     }
 
     /// Break: Back after your text leads to "Not now", which forgets that you sent it.
     @Test func aSentTextCantBeUndoneByGoingBack() throws {
         let flow = try leo()
-        flow.skipNews()
         flow.remind(nil)
         #expect(flow.back == .text)
         flow.openedMessages()
@@ -116,71 +115,47 @@ import Testing
         return flow
     }
 
-    /// Break: "Something else" loses what you wrote, or the day you gave.
-    @Test func theTextUsesWhatYouSaid() throws {
+    /// Break: "Another question" runs out, or what you say is coming up isn't what Nudge asks about first.
+    @Test func theQuestionsGoRound() throws {
         let flow = try leo()
-        flow.tell(.other)
-        flow.typeNews(" the wedding ")
-        flow.pickDay("2026-12-31")
+        let first = flow.question
+        #expect(first == "What made you think of Leo?")
+        var seen: Set<String> = []
+        while seen.insert(flow.question).inserted { flow.askAnother() }
+        #expect(seen.count > 1)
+        #expect(flow.question == first)
+
+        flow.askAnother()
+        flow.tell(" the wedding ", on: "2026-12-31")
         #expect(flow.step == .text)
-        #expect(flow.text == "Hey Leo, how are you feeling about the wedding?")
-
-        flow.go(to: .comingUp)
-        flow.tell(.interview)
-        flow.pickDay("2026-12-31")
-        #expect(flow.text == "Good luck Thursday! What time's the interview?")
+        #expect(flow.news == "the wedding")
+        #expect(flow.question == "What do you want to ask Leo about what's coming up?")
     }
 
-    /// Break: going back for a look throws away the text you wrote yourself.
-    @Test func yourOwnTextStaysUntilTheNewsChanges() throws {
-        let flow = try leo()
-        flow.tell(.trip)
-        flow.pickDay(nil)
-        flow.text = "Have fun!"
-        flow.go(to: .comingUp)
-        flow.pickDay(nil)
-        #expect(flow.text == "Have fun!")
-    }
-
-    /// Break: a new friend gets the text written for the one before.
+    /// Break: a new friend gets what the one before has coming up, or a question about them.
     @Test func anotherFriendStartsOver() throws {
         let flow = try leo()
-        flow.tell(.trip)
-        flow.pickDay(nil)
+        flow.tell("the wedding", on: "2026-12-31")
         flow.go(to: .friend)
         flow.type(first: "Sam", last: "")
-        #expect(flow.news == nil)
-        #expect(flow.text.isEmpty)
-
-        flow.skipNews()
-        flow.go(to: .friend)
-        flow.type(first: "Noah", last: "")
-        flow.skipNews()
-        #expect(flow.text == "Hey Noah! What have you got coming up?")
+        #expect(flow.news.isEmpty)
+        #expect(flow.newsDay == nil)
+        #expect(flow.question == "What made you think of Sam?")
     }
 
-    /// Break: words about suicide become a text or a reminder in place of the crisis screen.
+    /// Break: words about suicide become a note or a reminder in place of the crisis screen.
     @Test func crisisWordsStopTheSetup() throws {
         let flow = try leo()
-        flow.tell(.other)
-        flow.typeNews("I keep thinking about killing myself")
-        flow.pickDay(nil)
+        flow.go(to: .comingUp)
+        flow.tell("I keep thinking about killing myself", on: nil)
         #expect(flow.crisisShown)
         #expect(flow.step == .comingUp)
-
-        let other = try leo()
-        other.skipNews()
-        other.text = "I keep thinking about killing myself"
-        other.remind(other.morning)
-        #expect(other.crisisShown)
-        #expect(other.step == .text)
-        #expect(other.reminder == nil)
+        #expect(flow.news.isEmpty)
     }
 
     /// Break: opening Messages counts as a text, though you said "Not yet".
     @Test func onlyYourYesCountsAsATextSent() throws {
         let flow = try leo()
-        flow.skipNews()
         flow.openedMessages()
         #expect(flow.step == .didText)
         #expect(flow.textedAt == nil)

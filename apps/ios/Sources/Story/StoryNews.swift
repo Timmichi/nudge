@@ -1,81 +1,19 @@
 import Foundation
 import NudgeUI
 
-/// What your friend has coming up (specs/019-first-setup, screen 5), and the texts made from it (screen 6).
-enum StoryNews: Hashable {
-    case trip, interview, exam, job, move, other, unsure
-
-    /// "Work or school", which asks which of these it is.
-    static let work: [StoryNews] = [.interview, .exam, .job]
-
-    var title: String {
-        switch self {
-        case .trip: "A trip"
-        case .interview: "An interview"
-        case .exam: "An exam"
-        case .job: "A new job"
-        case .move: "A move"
-        case .other: "Something else"
-        case .unsure: "I'm not sure"
-        }
-    }
-
-    /// Three texts to pick from, never from AI. `when` is "today", "tomorrow", "Thursday", or nil without a day; `typed`
-    /// is what you wrote for "Something else".
-    func texts(to name: String, when: String?, typed: String = "") -> [String] {
-        switch self {
-        case .trip:
-            [
-                "Your trip's \(when ?? "coming up")! What are you most excited for?",
-                "Have the best trip, \(name)! Send me a photo when you get there.",
-                "All packed yet? I want to hear everything when you're back.",
-            ]
-        case .interview: Self.luck("the interview", name: name, when: when)
-        case .exam: Self.luck("the exam", name: name, when: when)
-        case .job:
-            [
-                when.map { "Good luck \($0)! Ready for the first day?" }
-                    ?? "Good luck with the new job! When do you start?",
-                "Hey \(name), how are you feeling about the new job?",
-                "Rooting for you, \(name). Tell me how the first day goes!",
-            ]
-        case .move:
-            [
-                "You're moving \(when ?? "soon")! Need a hand with boxes?",
-                "Hey \(name), how's the packing going?",
-                "I can't wait to see the new place, \(name)!",
-            ]
-        case .other:
-            [
-                typed.isEmpty
-                    ? Self.bigDay(name, when: when) : "Hey \(name), how are you feeling about \(typed)?",
-                "I'm around this week if you need anything, \(name).",
-                "Hey \(name), you've been on my mind. How are things?",
-            ]
-        case .unsure:
-            [
-                "Hey \(name)! What have you got coming up?",
-                "Hey \(name), you've been on my mind. How have you been?",
-                "Hey \(name)! What's new with you?",
-            ]
-        }
-    }
-
-    private static func luck(_ thing: String, name: String, when: String?) -> [String] {
-        [
-            when.map { "Good luck \($0)! What time's \(thing)?" } ?? "Good luck with \(thing)! When is it?",
-            "Hey \(name), how are you feeling about \(thing)?",
-            "Rooting for you, \(name). Tell me how \(thing) goes!",
+/// Small questions to get you thinking about what to text (specs/019-first-setup, screen 5). They're fixed, never AI, and
+/// fit an ordinary week, as most of the time nothing big is going on.
+enum StoryQuestion {
+    static func all(for name: String, hasNews: Bool) -> [String] {
+        (hasNews ? ["What do you want to ask \(name) about what's coming up?"] : []) + [
+            "What made you think of \(name)?",
+            "What did you and \(name) last laugh about?",
+            "What have you been meaning to ask \(name)?",
+            "Have you seen anything \(name) would like?",
+            "What's a small thing from your week you'd tell \(name)?",
+            "What do you miss doing with \(name)?",
+            "Nothing in mind? You can ask how \(name)'s week is going.",
         ]
-    }
-
-    private static func bigDay(_ name: String, when: String?) -> String {
-        switch when {
-        case nil: "Hey \(name), how are you feeling about everything coming up?"
-        case "today": "Hey \(name), thinking of you today. How's it going?"
-        case "tomorrow": "Hey \(name), big day tomorrow! How are you feeling?"
-        case let day?: "Hey \(name), big day on \(day)! How are you feeling?"
-        }
     }
 }
 

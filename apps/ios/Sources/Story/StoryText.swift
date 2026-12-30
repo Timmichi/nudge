@@ -1,40 +1,31 @@
 import NudgeUI
 import SwiftUI
 
-/// Screen 6: a text to your friend, to send now or be reminded of.
+/// Screen 5: a question to get you thinking. You write the text yourself, in Messages, now or when Nudge reminds you.
 struct StoryText: View {
     let flow: StoryFlow
     @State private var choosesWhen = false
     @State private var couldNotOpen = false
-    @FocusState private var isTyping: Bool
     @Environment(\.openURL) private var openURL
 
-    static let limit = TypedLimit(most: 400, counterFrom: 360)
-
-    private var isEmpty: Bool { flow.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var isNight: Bool { StoryTime.isNight(hour: flow.hour) }
 
     var body: some View {
-        @Bindable var flow = flow
         StoryPage(
-            title: "Does \(flow.name) know you remembered?",
-            line: flow.hopes.contains(.gentle) ? "Short is fine. There's no rush to reply." : nil,
-            back: goBack
+            title: "What could you text \(flow.name)?", line: "Write it your own way. Short is fine.", back: goBack
         ) {
             VStack(spacing: NudgeSpace.xs) {
                 card.padding(.bottom, NudgeSpace.s)
                 if isNight {
                     StoryButton("Remind me \(flow.morning.words(today: flow.today))") { flow.remind(flow.morning) }
-                    StoryQuietButton("Send now", action: send).disabled(isEmpty).opacity(isEmpty ? 0.45 : 1)
+                    StoryQuietButton("Text now", action: send)
                 } else {
                     // A very long name would fill the button.
-                    StoryButton("Text \(flow.name.count > 18 ? "them" : flow.name)", action: send).disabled(isEmpty)
+                    StoryButton("Text \(flow.name.count > 18 ? "them" : flow.name)", action: send)
                 }
                 if couldNotOpen { Text("Couldn't open Messages. Try again.").storyHint() }
-                StoryQuietButton("Not now") {
-                    isTyping = false
-                    choosesWhen = true
-                }
+                StoryQuietButton("Not now") { choosesWhen = true }
+                StoryQuietButton("\(flow.name) has something coming up") { flow.go(to: .comingUp) }
             }
         } foot: {
         }
@@ -47,33 +38,16 @@ struct StoryText: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            HStack(spacing: NudgeSpace.m) {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            HStack(alignment: .top, spacing: NudgeSpace.m) {
                 FriendFace(name: flow.fullName, photo: flow.photo, size: 42)
-                Text("To \(flow.name)").font(NudgeFont.rowTitle).lineLimit(1)
+                Text(flow.question).font(NudgeFont.rowTitle).frame(
+                    maxWidth: .infinity, minHeight: 42, alignment: .leading)
             }
-            let words = Binding(get: { flow.text }, set: { flow.text = $0 })
-            VStack(alignment: .trailing, spacing: NudgeSpace.xs) {
-                TextField("Your text", text: words, prompt: Text("Write your text"), axis: .vertical)
-                    .font(NudgeFont.reply).lineLimit(1...6).submitLabel(.done).focused($isTyping)
-                    .limited(words, to: Self.limit)
-                    .accessibilityLabel("Your text")
-                    // Its Done key puts the keyboard away; pasted lines stay.
-                    .onChange(of: flow.text) { old, typed in
-                        guard isTyping, let kept = TypedChange.withoutReturn(from: old, to: typed) else { return }
-                        flow.text = Self.limit.fitted(kept, from: old)
-                        isTyping = false
-                    }
-                LimitCounter(text: flow.text, limit: Self.limit)
+            Button(action: flow.askAnother) {
+                Text("Another question").font(NudgeFont.link).frame(minHeight: 44).contentShape(.rect)
             }
-            .padding(.vertical, NudgeSpace.m).padding(.horizontal, NudgeSpace.l)
-            .background(NudgeColor.softPage, in: .rect(cornerRadius: NudgeRadius.field))
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    tools
-                }
-                VStack(alignment: .leading, spacing: 0) { tools }
-            }
+            .buttonStyle(.plain)
         }
         .foregroundStyle(StoryColor.ink)
         .padding(NudgeSpace.l)
@@ -82,33 +56,14 @@ struct StoryText: View {
         .environment(\.colorScheme, .light)
     }
 
-    @ViewBuilder private var tools: some View {
-        tool("Say it differently", flow.sayItDifferently)
-        Spacer(minLength: NudgeSpace.s).frame(maxHeight: 0)
-        tool("Write my own") {
-            flow.text = ""
-            isTyping = true
-        }
-    }
-
-    private func tool(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(NudgeFont.link).fixedSize(horizontal: true, vertical: false)
-                .frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
     private func goBack() {
         if let back = flow.back { flow.go(to: back) }
     }
 
     private func send() {
-        isTyping = false
         couldNotOpen = false
-        guard flow.mayUseText() else { return }
         let number = TextDraftButtons.textable(flow.numbers)?.digits
-        guard let link = TextDraftDesk.messagesLink(to: number, body: flow.text) else {
+        guard let link = TextDraftDesk.messagesLink(to: number, body: "") else {
             couldNotOpen = true
             return
         }

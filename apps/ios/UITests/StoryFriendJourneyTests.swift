@@ -56,26 +56,26 @@ final class StoryFriendJourneyTests: XCTestCase {
         type("Leo", in: app)
         tap(app.buttons["Next"])
 
-        XCTAssertTrue(app.staticTexts["What does Leo have coming up?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["What could you text Leo?"].waitForExistence(timeout: 5))
         sleep(1)
-        picture("10 coming up", of: app)
-        tap(app.buttons["Work or school"])
-        sleep(1)
-        picture("11 work or school", of: app)
-        tap(app.buttons["Something else"])
+        picture("10 question", of: app)
+        tap(app.buttons["Another question"])
+        XCTAssertTrue(app.staticTexts["What did you and Leo last laugh about?"].waitForExistence(timeout: 5))
+        picture("11 another question", of: app)
+        tap(app.buttons["Leo has something coming up"])
         let what = app.textFields["What is it?"]
         XCTAssertTrue(what.waitForExistence(timeout: 5))
+        sleep(1)
+        picture("12 coming up", of: app)
         what.tap()
         what.typeText("the wedding\n")
         sleep(1)
-        picture("12 something else", of: app)
+        picture("13 when is it", of: app)
         tap(app.buttons["Tomorrow"])
-
-        XCTAssertTrue(app.staticTexts["Does Leo know you remembered?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.staticTexts["What do you want to ask Leo about what's coming up?"].waitForExistence(timeout: 5))
         sleep(1)
-        picture("13 text", of: app)
-        tap(app.buttons["Say it differently"])
-        picture("14 said differently", of: app)
+        picture("14 question about it", of: app)
         tap(app.buttons["Not now"])
         sleep(1)
         picture("15 when", of: app)
@@ -94,7 +94,7 @@ final class StoryFriendJourneyTests: XCTestCase {
 
         // From 10 PM to 8 AM the first button is the reminder.
         let send = app.buttons["Text Leo"]
-        tap(send.waitForExistence(timeout: 3) ? send : app.buttons["Send now"])
+        tap(send.waitForExistence(timeout: 3) ? send : app.buttons["Text now"])
         let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
         XCTAssertTrue(messages.wait(for: .runningForeground, timeout: 10))
         app.activate()
