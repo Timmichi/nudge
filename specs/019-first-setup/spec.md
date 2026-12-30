@@ -13,19 +13,20 @@ chores.
 |---|---|---|
 | 1 | **The light** | "Nudge heard something, very far away." You tap the light. |
 | 2 | **Flight and hello** | "Follow it." Three planets go by ("Not from here."), then Earth ("There."). You tap the light and the UFO dives in. "It's coming from you." Nudge hops out and you talk: five replies to tap, and bubbles to pop. |
-| 3 | **What are you hoping for?** | Six answers, pick any. Then "I can help with that. I'll tell you when it's a good time to reach out, and we'll figure out what to say together." and "Let's start with one friend". |
+| 3 | **What are you hoping for?** | Six answers, pick any. Then "I can help with that. I'll tell you when it's a good time to reach out, and help you think of what to say." and "Let's start with one friend". |
 | 4 | **Who should we start with?** | One person, from Contacts or typed. "Someone you already talk to is an easy start." |
-| 5 | **What does Leo have coming up?** | A trip, Work or school (an interview, an exam, a new job), A move, Something else, or I'm not sure. Then when: today, one of the next 5 days, or "Later or not sure". |
-| 6 | **The text to Leo** | "Does Leo know you remembered?" over a text that's ready to send. Then the light moment. |
+| 5 | **What could you text Leo?** | One small question at a time to get you thinking. You write the text yourself, in Messages. A quiet link, "Leo has something coming up", is there for when that's true. |
+| 6 | **Did you text Leo?** | Back from Messages. "Yes, I did" plays the light moment. |
 | 7 | **What would you like with Leo?** | Get closer, Not drift apart, Get back in touch, Go gently. Pick any. One line under them says how often, with Change. |
 | 8 | **Sign in with Apple** | "Sign in so Nudge remembers Leo, even if you change phones." |
-| 9 | **When Nudge is back** | "Go live your day. I'll be back Friday to hear about Leo's interview." "Tell me on Friday" asks for notifications; "I'll check the app myself" doesn't. |
+| 9 | **When Nudge is back** | "Go live your day. I'll be back Friday to hear how it went for Leo." "Tell me on Friday" asks for notifications; "I'll check the app myself" doesn't. |
 | 10 | **Today** | "Want me to show you around? It takes under a minute." |
 
 - **Skip** on screens 1 and 2 goes to screen 3, which then starts with "I'm Nudge. I help you stay close to your friends."
-  Screens 5 and 7 can be skipped too.
+  Screen 7 can be skipped too, and "Not now" on screen 5 goes on without a text.
 - **"I already have an account"** is on screens 1 and 3. It goes to Sign in with Apple, then to Today.
-- The exact words, order and timing are the try-out page's. The app builds them again in SwiftUI.
+- The exact words, order and timing are the try-out page's, apart from screens 5 and 6. The app
+  builds them again in SwiftUI.
 
 ### Screen 3: hopes
 Get closer to my closest friends · Stop drifting apart from people · Get back in touch with someone · Know what to say ·
@@ -38,13 +39,18 @@ yet.
 If you picked "Get back in touch with someone", it also asks "Is there someone you miss?" You can save them for later or
 start with them now. Saved for later, they become a friend with no rhythm, so you're never late with them.
 
-### Screen 6: the text
-- It's a fixed text made from your answers, never AI. "Say it differently" shows the next of three. "Write my own" clears
-  the box. At most 400 characters.
-- **Text Leo** opens Messages. Nudge can't see if you sent it, so back in the app it asks "Did you text Leo?" "Yes, I did"
-  plays the light moment. "Not yet" returns to the text.
+### Screens 5 and 6: your text
+- **Nudge never writes the text** (Tim, 2026-12-29). Everyone texts in their own way, and it could be about anything.
+  Most of the time nothing big is going on with a friend, so the questions fit an ordinary week: what made you think of
+  Leo, the last thing you laughed about, something Leo would like. They're fixed, never AI. "Another question" shows the
+  next one, and after the last the first comes back.
+- **"Leo has something coming up"** opens one box for it in your own words, and when: today, one of the next 5 days, or
+  "Later or not sure". The box grows down as you type, so you always see what you wrote. It goes in your notes and
+  decides when Nudge is back. It never becomes a text.
+- **Text Leo** opens Messages with nothing written. Nudge can't see if you sent it, so back in the app it asks "Did you
+  text Leo?" "Yes, I did" plays the light moment. "Not yet" returns to the question.
 - **Not now** asks when to remind you: This evening (from 8 AM to 6 PM), Tomorrow at 10, Pick a time, or No thanks.
-- **From 10 PM to 8 AM** the main button is "Remind me tomorrow at 10" ("this morning at 10" after midnight), with "Send
+- **From 10 PM to 8 AM** the main button is "Remind me tomorrow at 10" ("this morning at 10" after midnight), with "Text
   now" under it.
 - **The light moment:** "There it is! That's the light I followed here." The bubble pops and its light goes to Leo: "Look!
   Leo got some of your light." Stars fly back: "And yours got brighter. Those are your stars." It plays only after "Yes, I
@@ -61,10 +67,9 @@ Always a real day within a week, and always something Nudge then does. The first
 
 | You | It's back | As a reminder |
 |---|---|---|
-| Asked to be reminded to text Leo | At the time you picked | "Text Leo", with your text in its details |
-| Said Leo has a trip 2 or more days away | The day before | "Wish Leo a good trip" |
-| Said Leo has something on a day | The day after | "Ask Leo how it went" |
-| Said Leo has something, with no day | In 5 days | "Ask Leo about the new job" |
+| Asked to be reminded to text Leo | At the time you picked | "Text Leo", with what's coming up in its details, or else the question you were on |
+| Said Leo has something on a day | The day after | "Ask Leo how it went", with your words in its details |
+| Said Leo has something, with no day | In 5 days | "Ask Leo how it's going", with your words in its details |
 | Saved someone you miss | In 5 days | "Say hi to Priya" |
 | None of these | In 5 days | "Add a second friend" |
 
@@ -107,10 +112,9 @@ other rules hang on them. You can change Leo's on Leo's page, next to how often.
   late it's saved.
 - **A friend you already have** (same contact or same full name) is used as they are, and their rhythm isn't changed. One in
   Recently deleted is brought back.
-- **Words about suicide or self-harm** in any box you can type in (what's coming up, the text) show the crisis screen as
-  soon as you go on, and the setup doesn't carry on with them. The phone checks its own copy of the server's list. The
-  server checks what's coming up again when it saves the note; the text to Leo is checked only on the phone, as reminders
-  have no such check. The crisis screen always shows above the setup.
+- **Words about suicide or self-harm** in the box for what's coming up show the crisis screen as soon as you go on, and the
+  setup doesn't carry on with them. The phone checks its own copy of the server's list, and the server checks them again
+  when it saves the note. The crisis screen always shows above the setup.
 - **You set the pace.** No screen moves on by a timer alone; a tap always does it.
 - **A friend added today isn't due today,** so the setup never says Leo is waiting or late.
 - **Notifications:** iOS asks only after "Tell me on Friday". If you chose to check yourself, what the setup saved

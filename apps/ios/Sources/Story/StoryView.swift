@@ -10,8 +10,8 @@ struct StoryView: View {
     var onAccount: (() -> Void)?
     /// On to Today; true when Nudge should tell you on the day it's back.
     let onEnd: (_ tellsMe: Bool) -> Void
-    /// How far down the screen the answers reach.
-    @State private var answersEnd: CGFloat = 0
+    /// How far down the screen each page's answers reach.
+    @State private var answersEnds: [StoryFlow.Step: CGFloat] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -30,18 +30,21 @@ struct StoryView: View {
                     GeometryReader { screen in
                         StoryStage { NudgeFilm(nudge.rest, height: 260).standing(at: nudge.spot) }
                             // Long answers come down to where it stands, and it makes room for them.
-                            .opacity(flow.step != .help && answersEnd > 0.82 * screen.size.height ? 0 : 1)
+                            .opacity(flow.step != .help && answersEnd > 0.86 * screen.size.height ? 0 : 1)
                             .animation(.default, value: answersEnd)
                     }
                     .ignoresSafeArea()
                 }
-                page.id(flow.step).transition(.swapped)
-                    .onPreferenceChange(StoryAnswersEnd.self) { answersEnd = $0 }
+                // Inside the id, so the page that leaves keeps reporting as itself.
+                page.environment(\.storyAnswersEnd, $answersEnds[flow.step])
+                    .id(flow.step).transition(.swapped)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: flow.step)
         .crisisScreen(isPresented: $flow.crisisShown)
     }
+
+    private var answersEnd: CGFloat { answersEnds[flow.step, default: 0] }
 
     /// From your text on, and for everyone at the end.
     private var isSunrise: Bool {
@@ -59,7 +62,7 @@ struct StoryView: View {
         case .help: (StoryArrival.nudge, .idle)
         case .friend: (StorySpot(52, 834, size: 0.38), .idle)
         case .comingUp: (StorySpot(330, 834, size: 0.42), .listen)
-        case .text: (StorySpot(196, 834, size: 0.5), .idle)
+        case .text: (StorySpot(196, 834, size: 0.38), .idle)
         case .didText, .signIn, .goodbye: (StorySpot(196, 700), .idle)
         }
     }

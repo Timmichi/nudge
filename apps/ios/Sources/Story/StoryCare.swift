@@ -10,7 +10,7 @@ struct StoryCare: View {
         StoryPage(
             title: "What would you like with \(flow.name)?",
             line: flow.reminder.map {
-                "Your text is saved. I'll remind you \($0.words(today: flow.today))."
+                "I'll remind you \($0.words(today: flow.today))."
             } ?? "Pick any that fit.",
             back: goBack, skip: flow.skipCare
         ) {
@@ -50,13 +50,7 @@ struct StoryCare: View {
                 ?? "No schedule until you've talked"
         )
         .storyLine()
-        Button {
-            choosesHowOften = true
-        } label: {
-            Text("Change").storyLine().underline().fixedSize().frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Change how often")
+        StoryQuietButton("Change") { choosesHowOften = true }.fixedSize().accessibilityLabel("Change how often")
     }
 
     private func goBack() {

@@ -12,12 +12,10 @@ extension StoryFlow {
             didOn: textedAt.map { NudgeDay.of($0) } ?? today, missed: missed)
     }
 
-    /// The line in your notes: "Interview on Thursday, Dec 31". A date, as "tomorrow" is wrong by the next day.
+    /// The line in your notes: "The wedding on Thursday, Dec 31". A date, as "tomorrow" is wrong by the next day.
     var note: String {
-        let typed = typedNews.trimmingCharacters(in: .whitespacesAndNewlines)
-        let thing = news == .other ? typed : news?.inANote ?? ""
-        guard !thing.isEmpty, let newsDay else { return thing }
-        return "\(thing) on \(LocalDay.words(newsDay, .dateTime.weekday(.wide).month(.abbreviated).day()))"
+        guard let newsDay else { return news }
+        return "\(news) on \(LocalDay.words(newsDay, .dateTime.weekday(.wide).month(.abbreviated).day()))"
     }
 
     /// Your friend and what you did are saved, while your notes or someone you miss may not be.
@@ -31,7 +29,7 @@ extension StoryFlow {
         if saving.crisisShown {
             saving.crisisShown = false
             crisisShown = true
-            // The reminder and its text would say those words again.
+            // The reminder would say those words again.
             forgetNews()
         }
         if case .saved = saving.state, step == .signIn { go(to: .goodbye) }
@@ -79,19 +77,5 @@ extension StoryComeback {
         return ReminderDraft(
             what: TypedLimit(most: 140, counterFrom: 140).fitted(what), details: details, friendId: friendId,
             happensOn: isOver ? today : reminder.day, pings: tellsMe && !isOver ? [ping] : [])
-    }
-}
-
-extension StoryNews {
-    /// Nil for what you typed, and for "I'm not sure", which saves no note.
-    fileprivate var inANote: String? {
-        switch self {
-        case .trip: "Trip"
-        case .interview: "Interview"
-        case .exam: "Exam"
-        case .job: "New job"
-        case .move: "Moving"
-        case .other, .unsure: nil
-        }
     }
 }

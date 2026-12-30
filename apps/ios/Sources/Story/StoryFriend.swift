@@ -22,9 +22,11 @@ struct StoryFriend: View {
             VStack(spacing: NudgeSpace.xl) {
                 if !flow.friend.firstName.isEmpty {
                     StoryBubbleChoice(title: flow.fullName, size: 124, isPicked: true) {
-                        flow.go(to: .comingUp)
+                        flow.go(to: .text)
                     } picture: {
+                        // A lit face, whatever mode the phone is in.
                         FriendFace(name: flow.fullName, photo: flow.photo, size: 108)
+                            .environment(\.colorScheme, .light)
                     }
                 }
                 HStack(alignment: .top, spacing: NudgeSpace.xxl) {
@@ -100,9 +102,8 @@ struct StoryName: View {
     let isMissed: Bool
     @State private var first: String
     @State private var last: String
-    @FocusState private var focused: Field?
-
-    private enum Field { case first, last }
+    @FocusState private var firstTyping: Bool
+    @FocusState private var lastTyping: Bool
 
     init(flow: StoryFlow, isMissed: Bool) {
         self.flow = flow
@@ -122,9 +123,16 @@ struct StoryName: View {
             back: goBack
         ) {
             VStack(spacing: NudgeSpace.s) {
-                field("First name", text: $first, .first).textContentType(.givenName)
-                field("Last name (optional)", text: $last, .last).textContentType(.familyName)
+                StoryTypeBox(title: "First name", text: $first, limit: .name, typing: $firstTyping) {
+                    lastTyping = true
+                }
+                .textContentType(.givenName)
+                StoryTypeBox(title: "Last name (optional)", text: $last, limit: .name, typing: $lastTyping) {
+                    next(startNow: !isMissed)
+                }
+                .textContentType(.familyName)
             }
+            .submitLabel(.next)
         } foot: {
             StoryButton(isMissed ? "Save for later" : "Next") { next(startNow: !isMissed) }.disabled(isEmpty)
             if isMissed {
@@ -132,17 +140,7 @@ struct StoryName: View {
                     .disabled(isEmpty).opacity(isEmpty ? 0.45 : 1)
             }
         }
-        .onAppear { focused = .first }
-    }
-
-    private func field(_ title: String, text: Binding<String>, _ field: Field) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.xs) {
-            TextField(title, text: text, prompt: .storyPrompt(title)).submitLabel(.next)
-                .focused($focused, equals: field).limited(text, to: .name)
-                .onSubmit { if field == .first { focused = .last } else { next(startNow: !isMissed) } }
-            StoryLimit(text: text.wrappedValue, limit: .name)
-        }
-        .storyField(isFocused: focused == field)
+        .onAppear { firstTyping = true }
     }
 
     private func goBack() {

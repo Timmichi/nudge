@@ -35,7 +35,7 @@ struct StoryHelp: View {
                 .speech(
                     .init(
                         name: flow.hopes == [.other] ? "Here's what I can do." : "I can help with that.",
-                        "I'll tell you when it's a good time to reach out, and we'll figure out what to say together."))
+                        "I'll tell you when it's a good time to reach out, and help you think of what to say."))
             )
             .padding(.top, NudgeSpace.m).padding(.horizontal, NudgeSpace.xxl)
             Spacer()
