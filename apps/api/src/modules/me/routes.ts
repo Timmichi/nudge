@@ -6,7 +6,7 @@ import { Clock } from "../reminders/shape.js";
 import { canonicalTimeZone } from "./time-zone.js";
 import type { AppleSignIn } from "./apple.js";
 import type { AppleIdOf, DeleteSignIn } from "./supabase-admin.js";
-import type { Account, UserStore } from "./users.js";
+import { hopeChoices, type Account, type UserStore } from "./users.js";
 
 // Settings › Notifications (specs/012-reminders, spec 10): the evening review (review*, 8 PM) and Due today (stillOpen*,
 // 6 PM), each with its switch and time, and Last day for your flame (checkInWarningOn), the switch for the flame's two.
@@ -19,9 +19,14 @@ const Notifications = z.object({
   checkInWarningOn: z.boolean(),
 });
 
+// "What are you hoping for?" in the first setup (specs/019-first-setup).
+const Hopes = z.array(z.enum(hopeChoices)).max(hopeChoices.length);
+
 export const Me = z.object({
   id: z.string(),
   timeZone: z.string(),
+  // Empty when never asked. Always sent; optional for the same reason as searchConsent.
+  hopes: Hopes.optional(),
   // Allow tapped on the consent sheet's current words: Nudge's AI may be used (specs/010-nudge-agent, decision 8).
   agentConsent: z.boolean(),
   // Allow tapped on words that name Voyage AI (version 3): Notes search may find notes by meaning (specs/015-notes).
@@ -31,9 +36,10 @@ export const Me = z.object({
   agentPausedUntil: z.iso.datetime().optional(),
   notifications: Notifications,
 });
-const present = ({ id, timeZone, agentConsent, searchConsent, agentPausedUntil, notifications }: Account): z.infer<typeof Me> => ({
+const present = ({ id, timeZone, hopes, agentConsent, searchConsent, agentPausedUntil, notifications }: Account): z.infer<typeof Me> => ({
   id,
   timeZone,
+  hopes,
   agentConsent,
   searchConsent,
   notifications,
@@ -42,7 +48,8 @@ const present = ({ id, timeZone, agentConsent, searchConsent, agentPausedUntil, 
 const NotFound = z.object({ error: z.literal("not_found") });
 // bad_time_zone: a name that isn't a real time zone; bad_request: a body that isn't { timeZone: "…" } at all.
 const BadRequest = z.object({ error: z.enum(["bad_time_zone", "bad_request"]) });
-const SaveMe = z.object({ timeZone: z.string().min(1).max(64) });
+// Left out, the hopes saved stay: the app sends only the time zone each time it opens.
+const SaveMe = z.object({ timeZone: z.string().min(1).max(64), hopes: Hopes.optional() });
 // Only the settings sent change.
 const ChangeMe = z.object({ notifications: Notifications.partial() });
 const TryAgain = z.object({ error: z.literal("try_again") });
@@ -91,8 +98,8 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null, clo
       {
         schema: {
           operationId: "putMe",
-          summary: "Make your account, or update its time zone",
-          description: "Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).",
+          summary: "Make your account, or update its time zone and what you hope for",
+          description: "hopes left out keeps the ones saved. Sent on every open: it also notes when the app last opened (the evening review goes quiet after 3 days without one).",
           security: [{ bearerAuth: [] }],
           body: SaveMe,
           response: { 200: Me, 400: BadRequest, 401: Unauthorized },
@@ -101,7 +108,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null, clo
       async (request, reply) => {
         const timeZone = canonicalTimeZone(request.body.timeZone);
         if (timeZone === null) return reply.code(400).send({ error: "bad_time_zone" });
-        return present(await users.saveTimeZone(request.userId, timeZone, clock()));
+        return present(await users.saveTimeZone(request.userId, timeZone, clock(), request.body.hopes));
       },
     );
 

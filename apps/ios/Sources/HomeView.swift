@@ -13,12 +13,16 @@ struct HomeView: View {
     let api: Client
     /// A test user (Mac only) has no Apple ID, so deleting skips confirming with Apple.
     let isTestUser: Bool
+    /// The first setup left iOS's notification question for Today.
+    @Binding private var asksToNotify: Bool
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
     /// When each tab was last read, for the line under its title.
     @State private var lastUpdated: LastUpdated
     @State private var settingsShown = false
+    /// Replay the setup, over Settings.
+    @State private var setupShown = false
     /// The tabs, the drawer and the bottom (spec 009).
     @State private var chrome = ChromeState()
     @State private var friends: FriendsStore
@@ -75,10 +79,11 @@ struct HomeView: View {
     ///   - copySaved: when the copy a tab opens with was saved.
     init(
         api: Client, account: String, isTestUser: Bool, copySaved: @escaping (TabBar.Tab) -> Date?,
-        signOut: @escaping () async -> Void
+        asksToNotify: Binding<Bool> = .constant(false), signOut: @escaping () async -> Void
     ) {
         self.api = api
         self.isTestUser = isTestUser
+        _asksToNotify = asksToNotify
         self.signOut = signOut
         let lastUpdated = LastUpdated(copySaved: copySaved)
         _lastUpdated = State(initialValue: lastUpdated)
@@ -277,7 +282,7 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
-                            notificationsShown: $notificationsShown, aiConsent: aiConsent
+                            notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }
@@ -327,10 +332,20 @@ struct HomeView: View {
                     friends.askToNotify = askToNotify
                     chat.askToNotify = askToNotify
                 }
+                .task(id: asksNow) {
+                    guard asksNow else { return }
+                    // The flame's number rolls up first.
+                    try? await Task.sleep(for: FlameMoment.beat + FlameMoment.glowFor)
+                    guard !Task.isCancelled else { return }
+                    asksToNotify = false
+                    // Answering it isn't coming back from the background, so it mustn't pop the check-in open.
+                    wentToBackground = false
+                    today.askToNotify()
+                }
                 // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
                     isPresented: Binding {
-                        checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
+                        checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown && !setupShown
                             && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
@@ -545,6 +560,16 @@ struct HomeView: View {
     /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
     private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
 
+    /// The first setup's notification question waits until Today shows with nothing over it, or about to open by itself:
+    /// the check-in, a promise's question, the flame's full screens (specs/019-first-setup).
+    private var asksNow: Bool {
+        guard asksToNotify, let board = today.board, chrome.tab == .today, !today.covered, today.sheet == nil,
+            today.friendPage == nil, today.question == nil, !checkIn.goesFirst
+        else { return false }
+        return flameScreens.showing == nil && board.flame?.wentUp?.milestone == nil
+            && flameScreens.due(board, name: { id in friends.all.first { $0.id == id }?.name }) == nil
+    }
+
     /// Opens a blank page, or one that starts with an example's words.
     private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
 
@@ -626,6 +651,7 @@ struct HomeView: View {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         let onSettings = settingsShown
         settingsShown = false
+        setupShown = false
         notificationsShown = false
         notificationsWaitForSettings = false
         chatShown = false
@@ -852,9 +878,13 @@ enum AccountSync {
 
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    static func send(timeZone: String, to api: Client) async -> Result {
+    /// `hopes` nil keeps the ones already saved.
+    static func send(timeZone: String, hopes: [Hope]? = nil, to api: Client) async -> Result {
         do {
-            switch try await api.putMe(body: .json(.init(timeZone: timeZone))) {
+            let hopes = hopes?.compactMap {
+                Operations.putMe.Input.Body.jsonPayload.hopesPayloadPayload(rawValue: $0.rawValue)
+            }
+            switch try await api.putMe(body: .json(.init(timeZone: timeZone, hopes: hopes))) {
             case .ok:
                 return .ready
             case .unauthorized:
