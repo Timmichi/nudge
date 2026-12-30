@@ -106,8 +106,9 @@ public enum StoryPlanet: String, CaseIterable, Sendable {
     public var picture: Image { Image("story-\(rawValue)", bundle: .module) }
 }
 
-/// The gallery's: the light on Earth, a bubble to pop at home, and home as the sun comes up.
+/// The gallery's: the UFO and the light at Earth, Nudge hopping out at home when tapped, and home as the sun comes up.
 public struct StorySceneStates: View {
+    @State private var out: CGFloat = 0
     @State private var popped = false
 
     public init() {}
@@ -117,11 +118,16 @@ public struct StorySceneStates: View {
             scene(.sky) {
                 StoryPlanet.earth.picture.resizable().scaledToFit().frame(width: 260).centred(at: .init(196, 400))
                 StoryLight(size: 1.5).centred(at: .init(196, 400))
+                NudgeShip(at: .init(180, 770, size: 0.72), landing: .init(196, 722), out: 0, rest: .listen)
             }
             Button {
                 popped.toggle()
+                withAnimation(out == 0 ? .linear(duration: NudgeShip.hopTime) : nil) { out = out == 0 ? 1 : 0 }
             } label: {
-                scene(.home) { SoapBubble(size: 92, isPopped: popped).centred(at: .init(110, 360)) }
+                scene(.home) {
+                    NudgeShip(at: .init(290, 700, size: 0.4), landing: .init(150, 722), out: out, rest: .idle)
+                    SoapBubble(size: 92, isPopped: popped).centred(at: .init(110, 360))
+                }
             }
             .buttonStyle(.plain)
             scene(.sunrise) {}

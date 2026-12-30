@@ -210,6 +210,7 @@ enum MilestoneColor {
 public enum StoryColor {
     /// The light, which is also your stars.
     public static let gold = Color(hex: 0xFFD27A)
+    public static let ink = Color(hex: 0x1C2742)
     static let night = Color(hex: 0x0C0E28)
     static let form = Color(hex: 0x0E102C).opacity(0.44)
     static let soap: [Color] = [
