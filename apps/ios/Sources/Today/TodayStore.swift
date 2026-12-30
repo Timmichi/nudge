@@ -542,6 +542,9 @@ import SwiftUI
         // In the order you made them, so one that's promised and then done is gone.
         for change in waits {
             if change.leaves(on: serverBoard.days.first?.date ?? "") { board = board.hiding([change.bubbleId]) }
+            if let changed = change.changed, !saving.union(saved).contains(changed.id) {
+                board = board.changing(to: changed)
+            }
             guard let made = change.made else { continue }
             board = board.promising(made.id, .init(made), made: made).adding(made)
         }
@@ -1188,6 +1191,26 @@ import SwiftUI
         }
     }
 
+    /// Keeps a change from a card on this phone while it's sent, ahead of an answer to the same bubble that waits for
+    /// it. Whether an earlier one is still to go first.
+    func startWaiting(_ change: WaitingChange) async -> Bool {
+        waiting.add([change]) { $0.bubbleId == change.bubbleId && onTheirWay.contains($0.id) }
+        onTheirWay.insert(change.id)
+        return await isBehindAnother(change)
+    }
+
+    /// Whether a change from a card, now that its send is over, stays on this phone: it does with no answer.
+    func stillWaits<Value>(_ change: WaitingChange, after answer: Saving.Answer<Value>) -> Bool {
+        onTheirWay.remove(change.id)
+        guard case .failed(let neverLeft) = answer else {
+            waiting.remove(change.id)
+            return false
+        }
+        if !neverLeft { waiting.change(change.id) { $0.mayHaveArrived = true } }
+        redraw()
+        return true
+    }
+
     /// Whether an earlier change to the same bubble still waits, once those have been sent: they go in the order made.
     private func isBehindAnother(_ change: WaitingChange) async -> Bool {
         func waits() -> Bool { waiting.all.prefix { $0.id != change.id }.contains { $0.bubbleId == change.bubbleId } }
@@ -1260,6 +1283,10 @@ import SwiftUI
                 let today = serverBoard?.days.first?.date ?? ""
                 if let made = change.made {
                     show(made, .init(made), today: today)
+                } else if let changed = change.changed {
+                    // A read started before this still has it as it was: its answer no longer counts.
+                    readShown = readsStarted
+                    serverBoard = serverBoard?.changing(to: changed)
                 } else if change.leaves(on: today) {
                     saved.insert(change.bubbleId)
                 }
@@ -1310,7 +1337,7 @@ import SwiftUI
         case "nothing_to_make_up": "There's nothing to make up for."
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
         case "not_skippable", "not_rhythm": "That isn't an answer for this one."
-        case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
+        case "same_rule_day", "pings_out_of_reach", "locked_on_its_day", "past_day": InPlaceEdits.why(reason)
         default: nil
         }
     }

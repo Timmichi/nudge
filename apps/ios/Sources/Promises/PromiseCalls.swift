@@ -261,17 +261,17 @@ enum PromiseCalls {
     /// PATCH /bubbles/:id with only what changed from `before`; a new day goes with an action id, and answers the
     /// change Undo takes back (nil for an edit that isn't a move).
     static func change(
-        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
+        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields, madeAt: Date? = nil
     ) async -> Saving.Answer<String?> {
-        await changed(api, id: id, actionId: actionId, from: before, to: after).map(\.changeId)
+        await changed(api, id: id, actionId: actionId, from: before, to: after, madeAt: madeAt).map(\.changeId)
     }
 
     /// `change`, answering the server's whole answer: the bubble as it now is, and the move's change id.
     static func changed(
-        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
+        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields, madeAt: Date? = nil
     ) async -> Saving.Answer<Operations.changePromise.Output.Ok.Body.jsonPayload> {
         typealias Body = Operations.changePromise.Input.Body.jsonPayload
-        var body = Body()
+        var body = Body(madeAt: madeAt)
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
         if trim(after.text) != trim(before.text) { body.text = trim(after.text) }
         if trim(after.details) != trim(before.details) { body.details = trim(after.details) }
@@ -414,6 +414,18 @@ extension PromiseItem {
             id: id, text: fields.text, details: fields.details, countsAs: fields.countsAs, day: fields.day,
             time: fields.time, place: fields.sentPlace, keptYourWord: false, state: "open", friends: friends,
             firstDay: fields.day, partOfDay: fields.partOfDay)
+    }
+
+    /// As changed on its card, before the server has answered. `known`: everyone the card can name.
+    func with(_ fields: PromiseCalls.Fields, known: [Friend]) -> PromiseItem {
+        PromiseItem(
+            id: id, text: fields.text, details: fields.details, countsAs: fields.countsAs, day: fields.day,
+            time: fields.time, place: fields.sentPlace,
+            keptYourWord: keptYourWord && firstDay.map { fields.day <= $0 } ?? false, state: state,
+            friends: fields.friendIds.compactMap { id in (friends + known).first { $0.id == id } }, firstDay: firstDay,
+            bonusStars: bonusStars,
+            reminder: reminder.map { RemindChange().shown(on: $0, from: .init(self), to: fields) },
+            partOfDay: fields.partOfDay)
     }
 }
 

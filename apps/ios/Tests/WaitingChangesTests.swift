@@ -388,6 +388,114 @@ import Testing
         #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
     }
 
+    /// The promise's card open, with `change` made on it and saved.
+    private func change(
+        _ store: TodayStore, _ promise: PromiseItem, known: [PromiseItem.Friend] = [],
+        _ change: (inout PromiseCalls.Fields) -> Void
+    ) async -> InPlaceEdits {
+        let edits = store.editing(promise.id, promise: true, from: .init(promise))
+        edits.card = (promise, known)
+        var fields = edits.shown
+        change(&fields)
+        edits.change(fields)
+        await edits.settle()
+        return edits
+    }
+
+    // Spec: changing a promise works with no connection. Its bubble has the new words, time and friend at once, in its
+    // place and once, still after a restart, and each change goes out in order before Today is read. Break: the old
+    // words coming back, "Couldn't save", two bubbles, or a second change that sends the first one's words again.
+    @Test func aPromiseChangedWithNoConnectionShowsTheChange() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        let noah = PromiseItem.Friend(id: "noah", shortName: "Noah", contactId: nil, state: "open")
+        let edits = await change(store, try #require(item(store, "p1").promise), known: [noah]) {
+            $0.text = "Tennis"
+            $0.friendIds.append("noah")
+        }
+        #expect(edits.line == .saved && edits.refusal == nil)
+        _ = await change(store, try #require(item(store, "p1").promise), known: [noah]) { $0.time = "18:00" }
+
+        let again = await opened()
+        #expect(open(again) == ["p1", "p2"])
+        let changed = try item(again, "p1")
+        #expect(changed.title == "Tennis")
+        #expect(changed.label == "Promise · 6 PM")
+        #expect(changed.friends.map(\.shortName) == ["Sam", "Noah"])
+        #expect(changed.stars == 80)
+
+        let answer = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble("p1")),"changeId":null}"#)
+        server.answers = [answer, answer]
+        let before = sent(to: "/v1/bubbles/p1").count
+        await again.load()
+        let late = sent(to: "/v1/bubbles/p1").dropFirst(before)
+        #expect(late.map { Set($0.keys) } == [["text", "friendIds", "madeAt"], ["time", "madeAt"]])
+        #expect(server.requests.last?.path == "/v1/today")
+        #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
+    // Moved to a later day, it leaves today and is on Coming up, once. Break: it staying on today, or on both days.
+    @Test func aPromiseMovedWithNoConnectionIsOnItsNewDay() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let day = LocalDay.adding(2, to: NudgeDay.of(.now))
+        let waiting = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults)
+        let store = await opened(waiting)
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        let row = Self.bubble("p1").replacingOccurrences(of: "2026-12-08", with: LocalDay.adding(1, to: day))
+            .replacingOccurrences(of: #""state":"done""#, with: #""state":"open""#)
+        server.then(
+            .json(
+                .ok,
+                #"{"days":[{"date":"\#(LocalDay.adding(1, to: day))","name":"Fri","items":["#
+                    + #"{"type":"promise","promise":\#(row)}]}],"months":[],"noDayYet":[],"repeating":[]}"#),
+            for: "/v1/coming-up")
+        await comingUp.load()
+        #expect(comingUp.promises.map(\.id) == ["p1"])
+        _ = await change(store, try #require(item(store, "p1").promise)) { $0.day = day }
+        #expect(open(store) == ["p2"])
+        #expect(comingUp.promises.map(\.day) == [day])
+    }
+
+    // Did it right after a change on its card: the change goes first, so the server hasn't closed the promise yet.
+    // Break: the change sent after the Did it, and refused as already answered.
+    @Test func aChangeGoesBeforeTheDidItTappedAfterIt() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        let promise = try #require(item(store, "p1").promise)
+        let edits = store.editing("p1", promise: true, from: .init(promise))
+        edits.card = (promise, [])
+        var fields = edits.shown
+        fields.text = "Tennis"
+        edits.change(fields)
+        await store.keep(promise)
+        #expect(open(store) == ["p2"])
+        let kept = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all
+        #expect(kept.map(\.changed?.text) == ["Tennis", nil])
+
+        server.then(
+            .json(.ok, #"{"bubble":\#(Self.bubble("p1")),"changeId":null}"#), for: "/v1/bubbles/p1")
+        server.then(Self.kept("p1"), for: "/v1/bubbles/p1/done")
+        let before = server.requests.count
+        await store.load()
+        #expect(
+            server.requests.dropFirst(before).compactMap(\.path) == [
+                "/v1/bubbles/p1", "/v1/bubbles/p1/done", "/v1/today",
+            ])
+    }
+
+    // The server's no to a change sent later: the promise goes back to what the server has, and a pill says why.
+    // Break: the refused day staying on the bubble, or the change sent again on every open.
+    @Test func aChangeTheServerRefusesLaterGoesBack() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        _ = await change(store, try #require(item(store, "p1").promise)) { $0.text = "Tennis" }
+        server.then(.json(.conflict, #"{"error":"not_open"}"#), for: "/v1/bubbles/p1")
+        await store.load()
+        #expect(try item(store, "p1").title == "Basketball")
+        #expect(store.pill?.kind == .note("Couldn't save that", detail: "It was already answered.", sentence: true))
+        #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
     // A sign-in that ended isn't a no: the change waits for the same account. Break: a 401 dropping what you did.
     @Test func aSignInThatEndedKeepsTheChange() async throws {
         server.today = Self.today(["p1"])

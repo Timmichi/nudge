@@ -20,6 +20,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case promise(PromiseItem)
         /// A new promise, as it shows until the server has made it, and its Remind me row.
         case make(PromiseItem, NewReminder)
+        /// Changed on its card: only what's different is sent.
+        case change(from: PromiseItem, to: PromiseItem)
         /// Deleted, before its day.
         case delete
     }
@@ -40,7 +42,7 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// Whether its bubble leaves Today, when that's `today`. A new day's can still have someone else's part on it.
     func leaves(on today: String) -> Bool {
         switch what {
-        case .newDay: false
+        case .newDay, .change: false
         case .promise(let promise), .make(let promise, _): promise.day > today
         default: true
         }
@@ -54,10 +56,15 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    /// A deleted promise is put back from Recently deleted.
+    /// The promise as changed here, until the server has the change.
+    var changed: PromiseItem? {
+        if case .change(_, let promise) = what { promise } else { nil }
+    }
+
+    /// A deleted promise is put back from Recently deleted, and a change has its own Undo on the card.
     var hasUndo: Bool {
         switch what {
-        case .newDay, .make, .delete: false
+        case .newDay, .make, .change, .delete: false
         default: true
         }
     }
@@ -91,6 +98,10 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
                 .map { $0.changeId ?? id }
         case .make(let promise, let reminder):
             await PromiseCalls.make(api, id: id, .init(promise), reminder: reminder, madeAt: madeAt).map { _ in id }
+        case .change(let before, let after):
+            await PromiseCalls.change(
+                api, id: bubbleId, actionId: id, from: .init(before), to: .init(after), madeAt: madeAt
+            ).map { $0 ?? id }
         case .delete: await PromiseCalls.delete(api, id: bubbleId, madeAt: madeAt).map { _ in id }
         }
     }
