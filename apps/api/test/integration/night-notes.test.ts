@@ -256,6 +256,25 @@ describe("nudges from notes overnight", () => {
     ]);
   });
 
+  // specs/019-first-setup, "What the answers change": the overnight ideas get both lists. Break: Go gently with Noah
+  // still brings "Bring Noah some soup", Sam missing from the list (Claude then skips Sam's good news), or someone who
+  // picked nothing sent the rules for hopes.
+  it("sends what you hope for, and nothing about hopes when you picked none", async () => {
+    const a = await person();
+    await pool.query("update users set hopes = '{words,else}' where id = $1", [a.id]);
+    await noteLine(a.id, "Noah is sick", "2026-12-12", [await friendOf(a.id, "Noah", "hopes = '{gentle}'")]);
+    await noteLine(a.id, "Sam got the job", "2026-12-12", [await friendOf(a.id, "Sam")]);
+    const b = await person();
+    await noteLine(b.id, "Noah is sick", "2026-12-12", [await friendOf(b.id, "Noah")]);
+    const { ai, sent } = fakeAi();
+    await createNudgeMaker(pool, ai).prepare(a, DAY, NOW);
+    await createNudgeMaker(pool, ai).prepare(b, DAY, NOW);
+
+    const asked = sent.map((r) => JSON.parse((r.messages[0]?.content as { text: string }[])[0]?.text ?? "") as unknown);
+    expect(asked).toEqual([{ day: DAY, hopes: ["words"], friends: [{ friend: "Noah", hopes: ["gentle"] }, { friend: "Sam", hopes: [] }] }, { day: DAY }]);
+    expect(sent.map((r) => (r.system as string).includes("hopes are"))).toEqual([true, false]);
+  });
+
   // Spec 010, decision 11: phone numbers and emails are stripped from everything sent, and a name goes without the one
   // saved in it. Two friends who are then both "Lena" keep their own lines and nudges. Break: a number in a name sent as
   // typed; "Lena [phone 1]" sent, so a nudge that copies the name is skipped; or one Lena given the other's nudge.

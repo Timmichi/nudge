@@ -77,17 +77,19 @@ import Testing
         #expect(
             await eventually { screen.keyboard.field(for: page) != nil && screen.scroll != nil && screen.endIsInSight },
             "As it grows")
-        var place = screen.scroll?.contentOffset.y
+        // Counted from the keyboard: it can still grow here, and the page goes up with it a moment later.
+        func fromKeyboard() -> CGFloat? { screen.scroll.map { $0.contentOffset.y - $0.adjustedContentInset.bottom } }
+        var place = fromKeyboard()
         while let field = screen.keyboard.field(for: page) {
             #expect(field.tintColor == .clear)
-            place = screen.scroll?.contentOffset.y
+            if screen.cursorIsInSight { place = fromKeyboard() }
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await eventually { screen.field?.isFirstResponder == true })
         try await Task.sleep(for: .seconds(1))
         #expect(screen.cursorIsInSight && screen.rowIsInSight)
         #expect(screen.field?.tintColor != .clear)
-        #expect(abs(try #require(screen.scroll).contentOffset.y - (try #require(place))) <= 1, "Once it's there")
+        #expect(abs(try #require(fromKeyboard()) - (try #require(place))) <= 1, "Once it's there")
     }
 
     // Break: Edit on one note and then a tap on another, before the keyboard is up, opening the first over the second.
