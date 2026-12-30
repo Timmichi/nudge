@@ -40,6 +40,8 @@ struct TodayView: View {
     var pill: (id: String, kind: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
     var moment: TodayStore.Moment?
+    /// The faces of the friends that moment was done with, who light up as it plays.
+    var momentPeople: [Bubble.Person] = []
     /// Today's date, "2026-12-08": the all-clear moment plays once for it.
     var day = ""
     /// Times an answer given here took the last open bubble off Today (`TodayStore.clears`): only these play the
@@ -193,7 +195,7 @@ struct TodayView: View {
                     // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
                     // 2026-12-15).
                     onDrop: onDrop, laterDay: other != nil, stillPromising: stillPromising, moment: moment,
-                    onMoment: { effects.play($0, at: $1(), reduceMotion: reduceMotion) },
+                    onMoment: { effects.play($0, with: momentPeople, at: $1(), reduceMotion: reduceMotion) },
                     onOver: {
                         holdOver = $0
                         heldOver = $1
@@ -688,6 +690,8 @@ private struct BoardClip: Shape {
             let stars = Dictionary(
                 (today.bubbles + today.nextDays.flatMap(\.bubbles)).map { ($0.id, $0.stars) },
                 uniquingKeysWith: { a, _ in a })
+            today.momentPeople =
+                (today.bubbles + today.nextDays.flatMap(\.bubbles)).first { $0.id == moment?.bubbleId }?.people ?? []
             today.bubbles.removeAll { answered.contains($0.id) }
             today.nextDays = today.nextDays.map { ($0.date, $0.bubbles.filter { !answered.contains($0.id) }) }
             today.stars += earned
