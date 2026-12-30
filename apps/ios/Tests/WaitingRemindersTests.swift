@@ -173,6 +173,29 @@ import Testing
         #expect(store.board?.reminders.map(\.what) == ["Call Mom"] && waiting.all.isEmpty)
     }
 
+    // The same while Remind me is being sent, so its change waits for that. Break: the change sent for a reminder that's
+    // gone, then "Couldn't save" for one you undid.
+    @Test func undoOfRemindMeBeingSentTakesItsChangesToo() async throws {
+        let (store, _) = try await opened()
+        await store.remindMe(friendId: nil, what: "Basketball")
+        let undo = try #require(store.pill?.undo)
+        let made = try #require(store.board?.reminders.last)
+        let slow = FakeServer.Held(.json(.created, Self.reminder()))
+        server.then(.held(slow), for: "/v1/reminders")
+        let sending = Task { await store.sendWaiting() }
+        await slow.sent()
+        let change = Task { await store.changeWords(made, from: "Basketball", to: "Tennis") }
+        #expect(await eventually { waiting.all.count == 2 })
+        let undoing = Task { await store.undo(undo) }
+        #expect(await eventually { waiting.all.first?.undone == true })
+        // Into Recently deleted, then gone from there.
+        server.answers = [.json(.noContent, ""), .json(.noContent, "")]
+        slow.release()
+        _ = await (sending.value, change.value, undoing.value)
+        #expect(!server.requests.contains { $0.method == .patch })
+        #expect(waiting.all.isEmpty && store.refused.all.isEmpty)
+    }
+
     // Ticked and counted with no connection: asked right away, the stars go up, and both are sent later, the catch-up for
     // when you said so. Break: the question only once it's saved, or the catch-up lost.
     @Test func countingATickWithNoConnectionWaits() async throws {

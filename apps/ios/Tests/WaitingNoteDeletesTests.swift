@@ -157,6 +157,100 @@ import Testing
         #expect(words(store) == ["Words of a", "Words of b", "Words of c"] && store.message == nil)
     }
 
+    /// The delete of the middle note being sent, and undone meanwhile. `answer` is what the server says once it's let go.
+    private func undoneWhileSent(
+        _ answer: FakeServer.Answer, server: FakeServer
+    ) async -> (NoteListStore, FakeServer.Held, Task<Void, Never>) {
+        let store = await deleted(server)
+        let slow = FakeServer.Held(answer)
+        server.answers = [.held(slow)]
+        let sending = Task { await store.sendUnsent() }
+        await slow.sent()
+        await store.undoDelete()
+        return (store, slow, sending)
+    }
+
+    // Deleted, undone, and deleted again before the first delete is answered. Break: the note back in the list, and
+    // restored on the server, after you deleted it last.
+    @Test func deletedAgainWhileTheFirstDeleteIsSentStaysGone() async {
+        let server = FakeServer([Self.list, .offline])
+        let (store, slow, sending) = await undoneWhileSent(Self.gone, server: server)
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        await store.delete(list.notes[1])
+        slow.release()
+        await sending.value
+        #expect(words(store) == ["Words of a", "Words of c"])
+        #expect(changes(server) == Array(repeating: "DELETE /v1/notes/one/b", count: 2))
+        #expect(KeptNotes(account: "ana", defaults: defaults).deleted.isEmpty)
+    }
+
+    // Undone while the delete is being sent, and that never left the phone. Break: a restore of a note that was never
+    // deleted, which fails and takes it off the list.
+    @Test func undoOfADeleteThatNeverLeftKeepsTheNote() async {
+        let server = FakeServer([Self.list, .offline])
+        let (store, slow, sending) = await undoneWhileSent(.offline, server: server)
+        slow.release()
+        await sending.value
+        #expect(words(store) == ["Words of a", "Words of b", "Words of c"] && store.message == nil)
+        #expect(changes(server) == Array(repeating: "DELETE /v1/notes/one/b", count: 2))
+    }
+
+    // Another note deleted while the first one's restore still has to go. Break: its Undo gone from the screen.
+    @Test func aRestoreLeavesAnotherNotesUndo() async {
+        let server = FakeServer([Self.list, .offline])
+        let (store, slow, sending) = await undoneWhileSent(Self.gone, server: server)
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        server.answers = [.offline]
+        await store.delete(list.notes[0])
+        #expect(store.message?.kind == .deleted("a"))
+        server.answers = [.json(.ok, Self.note("b", "Words of b") + "}")]
+        slow.release()
+        await sending.value
+        #expect(changes(server).contains("POST /v1/notes/one/b/restore"))
+        #expect(store.message?.kind == .deleted("a"))
+    }
+
+    // Nudge closed before the restore went out: the note is on the list when it opens, and restored. Break: the Undo lost,
+    // so the note stays in Recently deleted.
+    @Test func undoOutlastsClosingNudge() async {
+        let server = FakeServer([Self.list, Self.broken])
+        let first = await deleted(server)
+        await first.undoDelete()
+        #expect(words(first) == ["Words of a", "Words of b", "Words of c"] && first.message == nil)
+
+        // The server did delete it, so its list doesn't have it.
+        let without = FakeServer.Answer.json(
+            .ok, #"{"notes":[\#(Self.note("a", "Words of a"))}],"more":false}"#)
+        server.answers = [without]
+        let later = store(server)
+        await later.load()
+        #expect(words(later).contains("Words of b"))
+        server.answers = [.json(.ok, Self.note("b", "Words of b") + "}")]
+        await later.sendUnsent()
+        #expect(changes(server).last == "POST /v1/notes/one/b/restore" && words(later).contains("Words of b"))
+        #expect(KeptNotes(account: "ana", defaults: defaults).deleted.isEmpty)
+    }
+
+    // The restore refused for good, while the list was being read. Break: that read dropped, so what's new on the server
+    // never shows.
+    @Test func aRefusedRestoreReadsTheListAgain() async {
+        let server = FakeServer([Self.list, Self.broken])
+        let store = await deleted(server)
+        await store.undoDelete()
+        let slow = FakeServer.Held(Self.list)
+        server.answers = [.held(slow), .json(.notFound, #"{"error":"not_found"}"#)]
+        let reading = Task { await store.load() }
+        await slow.sent()
+        let new = FakeServer.Answer.json(
+            .ok, #"{"notes":[\#(Self.note("d", "Words of d"))}],"more":false}"#)
+        server.then(new)
+        await store.sendUnsent()
+        slow.release()
+        await reading.value
+        #expect(words(store) == ["Words of d"])
+        #expect(store.message?.kind == .couldntRestore("b"))
+    }
+
     // Two deletes waiting, and Undo of one while the other is sent. Break: the one you undid deleted anyway.
     @Test func undoWhileAnotherDeleteIsSentKeepsIt() async {
         let server = FakeServer([Self.list, .offline, .offline])

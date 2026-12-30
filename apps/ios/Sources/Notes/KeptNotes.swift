@@ -23,13 +23,15 @@ import Observation
         let note: Note
         /// The server can't have it: Undo needs nothing sent.
         var neverLeft: Bool
+        /// Undo was tapped, but the server may have the delete: the note is restored there.
+        var undone: Bool?
     }
 
     /// By the note's id.
     private(set) var all: [String: Kept] = [:]
     /// By the note's id, until the server answers.
     private(set) var deleted: [String: Deleted] = [:]
-    /// The deletes out now, so none is sent twice at once.
+    /// The deletes, and restores, out now, so none is sent twice at once.
     @ObservationIgnored var deletesOut: Set<String> = []
     @ObservationIgnored private let key: String
     private var deletedKey: String { "\(key)-deleted" }
@@ -63,6 +65,9 @@ import Observation
         deleted[id] = note
         save(deleted, deletedKey)
     }
+
+    /// Whether it's deleted here, and not undone since.
+    func isGone(_ id: String) -> Bool { deleted[id].map { $0.undone != true } ?? false }
 
     private func save<Value: Encodable>(_ kept: [String: Value], _ key: String) {
         if kept.isEmpty {

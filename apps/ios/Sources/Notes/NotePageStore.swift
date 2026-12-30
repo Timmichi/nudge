@@ -342,7 +342,7 @@ import os
         keepDeleted(neverLeft: neverLeft)
         await finish()
         // Undo took it back meanwhile, or whoever was signed in left.
-        guard kept == nil || kept?.deleted[id] != nil else {
+        guard kept?.isGone(id) != false else {
             takenBack = true
             return false
         }
@@ -363,7 +363,8 @@ import os
             case .unauthorized: throw Refused(answer: .refused("unauthorized"))
             case .undocumented(let status, _): throw Refused(answer: Saving.undocumented(status))
             }
-            kept?.keepDeleted(nil, id: id)
+            // Undone meanwhile, it stays until it's restored.
+            if kept?.isGone(id) == true { kept?.keepDeleted(nil, id: id) }
             deleted = true
             edited = false
             unsent = false
@@ -376,6 +377,7 @@ import os
                 "DELETE /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
             let answer = (error as? Refused)?.answer ?? Saving.thrown(error)
             if case .failed(let unsent) = answer, kept != nil { return waits(neverLeft: neverLeft && unsent) }
+            takenBack = kept?.isGone(id) == false
             kept?.keepDeleted(nil, id: id)
             problem = .couldntDelete
             return false
@@ -386,7 +388,8 @@ import os
 
     /// The delete waits on this phone for a connection, unless Undo took it back.
     private func waits(neverLeft: Bool) -> Bool {
-        guard kept?.deleted[id] != nil else {
+        guard kept?.isGone(id) == true else {
+            if neverLeft { kept?.keepDeleted(nil, id: id) }
             takenBack = true
             return false
         }

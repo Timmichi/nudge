@@ -1170,6 +1170,8 @@ import SwiftUI
         var isBehind = false
         if let change {
             isBehind = await isBehindAnother(change.sent.bubbleId, before: change.sent.id)
+            // Undo of what it was about took it off the list meanwhile.
+            if waiting[change.sent.id] == nil { isBehind = true }
         } else if let about {
             isBehind = await isBehindAnother(about)
         }
@@ -1193,7 +1195,7 @@ import SwiftUI
                 // An older answer for this bubble waiting for Try again is stale.
                 retries.removeAll { $0.bubble == change.sent.bubbleId }
                 redraw()
-                guard let pill = change.pill, wanted() else { return false }
+                guard let pill = change.pill, waiting[id]?.undone == false, wanted() else { return false }
                 answerTab = startedOn
                 show(
                     pill,
@@ -1271,12 +1273,13 @@ import SwiftUI
     }
 
     /// Keeps a change from a card on this phone while it's sent, ahead of an answer to the same bubble that waits for
-    /// it. Whether an earlier one is still to go first.
+    /// it. Whether it isn't to be sent now: an earlier one is still to go first, or Undo of that took it off the list.
     func startWaiting(_ change: WaitingChange) async -> Bool {
         moveStars(by: change.stars)
         waiting.add([change]) { $0.bubbleId == change.bubbleId && isHeldBack($0.id) }
         onTheirWay.insert(change.id)
-        return await isBehindAnother(change.bubbleId, before: change.id)
+        let isBehind = await isBehindAnother(change.bubbleId, before: change.id)
+        return isBehind || waiting[change.id] == nil
     }
 
     /// Whether it was tapped but hasn't gone out, since it waits for something else about its bubble.
@@ -1307,11 +1310,19 @@ import SwiftUI
         if passingPill?.undo?.changeId == change.id { passingPill = nil }
     }
 
+    /// The changes made after it to what it makes. None has gone out, since this goes first. Once it's `undone`, only
+    /// those its Undo took: you may have promised the same nudge again since.
+    private func later(than change: WaitingChange, undone: Bool = false) -> [WaitingChange] {
+        guard let made = change.makes else { return [] }
+        let next = waiting.all.firstIndex { $0.id == change.id }.map { $0 + 1 } ?? 0
+        return waiting.all[next...].filter {
+            $0.bubbles.contains(made) && (!undone || $0.undoneWith == change.id)
+        }
+    }
+
     /// What it was going to make was never saved, or was undone, so later changes to that go too.
-    private func dropLater(than change: WaitingChange) {
-        guard let made = change.makes else { return }
-        for later in waiting.all
-        where later.id != change.id && later.bubbles.contains(made) && !onTheirWay.contains(later.id) {
+    private func dropLater(than change: WaitingChange, undone: Bool = false) {
+        for later in later(than: change, undone: undone) {
             if !later.undone { moveStars(by: -later.stars) }
             waiting.remove(later.id)
             if passingPill?.undo?.changeId == later.id { passingPill = nil }
@@ -1352,10 +1363,18 @@ import SwiftUI
     private func takeBack(_ id: String) async {
         guard let change = waiting[id], !change.undone else { return }
         moveStars(by: -change.stars)
-        dropLater(than: change)
         guard change.mayHaveArrived || onTheirWay.contains(id) else {
+            dropLater(than: change)
             waiting.remove(id)
             return redraw()
+        }
+        // The server may say it's too late to undo: later ones come back then.
+        for later in later(than: change) where !later.undone {
+            moveStars(by: -later.stars)
+            waiting.change(later.id) {
+                $0.undone = true
+                $0.undoneWith = id
+            }
         }
         waiting.change(id) { $0.undone = true }
         redraw()
@@ -1408,7 +1427,9 @@ import SwiftUI
             var answer = await change.send(api).waitingForSignIn
             // Read after the send: Undo may have been tapped meanwhile.
             let undone = waiting[id]?.undone == true
+            var arrived = false
             if undone, case .saved(let changeId) = answer {
+                arrived = true
                 answer = await change.undo(api, changeId).waitingForSignIn
             }
             onTheirWay.remove(id)
@@ -1448,14 +1469,25 @@ import SwiftUI
             case .refused(let reason):
                 if !undone { moveStars(by: -change.stars) }
                 guard reason != Saving.unreadable else { break }
-                dropLater(than: change)
+                if arrived {
+                    for later in later(than: change, undone: true) {
+                        moveStars(by: later.stars)
+                        waiting.change(later.id) {
+                            $0.undone = false
+                            $0.undoneWith = nil
+                        }
+                    }
+                } else {
+                    dropLater(than: change, undone: undone)
+                }
                 // One you undid says nothing, unless it's too late to undo.
                 if !undone {
                     refuse(change, Self.why(reason))
                 } else if reason == "too_late" {
                     show(.note("Couldn't save that", detail: Self.why(reason), sentence: true))
                 }
-            default: break
+            case .saved: dropLater(than: change, undone: true)
+            case .failed: break
             }
             redraw()
         }
