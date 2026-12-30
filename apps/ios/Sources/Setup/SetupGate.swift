@@ -22,22 +22,29 @@ import Observation
     var asksToNotify: Bool {
         didSet { defaults.set(asksToNotify, forKey: Self.asksToNotifyKey) }
     }
+    /// Today offers its tour, until you answer. Kept on this phone.
+    var offersTour: Bool {
+        didSet { defaults.set(offersTour, forKey: Self.offersTourKey) }
+    }
     private let defaults: UserDefaults
 
     static let finishedKey = "so.trynudge.app.setupFinished"
     static let underWayKey = "so.trynudge.app.setupUnderWay"
     static let asksToNotifyKey = "so.trynudge.app.setupAsksToNotify"
+    static let offersTourKey = "so.trynudge.app.setupOffersTour"
 
     init(defaults: UserDefaults = .standard, arguments: [String] = CommandLine.arguments) {
         self.defaults = defaults
         isFinished = defaults.bool(forKey: Self.finishedKey)
         isUnderWay = defaults.bool(forKey: Self.underWayKey)
         asksToNotify = defaults.bool(forKey: Self.asksToNotifyKey)
+        offersTour = defaults.bool(forKey: Self.offersTourKey)
         #if DEBUG
             // UI tests start signed out, at the plain sign-in unless they ask for the setup.
             if arguments.contains(SessionStore.resetSessionArgument) {
                 isFinished = !arguments.contains(Self.setupArgument)
                 asksToNotify = false
+                offersTour = false
             }
         #endif
     }
@@ -55,8 +62,9 @@ import Observation
     /// Follows the sign-in state as it changes.
     func follow(_ state: SessionStore.State?) {
         if state == .signedOut {
-            // The question was about that account; the next one to sign in may have saved nothing.
+            // Both were for that account; the next one to sign in may have saved nothing, or know its way around.
             asksToNotify = false
+            offersTour = false
             // Signed out on the last screens: nothing on them works without an account.
             if isSaved { isFinished = true }
         }
@@ -71,6 +79,7 @@ import Observation
     /// Your friend is saved. The last screens still show, but closing the app now doesn't bring the setup back.
     func saved() {
         isSaved = true
+        offersTour = true
         defaults.set(true, forKey: Self.finishedKey)
     }
 

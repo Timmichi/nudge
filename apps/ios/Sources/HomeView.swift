@@ -15,6 +15,8 @@ struct HomeView: View {
     let isTestUser: Bool
     /// The first setup left iOS's notification question for Today.
     @Binding private var asksToNotify: Bool
+    /// The first setup is just done: Today offers its tour until you answer.
+    @Binding private var offersTour: Bool
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
@@ -23,7 +25,7 @@ struct HomeView: View {
     @State private var settingsShown = false
     /// Replay the setup, over Settings.
     @State private var setupShown = false
-    /// The tour of Today, over Settings.
+    /// The tour of Today, from its offer or from Settings.
     @State private var tourShown = false
     /// The tabs, the drawer and the bottom (spec 009).
     @State private var chrome = ChromeState()
@@ -81,11 +83,13 @@ struct HomeView: View {
     ///   - copySaved: when the copy a tab opens with was saved.
     init(
         api: Client, account: String, isTestUser: Bool, copySaved: @escaping (TabBar.Tab) -> Date?,
-        asksToNotify: Binding<Bool> = .constant(false), signOut: @escaping () async -> Void
+        asksToNotify: Binding<Bool> = .constant(false), offersTour: Binding<Bool> = .constant(false),
+        signOut: @escaping () async -> Void
     ) {
         self.api = api
         self.isTestUser = isTestUser
         _asksToNotify = asksToNotify
+        _offersTour = offersTour
         self.signOut = signOut
         let lastUpdated = LastUpdated(copySaved: copySaved)
         _lastUpdated = State(initialValue: lastUpdated)
@@ -210,9 +214,7 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
                             RemindersTray(store: today, photos: photos, friends: friends.all)),
-                        question: today.question.flatMap { asked in
-                            asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
-                        },
+                        question: question,
                         friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
@@ -563,10 +565,29 @@ struct HomeView: View {
     /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
     private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
 
-    /// The first setup's notification question waits until Today shows with nothing over it, or about to open by itself:
-    /// the check-in, a promise's question, the flame's full screens (specs/019-first-setup).
-    private var asksNow: Bool {
-        guard asksToNotify, let board = today.board, chrome.tab == .today, !today.covered, today.sheet == nil,
+    /// The first setup's notification question, then the tour's offer (specs/019-first-setup).
+    private var asksNow: Bool { asksToNotify && todayIsClear }
+    private var offersNow: Bool { offersTour && !asksToNotify && todayIsClear }
+
+    /// Over the action bar, in the place of the make chips.
+    private var question: AnyView? {
+        if let asked = today.question {
+            return asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
+        }
+        guard offersNow else { return nil }
+        return AnyView(
+            TourCard.offer {
+                offersTour = false
+                tourShown = true
+            } notNow: {
+                offersTour = false
+            })
+    }
+
+    /// Today shows with nothing over it, or about to open by itself: the check-in, a promise's question, the flame's full
+    /// screens.
+    private var todayIsClear: Bool {
+        guard let board = today.board, chrome.tab == .today, !today.covered, today.sheet == nil,
             today.friendPage == nil, today.question == nil, !checkIn.goesFirst
         else { return false }
         return flameScreens.showing == nil && board.flame?.wentUp?.milestone == nil

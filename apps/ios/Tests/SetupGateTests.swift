@@ -87,6 +87,18 @@ import Testing
         #expect(!gate.asksToNotify && !self.gate().asksToNotify)
     }
 
+    // Break: the tour is never offered, comes back after you answered, or is offered to the next person to sign in.
+    @Test func theTourIsOfferedOnceToWhoeverDidTheSetup() {
+        let first = gate()
+        #expect(!first.offersTour)
+        first.saved()
+        #expect(first.offersTour && gate().offersTour)
+        gate().offersTour = false
+        #expect(!gate().offersTour)
+        first.follow(.signedOut)
+        #expect(!first.offersTour)
+    }
+
     // Break: a build without a server shows a setup that can't sign in, instead of saying what's missing.
     @Test func aBuildWithoutAServerSaysSo() {
         #expect(gate().screen(for: nil) == .signIn)
