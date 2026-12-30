@@ -13,7 +13,9 @@ struct SavingTests {
         private let lock = NSLock()
         private var answers: [Saving.Answer<Int>]
         init(_ answers: [Saving.Answer<Int>]) { self.answers = answers }
-        func next() -> Saving.Answer<Int> { lock.withLock { answers.isEmpty ? .failed : answers.removeFirst() } }
+        func next() -> Saving.Answer<Int> {
+            lock.withLock { answers.isEmpty ? .failed(neverLeft: false) : answers.removeFirst() }
+        }
     }
 
     private func send(_ answers: [Saving.Answer<Int>]) async -> Saving.Answer<Int> {
@@ -23,16 +25,32 @@ struct SavingTests {
 
     // Two misses then an answer: saved. Break: giving up after the first miss.
     @Test func aSaveIsTriedTwiceMore() async {
-        guard case .saved(let value) = await send([.failed, .failed, .saved(7)]) else {
+        guard case .saved(let value) = await send([.failed(neverLeft: true), .failed(neverLeft: true), .saved(7)])
+        else {
             Issue.record("expected it saved on the third try")
             return
         }
         #expect(value == 7)
     }
 
+    // Only when no try found a way out can the server not have it. Break: the last try's word taken for all of them, so
+    // an Undo skips a server that has the change.
+    @Test(arguments: [([true, true, true], true), ([false, true, true], false), ([true, true, false], false)])
+    func neverLeftOnlyWhenNoTryDid(tries: [Bool], neverLeft: Bool) async {
+        guard case .failed(let answer) = await send(tries.map { .failed(neverLeft: $0) }) else {
+            Issue.record("expected it to give up")
+            return
+        }
+        #expect(answer == neverLeft)
+    }
+
     // Three misses: it can't be saved. Break: retrying forever, so the screen is never put back.
     @Test func threeMissesCantBeSaved() async {
-        guard case .failed = await send([.failed, .failed, .failed, .saved(7)]) else {
+        guard
+            case .failed = await send([
+                .failed(neverLeft: true), .failed(neverLeft: true), .failed(neverLeft: true), .saved(7),
+            ])
+        else {
             Issue.record("expected it to give up after three tries")
             return
         }

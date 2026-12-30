@@ -120,7 +120,7 @@ enum ChatCalls {
             case .badRequest: return .refused("bad_request")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
-            case .serviceUnavailable: return .failed
+            case .serviceUnavailable: return .failed(neverLeft: false)
             case .undocumented(let status, _): return status == 429 ? .refused("too_many") : Saving.undocumented(status)
             }
         } catch { return Saving.thrown(error) }
