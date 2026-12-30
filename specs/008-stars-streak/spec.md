@@ -97,6 +97,9 @@ included (`specs/003-friends/spec.md`, "Friend history").
   - A line about nobody earns none, and nor does changing an old line.
   - Taking the name off, or deleting the line, keeps the stars.
   - A note is not a catch-up: it never moves a due day or the streak, and it isn't a row in the friend's history.
+  - A name Nudge put on the line earns the same as one you put there.
+  - Notes save themselves, so the stars show once, in one pill when you leave the note ("+10 ★"). Drawn for Tim before
+    it's built.
 - A bubble shows live what it would still add, never ★ 0, and the weekly limit never rewrites it. The done pill says why
   when nothing was added ("Already got stars for Noah today", "Full week of stars").
 - Wave costs 200, other moves 400 and $0.99. Not built here.
@@ -302,9 +305,6 @@ When they open:
 ## Questions for the founder
 
 1. Can a promise be kept on a day before you made it, when you log an earlier day? Built as no.
-2. Where does a note's "+10 ★" show? Notes save themselves, so there's no tap to hang it on. To draw first: one pill when
-   you leave the note.
-3. Does a name Nudge put on a line earn the same as one you put there? Written as yes.
 
 Tim agreed to the rest on 2026-12-26 (`docs/decisions/2026-12-26-the-flames-open-questions.md`).
 
