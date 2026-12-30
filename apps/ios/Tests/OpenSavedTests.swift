@@ -1,0 +1,152 @@
+import Foundation
+import NudgeUI
+import OpenAPIRuntime
+import Testing
+
+@testable import Nudge
+
+/// Opening Nudge from what this phone last read (specs/020-offline, "Opening").
+@MainActor struct OpenSavedTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+    private let copy: SavedCopy = {
+        let copy = SavedCopy.temporary()
+        copy.open(for: UUID())
+        return copy
+    }()
+
+    private func api(_ answers: [FakeServer.Answer]) -> Client { api(FakeServer(answers)) }
+
+    private func api(_ server: FakeServer) -> Client {
+        APIClient.make(config: config, transport: server, copy: copy, accessToken: { realToken })
+    }
+
+    private static func day(_ ahead: Int) -> String { LocalDay.adding(ahead, to: NudgeDay.of(.now)) }
+
+    private static func bubble(_ id: String, _ day: String) -> String {
+        #"{"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up","#
+            + #""stars":80,"day":"\#(day)","time":null,"state":"open","label":"Promise","line":null,"place":null,"#
+            + #""firstDay":"\#(day)","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#
+    }
+
+    private static func reminder(_ id: String, _ day: String?) -> String {
+        let dayJSON = day.map { "\"\($0)\"" } ?? "null"
+        return #"{"id":"\#(id)","friendId":null,"what":"\#(id)","details":"","happensOn":null,"#
+            + #""day":\#(dayJSON),"pings":[],"promiseId":null,"on":true,"done":false}"#
+    }
+
+    /// Today as the server answered it `ago` days ago: 7 days, each with one promise named after its day.
+    private static func today(readDaysAgo ago: Int = 0, reminders: [String] = []) -> FakeServer.Answer {
+        let days = (0..<7).map { ahead in
+            let date = day(ahead - ago)
+            let promise = bubble("on-" + date, date)
+            // Later days carry their own reminders; the day it was read has its tray.
+            let ahead = ahead == 0 ? "" : #","reminders":[\#(reminder("daily", date))]"#
+            return #"{"date":"\#(date)","name":"Tue","bubbles":[\#(promise)],"friends":[],"done":0,"total":1\#(ahead)}"#
+        }
+        return .json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(days.joined(separator: ","))],"#
+                + #""stars":{"total":340,"week":240,"weekLimit":400},"reminders":[\#(reminders.joined(separator: ","))]}"#
+        )
+    }
+
+    /// Coming up with one reminder on each of these days.
+    private static func comingUp(_ days: [String]) -> FakeServer.Answer {
+        let days = days.map { date in
+            #"{"date":"\#(date)","name":"Tue","items":[{"type":"reminder","reminder":\#(reminder("on-" + date, date))}]}"#
+        }
+        return .json(.ok, #"{"days":[\#(days.joined(separator: ","))],"months":[],"noDayYet":[]}"#)
+    }
+
+    // Break: Today saying "Couldn't reach Nudge" offline though this phone has read it, or without your stars.
+    @Test func withNoConnectionTodayOpensOnTheCopy() async throws {
+        _ = try await api([Self.today()]).getToday().ok
+        let store = TodayStore(api: api([]))
+        await store.load()
+        #expect(store.board?.days.map(\.date) == (0..<7).map(Self.day))
+        #expect(store.board?.days.first?.open.map(\.id) == ["on-\(Self.day(0))"])
+        #expect(store.starTotal == 340)
+    }
+
+    // Break: the copy staying up once the server answers, or a late copy covering the server's answer.
+    @Test func theServersAnswerReplacesTheCopy() async throws {
+        _ = try await api([Self.today(readDaysAgo: 1)]).getToday().ok
+        let held = FakeServer.Held(Self.today(reminders: [Self.reminder("new", Self.day(0))]))
+        let store = TodayStore(api: api([.held(held)]))
+        let loading = Task { await store.load() }
+        await held.sent()
+        #expect(await store.openSaved())
+        #expect(store.board?.days.count == 6)
+        held.release()
+        await loading.value
+        #expect(store.board?.days.count == 7)
+        #expect(await store.openSaved())
+        #expect(store.board?.reminders.map(\.what) == ["new"])
+    }
+
+    // Spec: after 3 AM Today moves to the new day from the days in the copy, and what's left from yesterday waits for
+    // the connection. Break: yesterday shown as today, or a daily reminder gone from the second day on (Coming up only
+    // has its next date).
+    @Test func afterThreeAMTheCopyMovesToTheNewDay() async throws {
+        let reading = api([
+            Self.today(readDaysAgo: 2, reminders: [Self.reminder("old", Self.day(-2)), Self.reminder("anytime", nil)]),
+            Self.comingUp([Self.day(0), Self.day(1)]),
+        ])
+        _ = try await reading.getToday().ok
+        _ = try await reading.getComingUp().ok
+
+        let today = TodayStore(api: api([]))
+        await today.load()
+        #expect(today.board?.days.first?.date == Self.day(0))
+        #expect(today.board?.reminders.map(\.what) == ["daily", "anytime"])
+
+        let comingUp = ComingUpStore(api: api([]))
+        await comingUp.load()
+        guard case .loaded(let days, _) = comingUp.state else {
+            Issue.record("expected Coming up, got \(comingUp.state)")
+            return
+        }
+        #expect(days.map(\.date) == [Self.day(1)])
+    }
+
+    // Spec: a copy more than 6 days old has no Today left, and says when it was read. Break: day 6 already refused, or
+    // day 7 showing an empty or old board.
+    @Test(arguments: [(6, true), (7, false)]) func aCopyLastsSixDays(daysAgo: Int, opens: Bool) async throws {
+        _ = try await api([Self.today(readDaysAgo: daysAgo)]).getToday().ok
+        let store = TodayStore(api: api([]))
+        await store.load()
+        #expect((store.board != nil) == opens)
+        #expect(store.lastReadOn == (opens ? nil : Self.day(-daysAgo)))
+        #expect((store.result == .failed) == !opens)
+    }
+
+    // Break: this week's stars still showing last week's 240 on Monday, or gone to 0 before it.
+    @Test func aNewWeekStartsAtNoStars() async throws {
+        let reading = api([Self.today()])
+        _ = try await reading.getToday().ok
+        let monday = try #require(CalendarDay(Self.day(0))).monday + 7
+        let sunday = try #require(await TodayBoard.saved(reading, from: (monday + -1).text))
+        #expect(sunday.board.stars?.week == 240)
+        let next = try #require(await TodayBoard.saved(reading, from: monday.text))
+        #expect(next.board.stars?.week == 0)
+        #expect(next.board.stars?.total == 340)
+    }
+
+    // Break: a sheet left open overnight on yesterday's bubble staying up with nothing in it.
+    @Test func aSheetForYesterdaysBubbleCloses() async throws {
+        _ = try await api([Self.today(readDaysAgo: 1)]).getToday().ok
+        let store = TodayStore(api: api([Self.today(readDaysAgo: 1)]))
+        await store.load()
+        store.sheet = .nudge("on-\(Self.day(-1))")
+        #expect(await store.openSaved())
+        #expect(store.sheet == nil)
+    }
+
+    // Break: Friends empty offline though this phone has read them.
+    @Test func friendsOpenOnTheCopy() async throws {
+        _ = try await api([.json(.ok, #"{"groups":[]}"#)]).listFriends().ok
+        let friends = FriendsStore(api: api([]))
+        await friends.load()
+        #expect(friends.state == .loaded([]))
+    }
+}

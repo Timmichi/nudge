@@ -167,6 +167,21 @@ struct ComingUpMonth: Identifiable, Equatable {
         return items.flatMap { $0.friends.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
     }
 
+    /// Shows the list as this phone last read it, less the days Today has now, when nothing is showing or only an
+    /// earlier day's list (specs/020-offline, "Opening"). The server's answer replaces it. False with nothing to show.
+    @discardableResult func openSaved() async -> Bool {
+        let today = NudgeDay.of(.now)
+        func showsAhead() -> Bool {
+            guard case .loaded(let days, _) = state else { return false }
+            return days.allSatisfy { $0.date > today }
+        }
+        guard !showsAhead() else { return true }
+        let copy = try? await SavedCopy.$reading.withValue(true) { try await api.getComingUp().ok.body.json }
+        if let copy, !showsAhead() { show(copy, after: today) }
+        if case .loaded = state { return true }
+        return false
+    }
+
     func load() async {
         readsStarted += 1
         let read = readsStarted
@@ -174,25 +189,30 @@ struct ComingUpMonth: Identifiable, Equatable {
             let body = try await api.getComingUp().ok.body.json
             guard read > readShown else { return }
             readShown = read
-            noDayYet = body.noDayYet.map(ReminderCalls.item)
-            repeating = (body.repeating ?? []).compactMap(RepeatItem.init)
-            repeats = PromiseCalls.plans(body).repeats
-            // A day left with nothing this build shows isn't listed, and a month counts what it shows.
-            state = .loaded(
-                days: body.days.map(Self.day).filter { !$0.rows.isEmpty },
-                months: body.months.compactMap { month in
-                    let days = month.days.map(Self.day).filter { !$0.rows.isEmpty }
-                    let count = days.reduce(0) { $0 + $1.rows.count }
-                    return days.isEmpty
-                        ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
-                })
+            show(body)
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
             guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/coming-up failed: \(String(describing: type(of: error)), privacy: .public)")
-            if case .loaded = state { return }
-            state = .failed
+            let opened = await openSaved()
+            if !opened { state = .failed }
         }
+    }
+
+    /// - Parameter today: with a saved copy, the days up to this one are over or on Today.
+    private func show(_ body: Operations.getComingUp.Output.Ok.Body.jsonPayload, after today: String = "") {
+        noDayYet = body.noDayYet.map(ReminderCalls.item)
+        repeating = (body.repeating ?? []).compactMap(RepeatItem.init)
+        repeats = PromiseCalls.plans(body).repeats
+        // A day left with nothing this build shows isn't listed, and a month counts what it shows.
+        state = .loaded(
+            days: body.days.map(Self.day).filter { !$0.rows.isEmpty && $0.date > today },
+            months: body.months.compactMap { month in
+                let days = month.days.map(Self.day).filter { !$0.rows.isEmpty && $0.date > today }
+                let count = days.reduce(0) { $0 + $1.rows.count }
+                return days.isEmpty
+                    ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
+            })
     }
 
     private typealias Day = Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload

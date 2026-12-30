@@ -1,4 +1,5 @@
 import Combine
+import Network
 import NudgeUI
 import OpenAPIRuntime
 import Sentry
@@ -460,8 +461,28 @@ struct HomeView: View {
             // zone's day.
             if result == .ready { savedZone = zone }
             if result == .ready || (result == .failed && zone == savedZone) { refresh += 1 }
-            if account == .ready && result == .failed { return }
+            if result == .failed {
+                await openSaved()
+                if account == .ready { return }
+            }
             account = result
+        }
+        // A slow server: 2 seconds after each open, Nudge shows what this phone last read (specs/020-offline, "Opening").
+        .task(id: attempt) {
+            guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            await openSaved()
+        }
+        // The connection came back while Nudge is open: everything is read again.
+        .task {
+            var offline = false
+            for await path in NWPathMonitor() {
+                if path.status == .satisfied && offline {
+                    attempt += 1
+                    // Words still waiting for an answer may need the crisis screen.
+                    if account == .ready { Task { await chat.checkForHelp() } }
+                }
+                offline = path.status != .satisfied
+            }
         }
         // Whether notifications are on, read on each open (they can be turned off in iOS Settings meanwhile).
         .task { await push.refresh() }
@@ -506,6 +527,16 @@ struct HomeView: View {
             NSTimeZone.resetSystemTimeZone()
             attempt += 1
         }
+    }
+
+    /// Today, Coming up and Friends not read yet, or still on a day that's over, shows the copy on this phone.
+    /// With one to show, Nudge opens.
+    private func openSaved() async {
+        async let todayOpened = today.openSaved()
+        async let comingUpOpened = comingUp.openSaved()
+        async let friendsOpened = friends.openSaved()
+        let opened = await [todayOpened, comingUpOpened, friendsOpened]
+        if opened.contains(true), account == nil || account == .failed { account = .ready }
     }
 
     /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.

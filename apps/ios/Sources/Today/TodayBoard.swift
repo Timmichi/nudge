@@ -223,6 +223,34 @@ struct TodayBoard: Equatable, Sendable {
                 }))
     }
 
+    /// Today as this phone last read it, from `today` on, and the day it was read; nil with nothing saved
+    /// (specs/020-offline, "Opening"). It has no days once they're all over.
+    static func saved(_ api: Client, from today: String) async -> (board: TodayBoard, readOn: String)? {
+        await SavedCopy.$reading.withValue(true) {
+            guard case .loaded(var board) = await load(from: api), let readOn = board.days.first?.date else {
+                return nil
+            }
+            // The flame rolls up on the server's answer.
+            board.flame?.wentUp = nil
+            guard readOn < today else { return (board, readOn) }
+            board.days.removeAll { $0.date < today }
+            // What was left from a day that's over waits for the server.
+            let ahead = try? await api.getToday().ok.body.json.days.first { $0.date == today }?.reminders
+            board.reminders =
+                (ahead ?? []).map(ReminderCalls.item) + board.reminders.filter { $0.day == nil && !$0.done }
+            if let stars = board.stars, isNewWeek(today, since: readOn) {
+                board.stars = Stars(total: stars.total, week: 0, weekLimit: stars.weekLimit)
+            }
+            return (board, readOn)
+        }
+    }
+
+    /// A Monday has come since `readOn`, so this week's stars start again.
+    static func isNewWeek(_ today: String, since readOn: String) -> Bool {
+        guard let today = CalendarDay(today), let readOn = CalendarDay(readOn) else { return false }
+        return readOn < today.monday
+    }
+
     private static func flame(
         _ streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload, hasFriends: Bool
     ) -> Flame? {
