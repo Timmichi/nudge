@@ -18,8 +18,9 @@ export interface DeletedPromise {
 export type Deleted = { status: "deleted" } | { status: "not_found" } | { status: "not_open" | "on_its_day" | "in_check_in" };
 
 export interface DeletedStore {
-  // Moves an open promise, before its day, to Recently deleted. Already there: nothing new.
-  remove(userId: string, today: string, now: Date, id: string): Promise<Deleted>;
+  // Moves an open promise, before its day (by `tapped`), to Recently deleted. Already there: nothing new. `arrivedOn`: the
+  // day it got here, later when it was tapped with no connection.
+  remove(userId: string, tapped: string, arrivedOn: string, now: Date, id: string): Promise<Deleted>;
   // Brings it back; one whose day has passed (by `today`) comes back called off, so restoring never breaks a promise.
   // Not deleted: answered as it is. null from its wipe day on, counted in real days (`realToday`, no Next days), as
   // the wipe counts them.
@@ -44,15 +45,17 @@ export async function hide(db: Db, bubbleId: string, now: Date): Promise<void> {
 
 export function deletedStore(pool: pg.Pool): DeletedStore {
   return {
-    remove(userId, today, now, id) {
+    remove(userId, tapped, arrivedOn, now, id) {
       return inTransaction(pool, async (db) => {
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return (await readBubble(db, userId, id))?.deletedAt ? { status: "deleted" } : { status: "not_found" };
         if (bubble.kind !== "promise" || bubble.day === null) return { status: "not_open" };
         // An open promise from an earlier day waits for the check-in (F7).
-        if (bubble.state === "open" && bubble.day < today) return { status: "in_check_in" };
-        const refusal = deleteRefusal(bubble.day, today, bubble.state === "open");
+        if (bubble.state === "open" && bubble.day < tapped) return { status: "in_check_in" };
+        const refusal = deleteRefusal(bubble.day, tapped, bubble.state === "open");
         if (refusal !== null) return { status: refusal };
+        // Its day came before the delete did: an answer about one of its friends stays in the history.
+        if (bubble.day <= arrivedOn && bubble.rows.some((row) => row.state !== "open")) return { status: "not_open" };
         await hide(db, bubble.id, now);
         return { status: "deleted" };
       });

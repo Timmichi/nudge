@@ -4,12 +4,13 @@ import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
+import { tapDay, tapOf } from "../../rules/late.js";
 import type { CheckInStore, Person } from "../checkin/store.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { partsOfDay, setsBoth } from "../../rules/part-of-day.js";
 import { countsAsKinds } from "../../rules/stars.js";
-import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title } from "./routes.js";
+import { BadRequest, Clock, Details, FriendIds, hasDuplicates, madeAt, NotFound, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 import { Day } from "../regulars/shape.js";
 import { ReminderShape } from "../reminders/shape.js";
@@ -64,9 +65,10 @@ const KeptShape = z.object({
   ...Renewal,
   ...ClearedStreak,
 });
-const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
+// too_old: tapped more than 6 days ago (only with madeAt).
+const Conflict = z.object({ error: z.enum(["not_open", "in_check_in", "too_old"]) });
 // The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
-const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() });
+const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional(), madeAt });
 // day: "I did it earlier" on a late promise, today if left out.
 const Done = Answer.extend({ day: z.iso.date().optional() });
 const UndoIt = z.object({ changeId: z.string() });
@@ -75,11 +77,11 @@ const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
 // askToEnd: true on the second skip in a row of a repeat, for "Stop repeating Gym with June?" (specs/016-repeats, 6);
 // left out for a promise that doesn't repeat.
 const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), askToEnd: z.boolean().optional(), ...ClearedStreak });
-export const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
+export const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in", "too_old"]) });
 const MadeReminderShape = z.object({ bubble: BubbleShape, reminder: ReminderShape });
 const TakenBackShape = z.object({ reminder: ReminderShape.nullable() });
-const SomeoneCancelled = z.object({ friendId: z.string() });
-const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
+const SomeoneCancelled = z.object({ friendId: z.string(), madeAt });
+const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend", "too_old"]) });
 // The new promise's own id (a resend makes one), its day and an optional time or part of the day (both is 400).
 // friendIds: only those friends' parts (the check-in's Pick a new day is per friend); left out, every part.
 const NewDay = z.object({
@@ -88,6 +90,7 @@ const NewDay = z.object({
   time: Clock.optional(),
   partOfDay: z.enum(partsOfDay).optional(),
   friendIds: z.array(z.uuid().toLowerCase()).min(1).optional(),
+  madeAt,
 });
 const NewDayRefused = z.object({ error: z.enum(["bad_request", "past_day", "not_missed"]) });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
@@ -100,6 +103,7 @@ const CaughtUpBody = z.object({
   text: Title.optional(),
   details: Details.optional(),
   day: z.iso.date().optional(),
+  madeAt,
 });
 // What it earned, your total, and the change, for the done pill's Undo.
 const CaughtUpShape = z.object({
@@ -110,7 +114,7 @@ const CaughtUpShape = z.object({
   ...Renewal,
   ...ClearedStreak,
 });
-const IdTaken = z.object({ error: z.literal("id_taken") });
+const CaughtUpConflict = z.object({ error: z.enum(["id_taken", "too_old"]) });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
 // Every call is safe to repeat: a resend (the same actionId) answers what the first one did.
@@ -132,7 +136,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "actionId changes nothing and answers the same. stars is " +
             "what this keep paid within the limits (once per friend a day, 400 a week), with " +
             "noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
-            "in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.",
+            "in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done. " +
+            "madeAt, on every answer: when it was tapped, for one sent later. It counts for that moment's day (now when left " +
+            "out or still to come); 409 too_old when that was more than 6 days ago.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: Done,
@@ -146,7 +152,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const now = todayFor(account, moment);
         const { actionId, friendIds, day } = request.body;
         if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
-        const result = await bubbles.done(request.userId, now.date, moment, request.params.id, actionId, friendIds, day);
+        const tapped = tapDay(account, request.body.madeAt, moment);
+        const result = await bubbles.done(request.userId, tapped, moment, request.params.id, actionId, friendIds, day, now.date);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request" || result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "done") return reply.code(409).send({ error: result.status });
@@ -183,8 +190,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const now = todayFor(account, moment);
         const { actionId, friendIds, countsAsBroken } = request.body;
         if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
+        const tapped = tapDay(account, request.body.madeAt, moment);
         const result = await bubbles.callOff(
-          request.userId, now.date, moment, request.params.id, actionId, countsAsBroken === true, friendIds,
+          request.userId, tapped, moment, request.params.id, actionId, countsAsBroken === true, friendIds,
         );
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
@@ -211,7 +219,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
-          body: z.object({ actionId: z.uuid() }),
+          body: z.object({ actionId: z.uuid(), madeAt }),
           response: { 200: MadeReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotNow },
         },
       },
@@ -220,7 +228,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const result = await bubbles.makeReminder(request.userId, now.date, moment, request.params.id, request.body.actionId);
+        const tapped = tapDay(account, request.body.madeAt, moment);
+        const result = await bubbles.makeReminder(request.userId, tapped, moment, request.params.id, request.body.actionId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "made") return reply.code(409).send({ error: result.status });
@@ -250,7 +259,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const result = await bubbles.friendCancelled(request.userId, now.date, moment, request.params.id, request.body.friendId);
+        const tapped = tapDay(account, request.body.madeAt, moment);
+        const { friendId } = request.body;
+        const result = await bubbles.friendCancelled(request.userId, tapped, moment, request.params.id, friendId, now.date);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
         return present(result.bubble, now);
@@ -268,7 +279,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
             "bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 " +
             "not_missed when one of them isn't such a part. The same id again: the promise already made (200). " +
-            "400 past_day, or bad_request for a day with another date of its repeat or for both a time and a partOfDay; 409 nothing_to_make_up, id_taken.",
+            "400 past_day, or bad_request for a day with another date of its repeat or for both a time and a partOfDay; 409 nothing_to_make_up, id_taken. " +
+            "madeAt: when it was tapped, for one sent later: past_day is judged as of then.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: NewDay,
@@ -284,7 +296,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (setsBoth({ time, partOfDay })) return reply.code(400).send({ error: "bad_request" });
         const made = { id, day, time, partOfDay };
         const friends = request.body.friendIds ?? null;
-        const result = await bubbles.newDay(request.userId, now.date, clockFor(account, moment), request.params.id, made, friends, moment);
+        const { today } = tapOf(account, request.body.madeAt, moment);
+        const result = await bubbles.newDay(request.userId, today, clockFor(account, moment), request.params.id, made, friends, moment);
         if (result.status === "new" || result.status === "again") {
           return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
         }
@@ -311,7 +324,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: CaughtUpBody,
-          response: { 200: CaughtUpShape, 201: CaughtUpShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: IdTaken },
+          response: { 200: CaughtUpShape, 201: CaughtUpShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: CaughtUpConflict },
         },
       },
       async (request, reply) => {
@@ -319,12 +332,13 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const { id, countsAs, text = "Caught up", details = "", day = now.date } = request.body;
+        const tapped = tapDay(account, request.body.madeAt, moment);
+        const { id, countsAs, text = "Caught up", details = "", day } = request.body;
         const made = { id, countsAs, text, details, day };
-        const result = await bubbles.caughtUp(request.userId, request.params.id, now.date, moment, made);
+        const result = await bubbles.caughtUp(request.userId, request.params.id, tapped, moment, made, now.date);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
-        if (result.status === "id_taken") return reply.code(409).send({ error: "id_taken" });
+        if (result.status !== "new" && result.status !== "again") return reply.code(409).send({ error: result.status });
         const { stars, starTotal, changeId, rhythmRenewed, stillWant } = result;
         const streak = await streakAfter(checkIns, request, account, moment);
         const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant, streak };

@@ -265,7 +265,7 @@ cards the user can save with a tap. You never save, send or change anything your
   - A reminder is something to remember, on its day (happensOn), with a ping for each time the user gives. A plan with
     nobody else in it ("gym Friday", "go for a walk by myself Saturday") is a reminder for that day, never a promise.
     A message that only asks to be reminded
-    ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jeun Friday") is a reminder, never a
+    ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jane Friday") is a reminder, never a
     promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
     happens, if there is one.
   - Wanting to do one thing they name is a promise, never ideas, whatever the news behind it ("Sam's dad is in the
@@ -360,12 +360,12 @@ cards the user can save with a tap. You never save, send or change anything your
   message empty and list it in needed: a promise with no day ("call Noah", "dinner with Sam sometime") has day "" and
   needed ["day"]; a reminder with no day has no pings and needed ["pings"]. Never make up a day.
 - People: the second system block lists the user's friends, each with a ref. For each person a card is with, for or
-  about, copy the name exactly as the user wrote it ("June", "ingrid") and give the ref of the friend they mean.
+  about, copy the name exactly as the user wrote it ("Jayne", "ingrid") and give the ref of the friend they mean.
   People misspell, shorten and nickname names and leave out capitals, accents and emoji, and speech to text writes a
-  name as another that sounds like it ("Shawn" for Sean, "June" for Jeun): pick the friend a person reading the message
+  name as another that sounds like it ("Shawn" for Sean, "Jayne" for Jane): pick the friend a person reading the message
   would understand. When two or three friends fit about equally, leave friend empty and list
   their refs in between; when none fits, leave friend and between empty, and the app asks. In a card's words write a
-  friend's name as the list has it ("Go to the gym with Jeun"). A promise always has someone in friends. An idea's
+  friend's name as the list has it ("Go to the gym with Jane"). A promise always has someone in friends. An idea's
   friends are the refs of the friends it's for. "picked" has the refs of the friends the user picked by hand in this
   message: a name in it that fits one of them means that friend, never another with the same name.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands (a card,
@@ -875,10 +875,10 @@ function grounded(person: PersonForm, listed: Listed[], basis: Basis): PersonFor
 }
 
 // A card's words with each person's name as code took them: a kept pick spelled as the friend is saved, the first
-// time only ("Call Jeum" is "Call Jeun", and a later "June" may be the month); a dropped pick named as you wrote it,
+// time only ("Call Jame" is "Call Jane", and a later one may be someone else); a dropped pick named as you wrote it,
 // wherever Nudge wrote the friend's listed or full name ("Dinner with Sam K." beside "Which Sam do you mean?"). Each name
 // goes in at the end, the longest looked for first, so no name is found inside another ("Sam and Sam", "Sam and Sam Kim",
-// or "Jeum" in "Jeum Park", who Nudge has no friend for).
+// or "Jame" in "Jame Park", who Nudge has no friend for).
 function spelled<T extends { what?: string; details?: string; line?: string }>(card: T, people: [PersonForm, PersonForm][], listed: Listed[], typed: string): T {
   const named = people.flatMap(([before, after]) => {
     const given = listed.find((f) => f.ref === before.friend);
@@ -1126,7 +1126,7 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
   if (answer.kind === "ideas") {
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
     // the message is about ("ideas for Noah") and the friends Nudge picked from the list whose names are in the chat
-    // or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), but no one of two who share the name your words
+    // or the idea ("Send Jane a photo" is for Jane; Tim, 2026-12-18), but no one of two who share the name your words
     // give (sameNameAs); none, for no one. The first 5, as a card.
     const basis = basisOf(ask, null, seen);
     const ideas = answer.ideas.map(({ friends, ...idea }): Idea => {

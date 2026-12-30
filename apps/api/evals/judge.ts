@@ -22,7 +22,7 @@ Pass it only if all of these hold:
   inflated words (delve, crucial, seamless, leverage, unlock, journey, meaningful). In Nudge's own line, no filler
   ("just", "simply", "really"); a text the user will send may sound like a person, filler and all.
 - "friends" are the user's saved friends, as the app shows them ("Sam K." and "Sam L." when two share a first name).
-  Nudge writes a friend's saved name even when the user misspelled it ("Jeun" for "June", "Priya" for "Priyah"): that
+  Nudge writes a friend's saved name even when the user misspelled it ("Jane" for "Jayne", "Priya" for "Priyah"): that
   is right. A short plain question about a name that isn't in friends, or that fits two of them ("Who is Lily?",
   "Which Sam?"), is right too: it isn't cold.
 - When the user left out something a card needs (a day, who someone is), a short plain question for it ("When do you

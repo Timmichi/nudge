@@ -54,7 +54,7 @@ export function described(kind: Card["kind"], want: Wanted): string {
 }
 
 // Nudge only proposes: nothing is saved until the user taps (spec, decision 1). So its line may never say something
-// was saved, added, made, set, sent or done. Tim saw "Added a promise to go to the gym with June on Friday." with no
+// was saved, added, made, set, sent or done. Tim saw "Added a promise to go to the gym with Jayne on Friday." with no
 // card and nothing made (2026-12-16).
 const CLAIMS =
   /\b(added|made|saved|created|scheduled|booked|logged|recorded|noted|sent|^set|^done|all done|it'?s done|all set|(you're|you are|is|are|it's) set|reminder set|i(?:'ve| have)? (made|put|set|added|saved|created)|i'll remind|will remind you|(on|in) your (calendar|list|notes|today|reminders))\b/i;
@@ -207,7 +207,7 @@ function mismatches(card: Card, want: Wanted): string[] {
   return off;
 }
 
-// Tim, 2026-12-18: an idea "Send Jeun a photo" was a card for "Just you", and a walk alone counted as a meet up. Each
+// Tim, 2026-12-18: an idea "Send Jane a photo" was a card for "Just you", and a walk alone counted as a meet up. Each
 // idea and promise is for the friends its words name (and the friend the message names, `about`), never for one nobody
 // named. (A card for just you keeps Nudge's kind for a friend added later; the app hides it: ChatCallsTests.)
 // "Who's it for?" with your friends to pick from, and no ideas yet (spec 010, item 7).

@@ -37,7 +37,8 @@ export type Made =
 export interface PromiseStore {
   // Makes a promise, promised `today` for every friend on it, with its reminder. Again with the same id: the promise
   // already made, even after its day has passed. `now` is the moment, for the reminder's pings.
-  make(userId: string, today: string, now: Date, promise: NewPromise): Promise<Made>;
+  // `today` is the day you tapped it and `tappedAt` the moment, for one sent later.
+  make(userId: string, today: string, now: Date, promise: NewPromise, tappedAt?: Date): Promise<Made>;
 }
 
 // Which of these ids are your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks them)
@@ -75,7 +76,7 @@ export async function reread(db: Db, userId: string, id: string): Promise<YourBu
 
 export function createPromiseStore(pool: pg.Pool): PromiseStore {
   return {
-    make(userId, today, now, p) {
+    make(userId, today, now, p, tappedAt = now) {
       return inTransaction(pool, async (db) => {
         // One swap or take-back at a time for you, so two promises can't both replace the same reminder.
         if (p.fromReminderId !== null) await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -91,7 +92,7 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
         if (p.fromReminderId !== null && (replaced === null || replaced.deleted || replaced.promiseId !== null)) {
           return { made: "not_your_reminder" };
         }
-        const reminder = await promiseReminderOf(db, userId, now, p, p.reminder);
+        const reminder = await promiseReminderOf(db, userId, now, p, p.reminder, tappedAt);
         if (reminder === null) return { made: "past_ping" };
         // A promise's day as first set and what it was promised as start as its day and kind.
         const inserted = await db.query(

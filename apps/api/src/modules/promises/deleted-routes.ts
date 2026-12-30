@@ -5,6 +5,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { FriendStore } from "../friends/friends.js";
 import { FriendShape, present as presentFriend } from "../friends/routes.js";
 import { dayAt, todayFor } from "../../rules/day.js";
+import { tapOf } from "../../rules/late.js";
 import type { UserStore } from "../me/users.js";
 import type { NoteBin } from "../notes/deleted.js";
 import type { BubbleStore } from "../today/bubbles.js";
@@ -12,7 +13,7 @@ import { present as presentReminder } from "../reminders/routes.js";
 import { ReminderShape } from "../reminders/shape.js";
 import type { ReminderStore } from "../reminders/store.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { NotFound } from "./routes.js";
+import { madeAt, NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -57,9 +58,11 @@ export function deletedRoutes(
             "Only an open promise, only before its day (409 on_its_day: on its day it's \"I can't make it\" or call " +
             "it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, " +
             "deleted now, or wiped 30 days on. Already " +
-            "deleted: 204.",
+            "deleted: 204. madeAt: when it was tapped, for one sent later: its day is judged as of then, " +
+            "and 409 not_open if any friend's part has its answer by the time it arrives, on its day or after.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
+          querystring: z.object({ madeAt }),
           response: { 204: z.null(), 401: Unauthorized, 404: NotFound, 409: CantDelete },
         },
       },
@@ -67,7 +70,8 @@ export function deletedRoutes(
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const result = await bubbles.remove(request.userId, todayFor(account, moment).date, moment, request.params.id);
+        const tapped = tapOf(account, request.query.madeAt, moment).today;
+        const result = await bubbles.remove(request.userId, tapped, todayFor(account, moment).date, moment, request.params.id);
         if (result.status === "deleted") return reply.code(204).send(null);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         return reply.code(409).send({ error: result.status });

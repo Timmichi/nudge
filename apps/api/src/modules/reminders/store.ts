@@ -3,7 +3,8 @@
 import type pg from "pg";
 import { skipIn } from "../nudges/answers.js";
 import { inTransaction } from "../../db.js";
-import { dayAt, daySql } from "../../rules/day.js";
+import { daySql } from "../../rules/day.js";
+import { tapOf, type Tap } from "../../rules/late.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
@@ -63,6 +64,8 @@ export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repe
 };
 
 export interface NewReminder {
+  // null: the database makes one.
+  id: string | null;
   actionId: string;
   friendId: string | null;
   what: string;
@@ -97,7 +100,7 @@ type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 export type Made =
   | { status: "made" | "resent"; reminder: Reminder }
   | Refused
-  | { status: "not_open" | "not_skippable" | "bad_request" };
+  | { status: "not_open" | "not_skippable" | "bad_request" | "id_taken" };
 // not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; no_undo: an actionId sent for a
 // promise's own reminder, whose Remind me Undo wouldn't switch back; past_day: WHEN IT HAPPENS sent for a day before
 // today; one_date: WHEN IT HAPPENS sent for one date of a repeat, which has none.
@@ -107,8 +110,7 @@ export type Changed =
   | { status: "not_a_promise" | "no_undo" | "past_day" | "one_date" };
 
 // A day before today (your Nudge day): with no ping needed, it would land in the tray days late as it's made.
-const beforeToday = (timeZone: string, now: Date, day: string | null | undefined): boolean =>
-  day != null && day < dayAt(timeZone, now).date;
+const beforeToday = (today: string, day: string | null | undefined): boolean => day != null && day < today;
 
 export interface DeletedReminder {
   reminder: Reminder;
@@ -135,8 +137,9 @@ export interface ReminderStore {
   // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray. A repeating one is there on
   // its next date, and on any you `moved` by itself.
   comingUp(userId: string, today: string): Promise<{ ahead: { reminder: Reminder; moved: boolean }[]; noDayYet: Reminder[] }>;
-  make(userId: string, timeZone: string, now: Date, reminder: NewReminder): Promise<Made>;
-  change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange): Promise<Changed>;
+  // `tap`: when you tapped it, for one sent later (now if left out). A ping passed since is left out, its day kept.
+  make(userId: string, timeZone: string, now: Date, reminder: NewReminder, tap?: Tap): Promise<Made>;
+  change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange, tap?: Tap): Promise<Changed>;
   // Into Recently deleted; false when it isn't yours. Already deleted: true.
   remove(userId: string, id: string, now: Date): Promise<boolean>;
   // Out of Recently deleted; null when it isn't yours. Not deleted: answered as it is.
@@ -270,8 +273,10 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       };
     },
 
-    make(userId, timeZone, now, made) {
+    make(userId, timeZone, now, made, tap = tapOf({ timeZone }, undefined, now)) {
       return inTransaction(pool, async (db) => {
+        // One at a time for you, so a resend that arrives with the first waits, and answers what the first made.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const existing = await db.query<{ id: string }>("select id from reminders where user_id = $1 and action_id = $2", [
           userId,
           made.actionId,
@@ -282,39 +287,34 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           // A resend of one since deleted is not found, as a promise's is.
           return reminder === null || reminder.deleted ? { status: "not_found" } : { status: "resent", reminder: shown(reminder) };
         }
-        if (beforeToday(timeZone, now, made.happensOn)) return { status: "bad_request" };
+        if (made.id !== null && (await db.query("select 1 from reminders where id = $1", [made.id])).rowCount !== 0) return { status: "id_taken" };
+        if (beforeToday(tap.today, made.happensOn)) return { status: "bad_request" };
         if (!(await allYourFriends(db, userId, made.friendId === null ? [] : [made.friendId]))) return { status: "not_found" };
         // A day with no time has no ping (Tim, 2026-12-22): it waits in the tray on its day.
         const pings = unique(made.pings ?? defaultReminderPings(timeZone, now, { happensOn: made.happensOn ?? undefined }));
-        if (!allToCome(timeZone, pings, now)) return { status: "past_ping" };
+        if (!allToCome(timeZone, pings, tap.at)) return { status: "past_ping" };
+        const day = reminderDay(made.happensOn, pings);
+        if (beforeToday(tap.today, day)) return { status: "bad_request" };
         if (made.fromBubble !== null) {
           const skipped = await skipIn(db, userId, made.fromBubble.today, now, made.fromBubble.id, made.actionId);
           if (skipped.status !== "answered") return { status: skipped.status };
         }
         const inserted = await db.query<{ id: string }>(
-          `insert into reminders (user_id, friend_id, what, details, happens_on, day, action_id)
-           values ($1, $2, $3, $4, $5, $6, $7)
-           on conflict (user_id, action_id) do nothing returning id`,
-          [userId, made.friendId, made.what, made.details, made.happensOn, reminderDay(made.happensOn, pings), made.actionId],
+          `insert into reminders (id, user_id, friend_id, what, details, happens_on, day, action_id)
+           values (coalesce($8, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7)
+           returning id`,
+          [userId, made.friendId, made.what, made.details, made.happensOn, day, made.actionId, made.id],
         );
         const id = inserted.rows[0]?.id;
-        // The same actionId saved by a resend that got in first: that one is the reminder.
-        if (id === undefined) {
-          const first = await db.query<{ id: string }>("select id from reminders where user_id = $1 and action_id = $2", [
-            userId,
-            made.actionId,
-          ]);
-          const reminder = await read(db, userId, first.rows[0]?.id ?? "");
-          return reminder === null || reminder.deleted ? { status: "not_found" } : { status: "resent", reminder: shown(reminder) };
-        }
-        await addPings(db, id, pings);
+        if (id === undefined) throw new Error("making the reminder returned no row");
+        await addPings(db, id, pings.filter((ping) => allToCome(timeZone, [ping], now)));
         const reminder = await read(db, userId, id);
         if (reminder === null) throw new Error("a reminder just made can't be read");
         return { status: "made", reminder: shown(reminder) };
       });
     },
 
-    change(userId, timeZone, now, id, sent) {
+    change(userId, timeZone, now, id, sent, tap = tapOf({ timeZone }, undefined, now)) {
       return inTransaction(pool, async (db) => {
         const before = await read(db, userId, id, true);
         if (before === null || before.deleted) return { status: "not_found" };
@@ -325,16 +325,17 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (sent.friendId != null && !(await allYourFriends(db, userId, [sent.friendId]))) return { status: "not_found" };
         if (sent.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
         if (actionId !== undefined && before.promiseId !== null) return { status: "no_undo" };
-        if (beforeToday(timeZone, now, sent.happensOn)) return { status: "past_day" };
+        if (beforeToday(tap.today, sent.happensOn)) return { status: "past_day" };
         if (before.regularDay !== null && sent.happensOn != null) return { status: "one_date" };
         // A promise's row switched on with its default passed gets the default for now, as new pings.
         const fresh =
           sent.on === true && sent.pings === undefined && before.promiseId !== null
-            ? await defaultsToSwitchOn(db, userId, timeZone, now, before.promiseId)
+            ? await defaultsToSwitchOn(db, userId, timeZone, now, before.promiseId, tap)
             : null;
         const change = fresh === null ? sent : { ...sent, pings: fresh };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
-        const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
+        const asked = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
+        const toCome = asked.filter((ping) => allToCome(timeZone, [ping], now));
         // A change ends the last Undo (reminders/undo.ts), so Undo never puts back what it replaced. One sent with an
         // actionId has its own; without one, the last actionId stays, so a resend of that answer is still seen as one.
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
@@ -343,15 +344,19 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // and gets Sunday there). A day needs no ping: with none it waits in the tray on its day (Tim, 2026-12-22). One
         // date of a repeat keeps its day whatever its pings.
         const timing = before.regularDay === null && (change.pings !== undefined || change.happensOn !== undefined);
-        const dayPings = change.pings === undefined && before.day !== null ? before.pings : toCome;
-        if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
+        const dayPings = change.pings === undefined && before.day !== null ? before.pings : asked;
+        if (change.pings !== undefined && !allToCome(timeZone, asked, tap.at)) return { status: "past_ping" };
         // A promise's Remind me row on with nothing still to come would show on and never ping.
-        if (change.on === true && !toCome.some((ping) => allToCome(timeZone, [ping], now))) return { status: "no_ping" };
+        if (change.on === true && !asked.some((ping) => allToCome(timeZone, [ping], tap.at))) return { status: "no_ping" };
+        // A promise's, each passed between the tap and now: off, as when one is made late.
+        const turnsOff = before.promiseId !== null && change.pings !== undefined && asked.length > 0 && toCome.length === 0;
+        const on = turnsOff || (change.on === true && toCome.length === 0) ? false : change.on;
+        const day = timing ? reminderDay(happensOn, dayPings) : before.day;
+        if (timing && change.pings !== undefined && happensOn === null && beforeToday(tap.today, day)) return { status: "past_day" };
         if (change.pings !== undefined) {
           await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [id]);
           await addPings(db, id, toCome);
         }
-        const day = timing ? reminderDay(happensOn, dayPings) : before.day;
         // A first WHEN IT HAPPENS on its own, on one with a day, isn't a move: it stays in the tray after its first ping.
         const firstDay = before.day !== null && before.happensOn === null && change.pings === undefined;
         const moved = change.happensOn != null && !firstDay && movedLater(before.day, day);
@@ -372,8 +377,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8,
              switched_off_at = case when $9::boolean is null then switched_off_at when $9 then null
                                     else coalesce(switched_off_at, $10) end,
-             -- Remind me switched by the user: a promise's change of time leaves it as it is from then on.
-             switched_by_hand = switched_by_hand or $9::boolean is not null
+             -- Remind me switched by the user, not turned off here: a promise's change of time leaves it as it is from
+             -- then on.
+             switched_by_hand = switched_by_hand or $13
            where user_id = $1 and id = $2`,
           [
             userId,
@@ -384,10 +390,11 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             change.friendId ?? null,
             happensOn,
             day,
-            change.on ?? null,
+            on ?? null,
             now,
             moved ? now.toISOString() : null,
             undo,
+            sent.on !== undefined && sent.on === on,
           ],
         );
         const reminder = await read(db, userId, id);

@@ -18,32 +18,34 @@ export interface CatchUp {
   text: string;
   // "Anything to remember about Leo?" until notes exist (F8).
   details: string;
-  // The day it happened: today or up to 6 days back.
-  day: string;
+  // The day it happened: today (left out too) or up to 6 days back.
+  day?: string | undefined;
 }
 
 export type CaughtUp =
   | ({ status: "new" | "again"; bubble: YourBubble; stars: Paid; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
   | { status: "id_taken" }
-  | { status: "bad_day" };
+  | { status: "bad_day" | "too_old" };
 
 type Renewed = ReturnType<typeof renewedAnswer>;
 
 export interface CaughtUpStore {
   // A bubble of kind caught_up, done on its day for that friend, earning its kind's stars; the friend's last catch-up
   // becomes the later of what it was and that day. The same id again: the one already made, even after the day ends. A
-  // new one's day must be `today` or up to 6 days before (bad_day).
-  caughtUp(userId: string, friendId: string, today: string, now: Date, catchUp: CatchUp): Promise<CaughtUp>;
+  // new one's day must be `today` or up to 6 days before (bad_day). `today` is the day you tapped it, null when that's
+  // too long ago (too_old), and `arrivedOn` the day it got here, as for keeping a bubble (done.ts).
+  caughtUp(userId: string, friendId: string, today: string | null, now: Date, catchUp: CatchUp, arrivedOn?: string): Promise<CaughtUp>;
 }
 
 export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
   return {
-    caughtUp(userId, friendId, today, now, made) {
+    caughtUp(userId, friendId, today, now, made, arrivedOn = today ?? undefined) {
       return inTransaction(pool, async (db) => {
         if (!isFriendId(friendId)) return { status: "not_found" };
         // Ids as Postgres writes them, so an id sent in capitals is the same catch-up.
         const c = { ...made, id: made.id.toLowerCase() };
+        const day = made.day ?? today;
         // One keep at a time for you, taken before any row as keeping takes it, so the two can't wait on each other.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // The friend locked next, as every change to their bubbles does (lockYours), so a delete can't cross it.
@@ -58,31 +60,32 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           // A resend: the same catch-up with the same friend; any other bubble of yours with that id isn't one.
           if (already.kind !== "caught_up" || already.rows[0]?.friend?.id !== friendId.toLowerCase()) return { status: "id_taken" };
         } else {
-          if (c.day > today || c.day < addDays(today, -6)) return { status: "bad_day" };
+          if (today === null || day === null) return { status: "too_old" };
+          if (day > today || day < addDays(today, -6)) return { status: "bad_day" };
           const inserted = await db.query(
             `insert into bubbles (id, kind, text, details, counts_as, day, created_at) values ($1, 'caught_up', $2, $3, $4, $5, $6)
              on conflict (id) do nothing`,
-            [c.id, c.text, c.details, c.countsAs, c.day, now],
+            [c.id, c.text, c.details, c.countsAs, day, now],
           );
           if (inserted.rowCount === 0) return { status: "id_taken" };
           // It renews their rhythm (an open rhythm nudge floats off), read before last_caught_up_on moves.
-          const renewal = await renewRhythms(db, userId, [friendId.toLowerCase()], c.day, "catch_up", today);
+          const renewal = await renewRhythms(db, userId, [friendId.toLowerCase()], day, "catch_up", arrivedOn ?? today, false, today);
           rhythm = renewal.before;
           renewed = renewedAnswer(renewal.floated);
           await db.query("insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, 'done', $4)", [
             c.id,
             userId,
             friendId,
-            c.day,
+            day,
           ]);
           // Its kind's stars (no Kept your word: nothing was promised), within the limits of the day it happened.
           const row = { userId, bubbleId: c.id, friendId: friendId.toLowerCase() };
-          const done = { worth: { kind: starsFor(c.countsAs), keptYourWord: 0 }, kind: c.countsAs, day: c.day, text: c.text };
-          paid = paidInAll([await payStars(db, row, done, await weekParts(db, userId, c.day))]);
+          const done = { worth: { kind: starsFor(c.countsAs), keptYourWord: 0 }, kind: c.countsAs, day, text: c.text };
+          paid = paidInAll([await payStars(db, row, done, await weekParts(db, userId, day))]);
           await db.query(
             `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
              where user_id = $1 and id = $2`,
-            [userId, friendId, c.day],
+            [userId, friendId, day],
           );
           status = "new";
         }
@@ -98,7 +101,7 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
               userId,
               c.id,
               { rows: [{ friendId, state: "cancelled", doneOn: null, starsEarned: null }], rhythm },
-              { doneOn: c.day, caughtUp: [friendId], renewed, stars: paid, after: fingerprint(bubble) },
+              { doneOn: day, caughtUp: [friendId], renewed, stars: paid, after: fingerprint(bubble) },
               now,
             ],
           );
