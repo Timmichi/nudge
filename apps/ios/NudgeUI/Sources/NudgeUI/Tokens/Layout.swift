@@ -266,6 +266,9 @@ public enum NudgeMotion {
         public static let bigBurstCount = 44
         public static let bigBurstPower: CGFloat = 230
         public static let burstLife: Duration = .milliseconds(1500)
+        /// The friend's face glows where the bubble was, starts to fade after `litFade` and is gone after `litLife`.
+        public static let litFade: Duration = .milliseconds(900)
+        public static let litLife: Duration = .milliseconds(1200)
         /// Each piece's size in points, how fast it falls (points per second squared), and how long it takes to fly out.
         public static let pieceSize: ClosedRange<CGFloat> = 7...17
         public static let fall: CGFloat = 140

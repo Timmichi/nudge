@@ -126,6 +126,10 @@ other rules hang on them. You can change Leo's on Leo's page, next to how often.
 - The UFO is metal. Nudge's antennae stay inside the glass in every frame. To get out, the glass pops, Nudge rises straight
   up behind the hull (92 points, 560 ms), then hops forward and down (760 ms).
 - The light is yours, and stars are your light. There's no second thing to collect, and nobody says "love".
+- **On Today it's the same light:** when you mark a friend's bubble done it pops, their face lights up where it was, and
+  the stars fly from it to your count, in about a second. It still lights up when you've reached the week's limit on stars.
+  Only the friends you did it with light up: with Sam and Priya, marking Sam's part done lights Sam. Skipping lights
+  nothing. With Reduce Motion the face lights up and nothing flies.
 - **Clips** are HEVC films with a see-through background, 560 by 752. The six used come to 1.8 MB, from 17.7 MB on the page.
   Still pictures are at most 200 KB each.
 - **Reduce Motion** shows still pictures with the same words. **VoiceOver** reads alien letters as a plain label.
