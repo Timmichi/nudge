@@ -529,13 +529,14 @@ struct HomeView: View {
         }
     }
 
-    /// Today, Coming up and Friends not read yet, or still on a day that's over, shows the copy on this phone.
-    /// With one to show, Nudge opens.
+    /// Every tab not read yet, or still on a day that's over, shows the copy on this phone. With one to show, Nudge
+    /// opens.
     private func openSaved() async {
         async let todayOpened = today.openSaved()
         async let comingUpOpened = comingUp.openSaved()
         async let friendsOpened = friends.openSaved()
-        let opened = await [todayOpened, comingUpOpened, friendsOpened]
+        async let notesOpened = notes.openSaved()
+        let opened = await [todayOpened, comingUpOpened, friendsOpened, notesOpened]
         if opened.contains(true), account == nil || account == .failed { account = .ready }
     }
 
