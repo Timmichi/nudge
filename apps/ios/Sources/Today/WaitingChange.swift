@@ -47,6 +47,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     var mayHaveArrived = false
     /// Undo was tapped, but the server may have it: it's sent again to learn its change, then undone.
     var undone = false
+    /// The change whose Undo took this one with it: if the server says no to that Undo, this comes back.
+    var undoneWith: String?
     /// What the pill calls it if the server says no; nil for one that has its words in `what`.
     var name: String?
 

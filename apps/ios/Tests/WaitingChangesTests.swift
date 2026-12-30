@@ -729,6 +729,65 @@ import Testing
         #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
     }
 
+    /// A nudge promised when the server broke, so it may have the promise, then Undo with no connection.
+    private func promisedAndUndone() async throws -> TodayStore {
+        server.today = Self.today(["n1"])
+        let store = await opened()
+        server.then(.json(.internalServerError, "{}"), for: "/v1/bubbles/n1/promise")
+        await store.promise(try item(store, "n1"), on: "2026-12-08", today: "2026-12-08")
+        await store.undo(try #require(store.pill?.undo))
+        #expect(waitingIds() == [true])
+        return store
+    }
+
+    /// For each change waiting, whether it's undone.
+    private func waitingIds() -> [Bool] {
+        UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.map(\.undone)
+    }
+
+    // The same nudge promised again after Undo, and that undone too or not: the first Undo still goes out. Break: the
+    // server keeping a promise you took back, or the second promise lost with the first.
+    @Test(arguments: [true, false]) func aNudgePromisedAgainAfterUndo(undoneToo: Bool) async throws {
+        let store = try await promisedAndUndone()
+        await store.promise(try item(store, "n1"), on: "2026-12-08", today: "2026-12-08")
+        #expect(waitingIds() == [true, false])
+        if undoneToo { await store.undo(try #require(store.pill?.undo)) }
+
+        let promised = Self.promised("n1", day: "2026-12-08")
+        server.answers = [promised, .json(.ok, Self.bubble("n1"))] + (undoneToo ? [] : [promised])
+        let before = server.requests.count
+        await store.load()
+        let promise = "/v1/bubbles/n1/promise"
+        #expect(
+            server.requests.dropFirst(before).compactMap(\.path)
+                == [promise, "/v1/bubbles/n1/undo"] + (undoneToo ? [] : [promise]) + ["/v1/today"])
+        #expect(waitingIds() == [])
+    }
+
+    // Undo of a promise the server may have takes the Did it on it along, unless the server says it's too late: the
+    // promise stands then, and so does the Did it. Break: the Did it and its stars lost with nothing said, or sent for a
+    // promise that was undone.
+    @Test(arguments: [true, false]) func whatFollowsComesBackWhenItsTooLateToUndo(tooLate: Bool) async throws {
+        server.today = Self.today(["n1"])
+        let store = await opened()
+        server.then(.json(.internalServerError, "{}"), for: "/v1/bubbles/n1/promise")
+        await store.promise(try item(store, "n1"), on: "2026-12-08", today: "2026-12-08")
+        let undo = try #require(store.pill?.undo)
+        await store.keep(try #require(item(store, "n1").promise))
+        #expect(open(store) == [])
+        await store.undo(undo)
+        #expect(open(store) == ["n1"] && store.starTotal == 100 && waitingIds() == [true, true])
+
+        let no = FakeServer.Answer.json(.conflict, #"{"error":"too_late"}"#)
+        server.answers =
+            [Self.promised("n1", day: "2026-12-08")]
+            + (tooLate ? [no, Self.kept("n1")] : [.json(.ok, Self.bubble("n1"))])
+        let before = sent(to: "/v1/bubbles/n1/done").count
+        await store.load()
+        #expect(sent(to: "/v1/bubbles/n1/done").count == before + (tooLate ? 1 : 0))
+        #expect(waitingIds() == [])
+    }
+
     // Break: a long promise's words filling the screen in a pill that doesn't go by itself.
     @Test func aLongNameIsCutInThePill() {
         let long = String(repeating: "Order a cake ", count: 10)
