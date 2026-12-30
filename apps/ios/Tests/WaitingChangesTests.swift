@@ -227,6 +227,47 @@ import Testing
         #expect(store.starTotal == 100)
     }
 
+    // Spec: "We caught up" works with no connection, from Friends too, with what to remember. Its pill has Undo, its stars
+    // show and "Catch up with Sam" leaves Today; it goes out later once, with the day it was tapped. Break: "Couldn't
+    // save that", the words lost, the nudge still there, or a second catch-up.
+    @Test func caughtUpFromFriendsWithNoConnectionWaits() async throws {
+        server.today = Self.today(["n1", "p1"])
+        let store = await opened()
+        let id = UUID()
+        let friends = FriendsStore(api: api)
+        let answer = await friends.caughtUp(
+            "sam", name: "Sam", id: id, countsAs: .call, remember: "New garden", day: nil, keptBy: store)
+        guard case .failed = answer else { return #expect(Bool(false), "didn't wait") }
+        #expect(store.pill?.kind == .done(.call, "Sam", stars: CountsAs.call.stars, keptYourWord: 0))
+        #expect(open(store) == ["p1"])
+        #expect(store.starTotal == 100 + CountsAs.call.stars)
+
+        let path = "/v1/friends/sam/caught-up"
+        let made = id.uuidString.lowercased()
+        server.then(Self.kept(made), for: path)
+        _ = await opened()
+        let sent = sent(to: path)
+        #expect(sent.count == 2)
+        #expect(sent.first == sent.last)
+        #expect(sent.last?["id"] == AnyHashable(made))
+        #expect(sent.last?["details"] == AnyHashable("New garden"))
+        #expect(sent.last?["madeAt"] != nil)
+        #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
+    // Undo of one from Friends, before it's sent: the nudge and the stars are back. Break: the stars left in the total,
+    // or the catch-up sent anyway.
+    @Test func undoOfOneFromFriendsPutsTheNudgeBack() async throws {
+        server.today = Self.today(["n1"])
+        let store = await opened()
+        _ = await FriendsStore(api: api).caughtUp(
+            "sam", name: "Sam", id: UUID(), countsAs: .call, remember: "", day: nil, keptBy: store)
+        await store.undo(try #require(store.pill?.undo))
+        #expect(open(store) == ["n1"])
+        #expect(store.starTotal == 100)
+        #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+    }
+
     /// The nudge promised, as the server answers.
     private static func promised(_ id: String, day: String) -> FakeServer.Answer {
         let made = bubble(id).replacingOccurrences(of: #""state":"done""#, with: #""state":"open""#)

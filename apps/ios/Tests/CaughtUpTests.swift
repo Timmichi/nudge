@@ -15,6 +15,15 @@ import Testing
         FriendsStore(api: APIClient.make(config: config, transport: transport, accessToken: { realToken }))
     }
 
+    private func caughtUp(
+        _ transport: StubTransport, countsAs: CountsAs, remember: String = "", day: String? = nil
+    ) async -> FriendsStore.CaughtUp? {
+        let today = TodayStore(api: APIClient.make(config: config, transport: transport, accessToken: { realToken }))
+        let answer = await store(transport).caughtUp(
+            "f1", name: "Sam", id: Self.id, countsAs: countsAs, remember: remember, day: day, keptBy: today)
+        return if case .saved(let made) = answer { made } else { nil }
+    }
+
     private static func answer(stars: Int) -> String {
         #"{"bubble":{"id":"b1","kind":"caught_up","nudgeType":null,"text":"Caught up","details":"","#
             + #""countsAs":"meet_up","stars":80,"day":"2026-12-09","time":null,"state":"done","label":"We caught up","#
@@ -27,19 +36,19 @@ import Testing
     // details line, or the kind's screen words instead of the API's value.
     @Test func sendsTheKindAndLeavesOutTodayAndEmptyDetails() async throws {
         let transport = StubTransport(status: .created, json: Self.answer(stars: 80))
-        let made = await store(transport).caughtUp("f1", id: Self.id, countsAs: .meetUp, remember: "  ", day: nil)
+        let made = await caughtUp(transport, countsAs: .meetUp, remember: "  ")
         #expect(made == .init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80))
         #expect(transport.requests.first?.path == "/v1/friends/f1/caught-up")
         let body = try #require(transport.bodies.first?.data(using: .utf8))
-        let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: AnyHashable])
+        var sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: AnyHashable])
+        #expect(sent.removeValue(forKey: "madeAt") != nil)
         #expect(sent == ["id": "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", "countsAs": "meet_up"])
     }
 
     // Break: dropping the picked day or what to remember, so a catch-up from Saturday counts today.
     @Test func sendsAnEarlierDayAndWhatToRemember() async throws {
         let transport = StubTransport(status: .created, json: Self.answer(stars: 40))
-        _ = await store(transport).caughtUp(
-            "f1", id: Self.id, countsAs: .call, remember: "Moving to Denver in March", day: "2026-12-05")
+        _ = await caughtUp(transport, countsAs: .call, remember: "Moving to Denver in March", day: "2026-12-05")
         let body = try #require(transport.bodies.first?.data(using: .utf8))
         let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: AnyHashable])
         #expect(sent["day"] as? String == "2026-12-05")
@@ -51,7 +60,7 @@ import Testing
     // even if Call was picked before Save was tapped again.
     @Test func aRetryThatFindsItAlreadyMadeShowsWhatWasSaved() async {
         let transport = StubTransport(status: .ok, json: Self.answer(stars: 80))
-        let made = await store(transport).caughtUp("f1", id: Self.id, countsAs: .call, remember: "", day: nil)
+        let made = await caughtUp(transport, countsAs: .call)
         #expect(made?.changeId == "c1")
         #expect(made?.kind == .meetUp)
         // Its 10 s of Undo started with the first try, so no Undo is offered.

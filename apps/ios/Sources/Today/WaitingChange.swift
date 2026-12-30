@@ -12,8 +12,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case callOff(onItsDay: Bool)
         /// Called off once its day had passed.
         case letGo
-        /// "We caught up", in place of the nudge to catch up with them.
-        case caughtUp(friendId: String, countsAs: CountsAs, day: String?)
+        /// "We caught up", in place of the nudge to catch up with them if there is one. `details`: what to remember.
+        case caughtUp(friendId: String, countsAs: CountsAs, day: String?, details: String? = nil)
         /// Another day for one that was called off or missed: a new promise.
         case newDay(String)
         /// A nudge promised, as it shows until the server has made it. It keeps the nudge's id.
@@ -86,9 +86,9 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
             await PromiseCalls.callOff(api, id: bubbleId, actionId: id, onItsDay: onItsDay, madeAt: madeAt)
                 .map(\.changeId)
         case .letGo: await PromiseCalls.letGo(api, id: bubbleId, actionId: id, madeAt: madeAt).map(\.changeId)
-        case .caughtUp(let friendId, let countsAs, let day):
+        case .caughtUp(let friendId, let countsAs, let day, let details):
             await CatchUpCalls.caughtUp(
-                api, friendId: friendId, id: id, countsAs: countsAs, day: day, madeAt: madeAt
+                api, friendId: friendId, id: id, countsAs: countsAs, day: day, details: details, madeAt: madeAt
             ).map(\.kept.changeId)
         case .newDay(let day):
             await PromiseCalls.newDay(api, id: bubbleId, newId: id, day: day, madeAt: madeAt).map { _ in id }
