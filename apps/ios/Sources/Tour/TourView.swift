@@ -117,7 +117,7 @@ struct TourView: View {
     }
 }
 
-/// Nudge standing on what it says, in the place of the make chips: the tour's words.
+/// Nudge standing on what it says, in the place of the make chips: the tour's words, and its offer on Today.
 struct TourCard: View {
     let words: String
     let choices: [PromiseAskCard.Choice]
@@ -139,6 +139,13 @@ struct TourCard: View {
             // It stops growing before it covers the bubble on the smallest iPhone.
             PromiseAskCard(words, choices: choices).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
+    }
+
+    /// "Want me to show you around?", once, on the first Today after the setup.
+    static func offer(showMe: @escaping () -> Void, notNow: @escaping () -> Void) -> TourCard {
+        TourCard(
+            "Want me to show you around? It takes under a minute.",
+            choices: [.init("Not now", action: notNow), .init("Show me", isMain: true, action: showMe)])
     }
 }
 

@@ -51,6 +51,11 @@ final class SetupJourneyTests: XCTestCase {
         XCTAssertTrue(dontAllow.waitForExistence(timeout: 15), "iOS should ask once Today is there (erase first)")
         attachScreenshot(named: "3-today-asks")
         dontAllow.tap()
+        attachScreenshot(named: "4-today-offers-the-tour")
+        tap(app.buttons["Show me"])
+        takeTheTour(app)
+        XCTAssertTrue(app.buttons["New promise"].waitForExistence(timeout: 10), "It should be back on your own Today")
+        XCTAssertFalse(app.buttons["Show me"].exists, "It should only offer once")
         attachScreenshot(named: "4-today")
         tap(app.buttons["Coming up"].firstMatch)
         XCTAssertTrue(
