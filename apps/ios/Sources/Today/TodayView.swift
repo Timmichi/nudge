@@ -44,6 +44,8 @@ struct TodayView: View {
     var momentPeople: [Bubble.Person] = []
     /// Today's date, "2026-12-08": the all-clear moment plays once for it.
     var day = ""
+    /// The one-time hints show; not in the tour, where Nudge says it.
+    var hints = true
     /// Times an answer given here took the last open bubble off Today (`TodayStore.clears`): only these play the
     /// all-clear moment, not a board read again with nothing left (a new day, another phone).
     var clears = 0
@@ -87,6 +89,9 @@ struct TodayView: View {
     /// A bubble is held (spec F6): the strip dims, and the bottom's row (the action bar and the reminders button) gives
     /// its space to the hold stage.
     @State private var holding = false
+    @Environment(LastUpdated.self) private var lastUpdated: LastUpdated?
+    /// The line under the title. It waits while a bubble is held, so nothing moves under your finger.
+    @State private var offline: String?
     /// The live action the held bubble is over: its words show at the top of the screen.
     @State private var holdOver: HoldAction?
     /// The bubble that's over it.
@@ -174,6 +179,10 @@ struct TodayView: View {
             // The menu sits where it does on the other tabs' bars.
             .padding(.top, 2)
             .nudgeFadesUnderGlass()
+            OfflineLine(offline, onSoftPage: false)
+                .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
+                .nudgeFadesUnderGlass()
+                .onChange(of: holding ? offline : lastUpdated?.line(for: .today), initial: true) { offline = $1 }
             // The day being gone to from the moment the change starts, so the strip moves with the board sliding out
             // rather than after it (Tim, 2026-12-22).
             DayStrip(
@@ -483,7 +492,7 @@ struct TodayView: View {
     /// timed hint shows.
     private func showHint() async {
         let now = Date.now
-        guard shown, phase == .active, hintWords != nil, !voiceOver,
+        guard hints, shown, phase == .active, hintWords != nil, !voiceOver,
             BottomLine.hintDue(lastShown: Date(timeIntervalSince1970: hintShownAt), now: now)
         else { return }
         hintShownAt = now.timeIntervalSince1970

@@ -163,8 +163,7 @@ struct TodayScreen: View {
     /// What Today says with nothing to show: a saved copy too old to use says when it was read (specs/020-offline).
     private var couldntReach: String {
         guard let day = store.lastReadOn else { return "Couldn't reach Nudge." }
-        let words = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        return "Can't reach Nudge. Last updated \(words.replacing(",", with: ""))"
+        return "Can't reach Nudge. Last updated \(LastUpdated.words(day))"
     }
 
     private func follow(shown: Bool) {

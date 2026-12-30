@@ -89,6 +89,8 @@ struct NudgeApp: App {
                 NotificationsSample(
                     oneOff: CommandLine.arguments.contains("-one-off"),
                     blocked: CommandLine.arguments.contains("-blocked"))
+            } else if CommandLine.arguments.contains("-tour") {
+                TourView {}
             } else if CommandLine.arguments.contains("-story") {
                 StorySample()
             } else if CommandLine.arguments.contains("-components") {
@@ -126,7 +128,8 @@ struct RootView: View {
                     // A new identity per user, so a different user never sees the last one's answer.
                     HomeView(
                         api: session.api, account: userID.uuidString, isTestUser: session.isTestUser,
-                        asksToNotify: $setup.asksToNotify, signOut: session.signOut
+                        copySaved: session.copySaved, asksToNotify: $setup.asksToNotify,
+                        offersTour: $setup.offersTour, signOut: session.signOut
                     )
                     .id(userID)
                     // For Settings › Staging's "Copy sign-in for the chat inspector" (StagingTodayGroup).

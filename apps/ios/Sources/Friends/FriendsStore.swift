@@ -121,6 +121,7 @@ struct FriendGroup: Identifiable, Equatable {
     /// (specs/012-reminders, decision 7). HomeView asks iOS's question; a store with nothing set asks nothing.
     var askToNotify: () -> Void = {}
     private let api: Client
+    private let lastUpdated: LastUpdated
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
     /// list from before midnight never replaces today's (from CodeRabbit).
     private var readsStarted = 0
@@ -129,7 +130,11 @@ struct FriendGroup: Identifiable, Equatable {
     @ObservationIgnored private var histories: [String: FriendHistoryStore] = [:]
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    init(api: Client) { self.api = api }
+    /// - Parameter lastUpdated: told how each read of the list went.
+    init(api: Client, lastUpdated: LastUpdated = LastUpdated()) {
+        self.api = api
+        self.lastUpdated = lastUpdated
+    }
 
     /// What Nudge knows about one of them, for their page.
     func knows(_ id: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: id) }
@@ -160,6 +165,7 @@ struct FriendGroup: Identifiable, Equatable {
         if case .loaded = state { return true }
         guard let copy else { return false }
         state = .loaded(copy)
+        lastUpdated.opened(.friends)
         return true
     }
 
@@ -173,15 +179,19 @@ struct FriendGroup: Identifiable, Equatable {
     func load() async {
         readsStarted += 1
         let read = readsStarted
+        lastUpdated.started(.friends)
+        defer { lastUpdated.ended(.friends) }
         do {
             let groups = try await groups()
             guard read > readShown else { return }
             readShown = read
             state = .loaded(groups)
+            lastUpdated.answered(.friends)
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
             guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
+            lastUpdated.missed(.friends)
             let opened = await openSaved()
             if !opened { state = .failed }
         }

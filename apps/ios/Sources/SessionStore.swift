@@ -2,6 +2,7 @@ import Auth
 import AuthenticationServices
 import CryptoKit
 import Foundation
+import NudgeUI
 import Observation
 import os
 
@@ -27,6 +28,8 @@ final class SessionStore {
     let api: Client
     /// What the pages last read, for opening with no connection. It goes whenever the sign-in ends.
     private let copy: SavedCopy
+    /// When the copy a tab opens with was saved.
+    func copySaved(_ tab: TabBar.Tab) -> Date? { copy.saved(tab) }
     /// The random value behind the Apple request in flight. Apple only sees its SHA-256, and Supabase
     /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
     private var nonce: String?

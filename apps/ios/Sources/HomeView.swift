@@ -15,12 +15,18 @@ struct HomeView: View {
     let isTestUser: Bool
     /// The first setup left iOS's notification question for Today.
     @Binding private var asksToNotify: Bool
+    /// The first setup is just done: Today offers its tour until you answer.
+    @Binding private var offersTour: Bool
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
+    /// When each tab was last read, for the line under its title.
+    @State private var lastUpdated: LastUpdated
     @State private var settingsShown = false
     /// Replay the setup, over Settings.
     @State private var setupShown = false
+    /// The tour of Today, from its offer or from Settings.
+    @State private var tourShown = false
     /// The tabs, the drawer and the bottom (spec 009).
     @State private var chrome = ChromeState()
     @State private var friends: FriendsStore
@@ -61,6 +67,8 @@ struct HomeView: View {
     @State private var sends = TimeZoneSends()
     /// Bumped to send the time zone again.
     @State private var attempt = 0
+    /// The latest attempt the server answered.
+    @State private var answeredAttempt: Int?
     /// Bumped after a time-zone send (see the task below), so Today loads in the zone the server has.
     @State private var refresh = 0
     /// The zone the server last accepted: the one its "today" is in.
@@ -70,17 +78,23 @@ struct HomeView: View {
     @Environment(PushNotifications.self) private var push
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// - Parameter account: who's signed in, so the chat and the note kept on this phone are theirs alone.
+    /// - Parameters:
+    ///   - account: who's signed in, so the chat and the note kept on this phone are theirs alone.
+    ///   - copySaved: when the copy a tab opens with was saved.
     init(
-        api: Client, account: String, isTestUser: Bool, asksToNotify: Binding<Bool> = .constant(false),
+        api: Client, account: String, isTestUser: Bool, copySaved: @escaping (TabBar.Tab) -> Date?,
+        asksToNotify: Binding<Bool> = .constant(false), offersTour: Binding<Bool> = .constant(false),
         signOut: @escaping () async -> Void
     ) {
         self.api = api
         self.isTestUser = isTestUser
         _asksToNotify = asksToNotify
+        _offersTour = offersTour
         self.signOut = signOut
-        let friends = FriendsStore(api: api)
-        let today = TodayStore(api: api)
+        let lastUpdated = LastUpdated(copySaved: copySaved)
+        _lastUpdated = State(initialValue: lastUpdated)
+        let friends = FriendsStore(api: api, lastUpdated: lastUpdated)
+        let today = TodayStore(api: api, lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
         _checkIn = State(
@@ -89,8 +103,10 @@ struct HomeView: View {
                     CheckInStore.today(shown: today.board?.days.first?.date)
                 })
         _flameScreens = State(initialValue: FlameScreens(account: account))
-        _comingUp = State(initialValue: ComingUpStore(api: api))
-        _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
+        _comingUp = State(initialValue: ComingUpStore(api: api, lastUpdated: lastUpdated))
+        _notes = State(
+            initialValue: NoteListStore(
+                api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -191,16 +207,14 @@ struct HomeView: View {
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .onChange(
                         of: crisisShown || chatShown || settingsShown || addFriendShown || checkIn.shown
-                            || notePage != nil || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
+                            || notePage != nil || tourShown || chrome.boxOpen || chrome.trayOpen || chrome.drawerOpen,
                         initial: true
                     ) { _, now in today.covered = now }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
                             RemindersTray(store: today, photos: photos, friends: friends.all)),
-                        question: today.question.flatMap { asked in
-                            asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
-                        },
+                        question: question,
                         friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
@@ -271,7 +285,8 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
-                            notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown
+                            notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown,
+                            tourShown: $tourShown
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }
@@ -289,6 +304,7 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 .environment(\.crisisShown, crisisShown)
+                .fullScreenCover(isPresented: $tourShown) { TourView { tourShown = false } }
                 .crisisScreen(
                     isPresented: Binding {
                         crisisShown
@@ -297,8 +313,8 @@ struct HomeView: View {
                         notes.crisisShown = false
                     }, speaking: speaking
                 )
-                // One that comes up by itself ("Still want to…?") waits for the flame's full screen to close.
-                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil)
+                // One that comes up by itself ("Still want to…?") waits for the flame's full screen, or the tour, to close.
+                .todaySheet(today, photos: photos, friends: friends, waits: flameScreens.showing != nil || tourShown)
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
@@ -335,7 +351,7 @@ struct HomeView: View {
                 .nudgeSheet(
                     isPresented: Binding {
                         checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown && !setupShown
-                            && flameScreens.showing == nil
+                            && !tourShown && flameScreens.showing == nil
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit, swipesAway: false
@@ -447,13 +463,16 @@ struct HomeView: View {
                 .nudgeSky()
             }
         }
+        .environment(lastUpdated)
         .task(id: attempt) {
+            let opened = Date.now
             let zone = TimeZone.current.identifier
             guard let result = await sends.send({ [api] in await AccountSync.send(timeZone: zone, to: api) }) else {
                 return
             }
             // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
             guard !Task.isCancelled else { return }
+            if result != .failed { answeredAttempt = attempt }
             // Once Today shows, a resend that couldn't get through (offline, say) leaves it showing; the next one
             // tries again. Any other answer, a refused sign-in included, replaces it.
             // Today loads again once the server has this zone, or when it already had it and only this send failed (the
@@ -462,6 +481,7 @@ struct HomeView: View {
             if result == .ready { savedZone = zone }
             if result == .ready || (result == .failed && zone == savedZone) { refresh += 1 }
             if result == .failed {
+                lastUpdated.waited(since: opened, answered: false)
                 await openSaved()
                 if account == .ready { return }
             }
@@ -469,7 +489,9 @@ struct HomeView: View {
         }
         // A slow server: 2 seconds after each open, Nudge shows what this phone last read (specs/020-offline, "Opening").
         .task(id: attempt) {
+            let opened = Date.now
             guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            lastUpdated.waited(since: opened, answered: answeredAttempt == attempt)
             await openSaved()
         }
         // The connection came back while Nudge is open: everything is read again.
@@ -543,10 +565,29 @@ struct HomeView: View {
     /// The crisis screen is due, from the chat or from a note you've left: what Today opened makes way for it.
     private var crisisShown: Bool { chat.crisisShown || notes.crisisShown }
 
-    /// The first setup's notification question waits until Today shows with nothing over it, or about to open by itself:
-    /// the check-in, a promise's question, the flame's full screens (specs/019-first-setup).
-    private var asksNow: Bool {
-        guard asksToNotify, let board = today.board, chrome.tab == .today, !today.covered, today.sheet == nil,
+    /// The first setup's notification question, then the tour's offer (specs/019-first-setup).
+    private var asksNow: Bool { asksToNotify && todayIsClear }
+    private var offersNow: Bool { offersTour && !asksToNotify && todayIsClear }
+
+    /// Over the action bar, in the place of the make chips.
+    private var question: AnyView? {
+        if let asked = today.question {
+            return asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
+        }
+        guard offersNow else { return nil }
+        return AnyView(
+            TourCard.offer {
+                offersTour = false
+                tourShown = true
+            } notNow: {
+                offersTour = false
+            })
+    }
+
+    /// Today shows with nothing over it, or about to open by itself: the check-in, a promise's question, the flame's full
+    /// screens.
+    private var todayIsClear: Bool {
+        guard let board = today.board, chrome.tab == .today, !today.covered, today.sheet == nil,
             today.friendPage == nil, today.question == nil, !checkIn.goesFirst
         else { return false }
         return flameScreens.showing == nil && board.flame?.wentUp?.milestone == nil
@@ -627,6 +668,7 @@ struct HomeView: View {
         let onSettings = settingsShown
         settingsShown = false
         setupShown = false
+        tourShown = false
         notificationsShown = false
         notificationsWaitForSettings = false
         chatShown = false

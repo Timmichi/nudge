@@ -1,5 +1,6 @@
 import Foundation
 import HTTPTypes
+import NudgeUI
 import OpenAPIRuntime
 import Synchronization
 import os
@@ -39,6 +40,20 @@ final class SavedCopy: ClientMiddleware {
 
     /// Signed in: answers are saved for this account, and only its own are given back.
     func open(for user: UUID) { state.withLock { $0.account = user } }
+
+    /// When the copy a tab opens with was saved; nil with none.
+    func saved(_ tab: TabBar.Tab) -> Date? {
+        guard let account = state.withLock({ $0.account }) else { return nil }
+        let path =
+            switch tab {
+            case .today: "/v1/today"
+            case .comingUp: "/v1/coming-up"
+            case .friends: "/v1/friends"
+            case .notes: "/v1/notes/list"
+            }
+        let file = file(path, for: account).path(percentEncoded: false)
+        return try? FileManager.default.attributesOfItem(atPath: file)[.modificationDate] as? Date
+    }
 
     /// Signed out, the account deleted, or the sign-in ended by itself: every copy goes.
     func forget() {

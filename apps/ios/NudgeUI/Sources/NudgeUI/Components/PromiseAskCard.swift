@@ -50,10 +50,12 @@ public struct PromiseAskCard: View {
                     .accessibilityLabel("Not now")
                 }
             }
-            // One row of equal pills; one under the other when the words don't fit (large text).
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: NudgeSpace.s) { pills }
-                VStack(spacing: NudgeSpace.s) { pills }
+            // One row of equal pills; one under the other when the words don't fit (large text). None: only the words.
+            if !choices.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NudgeSpace.s) { pills }
+                    VStack(spacing: NudgeSpace.s) { pills }
+                }
             }
         }
         .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.m)
@@ -107,6 +109,14 @@ public struct PromiseAskStates: View {
 
 #Preview("Promise it?, dark") {
     PromiseAskStates().padding().nudgeSky().preferredColorScheme(.dark)
+}
+
+#Preview("Only words") {
+    VStack(spacing: NudgeSpace.l) {
+        PromiseAskCard("Stuck? Ask me here.", choices: [])
+        PromiseAskCard("Hold the bubble, then drag it onto an action. This one's only practice.", choices: [])
+    }
+    .padding().nudgeSky()
 }
 
 /// The promise a question would make, faint in the sky, over the same one once promised.

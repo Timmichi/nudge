@@ -8,11 +8,11 @@ import Testing
 @MainActor struct NoteListStoreTests {
     private let clock = ManualClock()
 
-    private func store(_ server: FakeServer) -> NoteListStore {
+    private func store(_ server: FakeServer, lastUpdated: LastUpdated = LastUpdated()) -> NoteListStore {
         let config = appConfig(apiBaseURL: "https://api.example.com")
         return NoteListStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }),
-            account: UUID().uuidString, friends: { [] }, clock: clock)
+            account: UUID().uuidString, friends: { [] }, clock: clock, lastUpdated: lastUpdated)
     }
 
     /// A note of one line, "Words of <id>", with its friends tagged.
@@ -252,11 +252,14 @@ import Testing
         #expect(ids(notes) == ["a", "b", "d"])
     }
 
-    // A note swiped away while the list is being read. Break: the list never read again, so a new note is missing.
+    // Offline, then back, and a note swiped away while the list is being read. Break: "Can't reach Nudge" gone while the
+    // list is still the old one, or the list never read again.
     @Test func aReadDroppedByADeleteIsReadAgain() async throws {
         let fresh = FakeServer.Held(Self.list([Self.note("a"), Self.note("new"), Self.note("b")]))
-        let server = FakeServer([Self.list([Self.note("a"), Self.note("b")]), .held(fresh)])
-        let notes = store(server)
+        let server = FakeServer([Self.list([Self.note("a"), Self.note("b")]), .offline, .held(fresh)])
+        let line = LastUpdated()
+        let notes = store(server, lastUpdated: line)
+        await notes.load()
         await notes.load()
         let reading = Task { await notes.load() }
         await fresh.sent()
@@ -268,8 +271,10 @@ import Testing
         fresh.release()
         await reading.value
         #expect(ids(notes) == ["b"])
+        #expect(line.line(for: .notes) != nil)
         deleted.release()
         await deleting.value
         #expect(ids(notes) == ["new", "b"])
+        #expect(line.line(for: .notes) == nil)
     }
 }
