@@ -10,16 +10,17 @@ enum CatchUpCalls {
     }
 
     /// `id` is the new bubble's, made once per tap, so a resend never logs it twice. `day` is an earlier one; nil is
-    /// today.
+    /// the day of `madeAt`, when you tapped (nil: now).
     static func caughtUp(
-        _ api: Client, friendId: String, id: UUID, countsAs: CountsAs, day: String? = nil
+        _ api: Client, friendId: String, id: String, countsAs: CountsAs, day: String? = nil, madeAt: Date? = nil
     ) async -> Saving.Answer<Made> {
         guard let kind = Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload(rawValue: countsAs.rawValue) else {
             return .refused("bad_request")
         }
         do {
             switch try await api.caughtUp(
-                path: .init(id: friendId), body: .json(.init(id: id.uuidString.lowercased(), countsAs: kind, day: day)))
+                path: .init(id: friendId),
+                body: .json(.init(id: id.lowercased(), countsAs: kind, day: day, madeAt: madeAt)))
             {
             case .created(let created):
                 let body = try created.body.json
@@ -62,10 +63,16 @@ extension TodayStore {
     /// was the answer to that very suggestion. `day` is an earlier one ("I did it earlier"); nil is today.
     func caughtUp(_ item: TodayBoard.Item, by countsAs: CountsAs, on day: String? = nil) async {
         guard let friend = item.friends.first else { return }
-        let id = UUID()
         let done = startDone(item.id, countsAs, with: [friend], shown: countsAs.stars)
-        await save("Caught up", hiding: item.id, stars: done.moved) { [api] in
-            await CatchUpCalls.caughtUp(api, friendId: friend.id, id: id, countsAs: countsAs, day: day)
+        let change = WaitingChange(
+            id: UUID().uuidString.lowercased(), bubbleId: item.id,
+            what: .caughtUp(friendId: friend.id, countsAs: countsAs, day: day), madeAt: .now, stars: countsAs.stars)
+        await save(
+            "Caught up", hiding: item.id, stars: done.moved,
+            waiting: (change, .done(countsAs, done.names, stars: countsAs.stars, keptYourWord: 0))
+        ) { [api] in
+            await CatchUpCalls.caughtUp(
+                api, friendId: friend.id, id: change.id, countsAs: countsAs, day: day, madeAt: change.madeAt)
         } then: { [weak self] made in
             self?.dropDrafts(of: item.id)
             self?.finish(done, made.kept, undoing: made.bubbleId)

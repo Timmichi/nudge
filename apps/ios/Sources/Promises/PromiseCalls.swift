@@ -81,11 +81,12 @@ enum PromiseCalls {
 
     /// POST /bubbles/:id/call-off: free before its day; on its day only with `countsAsBroken` (the midnight guard).
     static func callOff(
-        _ api: Client, id: String, actionId: String, onItsDay: Bool
+        _ api: Client, id: String, actionId: String, onItsDay: Bool, madeAt: Date
     ) async -> Saving.Answer<CalledOff> {
         do {
             switch try await api.callOffPromise(
-                path: .init(id: id), body: .json(.init(actionId: actionId, countsAsBroken: onItsDay ? true : nil)))
+                path: .init(id: id),
+                body: .json(.init(actionId: actionId, madeAt: madeAt, countsAsBroken: onItsDay ? true : nil)))
             {
             case .ok(let ok):
                 let body = try ok.body.json
@@ -100,9 +101,11 @@ enum PromiseCalls {
     }
 
     /// POST /bubbles/:id/let-go: calling off a promise once its day has passed.
-    static func letGo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<CalledOff> {
+    static func letGo(_ api: Client, id: String, actionId: String, madeAt: Date) async -> Saving.Answer<CalledOff> {
         do {
-            switch try await api.letGoPromise(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            switch try await api.letGoPromise(
+                path: .init(id: id), body: .json(.init(actionId: actionId, madeAt: madeAt)))
+            {
             case .ok(let ok): return .saved(CalledOff(changeId: try ok.body.json.changeId, askToEnd: false))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
@@ -148,10 +151,11 @@ enum PromiseCalls {
     /// POST /bubbles/:id/new-day: a new promise, with the app's id, that makes up for this one: only `friendIds`'
     /// parts, or every part that didn't happen when nil.
     static func newDay(
-        _ api: Client, id: String, newId: String, day: String, friendIds: [String]? = nil
+        _ api: Client, id: String, newId: String, day: String, friendIds: [String]? = nil, madeAt: Date? = nil
     ) async -> Saving.Answer<Saving.Saved> {
         do {
-            let body = Operations.pickNewDay.Input.Body.jsonPayload(id: newId, day: day, friendIds: friendIds)
+            let body = Operations.pickNewDay.Input.Body.jsonPayload(
+                id: newId, day: day, friendIds: friendIds, madeAt: madeAt)
             switch try await api.pickNewDay(path: .init(id: id), body: .json(body)) {
             case .ok, .created: return .saved(.init())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")

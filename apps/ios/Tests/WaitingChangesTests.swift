@@ -1,9 +1,10 @@
 import Foundation
+import NudgeUI
 import Testing
 
 @testable import Nudge
 
-/// Did it and Skip with no connection (specs/020-offline, "Saving"): kept on the phone, sent later as they were
+/// What you answer on Today with no connection (specs/020-offline, "Saving"): kept on the phone, sent later as they were
 /// tapped, and taken back with Undo.
 @MainActor struct WaitingChangesTests {
     private let clock = ManualClock()
@@ -158,6 +159,69 @@ import Testing
         #expect(
             store.pill?.kind
                 == .note("Couldn't save that", detail: "It was already answered.", sentence: true))
+    }
+
+    // Called off with no connection, it still asks "Still want to?". The new day goes after the call-off it makes up
+    // for, each with the time of its tap, and has no Undo. Break: the new day sent first, which the server refuses, or
+    // either one lost with the app.
+    @Test func aNewDayGoesAfterTheCallOffItMakesUpFor() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        let promise = try #require(item(store, "p1").promise)
+        await store.callOff(promise, onItsDay: true)
+        #expect(open(store) == ["p2"])
+        #expect(store.pill?.undo?.waiting == true)
+        guard case .stillWant? = store.sheet else { return #expect(Bool(false), "nothing asked") }
+        // The new day is tapped with the connection back.
+        server.then(
+            .json(.ok, #"{"bubble":\#(Self.bubble("p1")),"changeId":"change-p1"}"#), for: "/v1/bubbles/p1/call-off")
+        let before = server.requests.count
+        await store.newDay(promise, day: "2026-12-11")
+        let after = server.requests.dropFirst(before).compactMap(\.path)
+        #expect(after.prefix(2) == ["/v1/bubbles/p1/call-off", "/v1/bubbles/p1/new-day"])
+        #expect(store.pill?.kind == .note("Promised for Fri, Dec 11", detail: "Basketball"))
+        #expect(store.pill?.undo == nil)
+
+        // The new day itself got no answer: it's sent again after a restart, as the same promise.
+        server.today = Self.today(["p2"])
+        _ = await opened()
+        let days = sent(to: "/v1/bubbles/p1/new-day")
+        #expect(days.count > 1)
+        #expect(Set(days.map { $0["id"] }).count == 1)
+        #expect(days.allSatisfy { $0["madeAt"] != nil })
+        #expect(sent(to: "/v1/bubbles/p1/call-off").allSatisfy { $0["madeAt"] != nil })
+    }
+
+    // Still stuck, the call-off holds back its own new day. Break: the new day sent past it.
+    @Test func aNewDayWaitsBehindAStuckCallOff() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        let promise = try #require(item(store, "p1").promise)
+        await store.callOff(promise, onItsDay: true)
+        await store.newDay(promise, day: "2026-12-11")
+        #expect(sent(to: "/v1/bubbles/p1/new-day").isEmpty)
+        #expect(
+            UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.map(\.what) == [
+                .callOff(onItsDay: true), .newDay("2026-12-11"),
+            ])
+    }
+
+    // "We caught up" in place of a nudge makes a bubble of its own, and that's the one Undo takes back. Break: Undo sent
+    // for the nudge, so the catch-up stays.
+    @Test func undoOfACatchUpTakesBackTheBubbleItMade() async throws {
+        server.today = Self.today(["n1"])
+        let store = await opened()
+        server.answers = [.json(.serviceUnavailable, "{}"), .offline, .offline]
+        await store.caughtUp(try item(store, "n1"), by: .call)
+        #expect(open(store) == [])
+        #expect(store.starTotal == 100 + CountsAs.call.stars)
+        let made = try #require(sent(to: "/v1/friends/sam/caught-up").first?["id"] as? String)
+        server.then(Self.kept(made), for: "/v1/friends/sam/caught-up")
+        server.then(.json(.ok, Self.bubble(made)), for: "/v1/bubbles/\(made)/undo")
+        await store.undo(try #require(store.pill?.undo))
+        #expect(sent(to: "/v1/bubbles/\(made)/undo").map { $0["changeId"] } == ["change-\(made)"])
+        #expect(open(store) == ["n1"])
+        #expect(store.starTotal == 100)
     }
 
     // A sign-in that ended isn't a no: the change waits for the same account. Break: a 401 dropping what you did.

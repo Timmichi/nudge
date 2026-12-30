@@ -124,18 +124,18 @@ import Testing
         #expect(store.pill?.undo?.stars == 20)
     }
 
-    // A tap with no answer: the bubble is back, and Try again sends the very same catch-up. Break: a second id on Try
-    // again, which logs Leo twice when the first one had gone through.
-    @Test func tryAgainSendsTheSameCatchUp() async throws {
+    // Spec 020, "Saving": a catch-up with no answer waits on this phone, and goes with the same id before Today is read
+    // again. Break: the bubble coming back, or a new id, which logs Leo twice when the first one had gone through.
+    @Test func aCatchUpWithNoAnswerIsSentAgainAsItWas() async throws {
         let transport = FakeServer([
-            // A save tries three times by itself before it says it couldn't.
+            // A save tries three times by itself before it waits.
             Self.today(open: true), .offline, .offline, .offline, Self.called, Self.today(open: false),
         ])
         let store = await store(transport)
         await store.caughtUp(try #require(store.board?.days.first?.open.first), by: .call)
-        #expect(store.pill?.kind == .couldntSave)
-        #expect(store.board?.days.first?.open.first?.id == "due")
-        await store.tryAgain()
+        #expect(store.pill?.kind != .couldntSave)
+        #expect(store.board?.days.first?.open.isEmpty == true)
+        await store.load()
         let ids = zip(transport.requests, transport.bodies).filter { $0.0.path == "/v1/friends/leo/caught-up" }.map(\.1)
         #expect(ids.count == 4)
         #expect(Set(ids).count == 1)
