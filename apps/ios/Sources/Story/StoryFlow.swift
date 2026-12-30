@@ -222,10 +222,20 @@ enum Hope: String, CaseIterable {
         step = .text
     }
 
-    private var drafts: [String] {
+    private var drafts: [String] { drafts(on: today) }
+
+    private func drafts(on day: String) -> [String] {
         (news ?? .unsure).texts(
-            to: name, when: newsDay.map { StoryTime.word(for: $0, today: today) },
+            to: name, when: newsDay.map { StoryTime.word(for: $0, today: day) },
             typed: typedNews.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// The text as it reads on the day you send it: "Good luck tomorrow!" is "Good luck today!" by then. Your own words
+    /// stay as you wrote them.
+    func text(on day: String) -> String {
+        guard text == drafts[draft] else { return text }
+        if let newsDay, newsDay < day { return StoryNews.unsure.texts(to: name, when: nil)[1] }
+        return drafts(on: day)[draft]
     }
 
     func sayItDifferently() {

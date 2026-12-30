@@ -95,6 +95,18 @@ import Testing
         #expect(flow.news == nil)
     }
 
+    /// Break: Back after your text leads to "Not now", which forgets that you sent it.
+    @Test func aSentTextCantBeUndoneByGoingBack() throws {
+        let flow = try leo()
+        flow.skipNews()
+        flow.remind(nil)
+        #expect(flow.back == .text)
+        flow.openedMessages()
+        flow.texted()
+        flow.go(to: .care)
+        #expect(flow.back == nil)
+    }
+
     /// A flow that has met Leo, at an hour of Dec 29, 2026 on this phone's clock.
     private func leo(hour: Int = 14) throws -> StoryFlow {
         let now = try #require(
@@ -102,5 +114,85 @@ import Testing
         let flow = StoryFlow(at: .friend, now: { now })
         flow.type(first: "Leo", last: "")
         return flow
+    }
+
+    /// Break: "Something else" loses what you wrote, or the day you gave.
+    @Test func theTextUsesWhatYouSaid() throws {
+        let flow = try leo()
+        flow.tell(.other)
+        flow.typeNews(" the wedding ")
+        flow.pickDay("2026-12-31")
+        #expect(flow.step == .text)
+        #expect(flow.text == "Hey Leo, how are you feeling about the wedding?")
+
+        flow.go(to: .comingUp)
+        flow.tell(.interview)
+        flow.pickDay("2026-12-31")
+        #expect(flow.text == "Good luck Thursday! What time's the interview?")
+    }
+
+    /// Break: going back for a look throws away the text you wrote yourself.
+    @Test func yourOwnTextStaysUntilTheNewsChanges() throws {
+        let flow = try leo()
+        flow.tell(.trip)
+        flow.pickDay(nil)
+        flow.text = "Have fun!"
+        flow.go(to: .comingUp)
+        flow.pickDay(nil)
+        #expect(flow.text == "Have fun!")
+    }
+
+    /// Break: a new friend gets the text written for the one before.
+    @Test func anotherFriendStartsOver() throws {
+        let flow = try leo()
+        flow.tell(.trip)
+        flow.pickDay(nil)
+        flow.go(to: .friend)
+        flow.type(first: "Sam", last: "")
+        #expect(flow.news == nil)
+        #expect(flow.text.isEmpty)
+
+        flow.skipNews()
+        flow.go(to: .friend)
+        flow.type(first: "Noah", last: "")
+        flow.skipNews()
+        #expect(flow.text == "Hey Noah! What have you got coming up?")
+    }
+
+    /// Break: words about suicide become a text or a reminder in place of the crisis screen.
+    @Test func crisisWordsStopTheSetup() throws {
+        let flow = try leo()
+        flow.tell(.other)
+        flow.typeNews("I keep thinking about killing myself")
+        flow.pickDay(nil)
+        #expect(flow.crisisShown)
+        #expect(flow.step == .comingUp)
+
+        let other = try leo()
+        other.skipNews()
+        other.text = "I keep thinking about killing myself"
+        other.remind(other.morning)
+        #expect(other.crisisShown)
+        #expect(other.step == .text)
+        #expect(other.reminder == nil)
+    }
+
+    /// Break: opening Messages counts as a text, though you said "Not yet".
+    @Test func onlyYourYesCountsAsATextSent() throws {
+        let flow = try leo()
+        flow.skipNews()
+        flow.openedMessages()
+        #expect(flow.step == .didText)
+        #expect(flow.textedAt == nil)
+        flow.texted()
+        #expect(flow.textedAt != nil)
+        #expect(flow.step == .light)
+    }
+
+    /// Break: "This evening" is offered at 6 PM or at night, when it's nearly here or already over.
+    @Test(arguments: [(7, false), (8, true), (17, true), (18, false)])
+    func thisEveningIsOnlyOfferedByDay(hour: Int, isOffered: Bool) throws {
+        let flow = try leo(hour: hour)
+        #expect(flow.evening == (isOffered ? .init(day: "2026-12-29", hour: 19) : nil))
     }
 }
