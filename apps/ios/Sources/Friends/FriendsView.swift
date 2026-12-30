@@ -213,6 +213,10 @@ struct FriendsView: View {
             ) {
                 opened = friend.id
             }
+            .tabTip(
+                .friends, "Tap \(plainName(friend.name)) to see more",
+                line: "Your plans, notes and how often you catch up."
+            ) { opened = friend.id }
             .contextMenu {
                 Button("Make a promise", systemImage: "calendar.badge.plus") { onPromise(friend) }
                 Button("Make a reminder", systemImage: "bell") { onReminder(friend) }

@@ -217,11 +217,14 @@ struct ComingUpView: View {
     }
 
     private func promiseRow(_ item: ComingUpItem) -> some View {
-        PromiseRow(
+        let open = item.promise.map { promise in { onOpen(promise) } }
+        return PromiseRow(
             title: item.title, detail: item.detail,
             people: item.friends.map {
                 Bubble.Person(name: $0.name, shortName: $0.name, photo: photos.photo(for: $0.contactId))
-            }, repeats: item.repeats, action: item.promise.map { promise in { onOpen(promise) } })
+            }, repeats: item.repeats, action: open
+        )
+        .tabTip(.comingUp, "What's after today", line: "Tap a plan to open it.", action: open)
     }
 
     /// A reminder with its friend's face, "For Sam" or "Just me", and its next ping; tapped, its card.
@@ -230,6 +233,7 @@ struct ComingUpView: View {
             what: reminder.what, detail: forWhom(reminder.friendId), nextPing: ReminderWords.nextPing(reminder),
             person: reminder.friendId.flatMap(friend).map(photos.person), repeats: reminder.repeats
         ) { onOpenReminder(reminder) }
+        .tabTip(.comingUp, "What's after today", line: "Tap a reminder to open it.") { onOpenReminder(reminder) }
     }
 
     /// A date not made yet looks like one that is.

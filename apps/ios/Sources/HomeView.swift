@@ -17,6 +17,7 @@ struct HomeView: View {
     @Binding private var asksToNotify: Bool
     /// The first setup is just done: Today offers its tour until you answer.
     @Binding private var offersTour: Bool
+    @Binding private var tipsDue: Set<TabBar.Tab>
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
@@ -84,12 +85,14 @@ struct HomeView: View {
     init(
         api: Client, account: String, isTestUser: Bool, copySaved: @escaping (TabBar.Tab) -> Date?,
         asksToNotify: Binding<Bool> = .constant(false), offersTour: Binding<Bool> = .constant(false),
+        tipsDue: Binding<Set<TabBar.Tab>> = .constant([]),
         signOut: @escaping () async -> Void
     ) {
         self.api = api
         self.isTestUser = isTestUser
         _asksToNotify = asksToNotify
         _offersTour = offersTour
+        _tipsDue = tipsDue
         self.signOut = signOut
         let lastUpdated = LastUpdated(copySaved: copySaved)
         _lastUpdated = State(initialValue: lastUpdated)
@@ -217,7 +220,7 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
                             RemindersTray(store: today, photos: photos, friends: friends.all)),
-                        question: question,
+                        question: question, onTipDone: { tipsDue.remove($0) },
                         friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
@@ -289,7 +292,13 @@ struct HomeView: View {
                             signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
                             notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown,
-                            tourShown: $tourShown
+                            tourShown: Binding {
+                                tourShown
+                            } set: {
+                                tourShown = $0
+                                // "Show me around" brings the tabs' tips back too.
+                                if $0 { tipsDue = TabBar.Tab.withTips }
+                            }
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }
@@ -307,6 +316,7 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 .environment(\.crisisShown, crisisShown)
+                .environment(\.tipsDue, tipsNow)
                 .fullScreenCover(isPresented: $tourShown) { TourView { tourShown = false } }
                 .crisisScreen(
                     isPresented: Binding {
@@ -571,6 +581,14 @@ struct HomeView: View {
     /// The first setup's notification question, then the tour's offer (specs/019-first-setup).
     private var asksNow: Bool { asksToNotify && todayIsClear }
     private var offersNow: Bool { offersTour && !asksToNotify && todayIsClear }
+
+    /// A tab's tip waits while anything else is open, or a pill with its Undo shows.
+    private var tipsNow: Set<TabBar.Tab> {
+        let waits =
+            today.covered || chrome.searchOpen || today.sheet != nil || today.friendPage != nil
+            || today.question != nil || today.pill != nil || flameScreens.showing != nil
+        return waits ? [] : tipsDue
+    }
 
     /// Over the action bar, in the place of the make chips.
     private var question: AnyView? {

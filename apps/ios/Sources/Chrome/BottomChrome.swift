@@ -352,6 +352,9 @@ struct BottomChrome: View {
             if chrome.tab == .notes {
                 NewNoteButton(action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
                     .glassEffectID("new note", in: glass)
+                    .tabTip(
+                        .notes, "Keep what you learn", line: "A new job, a trip, a favorite cake.",
+                        corner: NudgeChrome.rowHeight / 2, action: onNote)
             }
         }
     }
