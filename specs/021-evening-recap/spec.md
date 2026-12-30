@@ -1,4 +1,4 @@
-# 019 Evening recap: spec
+# 021 Evening recap: spec
 
 Status: Tim OK'd the idea on 2026-12-28 ("yes add both and leave the check-in alone"), then the look the same day. Not
 built. The look is the board "FINAL · Evening recap" in `nudge-explore-social.pen`.
