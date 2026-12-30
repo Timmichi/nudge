@@ -407,7 +407,7 @@ struct BottomChrome: View {
     /// The mic, on the action bar or in the box (spec 010, "Speaking"): the keyboard goes, and the box opens as the
     /// listening bar once the microphone is on. After ✓ the words go in the box.
     private func speak() {
-        guard let speaking else { return }
+        guard let speaking else { return tapBar() }
         typing = false
         let into = Speaking.Box(get: { chrome.draft }, set: { chrome.draft = $0 }, say: onSoon)
         Task {

@@ -123,6 +123,71 @@ final class SetupJourneyTests: XCTestCase {
             "Today should still have no friends")
     }
 
+    /// The tour from Settings, all the way through, then stopped with the reminders open. Break: a step that can't be
+    /// finished, or no way out.
+    @MainActor
+    func testShowMeAroundFromSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        tap(app.buttons["Test sign-in"])
+        tap(app.buttons["Menu"].firstMatch)
+        tap(app.buttons["Settings"].firstMatch)
+        tap(button(app, "Show me around"))
+        takeTheTour(app)
+        tap(button(app, "Show me around"))
+        tap(button(app, "Reminders"))
+        XCTAssertTrue(element(app, "Buy a birthday card").waitForExistence(timeout: 5))
+        tap(app.buttons["Stop"])
+        XCTAssertTrue(button(app, "Show me around").waitForExistence(timeout: 5), "Stop should go back to Settings")
+    }
+
+    @MainActor
+    private func takeTheTour(_ app: XCUIApplication) {
+        let bubble = element(app, "Say hi to a friend")
+        tap(bubble)
+        XCTAssertTrue(element(app, "Almost.").waitForExistence(timeout: 5), "A tap should say to hold it")
+        attachScreenshot(named: "tour-1-almost")
+        // "Did it" is lower on the smallest iPhone at the largest text, where the strip is taller.
+        let didIt = app.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: app.frame.height < 700 ? 0.64 : 0.46))
+        bubble.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.8, thenDragTo: didIt,
+            withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertTrue(element(app, "Now swipe sideways").waitForExistence(timeout: 10), "Any action should count")
+        attachScreenshot(named: "tour-2-days")
+        // Between the strip and Nudge's words, also on the smallest iPhone at the largest text.
+        let board = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.55))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.55))
+        board.press(forDuration: 0.05, thenDragTo: left)
+        XCTAssertTrue(element(app, "That's tomorrow.").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-3-tomorrow")
+        left.press(forDuration: 0.05, thenDragTo: board)
+        XCTAssertTrue(element(app, "wait in your reminders").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-4-reminders")
+        tap(button(app, "Reminders"))
+        XCTAssertTrue(element(app, "Buy a birthday card").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-5-tray")
+        XCTAssertTrue(
+            element(app, "wait in your reminders").waitForNonExistence(timeout: 2),
+            "Those words shouldn't cover the tray")
+        tap(app.buttons["Buy a birthday card"])
+        XCTAssertTrue(element(app, "That works on your own reminders.").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-5b-tapped")
+        tap(button(app, "Reminders"))
+        XCTAssertTrue(element(app, "Stuck? Ask me here.").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-6-ask")
+        // The last one: from Today's offer, the real Today's mic is still there under the tour.
+        let mics = app.buttons.matching(identifier: "Talk to Nudge")
+        tap(mics.element(boundBy: mics.count - 1))
+        XCTAssertTrue(element(app, "How do I move a reminder?").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-7-answer")
+        tap(app.buttons["Got it"])
+        XCTAssertTrue(element(app, "That's all you need.").waitForExistence(timeout: 5))
+        attachScreenshot(named: "tour-8-end")
+        tap(app.buttons["Done"])
+    }
+
     /// iOS's question is iOS's own, not the app's.
     @MainActor
     private var dontAllow: XCUIElement {

@@ -20,6 +20,8 @@ struct SettingsView: View {
     var aiConsent: AIConsentStore?
     /// Replay the setup is open; HomeView holds the check-in back while it is.
     var setupShown: Binding<Bool> = .constant(false)
+    /// The tour of Today is open; HomeView shows it.
+    var tourShown: Binding<Bool> = .constant(false)
     @State private var recentlyDeletedShown = false
     @State private var deleteSheetShown = false
     /// Nil in the -settings preview, which has no server.
@@ -63,6 +65,9 @@ struct SettingsView: View {
                     SettingsGroup {
                         SettingsRow("Replay the setup", subtitle: "Practice. Nothing is saved.") {
                             setupShown.wrappedValue = true
+                        }
+                        SettingsRow("Show me around", subtitle: "A short tour of Today. Nothing is saved.") {
+                            tourShown.wrappedValue = true
                         }
                     }
                 }
