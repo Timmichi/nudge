@@ -31,6 +31,8 @@ public struct ComponentsGallery: View {
                 WhatFieldStates()
                 Text("Toast").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ToastStates()
+                Text("Tab tips").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                TabTipStates()
                 Text("Finishing the check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 FinishChipsStates()

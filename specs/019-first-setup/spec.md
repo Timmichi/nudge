@@ -78,6 +78,21 @@ move to it then.
 It's offered once, on Today, and played on practice things that save nothing: hold a bubble and drag it to Did it, swipe to
 another day, open the reminders, then "Stuck? Ask me here." Stop is always there. Settings has "Show me around".
 
+### After the tour: a tip on each other tab (Tim, 2026-12-30)
+The first time you open Coming up, Friends or Notes after the setup, Nudge dims the screen, lights up one real thing and
+says what it's for. Each tip shows once.
+
+| Tab | Lit up | Nudge says |
+|---|---|---|
+| Coming up | The first plan you can open | "What's after today" / "Tap a plan to open it." |
+| Friends | The first friend in the list | "Tap Leo to see more" / "Your plans, notes and how often you catch up." |
+| Notes | New note | "Keep what you learn" / "A new job, a trip, a favorite cake." |
+
+- "Got it" ends the tip. So does tapping the lit thing, which also does what it always does. The dimmed part does nothing.
+- With nothing to light up yet (no plans, no friends), the tip waits until there is.
+- It never shows over something else that's open: the box, search, the reminders, the drawer, a sheet.
+- The tips are kept on the phone and go when you sign out. "Show me around" in Settings brings all three back.
+
 ## What gets saved (Tim, 2026-12-29)
 
 | Answer | Where |
