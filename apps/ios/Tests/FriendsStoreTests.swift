@@ -267,6 +267,26 @@ import Testing
         #expect(edited(lastName: " Lee ", pronouns: .he) == nil)
     }
 
+    // specs/019-first-setup, screen 7: "You can change Leo's on Leo's page."
+    // Break: hopes not sent, unpicking them all sending nothing (which keeps the old ones), or the saved ones not read.
+    @Test func hopesAreSentClearedAndReadBack() async throws {
+        let picked = StubTransport(json: Self.friend)
+        #expect(await store(picked).change("f1", .init(hopes: [.closer, .gentle])))
+        #expect(try sent(picked) == ["hopes": ["closer", "gentle"]])
+
+        let cleared = StubTransport(json: Self.friend)
+        #expect(await store(cleared).change("f1", .init(hopes: [])))
+        #expect(try sent(cleared) == ["hopes": [String]()])
+
+        let saved = Self.friend.replacingOccurrences(of: #""pips":"#, with: #""hopes":["back"],"pips":"#)
+        let list = StubTransport(
+            json: #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
+                + #"{"group":"everyone_else","friends":[\#(saved)]},{"group":"taking_a_break","friends":[]}]}"#)
+        let friends = store(list)
+        await friends.load()
+        #expect(friends.all.first?.hopes == [.back])
+    }
+
     // Break: a break with no end sending anything but an empty body would be refused or given an end.
     @Test func aBreakUntilYoureReadyHasNoEnd() async throws {
         let transport = StubTransport(json: Self.friend)

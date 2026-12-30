@@ -1,6 +1,6 @@
 // Nudge's own notifications (specs/012-reminders, spec 9; plan.md "API"), sent by the each-minute job after the pings,
-// each once a Nudge day: the evening review and the due-today one at their times in Settings, only while you've opened
-// the app in the last 3 days, and the flame's two. Each is marked for its day before it's sent (at most once: a phone
+// each once a Nudge day: the evening review and the due-today one at their times in Settings, the review only while you've
+// opened the app in the last 3 days, and the flame's two. Each is marked for its day before it's sent (at most once: a phone
 // Apple didn't take misses that day's), in one transaction with reading what it says, so an error reading leaves it for
 // the next minute's run. One person's error is reported and the others go on. The real clock, as for pings.
 import type pg from "pg";
@@ -133,7 +133,7 @@ const flameNote =
 
 const ownOf = (person: Person): Own[] => [
   { on: person.opened && person.reviewOn, at: person.reviewAt, column: "review_sent_for", id: "review", note: review },
-  { on: person.opened && person.stillOpenOn, at: person.stillOpenAt, column: "still_open_sent_for", id: "due-today", note: dueToday },
+  { on: person.stillOpenOn, at: person.stillOpenAt, column: "still_open_sent_for", id: "due-today", note: dueToday },
   { on: person.flameOn, at: LAST_DAY_AT, column: "last_day_sent_for", id: "last-day", note: flameNote(2, lastDayNote) },
   { on: person.flameOn, at: SAVE_AT, column: "save_sent_for", id: "save", note: flameNote(3, saveNote) },
 ];

@@ -54,6 +54,8 @@ model User {
   stillOpenSentFor DateTime?      @map("still_open_sent_for") @db.Date
   lastDaySentFor   DateTime?      @map("last_day_sent_for") @db.Date
   saveSentFor      DateTime?      @map("save_sent_for") @db.Date
+  // What you hope for, picked in the first setup (specs/019-first-setup); empty when never asked.
+  hopes            String[]       @default([])
   aiCalls          AiCall[]
   starEvents       StarEvent[]
   checkInDays      CheckInDay[]
@@ -103,6 +105,8 @@ model Friend {
   birthdayYear   Int?           @map("birthday_year")
   // she, he or they, only for counting and filtering (specs/003-friends, "Pronouns"). Empty when not set.
   pronouns       String?        @map("pronouns")
+  // What you'd like with them, picked in the first setup (specs/019-first-setup); empty when never asked.
+  hopes          String[]       @default([])
   // The latest break (specs/003-friends, "Taking a break"), as local dates. breakUntil is the day they're back; empty
   // with breakStartedOn set is "Until I'm ready". Kept after the break: the rhythm counts again from breakUntil.
   breakStartedOn DateTime?      @map("break_started_on") @db.Date
