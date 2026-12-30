@@ -94,7 +94,8 @@ export async function rhythmFriends(db: Db, userId: string, friendIds: string[])
 
 // A catch-up (or a "Sam cancelled") dated `on` with each of `friendIds`. Takes your 'keep:' lock, as the nightly job
 // does when it makes a rhythm nudge, so neither can miss the other's. heldIdeas: what you kept was
-// holding Nudge's ideas for them back: a missed promise, or the bubble left by one you let go of.
+// holding Nudge's ideas for them back: a missed promise, or the bubble left by one you let go of. `tapped`: the day you
+// said so, when that got here later: ideas since then stay.
 export async function renewRhythms(
   db: Db,
   userId: string,
@@ -103,6 +104,7 @@ export async function renewRhythms(
   kind: "catch_up" | "cancelled",
   today: string,
   heldIdeas = false,
+  tapped = today,
 ): Promise<{ before: RhythmBefore[]; floated: Floated[] }> {
   const before: RhythmBefore[] = [];
   const floated: Floated[] = [];
@@ -130,9 +132,9 @@ export async function renewRhythms(
     // Being due, that promise, or a bubble left by one you let go of (it has no due day) held Nudge's ideas for them
     // back (due-bubble.ts), and this answers those too. Them cancelling something else leaves that bubble, idea and all.
     const afterLetGo = kind === "catch_up" && row.nudge_id !== null && row.nudge_due_on === null;
-    const waited = heldIdeas || afterLetGo || (was !== null && was.dueOn <= today);
+    const waited = heldIdeas || afterLetGo || (was !== null && was.dueOn <= tapped);
     if (waited && (next === null || next.dueOn > today)) {
-      kept.ideas = await endIdeas(db, userId, row.id, today);
+      kept.ideas = await endIdeas(db, userId, row.id, tapped);
     }
     if (row.nudge_id === null || row.nudge_text === null || row.nudge_written_by === null) continue;
     // A backdated catch-up that doesn't move the clock still starts a waiting "less often" change; if that puts the due

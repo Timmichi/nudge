@@ -154,6 +154,11 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Bubble (and change) ids are UUIDs; anything else can't be one of yours, and Postgres would refuse to compare it.
 export const isBubbleId = (id: string): boolean => uuid.test(id);
 
+// Whether you can still answer your part: open, or a nudge that ended with its day when you tapped it on that day
+// (`today`, the day of the tap) and it got here later (specs/020-offline).
+export const answerable = (b: YourBubble, row: YourRow, today: string): boolean =>
+  row.state === "open" || (row.state === "expired" && b.kind === "nudge" && b.day === today);
+
 // Everything about a bubble an edit or answer can change, as one string: a change row keeps it, so Undo can tell
 // whether anything changed the bubble since (spec: "409 too_late ... or the bubble changed since").
 export const fingerprint = (b: YourBubble): string =>

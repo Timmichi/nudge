@@ -12,21 +12,22 @@ export type CalledOff =
   // askToEnd: it's the second skip in a row of its repeat (regulars/ask-to-end.ts); null when it doesn't repeat.
   | { status: "called_off"; bubble: YourBubble; changeId: string; askToEnd: boolean | null }
   | { status: "not_found" }
-  | { status: "not_open" | "would_break" | "in_check_in" | "bad_request" };
+  | { status: "not_open" | "would_break" | "in_check_in" | "bad_request" | "too_old" };
 
 export type FriendCancelled =
   | { status: "cancelled"; bubble: YourBubble }
   | { status: "not_found" }
-  | { status: "not_open" | "not_its_day" | "no_friend" };
+  | { status: "not_open" | "not_its_day" | "no_friend" | "too_old" };
 
 export interface CallOffStore {
   // Calls off your open answers on it (or only `friendIds`'s): before its day `cancelled`, at no cost; from its day on
   // `missed` (broken), only when the app said so (countsAsBroken), so a free call-off sent at 2:59 AM that arrives
   // after 3 AM, when its day starts, asks first.
-  // A resend with the same `actionId` changes nothing. `now` is the moment, for Undo's window.
+  // A resend with the same `actionId` changes nothing. `now` is the moment, for Undo's window. `today` is
+  // the day you tapped it; null when that's too long ago (too_old, unless it's a resend).
   callOff(
     userId: string,
-    today: string,
+    today: string | null,
     now: Date,
     id: string,
     actionId: string,
@@ -35,15 +36,16 @@ export interface CallOffStore {
   ): Promise<CalledOff>;
   // "Sam cancelled", on its day: Sam's answer becomes friend_cancelled, at no cost. Already so: answered as it is.
   // Calling off is then nothing more (409 not_open): what follows is "I went anyway" or Pick a new day.
-  // `now` is the moment, for its reminder's pings still to come.
-  friendCancelled(userId: string, today: string, now: Date, id: string, friendId: string): Promise<FriendCancelled>;
+  // `now` is the moment, for its reminder's pings still to come. `today` is the day you tapped it and `arrivedOn` the
+  // day it got here, as for keeping it (done.ts).
+  friendCancelled(userId: string, today: string | null, now: Date, id: string, friendId: string, arrivedOn?: string): Promise<FriendCancelled>;
 }
 
 // The call-off, inside the caller's transaction (make-reminder runs it with making the reminder).
 export async function callOffIn(
   db: Db,
   userId: string,
-  today: string,
+  today: string | null,
   now: Date,
   id: string,
   actionId: string,
@@ -61,6 +63,7 @@ export async function callOffIn(
       if (again === null || again.deletedAt !== null) return { status: "not_found" };
       return { status: "called_off", bubble: again, changeId: known.id, askToEnd: await askToEnd(db, userId, again) };
     }
+    if (today === null) return { status: "too_old" };
     const bubble = await lockYours(db, userId, id);
     if (bubble === null) return { status: "not_found" };
     if (bubble.kind !== "promise" || bubble.day === null) return { status: "not_open" };
@@ -90,7 +93,7 @@ export async function callOffIn(
       `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
        values ($1, $2, 'cancelled', $3, $4, $5, $6) returning id`,
       // Its day, for a rhythm nudge's back line ("Back: dinner called off") even if the rest of it moves later.
-      [userId, bubble.id, actionId, old, { state, day: bubble.day, after: fingerprint(after) }, now],
+      [userId, bubble.id, actionId, old, { state, day: bubble.day, on: today, after: fingerprint(after) }, now],
     );
     return { status: "called_off", bubble: after, changeId: insertedId(change.rows), askToEnd: await askToEnd(db, userId, after) };
 }
@@ -100,7 +103,7 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
     callOff(userId, today, now, id, actionId, countsAsBroken, friendIds) {
       return inTransaction(pool, (db) => callOffIn(db, userId, today, now, id, actionId, countsAsBroken, friendIds));
     },
-    friendCancelled(userId, today, now, id, friendId) {
+    friendCancelled(userId, today, now, id, friendId, arrivedOn = today ?? undefined) {
       return inTransaction(pool, async (db) => {
         // One keep at a time for you, before any row, as keeping takes it: a "Sam cancelled" renews Sam's rhythm.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -110,10 +113,11 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         const row = bubble.rows.find((r) => r.friend?.id === friendId.toLowerCase());
         // Already so (a resend, even one arriving after its day ends at 3 AM): the same answer.
         if (row?.state === "friend_cancelled") return { status: "cancelled", bubble };
+        if (today === null) return { status: "too_old" };
         if (bubble.day !== today) return { status: "not_its_day" };
         if (row === undefined || row.state !== "open") return { status: "no_friend" };
         // It renews Sam's rhythm as a catch-up would, once in a row (rules/rhythm.ts), read before it's written.
-        await renewRhythms(db, userId, [friendId.toLowerCase()], today, "cancelled", today);
+        await renewRhythms(db, userId, [friendId.toLowerCase()], today, "cancelled", arrivedOn ?? today, false, today);
         // No change row: Undo isn't offered for it, and it changes the bubble's fingerprint, so an Undo of something
         // earlier is too late after it.
         await db.query(

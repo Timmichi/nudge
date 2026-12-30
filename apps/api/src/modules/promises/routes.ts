@@ -46,6 +46,9 @@ export const NotFound = z.object({ error: z.literal("not_found") });
 // past_day: a day before today in your time zone. no_friend: a promise with nobody on it.
 export const BadRequest = z.object({ error: z.enum(["bad_request", "past_day", "no_friend"]) });
 const IdTaken = z.object({ error: z.literal("id_taken") });
+// When it was tapped, for a change sent later (specs/020-offline): it counts for that moment's Nudge day (rules/late.ts
+// tapDay). Left out: now.
+export const madeAt = z.iso.datetime().optional();
 
 // A list that names the same id twice.
 export const hasDuplicates = (ids: string[]): boolean => new Set(ids).size !== ids.length;

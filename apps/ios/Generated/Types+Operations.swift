@@ -8705,7 +8705,7 @@ internal enum Operations {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. day is for a late promise you kept earlier: it's done on that day, today or up to 6 days back and never before you made it (400 otherwise), with that day's stars, and the streak is counted again. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done. madeAt, on every answer: when it was tapped, for one sent later. It counts for that moment's day (now when left out or still to come); 409 too_old when that was more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -8745,6 +8745,8 @@ internal enum Operations {
                     internal var actionId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/friendIds`.
                     internal var friendIds: [Swift.String]?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/day`.
                     internal var day: Swift.String?
                     /// Creates a new `jsonPayload`.
@@ -8752,19 +8754,23 @@ internal enum Operations {
                     /// - Parameters:
                     ///   - actionId:
                     ///   - friendIds:
+                    ///   - madeAt:
                     ///   - day:
                     internal init(
                         actionId: Swift.String,
                         friendIds: [Swift.String]? = nil,
+                        madeAt: Foundation.Date? = nil,
                         day: Swift.String? = nil
                     ) {
                         self.actionId = actionId
                         self.friendIds = friendIds
+                        self.madeAt = madeAt
                         self.day = day
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
                         case friendIds
+                        case madeAt
                         case day
                     }
                 }
@@ -9266,6 +9272,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case not_open = "not_open"
                             case in_check_in = "in_check_in"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/409/content/json/error`.
                         internal var error: Operations.keepBubble.Output.Conflict.Body.jsonPayload.errorPayload
@@ -9401,6 +9408,8 @@ internal enum Operations {
                     internal var actionId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json/friendIds`.
                     internal var friendIds: [Swift.String]?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json/countsAsBroken`.
                     internal var countsAsBroken: Swift.Bool?
                     /// Creates a new `jsonPayload`.
@@ -9408,19 +9417,23 @@ internal enum Operations {
                     /// - Parameters:
                     ///   - actionId:
                     ///   - friendIds:
+                    ///   - madeAt:
                     ///   - countsAsBroken:
                     internal init(
                         actionId: Swift.String,
                         friendIds: [Swift.String]? = nil,
+                        madeAt: Foundation.Date? = nil,
                         countsAsBroken: Swift.Bool? = nil
                     ) {
                         self.actionId = actionId
                         self.friendIds = friendIds
+                        self.madeAt = madeAt
                         self.countsAsBroken = countsAsBroken
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
                         case friendIds
+                        case madeAt
                         case countsAsBroken
                     }
                 }
@@ -9805,6 +9818,7 @@ internal enum Operations {
                             case not_open = "not_open"
                             case would_break = "would_break"
                             case in_check_in = "in_check_in"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/409/content/json/error`.
                         internal var error: Operations.callOffPromise.Output.Conflict.Body.jsonPayload.errorPayload
@@ -9938,15 +9952,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/make-reminder/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/make-reminder/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
-                    internal init(actionId: Swift.String) {
+                    ///   - madeAt:
+                    internal init(
+                        actionId: Swift.String,
+                        madeAt: Foundation.Date? = nil
+                    ) {
                         self.actionId = actionId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/make-reminder/POST/requestBody/content/application\/json`.
@@ -10266,6 +10288,7 @@ internal enum Operations {
                             case not_open = "not_open"
                             case would_break = "would_break"
                             case in_check_in = "in_check_in"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/make-reminder/POST/responses/409/content/json/error`.
                         internal var error: Operations.makeReminderInstead.Output.Conflict.Body.jsonPayload.errorPayload
@@ -10399,15 +10422,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/requestBody/json/friendId`.
                     internal var friendId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - friendId:
-                    internal init(friendId: Swift.String) {
+                    ///   - madeAt:
+                    internal init(
+                        friendId: Swift.String,
+                        madeAt: Foundation.Date? = nil
+                    ) {
                         self.friendId = friendId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case friendId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/requestBody/content/application\/json`.
@@ -10704,6 +10735,7 @@ internal enum Operations {
                             case not_open = "not_open"
                             case not_its_day = "not_its_day"
                             case no_friend = "no_friend"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/responses/409/content/json/error`.
                         internal var error: Operations.friendCancelled.Output.Conflict.Body.jsonPayload.errorPayload
@@ -11375,6 +11407,8 @@ internal enum Operations {
                     internal var details: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/requestBody/json/day`.
                     internal var day: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -11383,18 +11417,21 @@ internal enum Operations {
                     ///   - text:
                     ///   - details:
                     ///   - day:
+                    ///   - madeAt:
                     internal init(
                         id: Swift.String,
                         countsAs: Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload,
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
-                        day: Swift.String? = nil
+                        day: Swift.String? = nil,
+                        madeAt: Foundation.Date? = nil
                     ) {
                         self.id = id
                         self.countsAs = countsAs
                         self.text = text
                         self.details = details
                         self.day = day
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
@@ -11402,6 +11439,7 @@ internal enum Operations {
                         case text
                         case details
                         case day
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/requestBody/content/application\/json`.
@@ -12157,6 +12195,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/409/content/json/error`.
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case id_taken = "id_taken"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/409/content/json/error`.
                         internal var error: Operations.caughtUp.Output.Conflict.Body.jsonPayload.errorPayload
@@ -13521,7 +13560,7 @@ internal enum Operations {
     }
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from); 409 too_old when madeAt is more than 6 days ago.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
@@ -13559,15 +13598,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
-                    internal init(actionId: Swift.String) {
+                    ///   - madeAt:
+                    internal init(
+                        actionId: Swift.String,
+                        madeAt: Foundation.Date? = nil
+                    ) {
                         self.actionId = actionId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/requestBody/content/application\/json`.
@@ -13942,6 +13989,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case not_skippable = "not_skippable"
                             case not_open = "not_open"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/409/content/json/error`.
                         internal var error: Operations.skipNudge.Output.Conflict.Body.jsonPayload.errorPayload
@@ -14075,15 +14123,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/requestBody/json/madeAt`.
+                    internal var madeAt: Foundation.Date?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
-                    internal init(actionId: Swift.String) {
+                    ///   - madeAt:
+                    internal init(
+                        actionId: Swift.String,
+                        madeAt: Foundation.Date? = nil
+                    ) {
                         self.actionId = actionId
+                        self.madeAt = madeAt
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
+                        case madeAt
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/requestBody/content/application\/json`.
@@ -14459,6 +14515,7 @@ internal enum Operations {
                             case due_today = "due_today"
                             case not_rhythm = "not_rhythm"
                             case not_open = "not_open"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/409/content/json/error`.
                         internal var error: Operations.notTodayNudge.Output.Conflict.Body.jsonPayload.errorPayload
@@ -32623,6 +32680,7 @@ internal enum Operations {
                             case not_open = "not_open"
                             case would_break = "would_break"
                             case in_check_in = "in_check_in"
+                            case too_old = "too_old"
                         }
                         /// - Remark: Generated from `#/paths/v1/regulars/{id}/skip/POST/responses/409/content/json/error`.
                         internal var error: Operations.skipRegularDate.Output.Conflict.Body.jsonPayload.errorPayload
