@@ -116,13 +116,22 @@ struct ComingUpMonth: Identifiable, Equatable {
     }
 
     /// What the server has, with what's waiting on this phone.
-    var state: State { Self.with((waiting.answered + waiting.all).filter { !$0.undone }, read, on: NudgeDay.of(.now)) }
+    var state: State { Self.with(sinceRead, read, on: NudgeDay.of(.now)) }
+    private var sinceRead: [WaitingChange] { (waiting.answered + waiting.all).filter { !$0.undone } }
     /// As last read.
     private var read = State.loading
     /// The changes the server hasn't answered: Today's own list.
     private let waiting: UnsentList<WaitingChange>
     /// Reminders with No day yet, newest first (spec 012, point 6).
-    private(set) var noDayYet: [ReminderItem] = []
+    var noDayYet: [ReminderItem] {
+        sinceRead.reduce(noDayYetRead) { list, change in
+            guard change.reminderUndo != nil, change.what != .tick(false) else { return list }
+            let rest = list.filter { $0.id != change.bubbleId }
+            if case .reminderDay(let moved) = change.what, moved.day == nil { return [moved] + rest }
+            return rest
+        }
+    }
+    private var noDayYetRead: [ReminderItem] = []
     /// Everything that repeats and still has a date to come, soonest first (spec 016, rule 9).
     private(set) var repeating: [RepeatItem] = []
     /// The same, by id, as the cards read them.
@@ -255,7 +264,7 @@ struct ComingUpMonth: Identifiable, Equatable {
         _ body: Operations.getComingUp.Output.Ok.Body.jsonPayload, savedFor today: String? = nil,
         made: [ComingUpDay] = []
     ) {
-        noDayYet = body.noDayYet.map(ReminderCalls.item)
+        noDayYetRead = body.noDayYet.map(ReminderCalls.item)
         repeating = (body.repeating ?? []).compactMap { RepeatItem($0) }
         repeats = PromiseCalls.plans(body).repeats
         // A day left with nothing this build shows isn't listed, and a month counts what it shows.
@@ -303,6 +312,15 @@ struct ComingUpMonth: Identifiable, Equatable {
                 let day = rows[promise.day] ?? []
                 rows[promise.day, default: []].insert(
                     .promise(item(promise)), at: old ?? day.firstIndex { !$0.isPromise } ?? day.endIndex)
+                continue
+            }
+            if case .tick(let done) = change.what {
+                if done { gone.insert(change.bubbleId) } else { gone.remove(change.bubbleId) }
+                continue
+            }
+            if case .reminderDay(let moved) = change.what {
+                rows = rows.mapValues { $0.filter { $0.id != moved.id } }
+                if let day = moved.day { rows[day, default: []].append(.reminder(moved)) }
                 continue
             }
             guard let promise = change.made else {
