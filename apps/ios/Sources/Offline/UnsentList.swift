@@ -24,6 +24,12 @@ import Foundation
         write()
     }
 
+    func change(_ id: Item.ID, _ change: (inout Item) -> Void) {
+        guard let at = all.firstIndex(where: { $0.id == id }) else { return }
+        change(&all[at])
+        write()
+    }
+
     func remove(_ id: Item.ID) { keep { $0.id != id } }
 
     func keep(where stays: (Item) -> Bool) {

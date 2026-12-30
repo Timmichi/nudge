@@ -17,6 +17,10 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     let madeAt: Date
     /// What the bubble showed, in the header's total until the server says.
     var stars = 0
+    /// A try got no answer after it left the phone, so the server may have it: Undo has to ask.
+    var mayHaveArrived = false
+    /// Undo was tapped, but the server may have it: it's sent again to learn its change, then undone.
+    var undone = false
 
     /// Sends it, and answers the change Undo takes back.
     func send(_ api: Client) async -> Saving.Answer<String> {

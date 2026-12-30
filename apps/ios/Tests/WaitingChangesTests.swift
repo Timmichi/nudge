@@ -3,8 +3,8 @@ import Testing
 
 @testable import Nudge
 
-/// Did it and Skip with no connection (specs/020-offline, "Saving"): kept on the phone and sent later as they
-/// were tapped.
+/// Did it and Skip with no connection (specs/020-offline, "Saving"): kept on the phone, sent later as they were
+/// tapped, and taken back with Undo.
 @MainActor struct WaitingChangesTests {
     private let clock = ManualClock()
     private let server = FakeServer([])
@@ -109,6 +109,36 @@ import Testing
         let again = await opened()
         #expect(open(again) == [])
         #expect(again.starTotal == 180)
+    }
+
+    // Spec: "Undo on a waiting change takes it off the list". Break: the bubble left gone, or the change sent anyway.
+    @Test func undoTakesAWaitingChangeOffTheList() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        await store.keep(try #require(item(store, "p1").promise))
+        await store.undo(try #require(store.pill?.undo))
+        #expect(open(store) == ["p1"])
+        #expect(store.starTotal == 100)
+        let tries = sent(to: "/v1/bubbles/p1/done").count
+        _ = await opened()
+        #expect(sent(to: "/v1/bubbles/p1/done").count == tries)
+    }
+
+    // The connection dropped between the send and its answer, so the server may have it: Undo asks which change it was,
+    // with the same id, and undoes that. Break: Undo only on the phone, so the bubble is done again on the next read.
+    @Test func undoReachesAServerThatMayHaveIt() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        server.answers = [.json(.serviceUnavailable, "{}"), .offline, .offline]
+        await store.keep(try #require(item(store, "p1").promise))
+        let undo = try #require(store.pill?.undo)
+        server.then(Self.kept("p1"), for: "/v1/bubbles/p1/done")
+        server.then(.json(.ok, Self.bubble("p1")), for: "/v1/bubbles/p1/undo")
+        await store.undo(undo)
+        #expect(sent(to: "/v1/bubbles/p1/undo").map { $0["changeId"] } == ["change-p1"])
+        #expect(Set(sent(to: "/v1/bubbles/p1/done").map { $0["actionId"] }).count == 1)
+        #expect(open(store) == ["p1"])
+        #expect(store.starTotal == 100)
     }
 
     // Spec: "one stuck change never holds up the rest", and a no puts the screen back and says why. Break: the list
