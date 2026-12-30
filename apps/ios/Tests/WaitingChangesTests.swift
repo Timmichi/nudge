@@ -47,6 +47,8 @@ import Testing
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
     }
 
+    private static let nothingComingUp = #"{"days":[],"months":[],"noDayYet":[],"repeating":[]}"#
+
     /// The app opened: a store with this phone's list, and Today read.
     private func opened(_ waiting: UnsentList<WaitingChange>? = nil) async -> TodayStore {
         let store = TodayStore(
@@ -204,9 +206,129 @@ import Testing
         await store.newDay(promise, day: "2026-12-11")
         #expect(sent(to: "/v1/bubbles/p1/new-day").isEmpty)
         #expect(
-            UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.map(\.what) == [
-                .callOff(onItsDay: true), .newDay("2026-12-11"),
+            UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.map(\.made?.day) == [
+                nil, "2026-12-11",
             ])
+    }
+
+    // Spec: Pick a new day works with no connection. The new promise is on its day at once, for the friend it's for, and
+    // a Did it on it waits for it. Break: a promise that shows nowhere until it's sent, or a Did it the server gets
+    // before the promise it's about.
+    @Test func aNewDayWithNoConnectionIsOnThatDay() async throws {
+        server.today = Self.today(["p1"])
+        let day = LocalDay.adding(2, to: NudgeDay.of(.now))
+        let waiting = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults)
+        let store = await opened(waiting)
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        server.then(.json(.ok, Self.nothingComingUp), for: "/v1/coming-up")
+        await comingUp.load()
+        let promise = try #require(item(store, "p1").promise)
+        await store.callOff(promise, onItsDay: true)
+        await store.newDay(promise, day: day)
+        #expect(comingUp.with("sam").map(\.date) == [day])
+        let made = try #require(comingUp.promises.first)
+        #expect(made.text == "Basketball" && made.id != "p1")
+
+        // The call-off goes, the new day gets no answer: the Did it stays behind it.
+        await store.keep(made)
+        server.then(
+            .json(.ok, #"{"bubble":\#(Self.bubble("p1")),"changeId":"change-p1"}"#), for: "/v1/bubbles/p1/call-off")
+        server.then(.json(.serviceUnavailable, "{}"), for: "/v1/bubbles/p1/new-day")
+        await store.load()
+        #expect(sent(to: "/v1/bubbles/p1/new-day").count == 1)
+        #expect(sent(to: "/v1/bubbles/\(made.id)/done").isEmpty)
+    }
+
+    // Once sent, it's still on Coming up until that's read again. Break: a promise made offline that vanishes from
+    // Coming up when the connection comes back, or one the server no longer has staying there.
+    @Test func aSentChangeStaysOnComingUpUntilItsRead() async throws {
+        server.today = Self.today([])
+        let day = LocalDay.adding(2, to: NudgeDay.of(.now))
+        let waiting = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults)
+        let store = await opened(waiting)
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        server.then(.json(.ok, Self.nothingComingUp), for: "/v1/coming-up")
+        await comingUp.load()
+        _ = await store.make(Self.new(day), reminder: .off)
+        server.then(.json(.created, Self.bubble("m1")), for: "/v1/bubbles")
+        await store.load()
+        #expect(waiting.all.isEmpty)
+        #expect(comingUp.promises.map(\.id) == ["m1"])
+        server.then(.json(.ok, Self.nothingComingUp), for: "/v1/coming-up")
+        await comingUp.load()
+        #expect(comingUp.promises.isEmpty)
+    }
+
+    // On a weak signal Today doesn't wait more than 5 seconds for what's being sent, and is read again once it's
+    // answered. Break: Today not opening until every change has timed out, or keeping the count from before the answer.
+    @Test func aWeakSignalDoesntHoldTodayBack() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let before = await opened()
+        await before.keep(try #require(item(before, "p1").promise))
+        let held = FakeServer.Held(Self.kept("p1"))
+        server.then(.held(held), for: "/v1/bubbles/p1/done")
+        let store = TodayStore(
+            api: api, clock: clock, retryPause: .zero, waiting: UnsentList(key: "changes-ana", defaults: defaults))
+        let reads = server.requests.filter { $0.path == "/v1/today" }.count
+        let load = Task { await store.load() }
+        await held.sent()
+        await clock.waitForSleepers(dueWithin: .seconds(5))
+        clock.advance(by: .seconds(5))
+        await load.value
+        #expect(open(store) == ["p2"])
+        #expect(store.starTotal == 180)
+
+        server.today = Self.today(["p2"], total: 190)
+        held.release()
+        for _ in 0..<5000 where store.starTotal != 190 { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(store.starTotal == 190)
+        #expect(server.requests.filter { $0.path == "/v1/today" }.count == reads + 2)
+    }
+
+    // "Sam cancelled" can't wait on the list, so with a change to the same promise still unsent it isn't sent past it.
+    // Break: the server answering for a promise it still has the old way.
+    @Test func aSaveThatCantWaitDoesntPassWhatWaits() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        let promise = try #require(item(store, "p1").promise)
+        _ = await change(store, promise) { $0.text = "Tennis" }
+        #expect(await store.friendCancelled(promise, friend: try #require(promise.friends.first)) == false)
+        #expect(sent(to: "/v1/bubbles/p1/friend-cancelled").isEmpty)
+    }
+
+    // Undo while the list is being sent, after its change has had its turn: it's undone on the server too. Break: Undo
+    // waiting for the next open, with the bubble done on the server until then.
+    @Test func undoWhileTheRestIsSentStillGoes() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        await store.keep(try #require(item(store, "p1").promise))
+        let undo = try #require(store.pill?.undo)
+        await store.keep(try #require(item(store, "p2").promise))
+        let held = FakeServer.Held(Self.kept("p2"))
+        server.then(.json(.serviceUnavailable, "{}"), for: "/v1/bubbles/p1/done")
+        server.then(.held(held), for: "/v1/bubbles/p2/done")
+        let load = Task { await store.load() }
+        await held.sent()
+        let undoing = Task { await store.undo(undo) }
+        for _ in 0..<5000 where open(store) != ["p1"] { try await Task.sleep(for: .milliseconds(1)) }
+        server.then(Self.kept("p1"), for: "/v1/bubbles/p1/done")
+        server.then(.json(.ok, Self.bubble("p1")), for: "/v1/bubbles/p1/undo")
+        held.release()
+        await load.value
+        await undoing.value
+        #expect(sent(to: "/v1/bubbles/p1/undo").count == 1)
+    }
+
+    // "You already promised Sam" about a promise made with no connection stays open when Today is read. Break: the
+    // question closing by itself, as the server doesn't have the promise yet.
+    @Test func aQuestionAboutAnUnsentPromiseStaysOpen() async throws {
+        server.today = Self.today([])
+        let store = await opened()
+        _ = await store.make(Self.new("2026-12-08"), reminder: .off)
+        let asked = try #require(store.alreadyPromised(.call, with: ["sam"], on: "2026-12-08"))
+        store.sheet = .alreadyPromised(asked, make: {})
+        await store.load()
+        #expect(store.sheet?.id == "already-promised-m1")
     }
 
     // The day strip counts what you did with no connection as the server will: done stays on the day with its friend,

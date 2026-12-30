@@ -14,8 +14,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         case letGo
         /// "We caught up", in place of the nudge to catch up with them if there is one. `details`: what to remember.
         case caughtUp(friendId: String, countsAs: CountsAs, day: String?, details: String? = nil)
-        /// Another day for one that was called off or missed: a new promise.
-        case newDay(String)
+        /// Another day for one that was called off or missed: the new promise, as it shows until the server has made it.
+        case newDay(PromiseItem)
         /// A nudge promised, as it shows until the server has made it. It keeps the nudge's id.
         case promise(PromiseItem)
         /// A new promise, as it shows until the server has made it, and its Remind me row.
@@ -51,7 +51,7 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// The promise it makes, until the server has.
     var made: PromiseItem? {
         switch what {
-        case .promise(let promise), .make(let promise, _): promise
+        case .promise(let promise), .make(let promise, _), .newDay(let promise): promise
         default: nil
         }
     }
@@ -68,6 +68,9 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         default: false
         }
     }
+
+    /// The bubbles it's about: a later change to any of them waits for it.
+    var bubbles: Set<String> { [bubbleId, made?.id ?? bubbleId] }
 
     /// A deleted promise is put back from Recently deleted, and a change has its own Undo on the card.
     var hasUndo: Bool {
@@ -98,8 +101,8 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
             await CatchUpCalls.caughtUp(
                 api, friendId: friendId, id: id, countsAs: countsAs, day: day, details: details, madeAt: madeAt
             ).map(\.kept.changeId)
-        case .newDay(let day):
-            await PromiseCalls.newDay(api, id: bubbleId, newId: id, day: day, madeAt: madeAt).map { _ in id }
+        case .newDay(let promise):
+            await PromiseCalls.newDay(api, id: bubbleId, newId: id, day: promise.day, madeAt: madeAt).map { _ in id }
         case .promise(let promise):
             // With no change of its own (made before Undo could take it back), the server says no to an Undo.
             await NudgeCalls.promise(api, id: bubbleId, actionId: id, .init(promise), madeAt: madeAt)

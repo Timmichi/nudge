@@ -229,7 +229,7 @@ struct NewDaySheet: View {
             NudgeButton(DayChoice.promiseIt(day)) {
                 guard let day else { return }
                 store.sheet = nil
-                Task { await store.newDay(promise, day: day) }
+                Task { await store.newDay(promise, day: day, cancelled: cancelled) }
             }
             .disabled(day == nil)
             // The server marks a cancelled part done only on its day.
