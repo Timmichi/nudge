@@ -31,7 +31,7 @@ interface Row {
   done: boolean;
 }
 interface Today {
-  days: { bubbles: unknown[]; total: number }[];
+  days: { date: string; bubbles: unknown[]; total: number; reminders?: Row[] }[];
   reminders: Row[];
 }
 
@@ -284,6 +284,36 @@ describe("the tray", () => {
     await call(a, "POST", `/v1/reminders/${gym}/done`, { actionId: randomUUID() });
     expect((await call(a, "PATCH", `/v1/reminders/${gym}`, { details: "Leg day" })).statusCode).toBe(200);
     expect((await today(a)).reminders).toMatchObject([{ what: "Gym", done: true }]);
+  });
+
+  // specs/020-offline: a phone with no connection shows each of the next 6 days from what it saved today. Each later day
+  // has its own reminders, every date of a repeat, from the first ping's day to its day; not what's left from before,
+  // nor No day yet ones. Break: a daily reminder only on its next date, or a day's reminders missing or on the wrong day.
+  it("sends each later day's own reminders", async () => {
+    const a = await signedUp("America/New_York");
+    const b = await signedUp("America/New_York");
+    await remind(b, { what: "Gym", pings: [{ day: "2026-12-15", time: "19:00" }] });
+    await remind(a, { what: "Call the dentist", pings: [{ day: "2026-12-14", time: "16:00" }] });
+    await remind(a, { what: "Find a new dentist", pings: [] });
+    await remind(a, {
+      what: "Send Sam the photos",
+      happensOn: "2026-12-17",
+      pings: [{ day: "2026-12-16", time: "18:00" }],
+    });
+    const repeat = { every: "day", startsOn: "2026-12-14" };
+    const vitamins = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", time: "12:00", repeat };
+    expect((await call(a, "POST", "/v1/regulars", vitamins)).statusCode).toBe(201);
+
+    const { days } = await today(a);
+    expect(days[0]?.reminders).toBeUndefined();
+    expect(days.slice(1).map((d) => [d.date, d.reminders?.map((r) => r.what)])).toEqual([
+      ["2026-12-15", ["Take vitamins"]],
+      ["2026-12-16", ["Take vitamins", "Send Sam the photos"]],
+      ["2026-12-17", ["Send Sam the photos", "Take vitamins"]],
+      ["2026-12-18", ["Take vitamins"]],
+      ["2026-12-19", ["Take vitamins"]],
+      ["2026-12-20", ["Take vitamins"]],
+    ]);
   });
 
   // Spec 5: "Still need it?" on the 3rd day after its day, not before, with how late it is. Break: daysLate from the

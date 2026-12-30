@@ -128,6 +128,9 @@ export interface ReminderStore {
   // done, soonest first, until that day ends. A promise's own pings show only as the promise's bell, never here
   // (spec, decision 2).
   tray(userId: string, today: string, ticked: { timeZone: string; today: string }): Promise<TrayReminder[]>;
+  // What the tray will have from each of these later days' own reminders, as things stand now, every date of a repeat
+  // included: for a phone with no connection that day (specs/020-offline). Not what's left from before it.
+  trayAhead(userId: string, days: string[]): Promise<Reminder[][]>;
   // Coming up's reminders (spec 6): those after `today` (a Nudge day) by their next ping still to come, and those with
   // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray. A repeating one is there on
   // its next date, and on any you `moved` by itself.
@@ -231,6 +234,17 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       const open = rows.filter((r) => !r.done);
       const done = rows.filter((r) => r.done);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
+    },
+
+    async trayAhead(userId, days) {
+      const found = await pool.query<StoredReminder>(
+        `select ${reminderColumns} from ${listedReminders} and r.day >= $2::date`,
+        [userId, days[0]],
+      );
+      return days.map((day) => {
+        const rows = found.rows.filter((r) => r.day !== null && r.day >= day && inTray(r, day));
+        return oneOfEachRepeat(rows.map(shown).sort(soonest), repeatId);
+      });
     },
 
     async comingUp(userId, today) {
