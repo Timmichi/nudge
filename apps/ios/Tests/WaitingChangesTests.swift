@@ -12,7 +12,7 @@ import Testing
     private let defaults = UserDefaults(suiteName: "waiting-\(UUID().uuidString)")!
 
     /// Today with 100 stars and the promises and nudges named ("n…" is a nudge), 80 stars each.
-    private static func today(_ ids: [String], total: Int = 100) -> FakeServer.Answer {
+    private static func today(_ ids: [String], total: Int = 100, faces: String = "") -> FakeServer.Answer {
         let bubbles = ids.map { id in
             let nudge = id.hasPrefix("n")
             return
@@ -25,7 +25,7 @@ import Testing
         return .json(
             .ok,
             #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":["#
-                + bubbles.joined(separator: ",") + #"],"friends":[],"done":0,"total":2}],"#
+                + bubbles.joined(separator: ",") + #"],"friends":[\#(faces)],"done":0,"total":2}],"#
                 + #""stars":{"total":\#(total),"week":0,"weekLimit":400},"streak":null}"#)
     }
 
@@ -207,6 +207,33 @@ import Testing
             UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.map(\.what) == [
                 .callOff(onItsDay: true), .newDay("2026-12-11"),
             ])
+    }
+
+    // The day strip counts what you did with no connection as the server will: done stays on the day with its friend,
+    // skipped leaves it. Break: "0 of 1 done" after a Did it, or a face waiting for a nudge you skipped.
+    @Test func theDayStripCountsWhatsWaiting() async throws {
+        server.today = Self.today(["p1", "n1"], faces: #"{"id":"sam","name":"Sam","count":2}"#)
+        let store = await opened()
+        await store.keep(try #require(item(store, "p1").promise))
+        #expect(store.board?.days.first?.done == 1)
+        #expect(store.board?.days.first?.total == 2)
+        #expect(store.board?.days.first?.faces.map(\.count) == [2])
+        await store.skip(try #require(item(store, "n1").answering(on: "2026-12-08")))
+        #expect(store.board?.days.first?.done == 1)
+        #expect(store.board?.days.first?.total == 1)
+        #expect(store.board?.days.first?.faces.map(\.count) == [1])
+    }
+
+    // The answer to a Did it got lost, and the server's total has its stars already. Break: them counted twice.
+    @Test func starsTheServerCountedArentAddedAgain() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let store = await opened()
+        server.answers = [.json(.serviceUnavailable, "{}"), .offline, .offline]
+        await store.keep(try #require(item(store, "p1").promise))
+        #expect(store.starTotal == 180)
+        server.today = Self.today(["p2"], total: 180)
+        await store.load()
+        #expect(store.starTotal == 180)
     }
 
     // "We caught up" in place of a nudge makes a bubble of its own, and that's the one Undo takes back. Break: Undo sent

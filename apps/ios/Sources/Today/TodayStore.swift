@@ -253,7 +253,17 @@ import SwiftUI
     private var onTheirWay: Set<String> = []
     private var sendingWaiting: Task<Void, Never>?
     /// The stars of what's waiting, which the server's total doesn't have yet.
-    private var waitingStars: Int { waiting.all.reduce(0) { $0 + ($1.undone ? 0 : $1.stars) } }
+    private var waitingStars: Int { waitingStars(on: serverBoard) }
+
+    /// Less those the server counted though its answer never came: their bubble isn't open on its own board.
+    private func waitingStars(on board: TodayBoard?) -> Int {
+        waiting.all.reduce(0) { sum, change in
+            let counted =
+                change.mayHaveArrived && change.bubbleId != change.id
+                && board?.days.contains { $0.open.contains { $0.id == change.bubbleId } } == false
+            return sum + (change.undone || counted ? 0 : change.stars)
+        }
+    }
     /// Reads of Today that follow an answer, still on their way.
     private var readsAfterAnswer = 0
     /// An answer, or the read after it, is on its way: what it does to the flame isn't known yet.
@@ -381,8 +391,8 @@ import SwiftUI
             return false
         }
         if starTotal == nil, let stars = copy.board.stars {
-            starTotal = stars.total + waitingStars
-            weekStars = stars.week + waitingStars
+            starTotal = stars.total + waitingStars(on: copy.board)
+            weekStars = stars.week + waitingStars(on: copy.board)
             weekLimit = stars.weekLimit
         } else if TodayBoard.isNewWeek(today, since: copy.readOn) {
             weekStars = 0
@@ -426,8 +436,8 @@ import SwiftUI
         // The stars as the server counts them, unless they've moved here since this read began, or a save that moves
         // them is still on its way: that one's own total comes with its answer, and the next read has it.
         if let stars = board.stars, moves == starMoves, unanswered == 0 {
-            starTotal = stars.total + waitingStars
-            weekStars = stars.week + waitingStars
+            starTotal = stars.total + waitingStars(on: board)
+            weekStars = stars.week + waitingStars(on: board)
         }
         if let limit = board.stars?.weekLimit { weekLimit = limit }
         fresh = true
@@ -541,7 +551,9 @@ import SwiftUI
         board = board.hiding(saving.union(saved))
         // In the order you made them, so one that's promised and then done is gone.
         for change in waits {
-            if change.leaves(on: serverBoard.days.first?.date ?? "") { board = board.hiding([change.bubbleId]) }
+            if change.leaves(on: serverBoard.days.first?.date ?? "") {
+                board = board.answered(change.bubbleId, doneToday: change.doneToday)
+            }
             if let changed = change.changed, !saving.union(saved).contains(changed.id) {
                 board = board.changing(to: changed)
             }

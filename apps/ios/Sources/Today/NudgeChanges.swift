@@ -199,41 +199,37 @@ extension TodayBoard {
             friends: made.openFriends.map { Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId) },
             promise: made, renewsRhythmFor: was?.renewsRhythmFor.filter(made.openFriends.map(\.id).contains) ?? [],
             daysLate: was?.daysLate, doneFrom: was?.doneFrom)
-        let day = days[at]
-        var open = day.open
-        open.insert(item, at: place ?? open.endIndex)
-        var faces = day.faces
-        for friend in item.friends {
-            let face = faces.firstIndex { $0.friendID == friend.id }
-            let one = Day.Face(
-                friendID: friend.id, name: face.map { faces[$0].name } ?? friend.shortName, contactId: friend.contactId,
-                count: (face.map { faces[$0].count } ?? 0) + 1)
-            if let face { faces[face] = one } else { faces.append(one) }
-        }
         var board = self
-        board.days[at] = Day(
-            date: day.date, name: day.name, open: open, faces: faces, done: day.done, total: day.total + 1)
+        board.days[at] = days[at].with(item, at: place ?? days[at].open.endIndex)
+        return board
+    }
+
+    /// Which day a bubble is on, and where.
+    private func place(of id: String) -> (day: Int, at: Int)? {
+        for (day, one) in days.enumerated() {
+            if let at = one.open.firstIndex(where: { $0.id == id }) { return (day, at) }
+        }
+        return nil
+    }
+
+    /// This board with a bubble answered here, counted as the server will: done, it's today's; anything else is off
+    /// its day.
+    func answered(_ id: String, doneToday: Bool) -> TodayBoard {
+        guard let (day, at) = place(of: id) else { return hiding([id]) }
+        var board = self
+        board.days[day] = days[day].without(at)
+        if doneToday { board.days[0] = board.days[0].with(days[day].open[at], at: nil) }
         return board
     }
 
     /// This board with a promise as changed here: where it was, or last on its new day. One that isn't on this board
     /// is added when its day is.
     func changing(to promise: PromiseItem) -> TodayBoard {
-        guard let old = item(promise.id), let from = days.firstIndex(where: { $0.open.contains { $0.id == old.id } }),
-            let place = days[from].open.firstIndex(where: { $0.id == old.id })
-        else { return adding(promise) }
+        guard let (day, at) = place(of: promise.id) else { return adding(promise) }
+        let old = days[day].open[at]
         var board = self
-        let day = days[from]
-        board.days[from] = Day(
-            date: day.date, name: day.name, open: day.open.filter { $0.id != old.id },
-            faces: day.faces.compactMap { face in
-                guard old.friends.contains(where: { $0.id == face.friendID }) else { return face }
-                return face.count > 1
-                    ? Day.Face(
-                        friendID: face.friendID, name: face.name, contactId: face.contactId, count: face.count - 1)
-                    : nil
-            }, done: day.done, total: day.total - 1)
-        return board.adding(promise, was: old, at: old.promise?.day == promise.day ? place : nil)
+        board.days[day] = days[day].without(at)
+        return board.adding(promise, was: old, at: old.promise?.day == promise.day ? at : nil)
     }
 
     /// This board with `id` changed, while it's still a nudge.
@@ -307,5 +303,36 @@ extension TodayStore {
         guard let next = first.nextDueOn else { return "Caught up with \(plainName(first.name))" }
         return
             "Caught up with \(plainName(first.name)) · next due \(LocalDay.words(next, .dateTime.month(.abbreviated).day()))"
+    }
+}
+
+extension TodayBoard.Day {
+    /// With one more bubble at `place`, or one more done when that's nil.
+    fileprivate func with(_ item: TodayBoard.Item, at place: Int?) -> Self {
+        var open = open
+        if let place { open.insert(item, at: place) }
+        var faces = faces
+        for friend in item.friends {
+            let face = faces.firstIndex { $0.friendID == friend.id }
+            let one = Face(
+                friendID: friend.id, name: face.map { faces[$0].name } ?? friend.shortName, contactId: friend.contactId,
+                count: (face.map { faces[$0].count } ?? 0) + 1)
+            if let face { faces[face] = one } else { faces.append(one) }
+        }
+        return Self(
+            date: date, name: name, open: open, faces: faces, done: done + (place == nil ? 1 : 0), total: total + 1)
+    }
+
+    /// Less the open bubble at `place`: off the count and its friends' faces.
+    fileprivate func without(_ place: Int) -> Self {
+        var open = open
+        let item = open.remove(at: place)
+        let faces = faces.compactMap { face in
+            guard item.friends.contains(where: { $0.id == face.friendID }) else { return face }
+            guard face.count > 1 else { return nil }
+            return Face(friendID: face.friendID, name: face.name, contactId: face.contactId, count: face.count - 1)
+        }
+        return Self(
+            date: date, name: name, open: open, faces: faces, done: done, total: total - (item.counts ? 1 : 0))
     }
 }
