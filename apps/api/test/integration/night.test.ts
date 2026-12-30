@@ -99,6 +99,42 @@ describe("preparing a day", () => {
     expect(await nudgesOf(b.id)).toEqual([]);
   });
 
+  // specs/019-first-setup, "What the answers change": both lists go to Claude, with what they mean. Break: the hopes
+  // picked in the setup never reach the ideas, or someone who picked none is sent the rules for them.
+  it("tells Claude what you hope for, and nothing about hopes when you picked none", async () => {
+    const sent: { system: unknown; content: unknown }[] = [];
+    const ai: Ai = {
+      ask: (request) => {
+        sent.push({ system: request.system, content: request.messages[0]?.content });
+        return Promise.reject(new Anthropic.APIConnectionError({ message: "down" }));
+      },
+      report: () => undefined,
+    };
+    const job = createNudgeMaker(pool, ai);
+    const hoping = await person();
+    await allow(hoping.id);
+    await pool.query("update users set hopes = '{words,else}' where id = $1", [hoping.id]);
+    const noah = await weeklyFriend(hoping.id);
+    await pool.query("update friends set hopes = '{closer,gentle}' where id = $1", [noah]);
+    await weeklyFriend(hoping.id, "Sam");
+    const none = await person();
+    await allow(none.id);
+    await weeklyFriend(none.id);
+
+    await job.prepare(hoping, "2026-12-13", NOW);
+    await job.prepare(none, "2026-12-13", NOW);
+
+    const about = { rhythm: "every 7 days", due: "Sun Dec 13", recent: [] };
+    expect(sent.map(({ content }) => JSON.parse(content as string) as unknown)).toEqual([
+      { hopes: ["words"], friends: expect.arrayContaining([
+        expect.objectContaining({ name: "Noah", ...about, hopes: ["closer", "gentle"] }),
+        { friend: expect.any(Number) as number, name: "Sam", ...about },
+      ]) as unknown },
+      { friends: [{ friend: 1, name: "Noah", ...about }] },
+    ]);
+    expect(sent.map(({ system }) => String(system).includes("hopes are"))).toEqual([true, false]);
+  });
+
   // 6b: by hand (run-nudges, Next day), a failed call isn't tried again later. Break: an Anthropic outage leaving
   // the rhythm nudge out.
   it("takes the hand-written list at once when Claude is down", async () => {
