@@ -280,18 +280,25 @@ extension TodayStore {
                 guard let self else { return }
                 self.savedDone(id, done)
                 guard last, done, !self.saving.contains(id) else { return }
-                // Not over whatever was opened meanwhile: not answering is a No. The tray it was ticked in is fine.
-                if reminder.friendId != nil, self.sheet == nil, self.tab == tab, self.friendPage == nil,
-                    covered || !self.covered
-                {
-                    self.sheet = .count(CountAsk(reminder: reminder))
-                }
+                self.askToCount(reminder, from: tab, covered: covered)
                 let undo = self.undo(.done, id, actionId, since: started, in: turn)
                 guard saved.repeats != nil else { return self.show(ticked, undo: undo) }
                 let next = ReminderWords.nextOne(saved, today: self.reminderToday)
                 self.show(.note("Done", detail: next, sentence: true), undo: undo)
             }
         )
+        // It waits on this phone, and what you did is asked as if it had saved.
+        if waiting[actionId] != nil, last, done, !saving.contains(id) {
+            askToCount(reminder, from: tab, covered: covered)
+        }
+    }
+
+    /// "Did you catch up?", after a tick about a friend. Not over whatever was opened since the tick: not answering is a
+    /// No. The tray it was ticked in is fine.
+    private func askToCount(_ reminder: ReminderItem, from startedOn: TabBar.Tab, covered wasCovered: Bool) {
+        guard reminder.friendId != nil, sheet == nil, tab == startedOn, friendPage == nil, wasCovered || !covered
+        else { return }
+        sheet = .count(CountAsk(reminder: reminder))
     }
 
     /// The day today's reminders are for: the server's, or this phone's before Today is read.
