@@ -39,12 +39,12 @@ final class NotificationsJourneyTests: XCTestCase {
     @MainActor
     func testIOSAsksAfterTheFirstFriendWithARhythm() throws {
         let app = XCUIApplication()
-        addJeun(app)
+        addJane(app)
         XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before the friend is saved")
-        app.buttons["Add Jeun"].tap()
+        app.buttons["Add Jane"].tap()
 
         XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask after the save (uninstall first)")
-        XCTAssertFalse(app.buttons["Add Jeun"].exists, "The add-friend sheet should be closed under the question")
+        XCTAssertFalse(app.buttons["Add Jane"].exists, "The add-friend sheet should be closed under the question")
         attachScreenshot(app, named: "ask-after-friend")
         dontAllow.tap()
     }
@@ -76,16 +76,16 @@ final class NotificationsJourneyTests: XCTestCase {
         promiseItAndExpectTheQuestion(app, screenshot: "ask-after-repeating-promise")
     }
 
-    /// Adds Jeun with no rhythm, then a promise for them, up to Promise it: Dinner, tomorrow at 7 PM.
+    /// Adds Jane with no rhythm, then a promise for them, up to Promise it: Dinner, tomorrow at 7 PM.
     @MainActor private func fillInAPromise(_ app: XCUIApplication) {
-        addJeun(app)
+        addJane(app)
         app.buttons["Change"].tap()
         // No rhythm opens under the Add button, where a tap would miss it.
         app.swipeUp()
         app.buttons["No rhythm"].tap()
         XCTAssertTrue(app.staticTexts["Catch up: no rhythm"].waitForExistence(timeout: 3), "No rhythm should be picked")
-        app.buttons["Add Jeun"].tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
+        app.buttons["Add Jane"].tap()
+        XCTAssertTrue(app.buttons["Jane"].waitForExistence(timeout: 10), "Jane should be in the list")
         XCTAssertFalse(dontAllow.waitForExistence(timeout: 3), "A friend with no rhythm shouldn't ask")
 
         // The tab bar's Today: the lowest button with that name.
@@ -95,7 +95,7 @@ final class NotificationsJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 10), "＋ Promise should be on Today")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up")
-        app.typeText("jeu\n")
+        app.typeText("jan\n")
         XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
         app.typeText("Dinner\n")
         XCTAssertTrue(app.textFields["Day"].waitForExistence(timeout: 3), "Return should go from What to Day")
@@ -119,8 +119,8 @@ final class NotificationsJourneyTests: XCTestCase {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
     }
 
-    /// Signs in as someone new and fills in a close friend, Jeun, up to Add Jeun.
-    @MainActor private func addJeun(_ app: XCUIApplication) {
+    /// Signs in as someone new and fills in a close friend, Jane, up to Add Jane.
+    @MainActor private func addJane(_ app: XCUIApplication) {
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
@@ -129,7 +129,7 @@ final class NotificationsJourneyTests: XCTestCase {
         let deadline = Date.now.addingTimeInterval(20)
         while !addFriend.allElementsBoundByIndex.contains(where: { $0.isHittable }) && Date.now < deadline { sleep(1) }
         addFriend.allElementsBoundByIndex.first { $0.isHittable }?.tap()
-        app.textFields["First name"].typeText("Jeun\n")
+        app.textFields["First name"].typeText("Jane\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()

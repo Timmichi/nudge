@@ -45,6 +45,7 @@ describe("adding a friend", () => {
       rhythmDays: null,
       birthday: null,
       pronouns: null,
+      hopes: [],
       // What the app from before the tag draws for Caught up.
       pips: 5,
       standing: { tag: "caught_up", daysLate: 0, dueOn: null },
@@ -68,6 +69,14 @@ describe("adding a friend", () => {
     const priya = res.json<{ id: string }>();
     expect(priya).toMatchObject({ firstName: "Priya", rhythmDays: 14, birthday: { month: 2, day: 29, year: null } });
     expect((await get(a.authorization, priya.id)).json()).toEqual(priya);
+  });
+
+  // Break: POST dropping what you'd like with them (specs/019-first-setup, "What gets saved"), or GET not answering it.
+  it("keeps what you'd like with them", async () => {
+    const a = await signedUp();
+    const leo = await add(a.authorization, { firstName: "Leo", hopes: ["closer", "gentle"] });
+    expect(leo.statusCode).toBe(201);
+    expect((await get(a.authorization, leo.json<{ id: string }>().id)).json()).toMatchObject({ hopes: ["closer", "gentle"] });
   });
 
   // Break: POST dropping the pronouns picked while adding (specs/003-friends, "Pronouns"), or GET not answering them.
@@ -163,6 +172,7 @@ describe("adding a friend", () => {
     ["a last name sent as null (left out means none)", { firstName: "Sam", lastName: null }, "bad_request"],
     ["an empty contact id", { firstName: "Sam", contactId: "" }, "bad_request"],
     ["pronouns that aren't one of the three", { firstName: "Sam", pronouns: "her" }, "bad_request"],
+    ["a hope that's only yours, never a friend's", { firstName: "Sam", hopes: ["words"] }, "bad_request"],
     ["pronouns sent as null (left out means none)", { firstName: "Sam", pronouns: null }, "bad_request"],
     ["a rhythm sent as null (left out means None)", { firstName: "Sam", rhythmDays: null }, "bad_request"],
     ["a rhythm of 0 days", { firstName: "Sam", rhythmDays: 0 }, "bad_request"],

@@ -97,7 +97,8 @@ reminders tray and Nudge's own notifications.
    flame (`specs/008-stars-streak`): at 6 PM on the second day someone is late, naming everyone late by two days or more,
    and at 10 AM on the third while this month's save is unused, naming those on their third. Several friends share one.
    A friend you have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
-   opening Nudge, the first two go quiet until the next open. The flame's still come, since those 3 days are when it
+   opening Nudge, the 8 PM one goes quiet until the next open. The 6 PM one still comes (Tim, 2026-12-29), so someone
+   away hears when a friend is due. The flame's still come, since those 3 days are when it
    goes out, and your reminders keep pinging. The check-in never closes, so it has none.
 10. **Choose them in Settings › Notifications.** Three switches: Evening review, Due today, and Last day for your flame,
     which is for both of the flame's. The first two have their own time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings. A time
@@ -141,8 +142,8 @@ DECIDED (Tim, 2026-12-23); how it looks still needs Tim's OK. The ★10 for fini
 - Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
   they were.
 - The evening review lists tomorrow's promises and due friends at the time set, once; the 6 PM one comes only while
-  someone due today is waiting; neither comes after 3 days without an open, and both come back on the next open. The
-  flame's come all the same, each once.
+  someone due today is waiting. After 3 days without an open, the evening review stops until the next open; the 6 PM one
+  and the flame's come all the same, each once.
 - Two accounts: B can't read, change, tick, move, delete or restore A's reminders (404, per route), and a device
   token sends only its owner's pings.
 - Retrying any call makes nothing twice: one reminder, one set of pings, one notification per ping.

@@ -27,7 +27,7 @@ struct TodayBoard: Equatable, Sendable {
         /// The friends whose rhythm doing it renews ("↻ Renews rhythm"); none for most.
         var renewsRhythmFor: [String] = []
         var renewsRhythm: Bool { !renewsRhythmFor.isEmpty }
-        /// The server's one-line line ("Text Jeun"), for a nudge's answering card; nil once its words change here.
+        /// The server's one-line line ("Text Jane"), for a nudge's answering card; nil once its words change here.
         var shortSentence: String? = nil
         /// Days past its day, or past the friend's due day, while it's still open; nil when it isn't late.
         var daysLate: Int? = nil
