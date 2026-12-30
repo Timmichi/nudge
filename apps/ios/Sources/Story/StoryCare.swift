@@ -65,7 +65,7 @@ struct StoryCare: View {
 }
 
 extension Hope {
-    fileprivate var withFriend: String {
+    var withFriend: String {
         switch self {
         case .closer: "Get closer"
         case .steady: "Not drift apart"
@@ -75,7 +75,7 @@ extension Hope {
         }
     }
 
-    fileprivate var whatItMeans: String {
+    var whatItMeans: String {
         switch self {
         case .closer: "More ideas, more often"
         case .steady: "A light hello now and then"

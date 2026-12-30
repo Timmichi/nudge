@@ -172,6 +172,13 @@ struct FriendPage: View {
                 "Rhythm", subtitle: friend.nextRhythm.map { "\(RhythmLine.often($0)) after your next catch-up" },
                 value: friend.rhythmDays.map(Rhythm.words) ?? "None"
             ) { sheet = .rhythm(friend) }
+            let hopes = friend.hopes.map(\.withFriend).joined(separator: ", ")
+            SettingsRow(
+                "What you'd like", subtitle: hopes.isEmpty ? nil : hopes, value: hopes.isEmpty ? "None" : nil
+            ) { sheet = .hopes(friend) }
+            // The answers are what the row says, so VoiceOver reads them with hints off too.
+            .accessibilityValue(hopes.isEmpty ? "None" : hopes)
+            .accessibilityHint("")
         }
         if friend.onTime != nil || friend.stars != nil {
             FriendNumbers(
@@ -362,6 +369,7 @@ struct FriendPage: View {
         let close = { sheet = nil }
         switch shown {
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
+        case .hopes(let friend): HopesSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         case .takeBreak(let friend): BreakSheet(friend: friend, store: store, flame: flame, close: close)
         case .caughtUp(let friend):
