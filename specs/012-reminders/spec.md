@@ -341,12 +341,15 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
 - The words (Tim, 2026-12-26):
   - 8 PM: "Tomorrow: Basketball with Sam, and Leo is due" / "Moving or calling off a promise tonight won't count against
-    you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts."
-  - 6 PM: "Leo is due today" / "A call or a text is enough."
+    you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts." Several
+    friends each need something, so for them this and both 6 PM ones say "Do something for Leo & Mom. Anything counts."
+    (2026-12-29)
+  - 6 PM: "Leo is due today" / "Anything you do for Leo counts." (Tim, 2026-12-29: it said "A call or a text is enough",
+    which reads as if a visit or a gift doesn't count)
   - 6 PM, with a promise still open: "Promised for today: Call Leo" / "If you've done it, tap Did it in Nudge."; with a
     friend due too, "Promised for today: Call Leo, and Mom is due" (Tim, 2026-12-28). Several are counted as in the 8 PM
     one, "Promised for today: Call Leo, and 1 more plan" / "If you've done one, tap Did it in Nudge."
-  - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "A call or a text to Leo is enough."
+  - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "Anything you do for Leo counts."
   - 10 AM, third day late: "Your flame is going out" / "Catch up with Leo today and it stays at 22."
   - Both of the flame's, for a friend with a missed promise still to answer, which a call doesn't end (Tim, 2026-12-26),
     also when their due day was missed first:

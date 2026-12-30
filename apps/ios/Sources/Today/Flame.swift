@@ -67,7 +67,7 @@ struct Flame: Equatable, Sendable {
         )
     }
 
-    /// On the last day before the flame goes out, what saves it ("A call or a text to Leo is enough."); nil on any
+    /// On the last day before the flame goes out, what saves it ("Anything you do for Leo counts."); nil on any
     /// other day. `name` gives a friend's name.
     func lastDayWords(promised: Set<String> = [], name: (String) -> String?) -> String? {
         guard state == .paused, late.first?.daysLate == Self.pausedDays else { return nil }
@@ -75,10 +75,10 @@ struct Flame: Equatable, Sendable {
         let promise = "your promise to \(Self.joined(keep))"
         switch (catchUp.count, keep.count) {
         case (0, 0): return nil
-        case (1, 0): return "A call or a text to \(catchUp[0]) is enough."
-        case (_, 0): return "A call or a text each to \(Self.joined(catchUp)) is enough."
+        case (1, 0): return "Anything you do for \(catchUp[0]) counts."
+        case (_, 0): return "Do something for \(Self.joined(catchUp)). Anything counts."
         case (0, _): return "Keep \(promise) today."
-        default: return "Call or text \(Self.joined(catchUp)), and keep \(promise)."
+        default: return "Do something for \(Self.joined(catchUp)), and keep \(promise)."
         }
     }
 

@@ -69,7 +69,7 @@ struct TodayView: View {
     var flame: FlameState?
     /// How long it has been paused, which draws it lower.
     var daysLate = 1
-    /// On the last day to save the flame, what is enough ("A call or a text to Leo is enough."); nil otherwise.
+    /// On the last day to save the flame, what is enough ("Anything you do for Leo counts."); nil otherwise.
     var lastDay: String?
     /// Tapping the pill: the streak and stars page.
     var onStreak: (StreakStarsSide) -> Void = { _ in }

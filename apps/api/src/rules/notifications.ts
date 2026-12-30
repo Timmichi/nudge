@@ -50,11 +50,16 @@ function promisesFirst(start: string, promises: Lines, due: Lines | null): strin
   return `${start}: ${listed.length === 0 ? last : `${listed.join(", ")}, and ${last}`}`;
 }
 
+// Any catch-up is enough, so it never names only a call or a text (Tim, 2026-12-29). Several each need something, which
+// "Anything you do for Leo & Mom counts" doesn't say.
+const anythingCounts = (names: string[]): string =>
+  names.length === 1 ? `Anything you do for ${joined(names)} counts.` : `Do something for ${joined(names)}. Anything counts.`;
+
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you, and who is
 // due tomorrow. null with neither. With only people due it opens Today: a later day shows its promises alone.
 export function reviewNote(promises: Lines | null, due: Lines | null): OwnNote | null {
   if (promises === null) {
-    return due === null ? null : { title: `${areDue(due)} tomorrow`, body: `Anything you do for ${joined(due)} counts.`, open: "today" };
+    return due === null ? null : { title: `${areDue(due)} tomorrow`, body: anythingCounts(due), open: "today" };
   }
   return {
     title: promisesFirst("Tomorrow", promises, due),
@@ -67,7 +72,7 @@ export function reviewNote(promises: Lines | null, due: Lines | null): OwnNote |
 // neither.
 export function dueTodayNote(promises: Lines | null, due: Lines | null): OwnNote | null {
   if (promises === null) {
-    return due === null ? null : { title: `${areDue(due)} today`, body: "A call or a text is enough.", open: "today" };
+    return due === null ? null : { title: `${areDue(due)} today`, body: anythingCounts(due), open: "today" };
   }
   return {
     title: promisesFirst("Promised for today", promises, due),
@@ -97,10 +102,7 @@ const whatToDo = ({ catchUp, promised }: WaitingFor): string => {
 // On the second day they're late: tomorrow is the third, when the flame goes out.
 export const lastDayNote = (late: WaitingFor, days: number): OwnNote => ({
   title: `Today is the last day to save your ${String(days)}-day flame`,
-  body:
-    late.promised.length === 0
-      ? `A call or a text ${late.catchUp.length === 1 ? "to" : "each to"} ${joined(late.catchUp)} is enough.`
-      : `${whatToDo(late)} to save it.`,
+  body: late.promised.length === 0 ? anythingCounts(late.catchUp) : `${whatToDo(late)} to save it.`,
   open: "today",
 });
 

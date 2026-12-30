@@ -61,10 +61,10 @@ public struct FlameNoteStates: View {
 
     public var body: some View {
         VStack(spacing: NudgeSpace.m) {
-            LastDayCard("Today is the last day to save your flame.", words: "A call or a text to Leo is enough.")
+            LastDayCard("Today is the last day to save your flame.", words: "Anything you do for Leo counts.")
             LastDayCard(
                 "Today is the last day to save your flame.",
-                words: "A call or a text to Christopher-James and Maximiliana-Alexandrina is enough.")
+                words: "Do something for Christopher-James and Maximiliana-Alexandrina. Anything counts.")
             FlameNote("That’s on time. Your flame goes to 23.", days: 23)
             FlameNote("That’s on time. Your flame goes to 365.", days: 365)
             FlameNote("This puts out your 22-day flame, and Christopher-James shows Drifting.")
