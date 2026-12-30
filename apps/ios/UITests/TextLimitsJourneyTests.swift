@@ -22,13 +22,13 @@ final class TextLimitsJourneyTests: XCTestCase {
     func testWeCaughtUpsNoteGrowsAsItWraps() throws {
         let app = signIn()
         try tapAddAFriend(app)
-        app.textFields["First name"].typeText("Jeun\n")
+        app.textFields["First name"].typeText("Jane\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
-        app.buttons["Add Jeun"].tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
-        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["Add Jane"].tap()
+        XCTAssertTrue(app.buttons["Jane"].waitForExistence(timeout: 10), "Jane should be in the list")
+        app.buttons["Jane"].press(forDuration: 1)
         app.buttons["We caught up"].tap()
         let note = app.textFields["caught-up-remember"]
         XCTAssertTrue(note.waitForExistence(timeout: 5), "We caught up should open its sheet")
@@ -41,7 +41,7 @@ final class TextLimitsJourneyTests: XCTestCase {
         XCTAssertGreaterThan(note.frame.height, oneLine * 1.8, "The note should grow as it wraps")
         // Up to 4 lines, then it scrolls inside.
         note.typeText(" Ask Noah about the game on Saturday and whether his sister still needs a ride to the airport.")
-        note.typeText(" Remember the birthday card for Sam and the photos from the lake for Jeun's mom.")
+        note.typeText(" Remember the birthday card for Sam and the photos from the lake for Jane's mom.")
         sleep(1)
         attachScreenshot(named: "note-four-lines")
         XCTAssertLessThan(note.frame.height, oneLine * 4.5, "The note should stop growing at 4 lines")
