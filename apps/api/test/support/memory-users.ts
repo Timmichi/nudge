@@ -3,12 +3,13 @@ import { CONSENT_VERSION, DEFAULT_NOTIFICATIONS, SEARCH_CONSENT_VERSION, type Ac
 // An account store in memory, for unit tests that build the app without a database. Integration tests use the
 // real one (createUserStore) against the _test database. A seed without daysAhead has none, as in production.
 export function memoryUsers(seed: { id: string; timeZone: string; daysAhead?: number }[] = []): UserStore {
-  const fresh = { daysAhead: 0, agentConsent: false, searchConsent: false, agentPausedUntil: null, notifications: DEFAULT_NOTIFICATIONS };
+  const fresh = { hopes: [], daysAhead: 0, agentConsent: false, searchConsent: false, agentPausedUntil: null, notifications: DEFAULT_NOTIFICATIONS };
   const rows = new Map<string, Account>(seed.map((account) => [account.id, { ...fresh, ...account }]));
   return {
     find: (id) => Promise.resolve(rows.get(id) ?? null),
-    saveTimeZone: (id, timeZone) => {
-      const account = { ...fresh, ...rows.get(id), id, timeZone };
+    saveTimeZone: (id, timeZone, _now, hopes) => {
+      const old = rows.get(id);
+      const account = { ...fresh, ...old, id, timeZone, hopes: hopes ?? old?.hopes ?? [] };
       rows.set(id, account);
       return Promise.resolve(account);
     },

@@ -6,6 +6,7 @@ import SwiftUI
 enum FriendSheet: Identifiable {
     case caughtUp(FriendItem)
     case rhythm(FriendItem)
+    case hopes(FriendItem)
     case edit(FriendItem)
     case takeBreak(FriendItem)
     case remove(FriendItem)
@@ -14,6 +15,7 @@ enum FriendSheet: Identifiable {
         switch self {
         case .caughtUp(let friend): "caught-up-\(friend.id)"
         case .rhythm(let friend): "rhythm-\(friend.id)"
+        case .hopes(let friend): "hopes-\(friend.id)"
         case .edit(let friend): "edit-\(friend.id)"
         case .takeBreak(let friend): "break-\(friend.id)"
         case .remove(let friend): "remove-\(friend.id)"
@@ -139,6 +141,44 @@ struct RhythmSheet: View {
         if nudgesADay != current.nudgesADay { change.nudgesADay = nudgesADay }
         guard change.rhythmDays != nil || change.nudgesADay != nil else { return true }
         return await store.change(friend.id, change)
+    }
+}
+
+/// Change what you'd like with them (specs/019-first-setup, screen 7). The overnight ideas go by it; the rhythm doesn't
+/// move.
+struct HopesSheet: View {
+    let friend: FriendItem
+    let store: FriendsStore
+    let close: () -> Void
+    @State private var picked: Set<Hope>
+
+    init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
+        self.friend = friend
+        self.store = store
+        self.close = close
+        _picked = State(initialValue: Set(friend.hopes))
+    }
+
+    var body: some View {
+        FriendSheetFrame(
+            eyebrow: "Pick any that fit", title: "What would you like with \(plainName(friend.name))?", button: "Save",
+            save: save, close: close
+        ) {
+            ForEach(Hope.care, id: \.self) { hope in
+                ChoiceCard(
+                    hope.withFriend,
+                    // The setup's own line says "more often", and here the rhythm doesn't move.
+                    subtitle: hope == .closer ? "Ideas for more time together" : hope.whatItMeans,
+                    selected: picked.contains(hope)
+                ) {
+                    picked.formSymmetricDifference([hope])
+                }
+            }
+        }
+    }
+
+    private func save() async -> Bool {
+        await store.change(friend.id, .init(hopes: Hope.care.filter(picked.contains)))
     }
 }
 
