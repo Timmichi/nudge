@@ -75,10 +75,10 @@
                 return spot(trayTop + 4, isTight ? 0.24 : step.isFullPicture ? 0.8 : 0.46)
             case .morning:
                 if !isOpen { return StoryArrival.nudge }
-                return spot(size.height * (isTight ? 0.13 : 0.33), isTight ? 0.2 : 0.46)
+                return spot(size.height * (isTight ? 0.13 : look.feet), isTight ? 0.2 : 0.46)
             case .modern:
                 if !isOpen { return spot(size.height * 0.56, 0.95) }
-                return spot(size.height * (isTight ? 0.13 : 0.215), isTight ? 0.2 : 0.4)
+                return spot(size.height * (isTight ? 0.13 : look.feet), isTight ? 0.2 : 0.4)
             }
         }
     }

@@ -14,6 +14,8 @@
             case .modern: "Clean sky"
             }
         }
+        /// Where Nudge's feet are, as a share of the screen's height. The tray moves, so it says its own.
+        var feet: CGFloat { self == .morning ? 0.33 : 0.215 }
         var detail: String {
             switch self {
             case .tray: "The painting fills the screen. Answers come up in glass."
@@ -154,7 +156,12 @@
         private var page: some View {
             GeometryReader { screen in
                 VStack(spacing: 0) {
-                    Color.clear.frame(height: isTight ? 66 : screen.size.height * (look == .morning ? 0.305 : 0.17))
+                    // Just under Nudge's feet, which are measured from the very top of the screen.
+                    Color.clear.frame(
+                        height: isTight
+                            ? 66
+                            : (screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom)
+                                * look.feet + 4 - screen.safeAreaInsets.top)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             words
@@ -242,6 +249,7 @@
         private func round(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Image(systemName: icon).font(.body.weight(.semibold)).foregroundStyle(NudgeColor.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 44, height: 44)
                     .nudgeChromeGlass(in: .circle, onSoftPage: false)
             }
