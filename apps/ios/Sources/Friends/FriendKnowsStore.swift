@@ -56,28 +56,42 @@ import os
             }
     }
 
+    /// Shows what this phone last read, when nothing is showing (specs/020-offline, "Opening"). The server's answer
+    /// replaces it.
+    func openSaved() async {
+        guard known == nil, let copy = try? await SavedCopy.$reading.withValue(true, operation: { try await read() }),
+            known == nil
+        else { return }
+        known = copy
+    }
+
+    private func read() async throws -> Known {
+        let knows = try await api.getFriendNotes(path: .init(id: friendId)).ok.body.json.knows
+        return Known(
+            facts: knows.facts.map { Fact(lineId: $0.lineId, day: $0.day, text: $0.text, byYou: $0.by == .you) },
+            patterns: knows.patterns.map { Pattern(key: $0.key, text: $0.text) })
+    }
+
     func load() async {
         // What a × or a tap on a fact couldn't do stays until the next one.
         if known == nil { failure = nil }
         let before = wontUse.lines.union(wontUse.undoing)
         do {
-            let knows = try await api.getFriendNotes(path: .init(id: friendId)).ok.body.json.knows
-            var facts = knows.facts.map {
-                Fact(lineId: $0.lineId, day: $0.day, text: $0.text, byYou: $0.by == .you)
-            }
+            var read = try await read()
             // The server leaves out the ones just marked. Undo still needs them, each back in its place, also one tapped
             // while this was read.
             let marked = before.union(wontUse.lines).union(wontUse.undoing)
             for (at, old) in (known?.facts ?? []).enumerated()
-            where marked.contains(old.lineId) && !facts.contains(where: { $0.lineId == old.lineId }) {
-                facts.insert(old, at: min(at, facts.count))
+            where marked.contains(old.lineId) && !read.facts.contains(where: { $0.lineId == old.lineId }) {
+                read.facts.insert(old, at: min(at, read.facts.count))
             }
-            known = Known(facts: facts, patterns: knows.patterns.map { Pattern(key: $0.key, text: $0.text) })
+            known = read
         } catch {
             guard !Task.isCancelled else { return }
             Self.log.error("GET /v1/friends/:id/notes failed: \(String(describing: type(of: error)), privacy: .public)")
             // A card already showing stays as it is.
-            if known == nil { failure = "Couldn't reach Nudge. Check your connection, then try again." }
+            await openSaved()
+            if known == nil { failure = "Couldn't reach Nudge." }
         }
     }
 
@@ -111,21 +125,29 @@ import os
     func note(of lineId: String) async -> Note? {
         clearProblem()
         do {
-            var before: String?
-            repeat {
-                let page = try await api.listNotesByNote(query: .init(friendId: friendId, before: before)).ok.body.json
-                let notes = try page.notes.map { try Note($0) }
-                if let note = notes.first(where: { $0.lines.contains { $0.id == lineId } }) { return note }
-                before = page.more ? notes.last?.id : nil
-            } while before != nil
+            if let note = try await find(lineId) { return note }
             // Deleted or changed since the card was read.
             await load()
         } catch {
             // Another fact was tapped, or the page left.
             guard !Task.isCancelled else { return nil }
             Self.log.error("GET /v1/notes/list failed: \(String(describing: type(of: error)), privacy: .public)")
+            if let copy = try? await SavedCopy.$reading.withValue(true, operation: { try await find(lineId) }) {
+                return copy
+            }
             failure = "Couldn't reach Nudge. Check your connection, then try again."
         }
+        return nil
+    }
+
+    private func find(_ lineId: String) async throws -> Note? {
+        var before: String?
+        repeat {
+            let page = try await api.listNotesByNote(query: .init(friendId: friendId, before: before)).ok.body.json
+            let notes = try page.notes.map { try Note($0) }
+            if let note = notes.first(where: { $0.lines.contains { $0.id == lineId } }) { return note }
+            before = page.more ? notes.last?.id : nil
+        } while before != nil
         return nil
     }
 

@@ -124,7 +124,8 @@ struct FriendGroup: Identifiable, Equatable {
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
     /// list from before midnight never replaces today's (from CodeRabbit).
     private var readsStarted = 0
-    private var readShown = 0
+    /// Goes up each time the server's list shows: a friend's open page reads its own parts again then.
+    private(set) var readShown = 0
     @ObservationIgnored private var histories: [String: FriendHistoryStore] = [:]
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 

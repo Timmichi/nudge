@@ -102,8 +102,18 @@ extension FriendHistoryItem {
             (items, next) = read
         } catch {
             log(error)
+            await openSaved()
         }
         if !Task.isCancelled { isAnswered = true }
+    }
+
+    /// Shows the rows this phone last read, until the server's first answer (specs/020-offline, "Opening").
+    func openSaved() async {
+        guard !isAnswered,
+            let copy = try? await SavedCopy.$reading.withValue(true, operation: { try await page(after: nil) }),
+            !isAnswered
+        else { return }
+        (items, next, isAnswered) = (copy.items, copy.next, true)
     }
 
     /// The next page of older ones. With one already on its way, it waits for that one.

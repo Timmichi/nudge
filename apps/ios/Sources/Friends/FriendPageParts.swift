@@ -79,6 +79,13 @@ enum NudgesAbout {
 struct HistoryRead: Equatable {
     let isActive: Bool
     let friend: FriendItem
+    let friendsRead: Int
+}
+
+/// What makes the page read what Nudge knows and their notes again.
+struct NotesRead: Equatable {
+    let list: NoteListStore.State?
+    let friendsRead: Int
 }
 
 /// A choice on the friend's page still saving.
