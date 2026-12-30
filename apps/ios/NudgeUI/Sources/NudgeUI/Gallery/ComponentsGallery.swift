@@ -44,6 +44,7 @@ public struct ComponentsGallery: View {
                 StorySceneStates()
                 StoryWordsStates()
                 StorySpeechStates()
+                StoryFormStates()
                 Text("Flame going out, saved and out").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 FlameScreenStates()
