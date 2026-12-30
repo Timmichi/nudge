@@ -235,6 +235,7 @@ import os
         if case .couldntChange(let changes) = problem {
             // The toast goes while it's out, so a second tap doesn't send it twice.
             problem = nil
+            await beforeTryAgain()
             await change(changes)
         } else {
             await beforeTryAgain()
@@ -382,8 +383,11 @@ import os
             if kept?.isGone(id) == true { kept?.keepDeleted(nil, id: id) }
             deleted = true
             edited = false
-            unsent = false
-            keep()
+            // Words kept here that aren't this page's were typed after Undo, on the page opened since: they stay.
+            if unsent {
+                unsent = false
+                keep()
+            }
             waiting?.cancel()
             problem = nil
             return true

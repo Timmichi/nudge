@@ -139,6 +139,42 @@ import Testing
         #expect(store.message == nil)
     }
 
+    // Undo while the delete is out, then words typed, and the restore doesn't get through. Break: the first delete's
+    // answer taking those words off the phone, so they're lost when Nudge closes.
+    @Test func wordsTypedAfterUndoOutlastTheFirstDelete() async {
+        let server = FakeServer([Self.list, .offline])
+        let (store, slow, sending) = await undoneWhileSent(Self.gone, server: server)
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        let page = store.page(list.notes[1])
+        page.type("New words")
+        await page.flush()
+        server.answers = [Self.broken]
+        slow.release()
+        await sending.value
+        #expect(changes(server).last == "POST /v1/notes/one/b/restore")
+        #expect(KeptNotes(account: "ana", defaults: defaults).all["b"]?.lines.map(\.text) == ["New words"])
+    }
+
+    // A menu change on a note whose restore hasn't got through. Break: Try again sending only the change, which a note
+    // in Recently deleted refuses each time.
+    @Test func aMenuChangeWaitsForTheRestore() async {
+        let server = FakeServer([Self.list, Self.broken, Self.broken])
+        let store = await deleted(server)
+        await store.undoDelete()
+        guard case .loaded(let list) = store.state else { return #expect(Bool(false)) }
+        let page = store.page(list.notes[1])
+        server.answers = [.json(.notFound, #"{"error":"not_found"}"#)]
+        await page.change([
+            .init(line: "line-b", change: NoteLineChange(who: .init(said: "Sam", answer: "not_a_friend")))
+        ])
+        #expect(page.changeFailed)
+        let back = FakeServer.Answer.json(.ok, Self.note("b", "Words of b") + "}")
+        server.answers = [back, back]
+        await page.tryAgain()
+        #expect(changes(server).suffix(2) == ["POST /v1/notes/one/b/restore", "PATCH /v1/notes/lines/line-b"])
+        #expect(page.problem == nil)
+    }
+
     // Undo while the delete itself is out: the restore goes once that's answered. Break: the restore there first, so the
     // note ends up in Recently deleted and off the list.
     @Test func undoWhileTheDeleteIsSentRestoresItAfter() async {

@@ -808,17 +808,26 @@ import Testing
         #expect(waitingIds() == [] && store.refused.all.isEmpty)
     }
 
-    // Too late to undo, so it's done after all. Break: its stars missing and its bubble back until Today is read again.
-    @Test func tooLateToUndoIsDoneAgain() async throws {
+    // Too late to undo, so it's done after all, and Today is read again. Break: its stars missing and its bubble back;
+    // or its stars added twice, when the last read had them already.
+    @Test(arguments: [true, false]) func tooLateToUndoIsDoneAgain(counted: Bool) async throws {
         server.today = Self.today(["p1"])
         let store = await opened()
         server.then(.json(.internalServerError, "{}"), for: "/v1/bubbles/p1/done")
         await store.keep(try #require(item(store, "p1").promise))
+        let done = Self.today([], total: 180)
+        if counted { server.today = done }
         await store.undo(try #require(store.pill?.undo))
-        #expect(store.starTotal == 100 && open(store) == ["p1"])
+        #expect(store.starTotal == (counted ? 180 : 100))
 
+        server.today = done
         server.answers = [Self.kept("p1"), .json(.conflict, #"{"error":"too_late"}"#)]
+        let reads = server.requests.filter { $0.path == "/v1/today" }.count
         await store.sendWaiting()
+        for _ in 0..<2000 where server.requests.filter({ $0.path == "/v1/today" }).count == reads || store.settling {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        for _ in 0..<2000 where store.starTotal != 180 { try await Task.sleep(for: .milliseconds(1)) }
         #expect(store.starTotal == 180 && open(store) == [])
     }
 

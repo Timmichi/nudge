@@ -1470,8 +1470,8 @@ import SwiftUI
                 if !undone { moveStars(by: -change.stars) }
                 // Only too late to undo leaves what it made there for the later ones.
                 if arrived, reason == "too_late" {
-                    moveStars(by: change.stars)
-                    if change.leaves(on: serverBoard?.days.first?.date ?? "") { saved.insert(change.bubbleId) }
+                    // It's done after all, and the last read may have counted it already: Today is read again.
+                    readTooSoon = true
                     for later in later(than: change, undone: true) {
                         moveStars(by: later.stars)
                         waiting.change(later.id) {
