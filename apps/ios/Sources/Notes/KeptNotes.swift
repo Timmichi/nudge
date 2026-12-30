@@ -1,8 +1,9 @@
 import Foundation
+import Observation
 
 /// Words typed in notes and notes deleted that the server doesn't have yet, kept on this phone so no signal and iOS
 /// closing the app never lose them. Each account has its own, so another account on this phone never sees them.
-@MainActor final class KeptNotes {
+@MainActor @Observable final class KeptNotes {
     /// One note with words not saved yet.
     struct Kept: Codable {
         /// The note as the server last answered it: what the next save starts from.
@@ -29,11 +30,11 @@ import Foundation
     /// By the note's id, until the server answers.
     private(set) var deleted: [String: Deleted] = [:]
     /// The deletes out now, so none is sent twice at once.
-    var deletesOut: Set<String> = []
-    private let key: String
+    @ObservationIgnored var deletesOut: Set<String> = []
+    @ObservationIgnored private let key: String
     private var deletedKey: String { "\(key)-deleted" }
     /// nil once they're forgotten.
-    private var defaults: UserDefaults?
+    @ObservationIgnored private var defaults: UserDefaults?
 
     init(account: String, defaults: UserDefaults = .standard) {
         key = "notes-\(account)"

@@ -99,16 +99,17 @@ struct HomeView: View {
             api: api, waiting: waiting, refused: UnsentList(key: "refused-\(account)"), lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        _checkIn = State(
-            initialValue:
-                CheckInStore(source: CheckInCalls(api: api), account: account) {
-                    CheckInStore.today(shown: today.board?.days.first?.date)
-                })
+        let checkIn = CheckInStore(source: CheckInCalls(api: api), account: account) {
+            CheckInStore.today(shown: today.board?.days.first?.date)
+        }
+        _checkIn = State(initialValue: checkIn)
         _flameScreens = State(initialValue: FlameScreens(account: account))
         _comingUp = State(initialValue: ComingUpStore(api: api, waiting: waiting, lastUpdated: lastUpdated))
-        _notes = State(
-            initialValue: NoteListStore(
-                api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated))
+        let notes = NoteListStore(api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated)
+        _notes = State(initialValue: notes)
+        lastUpdated.waiting = { [weak notes, weak checkIn] in
+            waiting.all.count + (notes?.unsavedCount ?? 0) + (checkIn?.unsentCount ?? 0)
+        }
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -616,10 +617,10 @@ struct HomeView: View {
         await notes.load()
     }
 
-    /// Signing out saves the notes not saved yet, or asks when it can't.
+    /// Signing out saves what isn't saved yet, or asks when it can't.
     private var signingOut: SignOut {
         SignOut {
-            let first = await notes.sendBeforeSignOut()
+            let first = await SignOut.sending(notes: notes, today: today, checkIn: checkIn)
             if first == nil { await signOutClearing() }
             return first
         } anyway: {

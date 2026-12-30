@@ -53,8 +53,7 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
   hold hint stays on today only.
 - Drop on Promise opened the promise sheet filled in (F4; one tap from `specs/011-one-tap-promise`); Did it, Skip, Not today, Call it off by drop and on the
   sheets (F4, F5 task 12).
-- Quiet retries, then undo on screen with "Couldn't save · Try again" (F3, decided 2026-12-06). Did it and Skip
-  wait on the phone instead (`specs/020-offline`).
+- Quiet retries, then the answer waits on the phone and is sent later (`specs/020-offline`).
 - Sheets are the frosted, floating iOS 26 sheet (`NudgeSheet`), full height when swiped up.
 
 **Still to build:** Show up now (the drop pill on a promise, the buttons on both sheets), the

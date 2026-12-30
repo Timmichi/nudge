@@ -44,8 +44,9 @@ Not in F4: reminders ("Make it a reminder instead" shows with a small "Soon" tag
 pill "Reminders are coming soon" under the day strip and changes nothing until F11; placed as the final frame shows), the check-in and midnight (F7), repeating promises (F12), rhythm marks (F5), hold and drop
 (F6), shared promises (v1.1).
 
-A failed save is undone on screen: quiet retries, then "Couldn't save · Try again" (decided 2026-12-06),
-except Did it and Skip, which wait on the phone (`specs/020-offline`). Every call below is safe to repeat for that reason.
+A save that can't get through is tried again quietly, then waits on the phone and is sent later
+(`specs/020-offline`). What needs a connection is undone on screen, with "Couldn't save · Try again" (decided
+2026-12-06). Every call below is safe to repeat for that reason.
 
 ## Decided 2026-12-07
 

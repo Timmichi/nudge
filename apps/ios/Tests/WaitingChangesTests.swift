@@ -754,4 +754,41 @@ import Testing
         store.forgetWaiting()
         #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
     }
+
+    // Spec: "the line under the title counts them". Break: nothing on the screen saying Nudge couldn't be reached after a
+    // Did it on a page read a minute ago, "1 changes", or the count staying once they're saved.
+    @Test func theLineCountsWhatWaits() async throws {
+        server.today = Self.today(["p1", "p2"])
+        let waiting = UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults)
+        let line = LastUpdated()
+        line.waiting = { waiting.all.count }
+        let store = TodayStore(api: api, clock: clock, retryPause: .zero, waiting: waiting, lastUpdated: line)
+        await store.load()
+        #expect(line.line(for: .today) == nil)
+        await store.keep(try #require(item(store, "p1").promise))
+        #expect(line.line(for: .today) == "Can't reach Nudge · 1 change will save later")
+        await store.keep(try #require(item(store, "p2").promise))
+        #expect(line.line(for: .today) == "Can't reach Nudge · 2 changes will save later")
+
+        for id in ["p1", "p2"] { server.then(Self.kept(id), for: "/v1/bubbles/\(id)/done") }
+        await store.load()
+        #expect(waiting.all.isEmpty && line.line(for: .today) == nil)
+    }
+
+    // Spec, "Signing out": what waits is sent first, then it asks about what's left. Break: signed out with a Did it
+    // lost and nothing asked, or asked about one the server has just saved.
+    @Test func signingOutSendsWhatWaitsThenAsks() async throws {
+        server.today = Self.today(["p1"])
+        let store = await opened()
+        await store.keep(try #require(item(store, "p1").promise))
+        let notes = NoteListStore(
+            api: api, account: "ana", friends: { [] }, defaults: defaults, clock: ContinuousClock())
+        let checkIn = CheckInStore(source: CheckInServer([]), account: "ana", defaults: defaults) { "2026-12-08" }
+        #expect(await SignOut.sending(notes: notes, today: store, checkIn: checkIn) == .unsaved(0, changes: 1))
+        #expect(SignOut.question(0, changes: 1) == "1 change isn't saved yet. Sign out anyway?")
+        #expect(SignOut.question(1, changes: 1) == "2 changes aren't saved yet. Sign out anyway?")
+
+        server.then(Self.kept("p1"), for: "/v1/bubbles/p1/done")
+        #expect(await SignOut.sending(notes: notes, today: store, checkIn: checkIn) == nil)
+    }
 }
