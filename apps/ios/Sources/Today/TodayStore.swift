@@ -81,6 +81,8 @@ import SwiftUI
         /// The stars' chip total has these stars in it, so the header holds them back until they land. False for a
         /// total the store didn't take (an older answer arriving after a newer one, or no total known yet).
         let counted: Bool
+        /// The friends it was done with, who light up where the bubble was: only Sam, when only Sam's part was kept.
+        var friends: [TodayBoard.Friend] = []
     }
 
     private(set) var result: TodayBoard.Result?
@@ -581,17 +583,17 @@ import SwiftUI
     ) async {
         let actionId = UUID().uuidString
         let madeAt = Date.now
-        let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
-            plainName($0.shortName)
+        let picked = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }
+        let with = (picked.isEmpty ? promise.friends : picked).map {
+            TodayBoard.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId)
         }
-        let names = named.isEmpty ? promise.friends.map { plainName($0.shortName) } : named
         // By what the bubble shows, on whichever day it's kept from.
         let shown = board?.days.lazy.compactMap { $0.open.first(where: { $0.id == promise.id })?.stars }.first ?? 0
         // The bubble leaves Today unless friends not in `friendIds` are still on it ("I went anyway" keeps Priya's part).
         let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
         // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
-        let done = startDone(promise.id, promise.countsAs, with: PromiseItem.joined(names), shown: shown)
+        let done = startDone(promise.id, promise.countsAs, with: with, shown: shown)
         // Part of a promise, or one that answers a nudge too, still waits for Try again.
         let change =
             leaves && nudgeId == nil
@@ -643,11 +645,13 @@ import SwiftUI
 
     /// The header's stars move at once by what was `shown` (when the total is known); the answer then says the real
     /// total.
-    func startDone(_ bubbleId: String, _ countsAs: CountsAs, with names: String, shown: Int) -> Done {
+    func startDone(_ bubbleId: String, _ countsAs: CountsAs, with friends: [TodayBoard.Friend], shown: Int) -> Done {
         starMoves += 1
-        moment = Moment(bubbleId: bubbleId, kind: .done(stars: shown), counted: starTotal != nil)
+        moment = Moment(
+            bubbleId: bubbleId, kind: .done(stars: shown), counted: starTotal != nil, friends: friends)
         return Done(
-            bubbleId: bubbleId, countsAs: countsAs, names: names, moved: starTotal == nil ? 0 : shown, move: starMoves)
+            bubbleId: bubbleId, countsAs: countsAs, names: PromiseItem.joined(friends.map { plainName($0.shortName) }),
+            moved: starTotal == nil ? 0 : shown, move: starMoves)
     }
 
     /// Saved: the real stars, the bonus if earned, and the done pill. `undoing` is the bubble Undo takes back.
