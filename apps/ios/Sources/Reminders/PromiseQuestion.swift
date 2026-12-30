@@ -49,8 +49,11 @@ struct PromiseQuestion: Equatable {
 extension TodayStore {
     /// A new reminder is saved: asks its question, when it has one. Only over today's bubbles, where the question and its
     /// own have their place; a reminder made on another day, another tab or a friend's page stays a reminder.
+    /// shortcut: not asked with no connection, since a promise in a reminder's place needs one.
     func askToPromise(_ reminder: ReminderItem, friend: FriendItem?) {
-        guard tab == .today, shownDay == nil, friendPage == nil, board?.asksForAFriend == false else { return }
+        guard tab == .today, shownDay == nil, friendPage == nil, board?.asksForAFriend == false,
+            !waiting.all.contains(where: { $0.bubbleId == reminder.id })
+        else { return }
         question = PromiseQuestion(reminder, friend: friend)
     }
 

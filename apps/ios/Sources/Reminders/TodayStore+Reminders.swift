@@ -23,18 +23,37 @@ extension TodayStore {
     /// notification ask (`PushNotifications.askAfterSave`), as on the reminder card: it runs once this has saved with a
     /// ping to send. `save` has already read Today again, so the tray has the row.
     func remindMe(friendId: String?, what: String, askPush: () async -> Void = {}) async {
-        let actionId = UUID().uuidString
+        let fields = ReminderDraft(what: what, friendId: friendId)
+        let (change, made) = Self.making(fields, actionId: UUID().uuidString)
+        func pill(_ reminder: ReminderItem) -> Pill.Kind {
+            let title = reminder.pings.first.map { "Reminder at \(PromiseItem.clock($0.time))" } ?? "Reminder set"
+            return .note(title, detail: reminder.what)
+        }
         var pings = false
-        let saved = await save("Remind me", hiding: nil) { [api] in
-            await ReminderCalls.make(api, actionId: actionId, ReminderDraft(what: what, friendId: friendId))
+        await save("Remind me", hiding: nil, waiting: (change, pill(made))) { [api] in
+            await ReminderCalls.make(api, id: made.id, actionId: change.id, fields, madeAt: change.madeAt)
         } then: { [weak self] reminder in
             pings = !reminder.pings.isEmpty
-            let title = reminder.pings.first.map { "Reminder at \(PromiseItem.clock($0.time))" } ?? "Reminder set"
-            self?.show(
-                .note(title, detail: reminder.what),
-                undo: Undo(bubbleId: reminder.id, changeId: actionId, reminder: .made))
+            self?.show(pill(reminder), undo: Undo(bubbleId: reminder.id, changeId: change.id, reminder: .made))
         }
-        if saved, pings { await askPush() }
+        if pings || waiting[change.id] != nil { await askPush() }
+    }
+
+    /// Makes a reminder from its card. With no answer it's kept on this phone, and that counts as saved.
+    func makeReminder(_ fields: ReminderDraft, actionId: String) async -> Saving.Answer<ReminderItem> {
+        let (change, made) = Self.making(fields, actionId: actionId)
+        // shortcut: one that answers a nudge needs a connection, since the nudge can have been answered elsewhere.
+        let waits = fields.fromBubbleId == nil
+        if waits { _ = await startWaiting(change) }
+        let answer = await Saving.send("Make reminder", pause: retryPause, clock: clock) { [api] in
+            await ReminderCalls.make(api, id: made.id, actionId: actionId, fields, madeAt: change.madeAt)
+        }
+        return waits && stillWaits(change, after: answer.waitingForSignIn) ? .saved(made) : answer
+    }
+
+    private static func making(_ fields: ReminderDraft, actionId: String) -> (WaitingChange, ReminderItem) {
+        let made = ReminderItem(making: fields, id: actionId.lowercased())
+        return (WaitingChange(id: actionId, bubbleId: made.id, what: .makeReminder(made), madeAt: .now), made)
     }
 
     /// A change to keep on this phone until it's answered; nil for one that repeats.

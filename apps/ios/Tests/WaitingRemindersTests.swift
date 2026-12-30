@@ -191,4 +191,53 @@ import Testing
         #expect(kept.details == "About Friday" && store.board?.reminders.map(\.details) == ["About Friday"])
         #expect(waiting.all.count == 1)
     }
+
+    // Made on its card with no connection: in the tray for today, on Coming up for a later day, and sent once there's an
+    // answer, with the same id each time and when you made it. Break: the card held open on "Couldn't save · Try again",
+    // two reminders on the server, or one that reaches the server the next day saved for that day.
+    @Test(arguments: [0, 2]) func aReminderMadeWithNoConnectionIsKept(daysAhead: Int) async throws {
+        let (store, _) = try await opened()
+        let comingUp = ComingUpStore(api: api, waiting: waiting)
+        server.then(.json(.ok, #"{"days":[],"months":[],"noDayYet":[],"repeating":[]}"#), for: "/v1/coming-up")
+        await comingUp.load()
+        let day = LocalDay.adding(daysAhead, to: Self.today)
+        let fields = ReminderDraft(what: " Buy milk ", details: "", happensOn: day, pings: [])
+        let actionId = UUID().uuidString
+        guard case .saved(let made) = await store.makeReminder(fields, actionId: actionId) else {
+            Issue.record("The card stays open")
+            return
+        }
+        #expect(made.what == "Buy milk")
+        #expect(store.board?.reminders.map(\.id) == (daysAhead == 0 ? ["r1", made.id] : ["r1"]))
+        if daysAhead > 0 {
+            guard case .loaded(let days, _) = comingUp.state else {
+                return #expect(Bool(false), "Coming up isn't read")
+            }
+            #expect(days.map(\.date) == [day] && days.flatMap(\.reminders).map(\.id) == [made.id])
+        }
+        await store.load()
+        let bodies = sent(to: "/v1/reminders")
+        #expect(bodies.count > 1 && Set(bodies.map { $0["id"] }) == [made.id])
+        #expect(Set(bodies.map { $0["madeAt"] }).count == 1 && bodies.first?["madeAt"] != nil)
+        #expect(Set(bodies.map { $0["actionId"] }) == [actionId])
+    }
+
+    // Remind me with no connection: in the tray, with when it pings on the pill, and that ping is what's sent later, since
+    // the server's default would count from when it arrives. Undo takes it off the list. Break: "Couldn't save", or a ping
+    // that isn't the one the pill said.
+    @Test func remindMeWithNoConnectionKeepsItsPing() async throws {
+        let (store, _) = try await opened()
+        await store.remindMe(friendId: nil, what: "Basketball")
+        let made = try #require(store.board?.reminders.last)
+        let ping = try #require(made.pings.first)
+        #expect(made.what == "Basketball")
+        #expect(
+            store.pill?.kind == .note("Reminder at \(PromiseItem.clock(ping.time))", detail: "Basketball"))
+        await store.load()
+        let later = try #require(sent(to: "/v1/reminders").last)
+        #expect(later["pings"] == [["day": ping.day, "time": ping.time]] as [[String: String]] as AnyHashable)
+
+        await store.undo(try #require(store.pill?.undo))
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+    }
 }
