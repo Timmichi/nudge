@@ -77,6 +77,8 @@ struct Note: Codable, Equatable, Identifiable {
     /// The pages left with words still being sent, or that couldn't be saved, in the order they were left. Opening one
     /// again gives back the same page with its words, so a note never has two at once.
     private var open: [NotePageStore] = []
+    /// The notes Undo brought back while their delete was on its way: each is restored once that's answered.
+    private var restoreNext: Set<String> = []
     /// The page on screen.
     private(set) var showing: NotePageStore?
     /// Notes changed, deleted or put back here so far: with each, search looks again.
@@ -340,7 +342,9 @@ struct Note: Codable, Equatable, Identifiable {
         // The list shows while they're on their way.
         if list == nil, !open.isEmpty { await load() }
         for page in open where showing !== page { await finish(page) }
-        for gone in kept.deleted.values where !kept.deletesOut.contains(gone.note.id) {
+        for id in kept.deleted.keys.sorted() {
+            // Undo may have been tapped while the one before it was sent.
+            guard let gone = kept.deleted[id], !kept.deletesOut.contains(id) else { continue }
             await delete(make(gone.note), again: true)
         }
     }
@@ -402,7 +406,9 @@ struct Note: Codable, Equatable, Identifiable {
         remove(page.id)
         let gone = await page.delete()
         takeCrisis(page)
-        if gone {
+        if restoreNext.remove(page.id) != nil {
+            await restore(page.id, message)
+        } else if gone {
             // Again, for a list read before the delete got through.
             remove(page.id)
             if !again { show(.deleted(page.id)) }
@@ -433,12 +439,16 @@ struct Note: Codable, Equatable, Identifiable {
         }
     }
 
-    private func restore(_ id: String, _ shown: Message) async {
+    private func restore(_ id: String, _ shown: Message?) async {
         let waited = kept.deleted[id]
         kept.keepDeleted(nil, id: id)
         do {
             if let waited, waited.neverLeft {
                 put(waited.note)
+            } else if let waited, kept.deletesOut.contains(id) {
+                // The delete is on its way: a restore sent now could get there first and change nothing.
+                put(waited.note)
+                restoreNext.insert(id)
             } else {
                 put(try Note(await api.restoreOneNote(path: .init(id: id)).ok.body.json))
             }
@@ -453,6 +463,7 @@ struct Note: Codable, Equatable, Identifiable {
         } catch {
             Self.log.error(
                 "POST /v1/notes/one/:id/restore failed: \(String(describing: type(of: error)), privacy: .public)")
+            remove(id)
             if message == shown { show(.couldntRestore(id)) }
         }
     }

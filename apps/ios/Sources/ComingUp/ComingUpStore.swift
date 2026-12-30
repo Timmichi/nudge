@@ -124,14 +124,18 @@ struct ComingUpMonth: Identifiable, Equatable {
     private let waiting: UnsentList<WaitingChange>
     /// Reminders with No day yet, newest first (spec 012, point 6).
     var noDayYet: [ReminderItem] {
-        sinceRead.reduce(noDayYetRead) { list, change in
-            guard change.reminderUndo != nil, change.what != .tick(false) else { return list }
-            var rest = list.filter { $0.id != change.bubbleId }
-            if let reminder = change.reminder, reminder.day == nil {
-                rest.insert(reminder, at: list.firstIndex { $0.id == reminder.id } ?? 0)
+        var list = noDayYetRead
+        var ticked: Set<String> = []
+        for change in sinceRead where change.reminderUndo != nil {
+            if case .tick(let done) = change.what {
+                if done { ticked.insert(change.bubbleId) } else { ticked.remove(change.bubbleId) }
+                continue
             }
-            return rest
+            let place = list.firstIndex { $0.id == change.bubbleId } ?? 0
+            list.removeAll { $0.id == change.bubbleId }
+            if let reminder = change.reminder, reminder.day == nil { list.insert(reminder, at: place) }
         }
+        return list.filter { !ticked.contains($0.id) }
     }
     private var noDayYetRead: [ReminderItem] = []
     /// Everything that repeats and still has a date to come, soonest first (spec 016, rule 9).

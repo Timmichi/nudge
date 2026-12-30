@@ -270,6 +270,8 @@ import SwiftUI
     let waiting: UnsentList<WaitingChange>
     /// Of those, the ones on their way now.
     private var onTheirWay: Set<String> = []
+    /// The one of them that waited and is being sent now: nothing newer goes ahead of it.
+    private var goingOut: String?
     private var sendingWaiting: Task<Void, Never>?
     /// A read didn't wait for all of it: Today is read again once it's answered.
     private var readTooSoon = false
@@ -1146,7 +1148,7 @@ import SwiftUI
         if let change {
             // A second swipe goes in the first one's turn, ahead of what already waits for that turn to end.
             waiting.add([change.sent]) {
-                turn?.came == true && $0.bubbleId == change.sent.bubbleId && onTheirWay.contains($0.id)
+                turn?.came == true && $0.bubbleId == change.sent.bubbleId && isHeldBack($0.id)
             }
             onTheirWay.insert(change.sent.id)
         }
@@ -1276,10 +1278,13 @@ import SwiftUI
     /// it. Whether an earlier one is still to go first.
     func startWaiting(_ change: WaitingChange) async -> Bool {
         moveStars(by: change.stars)
-        waiting.add([change]) { $0.bubbleId == change.bubbleId && onTheirWay.contains($0.id) }
+        waiting.add([change]) { $0.bubbleId == change.bubbleId && isHeldBack($0.id) }
         onTheirWay.insert(change.id)
         return await isBehindAnother(change.bubbleId, before: change.id)
     }
+
+    /// Whether it was tapped but hasn't gone out, since it waits for something else about its bubble.
+    private func isHeldBack(_ id: String) -> Bool { onTheirWay.contains(id) && goingOut != id }
 
     /// Whether a change from a card, now that its send is over, stays on this phone: it does with no answer.
     func stillWaits<Value>(_ change: WaitingChange, after answer: Saving.Answer<Value>) -> Bool {
@@ -1306,10 +1311,11 @@ import SwiftUI
         if passingPill?.undo?.changeId == change.id { passingPill = nil }
     }
 
-    /// What it was going to make was never saved, so later changes to that go too, and its own pill is enough.
+    /// What it was going to make was never saved, or was undone, so later changes to that go too.
     private func dropLater(than change: WaitingChange) {
         guard let made = change.makes else { return }
-        for later in waiting.all where later.bubbles.contains(made) && !onTheirWay.contains(later.id) {
+        for later in waiting.all
+        where later.id != change.id && later.bubbles.contains(made) && !onTheirWay.contains(later.id) {
             if !later.undone { moveStars(by: -later.stars) }
             waiting.remove(later.id)
             if passingPill?.undo?.changeId == later.id { passingPill = nil }
@@ -1350,6 +1356,7 @@ import SwiftUI
     private func takeBack(_ id: String) async {
         guard let change = waiting[id], !change.undone else { return }
         moveStars(by: -change.stars)
+        dropLater(than: change)
         guard change.mayHaveArrived || onTheirWay.contains(id) else {
             waiting.remove(id)
             return redraw()
@@ -1401,6 +1408,7 @@ import SwiftUI
                 continue
             }
             onTheirWay.insert(id)
+            goingOut = id
             var answer = await change.send(api).waitingForSignIn
             // Read after the send: Undo may have been tapped meanwhile.
             let undone = waiting[id]?.undone == true
@@ -1408,6 +1416,7 @@ import SwiftUI
                 answer = await change.undo(api, changeId).waitingForSignIn
             }
             onTheirWay.remove(id)
+            goingOut = nil
             // Signed out meanwhile.
             guard waiting[id] != nil else { continue }
             if case .failed(let neverLeft) = answer {

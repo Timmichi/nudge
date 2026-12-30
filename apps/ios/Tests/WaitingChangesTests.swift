@@ -746,13 +746,18 @@ import Testing
         #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.map(\.bubbleId) == ["p1"])
     }
 
-    // Signing out leaves nothing of yours on the phone. Break: the next person's phone sending your Did it.
+    // Signing out leaves nothing of yours on the phone. Break: the next person's phone sending your Did it, or a promise's
+    // name kept in what the server refused.
     @Test func signingOutForgetsWhatsWaiting() async throws {
-        server.today = Self.today(["p1"])
+        server.today = Self.today(["p1", "p2"])
         let store = await opened()
-        await store.keep(try #require(item(store, "p1").promise))
+        for id in ["p1", "p2"] { await store.keep(try #require(item(store, id).promise)) }
+        server.then(.json(.conflict, #"{"error":"not_open"}"#), for: "/v1/bubbles/p1/done")
+        await store.load()
+        #expect(store.waiting.all.count == 1 && store.refused.all.count == 1)
         store.forgetWaiting()
         #expect(UnsentList<WaitingChange>(key: "changes-ana", defaults: defaults).all.isEmpty)
+        #expect(await opened().refused.all.isEmpty)
     }
 
     // Spec: "the line under the title counts them". Break: nothing on the screen saying Nudge couldn't be reached after a
