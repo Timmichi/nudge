@@ -1,0 +1,164 @@
+import Foundation
+import Testing
+
+@testable import Nudge
+
+/// Deleting a note with no connection, and bringing it back with Undo (specs/020-offline, "Saving").
+@MainActor struct WaitingNoteDeletesTests {
+    private let clock = ManualClock()
+    private let defaults = UserDefaults(suiteName: "note-deletes-\(UUID().uuidString)")!
+
+    /// The app as it opens: a new one reads what the last one kept.
+    private func store(_ server: FakeServer) -> NoteListStore {
+        let config = appConfig(apiBaseURL: "https://api.example.com")
+        return NoteListStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), account: "ana",
+            friends: { [] }, defaults: defaults, clock: clock)
+    }
+
+    private static func note(_ id: String, _ text: String) -> String {
+        #"{"id":"\#(id)","day":"2026-12-21","version":"v1","lines":[{"id":"line-\#(id)","text":"\#(text)","#
+            + #""writtenOn":"2026-12-21","tags":[],"unsure":[],"me":null,"dates":[],"known":null}]"#
+    }
+
+    private static func saved(_ text: String) -> FakeServer.Answer {
+        .json(.ok, note("b", text) + #","crisis":false}"#)
+    }
+
+    /// The server's list, which has all three until a delete reaches it.
+    private static let list = FakeServer.Answer.json(
+        .ok,
+        #"{"notes":[\#(["a", "b", "c"].map { note($0, "Words of \($0)") + "}" }.joined(separator: ","))],"more":false}"#
+    )
+    private static let gone = FakeServer.Answer.json(.noContent, "")
+    /// The server was reached and broke, so the delete may have gone through.
+    private static let broken = FakeServer.Answer.json(.internalServerError, "{}")
+
+    private func words(_ store: NoteListStore) -> [String] {
+        guard case .loaded(let list) = store.state else { return [] }
+        return list.notes.map { $0.lines[0].text }
+    }
+
+    private func changes(_ server: FakeServer) -> [String] {
+        server.requests.filter { $0.method != .get }.map { "\($0.method) \($0.path ?? "")" }
+    }
+
+    /// The list read, then its middle note swiped away with no connection, with these words typed in it first.
+    private func deleted(_ server: FakeServer, typed: String? = nil) async -> NoteListStore {
+        let store = store(server)
+        await store.load()
+        guard case .loaded(let list) = store.state else { return store }
+        if let typed {
+            let page = store.page(list.notes[1])
+            page.type(typed)
+            #expect(await page.delete())
+            await store.left(page)
+        } else {
+            await store.delete(list.notes[1])
+        }
+        return store
+    }
+
+    // Break: a note deleted with no connection back in the list with "Couldn't delete this note"; back once the app
+    // opens again; or never deleted on the server.
+    @Test func aNoteDeletedWithNoConnectionStaysGone() async {
+        let server = FakeServer([Self.list, .offline])
+        let first = await deleted(server)
+        #expect(first.message?.kind == .deleted("b"))
+        #expect(words(first) == ["Words of a", "Words of c"])
+
+        server.answers = [Self.list, .offline, Self.list]
+        let later = store(server)
+        await later.load()
+        #expect(words(later) == ["Words of a", "Words of c"])
+        await later.sendUnsent()
+        await later.load()
+        #expect(words(later) == ["Words of a", "Words of c"] && later.message == nil)
+
+        server.answers = [Self.gone]
+        await later.sendUnsent()
+        await later.sendUnsent()
+        #expect(changes(server) == Array(repeating: "DELETE /v1/notes/one/b", count: 3))
+        #expect(KeptNotes(account: "ana", defaults: defaults).deleted.isEmpty)
+    }
+
+    // Break: Undo asking the server to restore a note it never deleted, so it says "Couldn't restore your note"; the note
+    // back in another place; or deleted anyway once there's a connection.
+    @Test func undoOfAWaitingDeleteSendsNothing() async {
+        let server = FakeServer([Self.list, .offline])
+        let store = await deleted(server)
+        await store.undoDelete()
+        #expect(words(store) == ["Words of a", "Words of b", "Words of c"] && store.message == nil)
+        await store.sendUnsent()
+        #expect(changes(server) == ["DELETE /v1/notes/one/b"])
+    }
+
+    // Break: a delete whose answer was lost taken off the list by Undo and nothing more, so the note stays in Recently
+    // deleted.
+    @Test func undoOfADeleteThatMayHaveArrivedRestoresIt() async {
+        let server = FakeServer([Self.list, Self.broken])
+        let store = await deleted(server)
+        #expect(store.message?.kind == .deleted("b"))
+        server.answers = [.json(.ok, Self.note("b", "Words of b") + "}")]
+        await store.undoDelete()
+        #expect(changes(server) == ["DELETE /v1/notes/one/b", "POST /v1/notes/one/b/restore"])
+        #expect(words(store) == ["Words of a", "Words of b", "Words of c"])
+    }
+
+    // Break: words typed just before the delete lost, so Recently deleted has the note without them; or Undo bringing
+    // back the note as it was before them.
+    @Test(arguments: [true, false]) func itsWordsGoFirst(undone: Bool) async {
+        let server = FakeServer([Self.list, .offline])
+        let store = await deleted(server, typed: "Sam got the job")
+        #expect(changes(server) == ["PUT /v1/notes/one/b"])
+        #expect(words(store) == ["Words of a", "Words of c"])
+        if undone {
+            await store.undoDelete()
+            #expect(words(store) == ["Words of a", "Sam got the job", "Words of c"])
+        }
+        server.answers = [Self.saved("Sam got the job"), Self.gone]
+        await store.sendUnsent()
+        let sent = ["PUT /v1/notes/one/b", "PUT /v1/notes/one/b"]
+        #expect(changes(server) == (undone ? sent : sent + ["DELETE /v1/notes/one/b"]))
+        #expect(server.bodies.last { !$0.isEmpty }?.contains("Sam got the job") == true)
+    }
+
+    // Break: Undo while the words are on their way, and the delete still sent after them.
+    @Test func undoWhileItsWordsAreSentStopsTheDelete() async {
+        let server = FakeServer([Self.list, .offline])
+        let store = await deleted(server, typed: "Sam got the job")
+        let slow = FakeServer.Held(Self.saved("Sam got the job"))
+        server.answers = [.held(slow)]
+        let sending = Task { await store.sendUnsent() }
+        await slow.sent()
+        await store.undoDelete()
+        slow.release()
+        await sending.value
+        #expect(changes(server) == ["PUT /v1/notes/one/b", "PUT /v1/notes/one/b"])
+        #expect(words(store) == ["Words of a", "Sam got the job", "Words of c"])
+        #expect(store.message == nil)
+    }
+
+    // Break: a delete the server refuses later leaving the note gone here and still there, with nothing to say so.
+    @Test func aDeleteRefusedLaterComesBack() async {
+        let server = FakeServer([Self.list, .offline])
+        let store = await deleted(server)
+        server.answers = [.json(.badRequest, #"{"error":"bad_request"}"#)]
+        await store.sendUnsent()
+        #expect(words(store) == ["Words of a", "Words of b", "Words of c"])
+        guard case .couldntDelete(let note)? = store.message?.kind else { return #expect(Bool(false)) }
+        #expect(note.id == "b")
+    }
+
+    // Break: signing out losing a delete without asking; or the delete sent after you sign out anyway.
+    @Test func signingOutAsksAboutADeleteToo() async {
+        let server = FakeServer([Self.list, .offline])
+        let store = await deleted(server)
+        #expect(await store.sendBeforeSignOut() == .unsaved(1))
+        store.forget()
+        let sent = changes(server).count
+        await store.sendUnsent()
+        #expect(changes(server).count == sent)
+        #expect(KeptNotes(account: "ana", defaults: defaults).deleted.isEmpty)
+    }
+}
