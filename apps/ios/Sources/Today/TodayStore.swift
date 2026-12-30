@@ -529,7 +529,7 @@ import SwiftUI
     /// has it.
     func redraw() {
         guard let serverBoard else { return }
-        let waitingToGo = waiting.all.filter { !$0.undone }.map(\.bubbleId)
+        let waitingToGo = waiting.all.filter { !$0.undone && $0.leaves }.map(\.bubbleId)
         var board = serverBoard.hiding(saving.union(saved).union(waitingToGo))
         for (id, promise) in turning { board = board.promising(id, promise.sent, made: promise.made) }
         for (at, reminder) in board.reminders.enumerated() {
@@ -678,16 +678,20 @@ import SwiftUI
         let late = isLate(promise)
         // Read before it's saved: once it's let go, the flame is already out.
         let putsOut = (onItsDay || late) && board?.flameAtStake(promise) == true
-        let actionId = UUID().uuidString
+        let change = WaitingChange(
+            id: UUID().uuidString, bubbleId: promise.id, what: late ? .letGo : .callOff(onItsDay: onItsDay),
+            madeAt: .now)
+        let calledOffPill = Pill.Kind.note(putsOut ? "Let go · your flame is out" : "Called off", detail: promise.line)
         let started = ContinuousClock.now
-        return await save("Call off", hiding: promise.id) { [api] in
+        let isSaved = await save("Call off", hiding: promise.id, waiting: (change, calledOffPill)) { [api] in
             late
-                ? await PromiseCalls.letGo(api, id: promise.id, actionId: actionId)
-                : await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
+                ? await PromiseCalls.letGo(api, id: promise.id, actionId: change.id, madeAt: change.madeAt)
+                : await PromiseCalls.callOff(
+                    api, id: promise.id, actionId: change.id, onItsDay: onItsDay, madeAt: change.madeAt)
         } then: { [weak self] calledOff in
             guard let self else { return }
             self.show(
-                .note(putsOut ? "Let go · your flame is out" : "Called off", detail: promise.line),
+                calledOffPill,
                 undo: Self.undo(promise.id, calledOff.changeId, since: started))
             // The second date in a row: "Stop repeating…?", once Undo is gone.
             if calledOff.askToEnd, promise.repeats != nil { return self.askToStop(promise) }
@@ -695,6 +699,11 @@ import SwiftUI
             // never replaces a card being edited.
             if stillWant, self.sheet == nil { self.sheet = .stillWant(promise, flameOut: putsOut) }
         }
+        // Waiting on this phone: it asks the same.
+        if stillWant, sheet == nil, waiting[change.id]?.undone == false {
+            sheet = .stillWant(promise, flameOut: putsOut)
+        }
+        return isSaved
     }
 
     /// Call it off, from the card or a drop: before its day it's free and goes at once; on its day or late it lets
@@ -824,15 +833,16 @@ import SwiftUI
 
     /// Pick a new day: a new promise that makes up for this one.
     func newDay(_ promise: PromiseItem, day: String) async {
-        let newId = UUID().uuidString
-        await save("New day", hiding: nil) { [api] in
-            await PromiseCalls.newDay(api, id: promise.id, newId: newId, day: day)
+        let change = WaitingChange(
+            id: UUID().uuidString.lowercased(), bubbleId: promise.id, what: .newDay(day), madeAt: .now)
+        let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        // The new promise is for the friends whose part didn't happen, not always all of them: its words only.
+        let promised = Pill.Kind.note("Promised for \(when)", detail: promise.text)
+        await save("New day", hiding: nil, waiting: (change, promised)) { [api] in
+            await change.send(api)
         } then: { [weak self] _ in
-            guard let self else { return }
-            let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-            // The new promise is for the friends whose part didn't happen, not always all of them: its words only.
-            self.show(.note("Promised for \(when)", detail: promise.text))
-            self.askToNotify()
+            self?.show(promised)
+            self?.askToNotify()
         }
     }
 
@@ -1033,7 +1043,12 @@ import SwiftUI
         // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
         unanswered += 1
         await turn?.comes()
-        var answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
+        var answer: Saving.Answer<Value>
+        if let change, await isBehindAnother(change.sent) {
+            answer = .failed(neverLeft: true)
+        } else {
+            answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
+        }
         if let answered { answered() } else { turn?.end() }
         unanswered -= 1
         if let hiding { saving.remove(hiding) }
@@ -1051,7 +1066,9 @@ import SwiftUI
                 answerTab = startedOn
                 show(
                     change.pill,
-                    undo: Undo(bubbleId: change.sent.bubbleId, changeId: id, stars: change.sent.stars, waiting: true))
+                    undo: change.sent.hasUndo
+                        ? Undo(bubbleId: change.sent.bubbleId, changeId: id, stars: change.sent.stars, waiting: true)
+                        : nil)
                 answerTab = nil
                 return false
             }
@@ -1116,6 +1133,14 @@ import SwiftUI
         }
     }
 
+    /// Whether an earlier change to the same bubble still waits, once those have been sent: they go in the order made.
+    private func isBehindAnother(_ change: WaitingChange) async -> Bool {
+        func waits() -> Bool { waiting.all.prefix { $0.id != change.id }.contains { $0.bubbleId == change.bubbleId } }
+        guard waits() else { return false }
+        await sendWaiting()
+        return waits()
+    }
+
     /// Undo of a change still waiting: one the server can't have leaves the list; one it may have is undone there.
     private func takeBack(_ id: String) async {
         guard let change = waiting[id], !change.undone else { return }
@@ -1158,7 +1183,7 @@ import SwiftUI
             // Read after the send: Undo may have been tapped meanwhile.
             let undone = waiting[id]?.undone == true
             if undone, case .saved(let changeId) = answer {
-                answer = await PromiseCalls.undo(api, id: change.bubbleId, changeId: changeId)
+                answer = await PromiseCalls.undo(api, id: change.undoes, changeId: changeId)
                     .map { _ in changeId }.waitingForSignIn
             }
             onTheirWay.remove(id)
@@ -1177,9 +1202,9 @@ import SwiftUI
             starMoves += 1
             switch answer {
             case .saved(let changeId) where !undone:
-                saved.insert(change.bubbleId)
+                if change.leaves { saved.insert(change.bubbleId) }
                 if pill?.undo?.changeId == id {
-                    pill?.undo = Undo(bubbleId: change.bubbleId, changeId: changeId, stars: change.stars)
+                    pill?.undo = Undo(bubbleId: change.undoes, changeId: changeId, stars: change.stars)
                 }
             case .refused(let reason):
                 if !undone { moveStars(by: -change.stars) }

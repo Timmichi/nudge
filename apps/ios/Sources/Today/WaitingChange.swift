@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 
 /// An answer given on Today, kept on this phone until the server has answered it (specs/020-offline, "Saving"). It
 /// holds ids only, never a friend's name or a promise's words.
@@ -7,9 +8,16 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
         /// `day` is an earlier one ("I did it earlier"); nil is the day it was tapped.
         case done(friendIds: [String]?, day: String?)
         case skip
+        case callOff(onItsDay: Bool)
+        /// Called off once its day had passed.
+        case letGo
+        /// "We caught up", in place of the nudge to catch up with them.
+        case caughtUp(friendId: String, countsAs: CountsAs, day: String?)
+        /// Another day for one that was called off or missed: a new promise.
+        case newDay(String)
     }
 
-    /// The tap's id, the same on every try, so the server counts it once.
+    /// The tap's id, the same on every try, so the server counts it once. A new promise or a catch-up has it as its own.
     let id: String
     let bubbleId: String
     let what: What
@@ -22,6 +30,19 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
     /// Undo was tapped, but the server may have it: it's sent again to learn its change, then undone.
     var undone = false
 
+    /// Whether its bubble leaves Today. A new day's can still have someone else's part on it.
+    var leaves: Bool {
+        if case .newDay = what { false } else { true }
+    }
+
+    /// A new day has no Undo.
+    var hasUndo: Bool { leaves }
+
+    /// The bubble the server's Undo takes back: a catch-up made one of its own.
+    var undoes: String {
+        if case .caughtUp = what { id } else { bubbleId }
+    }
+
     /// Sends it, and answers the change Undo takes back.
     func send(_ api: Client) async -> Saving.Answer<String> {
         switch what {
@@ -30,6 +51,16 @@ struct WaitingChange: Codable, Equatable, Identifiable, Sendable {
                 api, id: bubbleId, actionId: id, friendIds: friendIds, day: day, madeAt: madeAt
             ).map(\.changeId)
         case .skip: await NudgeCalls.skip(api, id: bubbleId, actionId: id, madeAt: madeAt)
+        case .callOff(let onItsDay):
+            await PromiseCalls.callOff(api, id: bubbleId, actionId: id, onItsDay: onItsDay, madeAt: madeAt)
+                .map(\.changeId)
+        case .letGo: await PromiseCalls.letGo(api, id: bubbleId, actionId: id, madeAt: madeAt).map(\.changeId)
+        case .caughtUp(let friendId, let countsAs, let day):
+            await CatchUpCalls.caughtUp(
+                api, friendId: friendId, id: id, countsAs: countsAs, day: day, madeAt: madeAt
+            ).map(\.kept.changeId)
+        case .newDay(let day):
+            await PromiseCalls.newDay(api, id: bubbleId, newId: id, day: day, madeAt: madeAt).map { _ in id }
         }
     }
 }
