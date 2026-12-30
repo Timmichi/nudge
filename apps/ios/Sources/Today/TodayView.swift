@@ -87,6 +87,9 @@ struct TodayView: View {
     /// A bubble is held (spec F6): the strip dims, and the bottom's row (the action bar and the reminders button) gives
     /// its space to the hold stage.
     @State private var holding = false
+    @Environment(LastUpdated.self) private var lastUpdated: LastUpdated?
+    /// The line under the title. It waits while a bubble is held, so nothing moves under your finger.
+    @State private var offline: String?
     /// The live action the held bubble is over: its words show at the top of the screen.
     @State private var holdOver: HoldAction?
     /// The bubble that's over it.
@@ -174,6 +177,10 @@ struct TodayView: View {
             // The menu sits where it does on the other tabs' bars.
             .padding(.top, 2)
             .nudgeFadesUnderGlass()
+            OfflineLine(offline, onSoftPage: false)
+                .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
+                .nudgeFadesUnderGlass()
+                .onChange(of: holding ? offline : lastUpdated?.line(for: .today), initial: true) { offline = $1 }
             // The day being gone to from the moment the change starts, so the strip moves with the board sliding out
             // rather than after it (Tim, 2026-12-22).
             DayStrip(

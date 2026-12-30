@@ -85,6 +85,7 @@ struct Note: Codable, Equatable, Identifiable {
     /// Search, for this list's notes.
     let search: NoteSearch
     private let api: Client
+    private let lastUpdated: LastUpdated
     private let kept: KeptNotes
     private let friends: () -> [FriendItem]
     private let clock: any Clock<Duration>
@@ -93,11 +94,13 @@ struct Note: Codable, Equatable, Identifiable {
     /// - Parameters:
     ///   - account: who's signed in, so the words kept on this phone are theirs alone.
     ///   - friends: your friends, for the names in words not saved yet.
+    ///   - lastUpdated: told how each read of the list went.
     init(
         api: Client, account: String, friends: @escaping () -> [FriendItem], defaults: UserDefaults = .standard,
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(), lastUpdated: LastUpdated = LastUpdated()
     ) {
         self.api = api
+        self.lastUpdated = lastUpdated
         search = NoteSearch(api: api)
         self.friends = friends
         self.clock = clock
@@ -117,9 +120,12 @@ struct Note: Codable, Equatable, Identifiable {
         reads += 1
         let read = reads
         lastLoad = read
+        lastUpdated.started(.notes)
+        defer { lastUpdated.ended(.notes) }
         do {
             let fresh = try await page(before: nil)
-            guard read > lastChange, read > shown else { return }
+            guard read > shown, read > lastChange else { return }
+            lastUpdated.answered(.notes)
             // The first answer replaces the copy, which may still have notes deleted since.
             let onCopy = shown == 0
             shown = read
@@ -128,7 +134,10 @@ struct Note: Codable, Equatable, Identifiable {
             // The server doesn't have their words yet.
             for page in open where page.unsent && page.hasWords { place(page.note) }
         } catch {
-            guard !Task.isCancelled, read > lastChange, read > shown else { return }
+            guard !Task.isCancelled, read > shown else { return }
+            // A newer read on its way says how it went itself.
+            if read == lastLoad { lastUpdated.missed(.notes) }
+            guard read > lastChange else { return }
             Self.log.error("GET /v1/notes/list failed: \(String(describing: type(of: error)), privacy: .public)")
             // The end of the list, or of the copy, waits for this read, so it offers Try again.
             if whole || shown == 0 { moreFailed = true }
@@ -146,6 +155,7 @@ struct Note: Codable, Equatable, Identifiable {
         guard list == nil else { return true }
         guard let copy else { return false }
         state = .loaded(copy)
+        lastUpdated.opened(.notes)
         // The copy doesn't have their words.
         for page in open where page.unsent && page.hasWords { place(page.note) }
         return true

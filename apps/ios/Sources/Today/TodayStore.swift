@@ -187,6 +187,7 @@ import SwiftUI
     /// A day for Today to go to, by its place on the strip (0 is today, 1 tomorrow): a tapped notification.
     var goToDay: Int?
     let api: Client
+    private let lastUpdated: LastUpdated
     let clock: any Clock<Duration>
     let retryPause: Duration
     /// The saves behind "Couldn't save · Try again", each sent again with the same ids; `words` for a sheet's change.
@@ -254,10 +255,12 @@ import SwiftUI
     /// - Parameters:
     ///   - clock: what times the pill and the pauses between retries (a fake one in tests).
     ///   - showUps: where a Show up now that sent you out of Nudge waits for welcome back (a test's own defaults).
+    ///   - lastUpdated: told how each read went.
     init(
         api: Client, clock: any Clock<Duration> = ContinuousClock(), retryPause: Duration = .milliseconds(700),
-        showUps: ShowUpMemory = ShowUpMemory()
+        showUps: ShowUpMemory = ShowUpMemory(), lastUpdated: LastUpdated = LastUpdated()
     ) {
+        self.lastUpdated = lastUpdated
         self.api = api
         self.clock = clock
         self.retryPause = retryPause
@@ -375,6 +378,7 @@ import SwiftUI
         // The flame's screens wait for the server's board.
         fresh = false
         serverBoard = copy.board
+        lastUpdated.opened(.today)
         redraw()
         return true
     }
@@ -384,6 +388,8 @@ import SwiftUI
         let settled = saved
         readsStarted += 1
         let read = readsStarted
+        lastUpdated.started(.today)
+        defer { lastUpdated.ended(.today) }
         let moves = starMoves
         let loaded = await TodayBoard.load(from: api)
         // A newer load replaced this one (Try again, back from Settings, a new day, a save's own read): its answer is
@@ -391,11 +397,14 @@ import SwiftUI
         guard !Task.isCancelled, read > readShown else { return }
         readShown = read
         guard case .loaded(let board) = loaded else {
+            // A newer read on its way says how it went itself.
+            if read == readsStarted { lastUpdated.missed(.today) }
             let opened = await openSaved()
             if !opened { result = .failed }
             return
         }
         lastReadOn = nil
+        lastUpdated.answered(.today)
         // Saved before this read began, so this board already has them answered.
         saved.subtract(settled)
         turning = turning.filter { $0.value.made == nil }
