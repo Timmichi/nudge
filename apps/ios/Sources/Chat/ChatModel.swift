@@ -136,7 +136,8 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     }
 
     enum Body: Codable, Equatable, Sendable {
-        /// What you sent. `answered`: Nudge answered it, so it goes back as context; anything it refused never does.
+        /// What you sent. `answered`: Nudge answered it, so it goes back as context, as `unreached`
+        /// words do; anything it refused never does.
         case you(text: String, answered: Bool, change: Change?)
         /// Nudge's line. `turn`: the line and its cards as the next message sends them back; nil for the app's own
         /// fixed lines, which never go back.
@@ -185,6 +186,9 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     var picks: [MentionedText.Mark]?
     /// Nudge's reply is a talk reply: Copy and Retry go under it. Optional, so chats kept before it still load.
     var talk: Bool?
+    /// On your words, that Nudge couldn't be reached and you wrote something new instead of trying again: they go back
+    /// with the next message. Optional, so chats kept before it still load.
+    var unreached: Bool?
 }
 
 /// The chat's words that aren't the model's (spec 010, "Fixed words"), and how the app words a change.
@@ -357,6 +361,14 @@ extension ChatCalls.Answer {
     var isNew: Bool {
         switch self {
         case .cards, .talk, .ideas, .who, .feedback: true
+        default: false
+        }
+    }
+
+    /// Nudge read the message and wouldn't take it, so it never goes back with a later one.
+    var isRefusal: Bool {
+        switch self {
+        case .offTopic, .cannotHelp, .unclear: true
         default: false
         }
     }

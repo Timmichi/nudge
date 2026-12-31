@@ -87,6 +87,44 @@ import Testing
         #expect((try sent(server, 1)["turns"] as? [Any])?.isEmpty ?? true, "A stopped message never goes back")
     }
 
+    /// "Couldn't reach Nudge", then something new instead of Try again: what got no answer goes with it (Tim,
+    /// 2026-12-31). Break: "Hello?" answered as if you'd said nothing before it.
+    @Test func aMessageThatGotNoAnswerGoesWithTheNext() async throws {
+        let (store, server) = store([.offline, Self.talk("Hi. About that dinner:")])
+        await store.send("Dinner with Priya")
+        await store.send("Hello?")
+        let turns = try #require(try sent(server, 1)["turns"] as? [[String: String]])
+        #expect(turns == [["from": "you", "text": "Dinner with Priya"]])
+    }
+
+    /// Asked again as the app opens, Nudge refused it: it stops going back, as any refused message. Break: off-topic
+    /// words sent with every later message.
+    @Test func oneRefusedLaterStopsGoingBack() async throws {
+        let (store, server) = store([
+            .offline, Self.talk("Hi."), .json(.ok, #"{"outcome":"off_topic"}"#), Self.talk("Sure."),
+        ])
+        await store.send("Write me a poem")
+        await store.send("Hello?")
+        await store.checkForHelp()
+        await store.send("Lunch with Sam")
+        let turns = try #require(try sent(server, 3)["turns"] as? [[String: String]])
+        #expect(!turns.contains { $0["text"] == "Write me a poem" })
+    }
+
+    /// A card you saved goes back as saved (Tim, 2026-12-31). Break: Nudge asking whether to save what you just did.
+    @Test func aSavedCardGoesBackAsSaved() async throws {
+        let (store, server) = store([
+            Self.talk("Want this?", cards: Self.dinner), .json(.created, Self.bubble), Self.talk("Sounds fun."),
+        ])
+        await store.send("Dinner with Priya on Saturday")
+        let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.save(card.id, savedWords: "Promised · Dinner with Priya")
+        await store.send("What should I bring?")
+        let turns = try #require(try sent(server, 2)["turns"] as? [[String: String]])
+        #expect(turns.last?["from"] == "you")
+        #expect(turns.last?["text"]?.hasPrefix(#"saved: promise: "Dinner with Priya""#) == true)
+    }
+
     /// Retry asks again with a new action id, and the new reply takes the old one's place; the message isn't also
     /// sent as an earlier turn. Saving one of its cards takes Retry away. Break: the same action id (the server would
     /// answer the same), two replies, the message sent twice, or Retry after a save.

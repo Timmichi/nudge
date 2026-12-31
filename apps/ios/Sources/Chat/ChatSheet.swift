@@ -594,7 +594,9 @@ struct ChatSheet: View {
         case .you(let text, _, let change):
             YouSaid(
                 text,
-                change: change.map { change in ChangeLine(change.words, undone: change.undone) { store.undo(item.id) } }
+                change: change.map { change in ChangeLine(change.words, undone: change.undone) { store.undo(item.id) }
+                },
+                copy: { UIPasteboard.general.string = text }
             )
         case .nudge(let line, let fromAI, _):
             if line == ChatWords.unreachable, store.canTryAgain {
