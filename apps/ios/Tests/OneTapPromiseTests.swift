@@ -300,28 +300,18 @@ import Testing
         #expect(store.board?.item("n1") == nil)
     }
 
-    // Spec: if the save fails, the nudge is back as it was, and Try again changes Today at once again. Break: a promise
-    // on Today that the server never made, or the nudge gone.
+    // Spec 020, "Saving": if the server says no, the nudge is back as it was, with the reason. Break: a promise on Today
+    // that the server never made, or the nudge gone.
     @Test(arguments: ["2026-12-15", "2026-12-17"])
-    func aPromiseThatCouldntBeSavedPutsTheNudgeBack(_ day: String) async throws {
-        let clock = ManualClock()
-        let held = FakeServer.Held(.json(.ok, "{}"))
-        let (store, _) = await store(clock: clock, then: [.offline, .offline, .offline, .held(held), Self.today("")])
+    func aPromiseTheServerRefusesPutsTheNudgeBack(_ day: String) async throws {
+        let (store, _) = await store(then: [
+            .json(.conflict, #"{"error":"not_open"}"#), Self.today(Self.soup()),
+        ])
         let before = try #require(store.board?.item("n1"))
-        let promising = Task { await store.promise(before, on: day, today: "2026-12-15") }
-        for _ in 0..<2 {
-            await clock.waitForSleepers()
-            #expect(store.board?.item("n1") != before)
-            clock.advance(by: .seconds(1))
-        }
-        await promising.value
+        await store.promise(before, on: day, today: "2026-12-15")
         #expect(store.board?.item("n1") == before)
-        #expect(store.pill?.kind == .couldntSave)
-        let again = Task { await store.tryAgain() }
-        await held.sent()
-        #expect(store.board?.item("n1") != before)
-        held.release()
-        await again.value
+        #expect(
+            store.pill?.kind == .refused("Bring Noah some soup", why: "It was already answered.", next: false))
     }
 
     // While it saves there's no card to answer, so the bubble doesn't lift. Break (from /code-review): Call it off and
@@ -440,30 +430,28 @@ import Testing
         await first.value
     }
 
-    // Try again while a newer tap is still being saved sends nothing more. Break (from /code-review): its answer turning
-    // the bubble back into a nudge under the tap still out.
-    @Test func tryAgainLeavesATapStillBeingSaved() async throws {
+    // Spec 020, "Saving": with no connection the promise waits on the phone and nothing asks to try again; a no when it's
+    // sent puts the nudge back. Break: "Couldn't save · Try again", or a promise the server refused left on Today.
+    @Test func aPromiseThatWaitedAndWasRefusedPutsTheNudgeBack() async throws {
         let clock = ManualClock()
-        let held = FakeServer.Held(.json(.ok, Self.soup(kind: "promise", type: nil)))
         let (store, _) = await store(
             clock: clock,
             then: [
-                .offline, .offline, .offline, .held(held), .json(.badRequest, #"{"error":"bad_request"}"#), .offline,
+                .offline, .offline, .offline, .json(.conflict, #"{"error":"not_open"}"#), Self.today(Self.soup()),
             ])
-        let soup = try #require(store.board?.item("n1"))
-        let tap = { Task { await store.promise(soup, on: "2026-12-15", today: "2026-12-15") } }
-        let failing = tap()
+        let before = try #require(store.board?.item("n1"))
+        let promising = Task { await store.promise(before, on: "2026-12-15", today: "2026-12-15") }
         for _ in 0..<2 {
             await clock.waitForSleepers()
             clock.advance(by: .seconds(1))
         }
-        await failing.value
-        let second = tap()
-        await held.sent()
-        await store.tryAgain()
-        #expect(store.board?.item("n1")?.kind == .promise)
-        held.release()
-        await second.value
+        await promising.value
+        #expect(store.board?.item("n1")?.promise != nil)
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1"))
+        await store.load()
+        #expect(store.board?.item("n1") == before)
+        #expect(
+            store.pill?.kind == .refused("Bring Noah some soup", why: "It was already answered.", next: false))
     }
 
     // Undo's time runs from when the promise first goes, and stays there on a resend. Break (from /code-review): time

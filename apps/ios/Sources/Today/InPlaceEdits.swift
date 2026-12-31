@@ -50,6 +50,9 @@ import Observation
     private(set) var closed = false
     /// The date of a promise that repeats these are for; nil for any other bubble.
     let repeating: PromiseItem?
+    /// The promise as its card has it, and everyone the card can name: what shows while a change waits for a
+    /// connection. nil for what needs one.
+    var card: (promise: PromiseItem, known: [PromiseItem.Friend])?
     /// The changes wait for the question; an answer to the bubble (Did it) takes them along for this date only.
     var asks = false
     /// What's sent is for every date from today on, as picked on the question.

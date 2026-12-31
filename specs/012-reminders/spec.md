@@ -32,9 +32,9 @@ reminders tray and Nudge's own notifications.
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
    2026-12-22), and a ping whose time came while it was done isn't sent late. The latest swipe always wins and shows at
    once, however quick (Tim, 2026-12-23): swiped to done and straight back, or swiped again while the row is still green,
-   it shows what the last swipe asked for, and the saving follows behind, one at a time. If it can't be saved, the row
-   goes back to how the server has it, and Try again sends what the last swipe asked for. Undo of a tick shows at once
-   too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
+   it shows what the last swipe asked for, and the saving follows behind, one at a time. With no
+   connection the row keeps what the last swipe asked for, and it's sent later (`specs/020-offline`). Undo of a tick
+   shows at once too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
    The tray shows four rows and scrolls the rest: a drag that sets off up or down scrolls them wherever on a row it
    starts, and only one that sets off sideways swipes the row (Tim, 2026-12-23).
    Swiped left to delete, the red also shows faintly through the row itself, coming and going with the red beside it;
@@ -96,6 +96,9 @@ reminders tray and Nudge's own notifications.
    is due today, if you haven't caught up, but nobody already late: a call may not be enough for them. Two are about the
    flame (`specs/008-stars-streak`): at 6 PM on the second day someone is late, naming everyone late by two days or more,
    and at 10 AM on the third while this month's save is unused, naming those on their third. Several friends share one.
+   The 6 PM one also names today's promises that are still open and have no reminder today (Tim, 2026-12-28), so a promise
+   with no time of day isn't forgotten while you can still keep it. One whose reminder you turned off stays quiet.
+   One whose reminder can't come anymore (moved to today after its time, or the server was down) is named.
    A friend you have an open promise with, for their due day or before it, isn't named as due: the promise is. After 3 days without
    opening Nudge, the 8 PM one goes quiet until the next open. The 6 PM one still comes (Tim, 2026-12-29), so someone
    away hears when a friend is due. The flame's still come, since those 3 days are when it
@@ -142,8 +145,8 @@ DECIDED (Tim, 2026-12-23); how it looks still needs Tim's OK. The ★10 for fini
 - Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
   they were.
 - The evening review lists tomorrow's promises and due friends at the time set, once; the 6 PM one comes only while
-  someone due today is waiting. After 3 days without an open, the evening review stops until the next open; the 6 PM one
-  and the flame's come all the same, each once.
+  someone due today is waiting, or a promise for today with no reminder today is still open. After 3 days without an
+  open, the evening review stops until the next open; the 6 PM one and the flame's come all the same, each once.
 - Two accounts: B can't read, change, tick, move, delete or restore A's reminders (404, per route), and a device
   token sends only its owner's pings.
 - Retrying any call makes nothing twice: one reminder, one set of pings, one notification per ping.
@@ -338,9 +341,15 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
 - The words (Tim, 2026-12-26):
   - 8 PM: "Tomorrow: Basketball with Sam, and Leo is due" / "Moving or calling off a promise tonight won't count against
-    you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts."
-  - 6 PM: "Leo is due today" / "A call or a text is enough."
-  - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "A call or a text to Leo is enough."
+    you."; with nobody promised, "Leo is due tomorrow" / "Anything you do for Leo counts." Several
+    friends each need something, so for them this and both 6 PM ones say "Do something for Leo & Mom. Anything counts."
+    (2026-12-29)
+  - 6 PM: "Leo is due today" / "Anything you do for Leo counts." (Tim, 2026-12-29: it said "A call or a text is enough",
+    which reads as if a visit or a gift doesn't count)
+  - 6 PM, with a promise still open: "Promised for today: Call Leo" / "If you've done it, tap Did it in Nudge."; with a
+    friend due too, "Promised for today: Call Leo, and Mom is due" (Tim, 2026-12-28). Several are counted as in the 8 PM
+    one, "Promised for today: Call Leo, and 1 more plan" / "If you've done one, tap Did it in Nudge."
+  - 6 PM, second day late: "Today is the last day to save your 22-day flame" / "Anything you do for Leo counts."
   - 10 AM, third day late: "Your flame is going out" / "Catch up with Leo today and it stays at 22."
   - Both of the flame's, for a friend with a missed promise still to answer, which a call doesn't end (Tim, 2026-12-26),
     also when their due day was missed first:
@@ -360,6 +369,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - A friend's page listing that friend's reminders (it can already make one).
 - A reminder for several people (v1.1, with groups).
 - A master switch in Settings for all of Nudge's own notifications at once.
+- A repeating promise with no time of day whose reminder you turned on, then off again: it's saved as if you'd never
+  touched it, so 6 PM still names it. Staying quiet needs the repeat to keep that you turned it off.
 - A mark on each ping picked by hand. Until then the server guesses from the times (Smaller rules), so a ping picked at
   the promise's own time counts as the default, and a default a move shifted counts as picked.
 - Nudge's own look-ups in the chat don't know a promise's part of the day: to them, "Call Mom, Fri evening" is on Friday.

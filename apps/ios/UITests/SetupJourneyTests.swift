@@ -62,14 +62,25 @@ final class SetupJourneyTests: XCTestCase {
         tap(app.buttons["Coming up"].firstMatch)
         XCTAssertTrue(
             element(app, "Ask Leo how it went").waitForExistence(timeout: 10), "The day Nudge is back should be there")
+        XCTAssertTrue(element(app, "What's after today").waitForExistence(timeout: 5), "Coming up should have its tip")
+        attachScreenshot(named: "5-coming-up-tip")
+        tap(app.buttons["Got it"])
         attachScreenshot(named: "5-coming-up")
         tap(app.buttons["Friends"].firstMatch)
+        XCTAssertTrue(element(app, "to see more").waitForExistence(timeout: 5), "Friends should have its tip")
+        attachScreenshot(named: "6-friends-tip")
+        tap(app.buttons["Got it"])
         XCTAssertTrue(button(app, "Leo").waitForExistence(timeout: 5), "Leo should be in Friends")
         XCTAssertTrue(button(app, "Priya").exists, "The one you miss should be too")
         attachScreenshot(named: "6-friends")
         tap(app.buttons["Notes"].firstMatch)
         XCTAssertTrue(element(app, "wedding on").waitForExistence(timeout: 10), "The wedding should be a note")
+        XCTAssertTrue(element(app, "Keep what you learn").waitForExistence(timeout: 5), "Notes should have its tip")
+        attachScreenshot(named: "7-notes-tip")
+        tap(app.buttons["Got it"])
         attachScreenshot(named: "7-notes")
+        tap(app.buttons["Friends"].firstMatch)
+        XCTAssertFalse(element(app, "to see more").waitForExistence(timeout: 2), "A tip should show once")
     }
 
     /// Someone with an account goes straight in, and can change their mind first. Break: no way back to the setup, or the

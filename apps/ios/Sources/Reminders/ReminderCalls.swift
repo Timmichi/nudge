@@ -3,16 +3,18 @@ import NudgeUI
 import OpenAPIRuntime
 
 /// A reminder as the server has it (specs/012-reminders): one title, for a friend or Just me, and any number of pings.
-struct ReminderItem: Equatable, Sendable, Identifiable {
+struct ReminderItem: Codable, Equatable, Sendable, Identifiable {
     /// One notification: a calendar day and a clock time in your time zone ("2026-12-18", "09:00").
-    struct Ping: Equatable, Hashable, Sendable {
+    struct Ping: Codable, Equatable, Hashable, Sendable {
         let day: String
         let time: String
         /// Already sent: a change keeps it, and it can't be changed.
         var sent = false
+        /// Nudge's day it rings on: before 3 AM, the day before.
+        var nudgeDay: String? { ReminderWords.moment(self).map(NudgeDay.of) }
     }
     /// A new time of day leaves these as they are.
-    struct ByHand: Equatable, Sendable {
+    struct ByHand: Codable, Equatable, Sendable {
         let times: Bool
         let switched: Bool
     }
@@ -55,6 +57,37 @@ extension ReminderItem {
         return open
     }
 
+    /// A new one as its card has it, until the server does. Pings left to the server are today's default.
+    init(making fields: ReminderDraft, id: String, now: Date = .now) {
+        let usual = fields.happensOn == nil ? [ReminderCardPings.new(day: NudgeDay.of(now), now: now)] : []
+        self.init(id: id, what: "", details: "", pings: usual)
+        self = changed(to: fields)
+    }
+
+    /// As a change leaves it, until the server has that.
+    func changed(to fields: ReminderDraft) -> ReminderItem {
+        var changed = self
+        changed.friendId = fields.friendId
+        changed.what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.happensOn = fields.happensOn
+        changed.pings = fields.pings ?? pings
+        changed.day = changed.happensOn ?? changed.pings.compactMap(\.nudgeDay).max()
+        if changed.day != day { changed.daysLate = nil }
+        // Moved later it's off the tray until then, though a ping has rung. A first WHEN IT HAPPENS isn't a move.
+        let isFirst = day != nil && happensOn == nil && changed.pings == pings
+        if changed.happensOn != happensOn, let later = changed.day, later > day ?? "", !isFirst {
+            changed.pings.removeAll(where: \.sent)
+        }
+        return changed
+    }
+
+    /// In the tray on `today`, as the server works it out: with no day, or from its day or its first ping's.
+    func inTray(on today: String) -> Bool {
+        guard let day else { return true }
+        return ([day] + pings.compactMap(\.nudgeDay)).contains { $0 <= today }
+    }
+
     /// Search in Coming up (spec 012, point 6): its friend's name, its words and details.
     func matches(_ typed: String, friendName: String?) -> Bool {
         ([what, details] + [friendName].compactMap(\.self)).contains { $0.localizedStandardContains(typed) }
@@ -89,6 +122,15 @@ struct ReminderDraft: Equatable, Sendable {
     }
 }
 
+extension ReminderDraft {
+    /// As it is, to change some of it.
+    init(_ reminder: ReminderItem) {
+        self.init(
+            what: reminder.what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
+            pings: reminder.pings)
+    }
+}
+
 /// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
 /// one safe to repeat.
 enum ReminderCalls {
@@ -108,17 +150,22 @@ enum ReminderCalls {
 
     /// POST /v1/reminders. A resend with the same `actionId` answers the reminder already made. Refused with
     /// `past_ping` (a ping not in the future), `bad_request` (a day before today) or `not_found` (the friend is gone).
-    static func make(_ api: Client, actionId: String, _ fields: ReminderDraft) async -> Saving.Answer<ReminderItem> {
+    /// - Parameters:
+    ///   - id: the reminder's own, made on this phone.
+    ///   - madeAt: when you saved it: its day and pings are judged as of then.
+    static func make(
+        _ api: Client, id: String? = nil, actionId: String, _ fields: ReminderDraft, madeAt: Date? = nil
+    ) async -> Saving.Answer<ReminderItem> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             switch try await api.makeReminder(
                 body: .json(
                     .init(
-                        actionId: actionId, friendId: fields.friendId,
+                        id: id, actionId: actionId, friendId: fields.friendId,
                         what: fields.what.trimmingCharacters(in: .whitespacesAndNewlines),
                         details: details.isEmpty ? nil : details, happensOn: fields.happensOn,
                         pings: fields.pings?.map { .init(day: $0.day, time: $0.time) },
-                        fromBubbleId: fields.fromBubbleId)))
+                        fromBubbleId: fields.fromBubbleId, madeAt: madeAt)))
             {
             case .created(let made): return .saved(item(try made.body.json))
             case .ok(let resent): return .saved(item(try resent.body.json))
@@ -168,8 +215,10 @@ enum ReminderCalls {
     /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one. Sent with an `actionId`, it
     /// has an Undo (`undo`); any change ends the last one's. One date of a repeat goes to `RegularCalls.changeReminder`,
     /// and one that starts to repeat to `RegularCalls.makeReminder`.
+    /// `madeAt`: when you made the change; its day and pings are judged as of then.
     static func change(
-        _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now
+        _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now,
+        madeAt: Date? = nil
     ) async -> Saving.Answer<ReminderItem> {
         if let regularId = was.regularId {
             return await RegularCalls.changeReminder(api, was, of: regularId, to: fields, actionId: actionId)
@@ -188,7 +237,7 @@ enum ReminderCalls {
                 ? nil
                 : pings.filter { !$0.sent && (ReminderWords.moment($0).map { $0 > now } ?? true) }
                     .map { .init(day: $0.day, time: $0.time) },
-            remove: remove.isEmpty ? nil : remove)
+            remove: remove.isEmpty ? nil : remove, madeAt: madeAt)
         do {
             switch try await api.changeReminder(path: .init(id: was.id), body: .json(body)) {
             case .ok(let ok): return .saved(item(try ok.body.json))
@@ -228,10 +277,15 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// POST /v1/reminders/:id/new-day: one ping on `day` at 9 AM, or No day yet (nil). Undo with the same `actionId`.
-    static func newDay(_ api: Client, id: String, actionId: String, day: String?) async -> Saving.Answer<ReminderItem> {
+    /// POST /v1/reminders/:id/new-day: its pings move with it to `day`, or No day yet (nil) and none. Undo with the same
+    /// `actionId`. `madeAt`: when you tapped (nil: now).
+    static func newDay(
+        _ api: Client, id: String, actionId: String, day: String?, madeAt: Date? = nil
+    ) async -> Saving.Answer<ReminderItem> {
         do {
-            switch try await api.reminderNewDay(path: .init(id: id), body: .json(.init(actionId: actionId, day: day))) {
+            switch try await api.reminderNewDay(
+                path: .init(id: id), body: .json(.init(actionId: actionId, day: day, madeAt: madeAt)))
+            {
             case .ok(let ok): return .saved(item(try ok.body.json))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")

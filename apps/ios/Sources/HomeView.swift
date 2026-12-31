@@ -17,6 +17,7 @@ struct HomeView: View {
     @Binding private var asksToNotify: Bool
     /// The first setup is just done: Today offers its tour until you answer.
     @Binding private var offersTour: Bool
+    @Binding private var tipsDue: Set<TabBar.Tab>
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
@@ -84,29 +85,34 @@ struct HomeView: View {
     init(
         api: Client, account: String, isTestUser: Bool, copySaved: @escaping (TabBar.Tab) -> Date?,
         asksToNotify: Binding<Bool> = .constant(false), offersTour: Binding<Bool> = .constant(false),
+        tipsDue: Binding<Set<TabBar.Tab>> = .constant([]),
         signOut: @escaping () async -> Void
     ) {
         self.api = api
         self.isTestUser = isTestUser
         _asksToNotify = asksToNotify
         _offersTour = offersTour
+        _tipsDue = tipsDue
         self.signOut = signOut
         let lastUpdated = LastUpdated(copySaved: copySaved)
         _lastUpdated = State(initialValue: lastUpdated)
         let friends = FriendsStore(api: api, lastUpdated: lastUpdated)
-        let today = TodayStore(api: api, lastUpdated: lastUpdated)
+        let waiting = UnsentList<WaitingChange>(key: "changes-\(account)")
+        let today = TodayStore(
+            api: api, waiting: waiting, refused: UnsentList(key: "refused-\(account)"), lastUpdated: lastUpdated)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        _checkIn = State(
-            initialValue:
-                CheckInStore(source: CheckInCalls(api: api), account: account) {
-                    CheckInStore.today(shown: today.board?.days.first?.date)
-                })
+        let checkIn = CheckInStore(source: CheckInCalls(api: api), account: account) {
+            CheckInStore.today(shown: today.board?.days.first?.date)
+        }
+        _checkIn = State(initialValue: checkIn)
         _flameScreens = State(initialValue: FlameScreens(account: account))
-        _comingUp = State(initialValue: ComingUpStore(api: api, lastUpdated: lastUpdated))
-        _notes = State(
-            initialValue: NoteListStore(
-                api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated))
+        _comingUp = State(initialValue: ComingUpStore(api: api, waiting: waiting, lastUpdated: lastUpdated))
+        let notes = NoteListStore(api: api, account: account, friends: { friends.all }, lastUpdated: lastUpdated)
+        _notes = State(initialValue: notes)
+        lastUpdated.waiting = { [weak notes, weak checkIn] in
+            waiting.all.count + (notes?.unsavedCount ?? 0) + (checkIn?.unsentCount ?? 0)
+        }
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -214,7 +220,7 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
                             RemindersTray(store: today, photos: photos, friends: friends.all)),
-                        question: question,
+                        question: question, onTipDone: { tipsDue.remove($0) },
                         friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
@@ -257,7 +263,7 @@ struct HomeView: View {
                     .task(id: refresh) {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
-                        async let checkInRead: Void = checkIn.read()
+                        async let checkInRead: Void = readCheckIn()
                         async let notesRead: Void = readNotes()
                         _ = await (friendsRead, comingUpRead, checkInRead, notesRead)
                     }
@@ -286,7 +292,13 @@ struct HomeView: View {
                             signOut: signingOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
                             notificationsShown: $notificationsShown, aiConsent: aiConsent, setupShown: $setupShown,
-                            tourShown: $tourShown
+                            tourShown: Binding {
+                                tourShown
+                            } set: {
+                                tourShown = $0
+                                // "Show me around" brings the tabs' tips back too.
+                                if $0 { tipsDue = TabBar.Tab.withTips }
+                            }
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }
@@ -304,6 +316,7 @@ struct HomeView: View {
                     NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
                 )
                 .environment(\.crisisShown, crisisShown)
+                .environment(\.tipsDue, tipsNow)
                 .fullScreenCover(isPresented: $tourShown) { TourView { tourShown = false } }
                 .crisisScreen(
                     isPresented: Binding {
@@ -540,7 +553,7 @@ struct HomeView: View {
             // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
             checkIn.opensOnNextRead = true
             attempt += 1
-            Task { await checkIn.read() }
+            Task { await readCheckIn() }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
@@ -568,6 +581,15 @@ struct HomeView: View {
     /// The first setup's notification question, then the tour's offer (specs/019-first-setup).
     private var asksNow: Bool { asksToNotify && todayIsClear }
     private var offersNow: Bool { offersTour && !asksToNotify && todayIsClear }
+
+    /// A tab's tip waits while anything else is open, or a pill with its Undo shows.
+    private var tipsNow: Set<TabBar.Tab> {
+        let waits =
+            today.covered || chrome.searchOpen || today.sheet != nil || today.friendPage != nil
+            || today.question != nil || today.pill != nil || friends.done != nil || notes.message != nil
+            || !notes.unsaved.isEmpty || flameScreens.showing != nil
+        return waits ? [] : tipsDue
+    }
 
     /// Over the action bar, in the place of the make chips.
     private var question: AnyView? {
@@ -602,16 +624,22 @@ struct HomeView: View {
         noteKeyboard.raise(for: page, editing: editing) { notePage = page }
     }
 
+    /// What's waiting on this phone goes first, so the check-in never asks about something you did offline.
+    private func readCheckIn() async {
+        await today.sendWaiting()
+        await checkIn.read()
+    }
+
     /// Words that never reached the server go first, so the list read after has them.
     private func readNotes() async {
         await notes.sendUnsent()
         await notes.load()
     }
 
-    /// Signing out saves the notes not saved yet, or asks when it can't.
+    /// Signing out saves what isn't saved yet, or asks when it can't.
     private var signingOut: SignOut {
         SignOut {
-            let first = await notes.sendBeforeSignOut()
+            let first = await SignOut.sending(notes: notes, today: today, checkIn: checkIn)
             if first == nil { await signOutClearing() }
             return first
         } anyway: {
@@ -624,6 +652,7 @@ struct HomeView: View {
         chat.forget()
         notes.forget()
         checkIn.forget()
+        today.forgetWaiting()
         await signOut()
     }
 
@@ -656,6 +685,7 @@ struct HomeView: View {
             notes.forget()
             flameScreens.forget()
             checkIn.forget()
+            today.forgetWaiting()
         }
         return outcome
     }
@@ -694,7 +724,7 @@ struct HomeView: View {
             today.goToDay = 0
         case .checkIn:
             checkIn.opensOnNextRead = true
-            Task { await checkIn.read() }
+            Task { await readCheckIn() }
         case .notificationSettings:
             chrome.drawerOpen = false
             settingsShown = true

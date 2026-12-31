@@ -13,7 +13,7 @@ import type { Apns, Environment, Note } from "./apns.js";
 import { namesSql, savedNames, type StoredName } from "./shape.js";
 
 const CLAIM_MINUTES = 5;
-const LATE_MINUTES = 60;
+export const LATE_MINUTES = 60;
 
 export interface Due {
   id: string;

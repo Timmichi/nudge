@@ -26,7 +26,7 @@ import Observation
     private let source: any CheckInSource
     private let clock: any Clock<Duration>
     private let dayNow: () -> String
-    private let unsent: UnsentAnswers
+    private let unsent: UnsentList<CheckInSend>
     private var reads = 0
     private var sending: Task<Bool, Never>?
 
@@ -40,7 +40,7 @@ import Observation
         self.source = source
         self.clock = clock
         dayNow = today
-        unsent = UnsentAnswers(account: account, defaults: defaults)
+        unsent = UnsentList(key: "check-in-\(account)", defaults: defaults)
     }
 
     var today: String { dayNow() }
@@ -172,17 +172,18 @@ import Observation
             defer { sending = nil }
             // Answered on another phone since, or too long ago to ask: the server would let this one replace it.
             guard let waiting = await source.waiting() else { return false }
-            unsent.keep(rows: Set(waiting.map(\.id)))
+            let rows = Set(waiting.map(\.id))
+            unsent.keep { rows.contains($0.rowId) }
             var saved = false
             var tried: Set<String> = []
             while let next = unsent.all.first(where: { !tried.contains($0.actionId) }) {
                 tried.insert(next.actionId)
                 switch await source.answer(next) {
                 case .saved(let stars):
-                    unsent.remove(next)
+                    unsent.remove(next.id)
                     saved = true
                     NotificationCenter.default.post(name: StarsNow.moved, object: stars)
-                case .refused: unsent.remove(next)
+                case .refused: unsent.remove(next.id)
                 case .serverError: continue
                 case .failed: return saved
                 }
@@ -192,6 +193,9 @@ import Observation
         sending = task
         return await task.value
     }
+
+    /// Answers kept on this phone.
+    var unsentCount: Int { unsent.all.count }
 
     /// Signing out: the answers kept on this phone go.
     func forget() { unsent.forget() }

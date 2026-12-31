@@ -83,6 +83,8 @@ import os
 
     /// The list is read again too: closed from here and opened with no connection, Nudge shows its saved copy.
     var onReread: () async -> Void = {}
+    /// Try again sends what the words wait for first: an Undo of this note's delete.
+    var beforeTryAgain: () async -> Void = {}
     private let api: Client
     private let clock: any Clock<Duration>
     /// Where the words wait on this phone until they're saved.
@@ -91,6 +93,8 @@ import os
     private let friends: () -> [FriendItem]
     /// Typed since the last save was sent.
     private var edited = false
+    /// The last save got no answer, so the words go when there's a connection.
+    private var cutOff = false
     private var saving: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
     /// Saves and menu changes sent, so a read that started before one never lands over its answer.
@@ -98,8 +102,10 @@ import os
     private var rereading: Task<Void, Never>?
     /// Restore is out.
     private var restoring = false
-    /// Delete note went through: the page is in Recently deleted, and leaving it saves nothing.
+    /// Delete note went through, or waits for a connection: leaving the page saves nothing.
     private(set) var deleted = false
+    /// Undo took the delete back before it was sent.
+    private(set) var takenBack = false
     /// Delete note is out.
     private(set) var deleting = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
@@ -229,8 +235,10 @@ import os
         if case .couldntChange(let changes) = problem {
             // The toast goes while it's out, so a second tap doesn't send it twice.
             problem = nil
+            await beforeTryAgain()
             await change(changes)
         } else {
+            await beforeTryAgain()
             await save()
         }
     }
@@ -314,6 +322,12 @@ import os
     func save() async {
         while let out = saving { await out.value }
         guard edited, !deleted else { return }
+        // Undo of its delete still waits, so to the server it's in Recently deleted: the words go after that.
+        guard kept?.deleted[id]?.undone != true else {
+            cutOff = true
+            problem = .couldntSave
+            return
+        }
         // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
         let task = Task {
             await send(tries: 2)
@@ -324,34 +338,91 @@ import os
     }
 
     /// Delete note (spec 015, item 9): what's typed is saved first, so it waits in Recently deleted with the rest, then
-    /// the page goes there for 30 days. Answers whether it did; words that couldn't be saved stop it. An emptied one goes
-    /// with its last words.
+    /// the page goes there for 30 days. With no connection both wait on this phone (specs/020-offline, "Saving"). Answers
+    /// whether it's gone from the list; words the server won't take stop it. An emptied one goes with its last words.
     func delete() async -> Bool {
+        let neverLeft = kept?.deleted[id]?.neverLeft ?? true
+        // Deleted again after Undo, with the first delete or its restore still out: the list sees to it once that's
+        // answered.
+        if kept?.deletesOut.contains(id) == true {
+            keepDeleted(neverLeft: neverLeft)
+            return waits(neverLeft: neverLeft)
+        }
         deleting = true
-        defer { deleting = false }
+        kept?.deletesOut.insert(id)
+        defer {
+            deleting = false
+            kept?.deletesOut.remove(id)
+        }
+        // Kept before it's sent, so closing Nudge now doesn't lose it.
+        keepDeleted(neverLeft: neverLeft)
         await finish()
+        // Undo took it back meanwhile, or whoever was signed in left.
+        guard kept?.isGone(id) != false else {
+            takenBack = true
+            return false
+        }
         // Words that couldn't be saved would be lost for good: the page keeps them, with its Try again. A note already in
         // Recently deleted goes, as it was when it got there.
-        guard !unsent || !hasWords || problem == .inRecentlyDeleted else { return false }
+        guard !unsent || !hasWords || problem == .inRecentlyDeleted else {
+            if cutOff, kept != nil { return waits(neverLeft: neverLeft) }
+            kept?.keepDeleted(nil, id: id)
+            return false
+        }
         rereading?.cancel()
+        // From here the server may have it, whatever happens to the answer.
+        keepDeleted(neverLeft: false)
         do {
-            guard case .noContent = try await api.deleteOneNote(path: .init(id: id)) else { throw Refused() }
+            switch try await api.deleteOneNote(path: .init(id: id)) {
+            // Not there: deleted for good somewhere else, so it's gone all the same.
+            case .noContent, .notFound: break
+            case .unauthorized: throw Refused(answer: .refused("unauthorized"))
+            case .undocumented(let status, _): throw Refused(answer: Saving.undocumented(status))
+            }
+            // Undone meanwhile, it stays until it's restored.
+            if kept?.isGone(id) == true { kept?.keepDeleted(nil, id: id) }
             deleted = true
             edited = false
-            unsent = false
-            keep()
+            // Words kept here that aren't this page's were typed after Undo, on the page opened since: they stay.
+            if unsent {
+                unsent = false
+                keep()
+            }
             waiting?.cancel()
             problem = nil
             return true
         } catch {
             Self.log.error(
                 "DELETE /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            let answer = (error as? Refused)?.answer ?? Saving.thrown(error)
+            if case .failed(let unsent) = answer, kept != nil { return waits(neverLeft: neverLeft && unsent) }
+            takenBack = kept?.isGone(id) == false
+            kept?.keepDeleted(nil, id: id)
             problem = .couldntDelete
             return false
         }
     }
 
-    private struct Refused: Error {}
+    private struct Refused: Error { let answer: Saving.Answer<Saving.Saved> }
+
+    /// The delete waits on this phone for a connection, unless Undo took it back.
+    private func waits(neverLeft: Bool) -> Bool {
+        guard kept?.isGone(id) == true else {
+            if neverLeft { kept?.keepDeleted(nil, id: id) }
+            takenBack = true
+            return false
+        }
+        keepDeleted(neverLeft: neverLeft)
+        deleted = true
+        waiting?.cancel()
+        problem = nil
+        return true
+    }
+
+    private func keepDeleted(neverLeft: Bool) {
+        let note = Note(id: id, day: day, version: page.version, lines: page.lines)
+        kept?.keepDeleted(.init(note: note, neverLeft: neverLeft), id: id)
+    }
 
     /// Restore on "This note is in Recently deleted": its lines come back, with what was typed since.
     func restore() async {
@@ -451,6 +522,7 @@ import os
         let day = sent.compactMap { writtenOn[$0.id] }.min()
         let now = sent.filter { writtenOn[$0.id] ?? day == day }
         edited = false
+        cutOff = false
         sends += 1
         let new = Set(now.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
         // Until the answer comes, nothing says whether they need the crisis screen, also when iOS closes the app first.
@@ -490,6 +562,10 @@ import os
                 case .in_recently_deleted: problem = .inRecentlyDeleted
                 default: problem = .couldntSave
                 }
+            case .undocumented(let status, _):
+                unheard = known
+                if case .failed = Saving.undocumented(status) as Saving.Answer<Saving.Saved> { cutOff = true }
+                problem = .couldntSave
             default:
                 unheard = known
                 problem = .couldntSave
@@ -497,6 +573,7 @@ import os
         } catch {
             Self.log.error(
                 "PUT /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            if case .failed = Saving.thrown(error) as Saving.Answer<Saving.Saved> { cutOff = true }
             problem = .couldntSave
         }
         // Not saved: the words wait for Try again or the next keystroke.

@@ -23,7 +23,7 @@ struct CaughtUpSheet: View {
     @State private var day: String?
     @State private var today = Self.today()
     @State private var isSaving = false
-    /// A try went out and its answer didn't come back. It may have been saved, so what was sent stays as it was and
+    /// A try was refused, or its answer couldn't be read. It may have been saved, so what was sent stays as it was and
     /// Save sends the same again.
     @State private var problem: String?
     /// "Was this that call?", after Save: a short sheet over this one, which stays as you left it.
@@ -131,12 +131,17 @@ struct CaughtUpSheet: View {
         }
     }
 
-    /// Why it couldn't be saved; nil once it is.
+    /// Why it couldn't be saved; nil once it is, or once it waits for a connection.
     private func log(_ kind: CountsAs) async -> String? {
-        guard let made = await store.caughtUp(friend.id, id: id, countsAs: kind, remember: remember, day: day) else {
-            return "Couldn’t save that. Try again."
+        let answer = await store.caughtUp(
+            friend.id, name: plainName(friend.name), id: id, countsAs: kind, remember: remember, day: day, keptBy: board
+        )
+        switch answer {
+        case .saved(let made): saved(made)
+        // It waits on this phone, with a pill of its own.
+        case .failed: break
+        case .refused: return "Couldn’t save that. Try again."
         }
-        saved(made)
         return nil
     }
 

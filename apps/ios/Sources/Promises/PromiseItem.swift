@@ -3,9 +3,9 @@ import NudgeUI
 
 /// A promise as its card shows it, from any answer that carries one: Today, Coming up, or a change just saved
 /// (specs/005-promises, "A promise reads").
-struct PromiseItem: Equatable, Sendable, Identifiable {
+struct PromiseItem: Codable, Equatable, Sendable, Identifiable {
     /// A friend on the promise, with where their part stands.
-    struct Friend: Equatable, Sendable {
+    struct Friend: Codable, Equatable, Sendable {
         let id: String
         /// "Sam", or "Sam K." when two friends are called Sam.
         let shortName: String
@@ -17,7 +17,7 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     }
 
     /// How the promise repeats (specs/016-repeats): in the server's words ("Every Tue"), and the repeat's own id.
-    struct Repeats: Equatable, Sendable {
+    struct Repeats: Codable, Equatable, Sendable {
         let words: String
         let regularId: String
     }
@@ -54,6 +54,9 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
 
     /// What a one-line spot shows (a sheet's eyebrow, the Called off pill): the server's line, or the words alone.
     var line: String { shortSentence ?? text }
+
+    /// Its bubble's small line, as the server words it: "Promise · 6 PM".
+    var label: String { (["Promise"] + [when].compactMap { $0 }).joined(separator: " · ") }
 
     /// Remind me is on: the bubble shows a small bell.
     var reminds: Bool { reminder?.on == true }

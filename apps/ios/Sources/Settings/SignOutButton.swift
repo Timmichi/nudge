@@ -1,12 +1,13 @@
 import NudgeUI
 import SwiftUI
 
-/// How Sign out goes: notes not saved yet are sent first, and it asks before losing any (spec 015, "One running list").
+/// How Sign out goes: what isn't saved yet is sent first, and it asks before losing any (spec 015, "One running list", and
+/// specs/020-offline, "Saving").
 struct SignOut {
     /// What comes before signing out.
     enum First: Equatable {
-        /// Notes still not saved, which signing out would lose.
-        case unsaved(Int)
+        /// Notes and other changes still not saved, which signing out would lose.
+        case unsaved(_ notes: Int, changes: Int = 0)
         /// Words sent now need the crisis screen.
         case crisis
     }
@@ -15,9 +16,26 @@ struct SignOut {
     let orFirst: () async -> First?
     let anyway: () async -> Void
 
-    static func question(_ unsaved: Int) -> String {
-        unsaved == 1
-            ? "1 note isn't saved yet. Sign out anyway?" : "\(unsaved) notes aren't saved yet. Sign out anyway?"
+    /// Sends what's waiting on this phone for up to 5 seconds, all at once. Answers what comes first, if anything.
+    @MainActor static func sending(notes: NoteListStore, today: TodayStore, checkIn: CheckInStore) async -> First? {
+        let first = await notes.sendBeforeSignOut {
+            async let changes: Void = today.sendWaiting()
+            async let answers = checkIn.sendUnsent()
+            _ = await (changes, answers)
+        }
+        let changes = today.waiting.all.count + checkIn.unsentCount
+        switch first {
+        case .unsaved(let notes, _): return .unsaved(notes, changes: changes)
+        case nil where changes > 0: return .unsaved(0, changes: changes)
+        default: return first
+        }
+    }
+
+    static func question(_ notes: Int, changes: Int = 0) -> String {
+        let count = notes + changes
+        let what = changes == 0 ? "note" : "change"
+        return count == 1
+            ? "1 \(what) isn't saved yet. Sign out anyway?" : "\(count) \(what)s aren't saved yet. Sign out anyway?"
     }
 }
 
@@ -26,7 +44,7 @@ struct SignOutButton<Label: View>: View {
     let signOut: SignOut
     @ViewBuilder let label: (_ sending: Bool, _ tap: @escaping () -> Void) -> Label
     @State private var sending = false
-    @State private var unsaved = 0
+    @State private var question = ""
     @State private var asks = false
     @State private var crisisShown = false
 
@@ -44,15 +62,15 @@ struct SignOutButton<Label: View>: View {
                 let first = await signOut.orFirst()
                 sending = false
                 switch first {
-                case .unsaved(let notes):
-                    unsaved = notes
+                case .unsaved(let notes, let changes):
+                    question = SignOut.question(notes, changes: changes)
                     asks = true
                 case .crisis: crisisShown = true
                 case nil: break
                 }
             }
         }
-        .confirmationDialog(SignOut.question(unsaved), isPresented: $asks, titleVisibility: .visible) {
+        .confirmationDialog(question, isPresented: $asks, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await signOut.anyway() } }
             Button("Cancel", role: .cancel) {}
         }

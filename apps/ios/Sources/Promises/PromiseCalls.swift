@@ -47,13 +47,14 @@ enum PromiseCalls {
     }
 
     /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's). `day` is an
-    /// earlier one ("I did it earlier", on a late promise); nil is today.
+    /// earlier one ("I did it earlier", on a late promise); nil is the day of `madeAt`, when you tapped.
     static func keep(
-        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil
+        _ api: Client, id: String, actionId: String, friendIds: [String]?, day: String? = nil, madeAt: Date
     ) async -> Saving.Answer<Kept> {
         do {
             switch try await api.keepBubble(
-                path: .init(id: id), body: .json(.init(actionId: actionId, friendIds: friendIds, day: day)))
+                path: .init(id: id),
+                body: .json(.init(actionId: actionId, friendIds: friendIds, madeAt: madeAt, day: day)))
             {
             case .ok(let ok):
                 let body = try ok.body.json
@@ -80,11 +81,12 @@ enum PromiseCalls {
 
     /// POST /bubbles/:id/call-off: free before its day; on its day only with `countsAsBroken` (the midnight guard).
     static func callOff(
-        _ api: Client, id: String, actionId: String, onItsDay: Bool
+        _ api: Client, id: String, actionId: String, onItsDay: Bool, madeAt: Date
     ) async -> Saving.Answer<CalledOff> {
         do {
             switch try await api.callOffPromise(
-                path: .init(id: id), body: .json(.init(actionId: actionId, countsAsBroken: onItsDay ? true : nil)))
+                path: .init(id: id),
+                body: .json(.init(actionId: actionId, madeAt: madeAt, countsAsBroken: onItsDay ? true : nil)))
             {
             case .ok(let ok):
                 let body = try ok.body.json
@@ -99,9 +101,11 @@ enum PromiseCalls {
     }
 
     /// POST /bubbles/:id/let-go: calling off a promise once its day has passed.
-    static func letGo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<CalledOff> {
+    static func letGo(_ api: Client, id: String, actionId: String, madeAt: Date) async -> Saving.Answer<CalledOff> {
         do {
-            switch try await api.letGoPromise(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            switch try await api.letGoPromise(
+                path: .init(id: id), body: .json(.init(actionId: actionId, madeAt: madeAt)))
+            {
             case .ok(let ok): return .saved(CalledOff(changeId: try ok.body.json.changeId, askToEnd: false))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
@@ -147,10 +151,11 @@ enum PromiseCalls {
     /// POST /bubbles/:id/new-day: a new promise, with the app's id, that makes up for this one: only `friendIds`'
     /// parts, or every part that didn't happen when nil.
     static func newDay(
-        _ api: Client, id: String, newId: String, day: String, friendIds: [String]? = nil
+        _ api: Client, id: String, newId: String, day: String, friendIds: [String]? = nil, madeAt: Date? = nil
     ) async -> Saving.Answer<Saving.Saved> {
         do {
-            let body = Operations.pickNewDay.Input.Body.jsonPayload(id: newId, day: day, friendIds: friendIds)
+            let body = Operations.pickNewDay.Input.Body.jsonPayload(
+                id: newId, day: day, friendIds: friendIds, madeAt: madeAt)
             switch try await api.pickNewDay(path: .init(id: id), body: .json(body)) {
             case .ok, .created: return .saved(.init())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
@@ -223,7 +228,8 @@ enum PromiseCalls {
     /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (a chat card
     ///   with no pings of its own), `.on` is on at the default pings, `.off` switches it off, `.pings` replaces the default.
     static func make(
-        _ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil, fromReminderId: String? = nil
+        _ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil, fromReminderId: String? = nil,
+        madeAt: Date? = nil
     ) async -> Saving.Answer<Bool> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
@@ -239,7 +245,7 @@ enum PromiseCalls {
                         day: fields.day, time: fields.time,
                         partOfDay: fields.partOfDay.flatMap { .init(rawValue: $0.rawValue) },
                         place: fields.sentPlace, friendIds: fields.friendIds,
-                        reminder: reminder.map(\.sent), fromReminderId: fromReminderId)))
+                        reminder: reminder.map(\.sent), fromReminderId: fromReminderId, madeAt: madeAt)))
             {
             case .created: return .saved(true)
             case .ok: return .saved(false)
@@ -255,17 +261,17 @@ enum PromiseCalls {
     /// PATCH /bubbles/:id with only what changed from `before`; a new day goes with an action id, and answers the
     /// change Undo takes back (nil for an edit that isn't a move).
     static func change(
-        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
+        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields, madeAt: Date? = nil
     ) async -> Saving.Answer<String?> {
-        await changed(api, id: id, actionId: actionId, from: before, to: after).map(\.changeId)
+        await changed(api, id: id, actionId: actionId, from: before, to: after, madeAt: madeAt).map(\.changeId)
     }
 
     /// `change`, answering the server's whole answer: the bubble as it now is, and the move's change id.
     static func changed(
-        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
+        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields, madeAt: Date? = nil
     ) async -> Saving.Answer<Operations.changePromise.Output.Ok.Body.jsonPayload> {
         typealias Body = Operations.changePromise.Input.Body.jsonPayload
-        var body = Body()
+        var body = Body(madeAt: madeAt)
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
         if trim(after.text) != trim(before.text) { body.text = trim(after.text) }
         if trim(after.details) != trim(before.details) { body.details = trim(after.details) }
@@ -310,9 +316,9 @@ enum PromiseCalls {
     }
 
     /// DELETE /bubbles/:id: before its day, to Recently deleted for 30 days. Already deleted: the same answer.
-    static func delete(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
+    static func delete(_ api: Client, id: String, madeAt: Date? = nil) async -> Saving.Answer<Saving.Saved> {
         do {
-            switch try await api.deletePromise(path: .init(id: id)) {
+            switch try await api.deletePromise(path: .init(id: id), query: .init(madeAt: madeAt)) {
             case .noContent: return .saved(.init())
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -401,6 +407,28 @@ extension PromiseCalls.Fields {
     }
 }
 
+extension PromiseItem {
+    /// One made on this phone, before the server has answered for it.
+    init(id: String, _ fields: PromiseCalls.Fields, friends: [Friend]) {
+        self.init(
+            id: id, text: fields.text, details: fields.details, countsAs: fields.countsAs, day: fields.day,
+            time: fields.time, place: fields.sentPlace, keptYourWord: false, state: "open", friends: friends,
+            firstDay: fields.day, partOfDay: fields.partOfDay)
+    }
+
+    /// As changed on its card, before the server has answered. `known`: everyone the card can name.
+    func with(_ fields: PromiseCalls.Fields, known: [Friend]) -> PromiseItem {
+        PromiseItem(
+            id: id, text: fields.text, details: fields.details, countsAs: fields.countsAs, day: fields.day,
+            time: fields.time, place: fields.sentPlace,
+            keptYourWord: keptYourWord && firstDay.map { fields.day <= $0 } ?? false, state: state,
+            friends: fields.friendIds.compactMap { id in (friends + known).first { $0.id == id } }, firstDay: firstDay,
+            bonusStars: bonusStars,
+            reminder: reminder.map { RemindChange().shown(on: $0, from: .init(self), to: fields) },
+            partOfDay: fields.partOfDay)
+    }
+}
+
 extension PromiseCalls.Fields {
     /// Whether a save of `other` would leave these fields as they are: words trimmed, a place only where it's
     /// kept, anyone's order.
@@ -413,7 +441,7 @@ extension PromiseCalls.Fields {
 }
 
 /// A new promise's Remind me row (specs/012-reminders, spec 7).
-enum NewReminder: Equatable, Sendable {
+enum NewReminder: Codable, Equatable, Sendable {
     /// On at the server's default pings.
     case on
     case off

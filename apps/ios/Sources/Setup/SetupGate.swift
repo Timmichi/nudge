@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 
 /// Who sees the first setup (specs/019-first-setup, "Who sees it"): anyone signed out on a phone that hasn't finished it.
@@ -26,12 +27,17 @@ import Observation
     var offersTour: Bool {
         didSet { defaults.set(offersTour, forKey: Self.offersTourKey) }
     }
+    /// The tabs that still have their tip to show. Kept on this phone.
+    var tipsDue: Set<TabBar.Tab> {
+        didSet { defaults.set(tipsDue.map(\.rawValue), forKey: Self.tipsDueKey) }
+    }
     private let defaults: UserDefaults
 
     static let finishedKey = "so.trynudge.app.setupFinished"
     static let underWayKey = "so.trynudge.app.setupUnderWay"
     static let asksToNotifyKey = "so.trynudge.app.setupAsksToNotify"
     static let offersTourKey = "so.trynudge.app.setupOffersTour"
+    static let tipsDueKey = "so.trynudge.app.setupTipsDue"
 
     init(defaults: UserDefaults = .standard, arguments: [String] = CommandLine.arguments) {
         self.defaults = defaults
@@ -39,12 +45,14 @@ import Observation
         isUnderWay = defaults.bool(forKey: Self.underWayKey)
         asksToNotify = defaults.bool(forKey: Self.asksToNotifyKey)
         offersTour = defaults.bool(forKey: Self.offersTourKey)
+        tipsDue = Set((defaults.stringArray(forKey: Self.tipsDueKey) ?? []).compactMap(TabBar.Tab.init))
         #if DEBUG
             // UI tests start signed out, at the plain sign-in unless they ask for the setup.
             if arguments.contains(SessionStore.resetSessionArgument) {
                 isFinished = !arguments.contains(Self.setupArgument)
                 asksToNotify = false
                 offersTour = false
+                tipsDue = []
             }
         #endif
     }
@@ -62,9 +70,10 @@ import Observation
     /// Follows the sign-in state as it changes.
     func follow(_ state: SessionStore.State?) {
         if state == .signedOut {
-            // Both were for that account; the next one to sign in may have saved nothing, or know its way around.
+            // All were for that account; the next one to sign in may have saved nothing, or know its way around.
             asksToNotify = false
             offersTour = false
+            tipsDue = []
             // Signed out on the last screens: nothing on them works without an account.
             if isSaved { isFinished = true }
         }
@@ -80,6 +89,7 @@ import Observation
     func saved() {
         isSaved = true
         offersTour = true
+        tipsDue = TabBar.Tab.withTips
         defaults.set(true, forKey: Self.finishedKey)
     }
 

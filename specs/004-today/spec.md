@@ -183,7 +183,8 @@ Someone else's bubble never appears; the two-account test checks B's board never
 - **For F4 and F6: an action that fails to save is undone on screen.** The app retries it quietly a couple of times;
   if it still fails, it rolls back on screen (the bubble returns to its place, the stars and streak go back) and
   shows the pill "Couldn't save · Try again". Founder: "show a pill error and show reverse, like the action. It should
-  undo the action. The bubble should come back, and it should say 'Try again'".
+  undo the action. The bubble should come back, and it should say 'Try again'". Since 2026-12-29 that's
+  only for what needs a connection; everything else waits on the phone and is sent later (`specs/020-offline`).
 - The phone's time zone sent with `GET /v1/today` itself, so the board never depends on the last `PUT /v1/me` having
   landed (a lost reply, a failed send while travelling). Until then, Today reloads after a send in the zone the
   server is known to have (CodeRabbit on #114 and #115).
