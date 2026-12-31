@@ -351,7 +351,8 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   go back." and "**A day at Point Reyes** Noah said in October that he's never seen the lighthouse.", then "Want to
   plan one of these?".
 - **Word by word.** The phone types out the finished, checked answer word by word, about 40 words a second and never
-  longer than 1.5 seconds in all; cards show once the words are done. With Reduce Motion the reply shows whole. The
+  longer than 1.5 seconds in all; its cards show with the first word (Tim, 2026-12-31: a card that came after them felt
+  late), and nothing moves, since the words to come keep their place. With Reduce Motion the reply shows whole. The
   server doesn't change: it still checks the whole answer before sending it, so nothing shows that is later taken
   back. While Nudge works, its mark breathes where the reply will go ("While Nudge works", below), and Send becomes
   Stop: Stop drops the answer when it comes, and the message still counts toward the day's 100. Real streaming is a
