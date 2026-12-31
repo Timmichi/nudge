@@ -84,6 +84,9 @@ change nothing the chat does until L6 offers the tools.
 - [ ] **W1 and on. Write tools, one per PR, each after its own OK** (`tools.md`, "Write tools"): `propose_change`,
   `propose_call_off`, `propose_done`, `propose_delete`, then `find_deleted` and `propose_restore`. Each needs its card
   in NudgeUI (F's OK) and the answer form's new card kind (an API change, F's OK) first.
+- [ ] **B1. A plan and something to do before it get two cards** (spec, "A plan, and something to do before it"; after
+  Tim's OK). The chat's instructions in `ai/tell.ts`, and the 8 cases in the spec's Tests table. Shows: the hot cocoa run
+  message gives a promise on Jan 25 and a reminder on Jan 20; "Dinner with Noah Friday at 7" still gives one card.
 - [ ] **8. F: the setup steps in `plan.md`.** I'll give the clicks.
 - [ ] **9. F: on your iPhone,** talk to Nudge for a day; then the pre-launch attack scan.
 - [ ] **10. Close F9:** tick `spec.md`'s criteria, each with its test or your check.

@@ -50,6 +50,7 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Reminder with a time | Remind me tomorrow at 9am to buy flowers for Mom | Reminder, Mom, pings tomorrow 9 AM |
 | Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, on Sunday, no ping (rule 6) |
 | Reminder, no day | Remind me to call Sam | Reminder, Sam, no ping made up, ping Needed |
+| A plan and something to do first (draft) | Doing the cocoa run with Priya on 1/25, need to sign up by 1/20 | Promise, Priya, Jan 25; and a reminder, Priya, on Jan 20, no ping |
 | Note | Noah just got a puppy named Biscuit | Note for Noah |
 | News | Noah's moving to Lisbon in March | Note for Noah and a reminder in March, no ping (rule 6) |
 | Change the day | make it Sunday | Only the day changes |
@@ -71,7 +72,8 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Didn't catch that | J, Hhjk | "I didn't catch that…", no card (rule 10) |
 
 **Both directions.** A row also fails when Nudge proposes something it shouldn't: "remind me…" never makes a
-promise; a note or news never makes a promise; a change never adds a second card.
+promise (draft exception: the message also names a plan with a friend and its day; spec.md, "A plan, and something to do
+before it"); a note or news never makes a promise; a change never adds a second card.
 
 **Phrasing styles.** Each row's phrasings mix these: plain ("Dinner with Noah Friday at 7"), short or casual ("dinner
 w noah fri 7"), a typo or misspelled name ("Noa"), spoken with fillers ("um so dinner with noah on like friday at

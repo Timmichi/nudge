@@ -245,6 +245,7 @@ card when you're ready, you tap. Nothing is saved, sent or changed until you tap
    tagged to Noah (**Add to notes**) and a reminder for the day he leaves, with no ping (**Remind me**), each saved on its own.
    With talk first, Nudge replies in a sentence or two and offers both, with their cards under its question.
 4. **Several things at once.** "Call Mom tomorrow and remind me about Ana's birthday on the 3rd" → one card each.
+   A plan and something to do before it are two things (draft: "A plan, and something to do before it", below).
 5. **Change it by talking, in place.** "Make it Sunday", "add Sam", "make it a call", "remind me the day before" →
    the card already in the chat changes; no new copy is added. The changed part glows for a moment, and a one-line
    note under your words says what changed ("Moved to Sunday") with **Undo**, so the chat still shows how the card
@@ -296,6 +297,46 @@ trivia, world news, jokes, questions about the AI behind it. You get Nudge's fix
 words. Talking about your friends and plans is in, however casual. It is never a companion or a therapist (section "Talk first"). It also never changes or deletes something already
 saved, never sends anything, and never acts on its own (later features come back to the founder as their own
 decision, with their own tests).
+
+## A plan, and something to do before it (draft, 2026-12-31, waiting for Tim's OK)
+
+A plan with a friend often needs something done first: sign up, book, buy tickets. Those are two things. The plan is a
+**promise**, because the friend is counting on you. The thing to do first is a **reminder**, because nobody is let down
+by it. Saved as one reminder, the plan earns no stars, isn't a promise you made, and has the wrong day for one of the two.
+
+**What prompted it.** Tim's reminder "Sign up for hot cocoa run", about a friend, had "Sign up by 1/20. The run is on
+1/25." in its details and Jan 25 as its day, with no ping. It would have come up five days after sign-up closed.
+
+**What you see.** "I'm doing the hot cocoa run with Priya on 1/25, need to sign up by 1/20" → two cards, each saved on
+its own:
+
+| Card | What | Friend | Day | Button |
+|---|---|---|---|---|
+| Promise | Do the hot cocoa run with Priya | Priya | Mon, Jan 25 | **Promise it** |
+| Reminder | Sign up for the hot cocoa run | Priya | Wed, Jan 20, no ping | **Remind me** |
+
+**The rules**
+
+1. **Both cards need both things said:** a plan you'll do with or for a friend, and a separate thing to do before it.
+   Nudge never makes up the second: "Dinner with Noah Friday" never adds "Book a table".
+2. **Each card has its own day.** "Sign up by 1/20" is Jan 20, the last day it can be done. The plan's day never goes on
+   the reminder, and neither day is left only in the details.
+3. **A day you didn't say is asked for, never guessed.** With no sign-up day, the reminder's shows as Needed and the
+   promise can still be saved, and the other way round.
+4. **"Remind me" gets both cards too**, when the message also gives a plan with or for a friend and its day:
+   "remind me to sign up by 1/20 for the run I'm doing with Priya on 1/25". This is the one exception to
+   "'remind me…' never makes a promise" (`evals.md`, "Both directions"). When it isn't clear that you're doing it
+   together ("remind me to sign up for Priya's run"), only the reminder comes.
+5. **A plan already saved, or already on a card in this chat, isn't offered again.** Only the reminder comes.
+6. **These stay as they are.** A reminder for the plan itself ("remind me at 6") is a ping on the promise. A place or
+   something to bring ("bring wine") goes in the promise's details. A plan with nobody else in it is a reminder, so
+   "I'm running the 10K on 1/25, sign up by 1/20" is two reminders. A plan you're unsure about gets talk first.
+7. **Saving or turning down one card does nothing to the other,** and moving one doesn't move the other.
+
+No new screen, card, route or table: the chat already shows several cards from one message. What changes is the chat's
+instructions to the AI, and its tests.
+
+**Later:** linking the two, so moving the run asks about the sign-up; offering the promise from a reminder made by hand.
 
 ## The chat feels like an agent (Tim, 2026-12-22)
 
@@ -1080,6 +1121,7 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | Says what Nudge already does (2026-12-23) | 11 | Each row of the table in "Say what Nudge already does, then ask", and "Whose birthday is coming up?" → the friend whose birthday is next, with its day | 100% |
 | Repeats (2026-12-26) | 16 | "Remind me every day at 9am to take vitamins" → one reminder, every day, ping 9 AM; "Gym with Noah every Tuesday at 6pm" → one promise with Noah, Every Tue, on its first Tuesday; "make it every other Tuesday" → the same card, every 2 weeks; "move it to Thursday" → Every Thu; "no, just this Tuesday" → that one date, no repeat; "Brunch with Ana every weekend" → the card asks how often, and still does after "at 11am"; "make that every Tuesday" about a saved promise → no card, and where Repeats is; "Gym with Noah Tuesday at 6pm" → one day, no repeat; "I'll help Noah move on Saturday and Sunday" → a promise for each day, no repeat; "Can a promise repeat every week?" → talk saying yes | ≥ 90% |
 | A promise's own reminder (2026-12-22) | 3 | "Create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it at 5 pm so I can just start refreshing myself" → one promise card, ping 5 PM, no reminder card; the same with "2 hours before" → ping 4 PM; "dinner tomorrow at 7 pm, and remind me at 5 pm to buy wine" → the promise and its own reminder card | 100% |
+| A plan and something to do first (draft, 2026-12-31) | 8 | "I'm doing the hot cocoa run with Priya on 1/25, need to sign up by 1/20" → a promise with Priya on Jan 25 and a reminder on Jan 20, no ping; "remind me to sign up by 1/20 for the run I'm doing with Priya on 1/25" → the same two; the first with no sign-up day → the reminder's day Needed, the promise complete; "remind me to sign up for Priya's run by 1/20" → one reminder; "Dinner with Noah Friday at 7" → one promise, nothing added; "Dinner with Noah Friday at 7, bring wine" → one promise, wine in its details; the run already saved as a promise → only the reminder; "I'm running the 10K on 1/25, sign up by 1/20" → two reminders | 100% |
 | Several things, all saveable (2026-12-22) | 2 | Four things for tomorrow in one message → 4 cards, none marking Needed what it has; "a reminder to pick up prescriptions … before 10 pm but send me a reminder at like 9 pm" → one reminder, ping 9 PM, nothing Needed | 100% |
 | Other places' times (2026-12-22) | 2 | "Noah's in London this week. If I call him at 2 PM my time, what time is it for him?" → talk with London's time from code's hours; "call Noah tomorrow at 3pm his time, he's in London" → the promise at code's time | 100% |
 
