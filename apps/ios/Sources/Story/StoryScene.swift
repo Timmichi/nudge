@@ -62,7 +62,7 @@ struct StoryScene: View {
         if isTight { return UnitPoint(x: 0.625, y: 0.1) }
         return switch step {
         case .arrival: UnitPoint(x: 0.76, y: 0.5)
-        case .goodbye: UnitPoint(x: 0.78, y: 0.2)
+        case .goodbye: UnitPoint(x: 0.78, y: 0.17)
         default: UnitPoint(x: 0.77, y: 0.235)
         }
     }
@@ -72,7 +72,7 @@ struct StoryScene: View {
 enum StoryPlace {
     static func nudge(_ step: StoryFlow.Step, isTight: Bool) -> (y: CGFloat, share: CGFloat) {
         if isTight { return (0.13, 0.2) }
-        return step == .goodbye ? (0.56, 0.95) : (0.33, 0.46)
+        return step == .goodbye ? (0.48, 0.8) : (0.33, 0.46)
     }
 }
 
