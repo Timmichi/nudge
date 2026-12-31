@@ -10,7 +10,7 @@ reminders tray and Nudge's own notifications.
 
 ## What you can do when F11 is done
 
-1. **Make a reminder by hand.** "＋ Reminder" over the box, the tray's +, a friend's page or Coming up opens the
+1. **Make a reminder by hand.** "＋ Reminder" on Today, the tray's +, a friend's page or Coming up opens the
    reminder card (F11a). The card has one day, the day it's due, and under it each ping as a sentence counted from
    that day ("The day and its pings" below). **A reminder pings only when it has a time** (Tim, 2026-12-22): "Pick up
    Sam's jersey", Sam, Thu, with a ping that day at 6 PM, pings Thu 6 PM; with no ping it pings nobody, waits quietly
