@@ -626,7 +626,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
   drag up keeps the keyboard. The keyboard isn't held under the finger, iOS's own way: iOS drops it in one frame as you
   let go, and the box comes down alone (filmed on a bare screen, 2026-12-23).
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows
-  over the right end of the box, where the words have almost faded, with a count when messages came while you were
+  over the right end of the box, over the last words as they fade, with a count when messages came while you were
   up there.
   Tapping it scrolls smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you
   to the newest. Its place is kept while it's hidden, so nothing moves; it hides while a part of a card is being changed

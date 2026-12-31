@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Back to the newest in the chat (spec 010, "Back to the newest"; Tim, 2026-12-17, moved 2026-12-20): a round glass ⌄
 /// over the right end of the box, once you've scrolled up more than about a screen, with a count when messages came
-/// while you were up there. It keeps its place while hidden, so showing it moves nothing, and it sits where the chat's
-/// words have almost faded; it fades both ways.
+/// while you were up there. It keeps its place while hidden, so showing it moves nothing, and it lies over the
+/// chat's last words as they fade; it fades both ways.
 public struct LatestPill: View {
     let shown: Bool
     let newCount: Int

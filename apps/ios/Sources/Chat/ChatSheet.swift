@@ -82,7 +82,10 @@ struct ChatSheet: View {
                 .mask { fade }
                 .opacity(wiped ? 0 : 1)
                 .safeAreaBar(edge: .top) { header.background { barTaps } }
-                .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
+                .safeAreaBar(edge: .bottom) {
+                    // The chat shows in the ⌄ button's row, so what's there takes its own taps.
+                    bottom.background { barTaps.padding(.top, store.edit == nil ? ChatFade.bottom.under : 0) }
+                }
                 .overlay(alignment: .bottom) { mentionList }
         }
         // While a tray is in the keyboard's place the chat keeps its space itself (`bottom`): with the keyboard's own
@@ -184,7 +187,8 @@ struct ChatSheet: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor(.top, for: .sizeChanges)
             // iOS's own soft edges: messages blur gently as they go under the header and the box (spec 010, "Soft glass
-            // at the edges"). Room at both ends keeps the words clear of the blur where the chat comes to rest.
+            // at the edges"). The room at the top, and the ⌄ button's row at the bottom, keep the words clear of the blur
+            // where the chat comes to rest.
             .scrollEdgeEffectStyle(.soft, for: .all)
             .contentMargins(.top, ChatFade.top.room, for: .scrollContent)
             .contentMargins(.bottom, ChatFade.bottom.room, for: .scrollContent)
