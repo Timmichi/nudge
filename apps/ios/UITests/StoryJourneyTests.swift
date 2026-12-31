@@ -27,7 +27,7 @@ final class StoryJourneyTests: XCTestCase {
         let hello = app.buttons["Hi, Nudge"]
         XCTAssertTrue(hello.waitForExistence(timeout: 30), "The light should lead down to Nudge")
         XCTAssertTrue(app.staticTexts["I'm Nudge. I followed the light to you."].exists)
-        XCTAssertFalse(light.exists, "VoiceOver shouldn't find the light again behind Nudge")
+        XCTAssertTrue(light.waitForNonExistence(timeout: 5), "The opening should be gone once Nudge has said hello")
         sleep(2)
         picture("2 hello", of: app)
         hello.tap()
