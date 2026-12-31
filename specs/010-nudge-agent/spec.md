@@ -383,6 +383,7 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   shows on the newest talk reply while none of its cards is saved and it brought back no earlier card; it asks again
   for the same message, the new reply takes the old one's place, and it counts toward the day's 100. To change a card,
   you say what to change or tap the part, as today. Report stays on press and hold (decision 8).
+- **Copy your own words** (Tim, 2026-12-31): pressing and holding a message you sent offers Copy.
 
 **History** (frame 4).
 - The chat is kept on the phone and never cleared by itself, with day dividers: "Today", "Yesterday", then "Mon,
@@ -623,6 +624,9 @@ show how many messages use them (`look_up` rows). To check against the first eva
 - **One running chat** (agent feel): one long chat kept on the phone with day dividers, never cleared by itself;
   the model gets only today's turns (section "The chat feels like an agent"). The server keeps no chat history, only
   each call's words for 14 days (decision 10). Was: New chat cleared it, and it cleared at 3 AM.
+  - **What goes back with your next message** (Tim, 2026-12-31): a card you saved goes back as saved, so Nudge doesn't
+    offer it again. After "Couldn't reach Nudge", if you write something new, the message that got no answer goes with
+    it, so "Hello?" is answered knowing what you'd asked. A message you stopped, or one Nudge refused, never goes back.
 - **Opening and closing** (Tim, 2026-12-18: "a smooth transition opening up from the small one to the big one"):
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as

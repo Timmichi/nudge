@@ -233,6 +233,12 @@ import Observation
         case .saved, .refused("bad_request"), .refused("not_found"): dropped.removeAll { $0 == message }
         case .refused, .failed: return
         }
+        // Refused after all: it stops going back.
+        if case .saved(let told) = answer, told.answer.isRefusal,
+            let index = items.firstIndex(where: { $0.id == message.you })
+        {
+            items[index].unreached = nil
+        }
         if case .saved(let told) = answer, case .crisis = told.answer { crisis(message) } else { keep() }
     }
 
@@ -308,18 +314,19 @@ import Observation
         filled = (box: draft, yours: yours)
     }
 
-    /// The open chat as the next message sends it back: only what Nudge answered, and its answers. A message Nudge
-    /// refused (can't help, off topic, crisis) never goes back. An offer you turned down goes back as you saying "not
-    /// now" to it, read from the card as it is now, so Nudge doesn't offer it again (talk first).
+    /// The open chat as the next message sends it back: what Nudge answered, its answers, and what never reached it. A
+    /// message Nudge refused (can't help, off topic, crisis) never goes back. An offer you turned down goes back as you
+    /// saying "not now" to it, and a card you saved as "saved", so Nudge doesn't offer either again (talk first).
     var turns: [ChatCalls.Turn] { turns(todays) }
 
     private func turns(_ items: some Sequence<ChatItem>) -> [ChatCalls.Turn] {
         items.compactMap { item in
             switch item.body {
-            case .you(let text, true, _): .init(from: .you, text: text)
+            case .you(let text, let answered, _) where answered || item.unreached == true: .init(from: .you, text: text)
             case .nudge(_, _, let turn?), .ideas(_, _, _, let turn): .init(from: .nudge, text: turn)
             case .card(let card, nil) where card.notNow == true:
                 .init(from: .you, text: "not now: " + ChatWords.turn(card, name: name))
+            case .card(let card, .some): .init(from: .you, text: "saved: " + ChatWords.turn(card, name: name))
             default: nil
             }
         }
@@ -422,14 +429,22 @@ import Observation
             message.replacing = nil
         }
         let you = message.you
+        if let unanswered, unanswered != waiting {
+            dropped.append(unanswered)
+            // The same words typed again replace it: sent twice, the first would hide the question they answer.
+            if let index = items.firstIndex(where: { $0.id == unanswered.you }),
+                unanswered.text.caseInsensitiveCompare(message.text) != .orderedSame
+            {
+                items[index].unreached = true
+            }
+        }
+        unanswered = nil
         let before = chatBefore(message)
         if !items.contains(where: { $0.id == you }) {
             startTheDay()
             items.append(
                 ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil), picks: message.picks))
         }
-        if let unanswered, unanswered != waiting { dropped.append(unanswered) }
-        unanswered = nil
         cooking = true
         asking = message
         keep()

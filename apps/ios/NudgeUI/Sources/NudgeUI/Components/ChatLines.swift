@@ -6,11 +6,14 @@ import SwiftUI
 public struct YouSaid: View {
     let text: String
     let change: ChangeLine?
+    let copy: (() -> Void)?
     @Environment(\.nudgeOnGlass) private var onGlass
 
-    public init(_ text: String, change: ChangeLine? = nil) {
+    /// - Parameter copy: pressing and holding the bubble offers Copy; nil for no menu.
+    public init(_ text: String, change: ChangeLine? = nil, copy: (() -> Void)? = nil) {
         self.text = text
         self.change = change
+        self.copy = copy
     }
 
     public var body: some View {
@@ -23,6 +26,8 @@ public struct YouSaid: View {
                     in: RoundedRectangle(cornerRadius: 22)
                 )
                 .accessibilityLabel("You said: \(text)")
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22))
+                .contextMenu { if let copy { Button("Copy", systemImage: "doc.on.doc", action: copy) } }
             change
         }
         // A short message hugs the right edge; a long one stops short of the left, so it still reads as yours.
