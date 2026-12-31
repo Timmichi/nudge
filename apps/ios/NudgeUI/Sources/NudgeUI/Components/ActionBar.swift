@@ -294,8 +294,8 @@ public struct ActionBox: View {
                 place.selection = $0
                 tellCursor()
             },
-            // iOS's own grey is too faint on the clear box.
-            prompt: onGlass && editing == nil
+            // iOS's own grey is too faint on the clear box. Clear under the examples, which are drawn over it.
+            prompt: showsExamples || (onGlass && editing == nil)
                 ? Text("Tell Nudge anything…").foregroundStyle(showsExamples ? .clear : NudgeColor.inkSoft) : nil,
             axis: .vertical
         )
