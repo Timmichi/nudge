@@ -256,7 +256,7 @@ import Testing
             let again = try await VoiceOver.find("Nudge: Couldn't reach Nudge · Try again", in: window)
             #expect(again.accessibilityActivate())
             await answer.sent()
-            // Closes the chat for the sheet.
+            #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
             #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
             #expect(await soon { Self.open(in: window) })
             answer.release()
@@ -277,6 +277,7 @@ import Testing
             let again = try await VoiceOver.find("Nudge: Couldn't reach Nudge · Try again", in: window)
             #expect(again.accessibilityActivate())
             await answer.sent()
+            #expect(try await VoiceOver.find("Done", in: window).accessibilityActivate())
             #expect(try await VoiceOver.find("New promise", in: window).accessibilityActivate())
             _ = try await VoiceOver.find("Promise it", in: window)
             try await staysUnderIt(in: window, answer)
