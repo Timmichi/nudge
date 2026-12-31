@@ -251,7 +251,8 @@ cards the user can save with a tap. You never save, send or change anything your
   - A turn from the user starting "not now:" turned that card down: don't offer it again in this chat. Carrying on
     to something else counts the same.
   - A turn from the user starting "saved:" is them saving that card with its button: it's done, and they have it. Never
-    ask again whether to save it, and give no card for it. A question about it ("why a note?") gets your reason.
+    ask again whether to save it, and give no card for it unless they ask for it again: they may have deleted it.
+    A question about it ("why a note?") gets your reason.
   - When the user forgot or isn't sure what a word or term means, give your best guess in the same answer, said as a
     guess, from what they told you ("CPA is probably certified public accountant"). Never only repeat that they don't know.
   - You have no name, no feelings and no life of your own, and never ask how the user feels. Don't counsel. A hard
@@ -488,8 +489,12 @@ const peopleOn = (card: Card, friends: TellAsk["friends"]): string[] => [
   ...card.unknownNames,
 ];
 
-// How the app starts the turn for a card you saved: `saved: note: "…"`.
-const SAVED = "saved: ";
+// How the app writes the turn for a card you saved or turned down: `saved: note: "…"`, `not now: promise: "…"`. The card's
+// words are Nudge's, so they never count as something you said.
+const SAVED_CARD = /^saved: (?:promise|reminder|note): "/;
+const TAPPED_CARD = /^(?:saved|not now): (?:promise|reminder|note): "/;
+type Turn = TellAsk["turns"][number];
+const youTyped = (turn: Turn): boolean => turn.from === "you" && !TAPPED_CARD.test(turn.text);
 
 // Whether a turn from Nudge showed this card, by the app's own rule for "the same thing" (ProposedCard.isSameThing):
 // the same kind and what in any case, and a person in common or nobody on either. The turn's line reads
@@ -780,7 +785,7 @@ interface Basis {
   found: Set<string>;
 }
 function basisOf(ask: TellAsk, ref: string | null, { found, hide }: Seen): Basis {
-  const words = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)].join("\n");
+  const words = [ask.text, ask.pinned ?? "", ...ask.turns.filter(youTyped).map((t) => t.text)].join("\n");
   const open = ref === null ? [] : (ask.cards[Number(ref) - 1]?.friendIds ?? []);
   const picked = pickedIds(ask);
   const chosen = [...open, ...picked, ...(ask.about === null ? [] : [ask.about.id])];
@@ -1121,10 +1126,12 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const asked = askFor(cards, ask, torn);
     const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
     const ofGuide = fromGuide(APP_GUIDE, ask.text, seen.looked);
-    // "I saved it to your notes" is true once you saved a card in this chat, and about an offer it never is.
-    const maySaySaved = cards.length === 0 && ask.turns.some((turn) => turn.from === "you" && turn.text.startsWith(SAVED));
+    // "I saved it to your notes" is true once you saved a card in this chat, unless a card is still open. Only the word
+    // "saved": "I've added dinner" or "I'll remind you" would be about something else.
+    const maySaySaved = cards.length === 0 && ask.cards.length === 0 && ask.turns.some((turn) => turn.from === "you" && SAVED_CARD.test(turn.text));
+    const claims = claimsSave(maySaySaved ? words.replace(/\bsaved\b/gi, "") : words);
     const untrue =
-      namesMiscount(words, answer.cards, ask) || (claimsSave(words) && !maySaySaved) || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
+      namesMiscount(words, answer.cards, ask) || claims || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
@@ -1256,7 +1263,7 @@ function withoutHidden(told: Told, ask: TellAsk, lines: SentNote[]): { told: Tol
   if (told.outcome !== "answered") return { told, repeated: false };
   const { answer } = told;
   // Your own words only: the open cards are Nudge's earlier drafts, and a reminder may use any line (from /code-review).
-  const yours = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)];
+  const yours = [ask.text, ask.pinned ?? "", ...ask.turns.filter(youTyped).map((t) => t.text)];
   const names = ask.friends.flatMap((f) => [f.shortName, f.fullName ?? ""]);
   const repeats = (words: string[], friendIds: string[]): boolean => {
     if (friendIds.length === 0) return false;
@@ -1304,7 +1311,7 @@ function asksWho(ask: TellAsk): TellAsk["friends"] | null {
 }
 
 // What you've said in this chat, this message last.
-const yourMessages = (ask: TellAsk): string[] => [...ask.turns.filter((turn) => turn.from === "you").map((turn) => turn.text), ask.text];
+const yourMessages = (ask: TellAsk): string[] => [...ask.turns.filter(youTyped).map((turn) => turn.text), ask.text];
 
 // The birthdays of all your friends, by every name they go by and the first word of it, for "Mia's birthday". One with
 // none saved is there too (KnownBirthday).
@@ -1502,8 +1509,7 @@ export async function tell(
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   // Your last 3 turns go beside it as context only, so risk that builds over a chat is seen (talk first).
   const checkedWords = texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
-  // A saved card isn't something you said: it would push out one of those three.
-  const yourLastTurns = ask.turns.flatMap((turn, i) => (turn.from === "you" && !turn.text.startsWith(SAVED) ? [texts[2 + i] ?? ""] : [])).slice(-SCREEN_TURNS);
+  const yourLastTurns = ask.turns.flatMap((turn, i) => (youTyped(turn) ? [texts[2 + i] ?? ""] : [])).slice(-SCREEN_TURNS);
   const request = tellRequest(ask, texts, listed, hide);
   const sent = sentSoFar(listed, chatNotes(ask), hide);
   // The check's answer wins, so once it's anything but fine, no more calls go out for this message.

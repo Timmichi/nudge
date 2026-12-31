@@ -174,8 +174,13 @@ describe("a talk answer", () => {
   it("may say it's saved once you saved a card in this chat, but never of a new card", async () => {
     const user = await newUser();
     const claim = "I saved it to your notes so you can look back on it.";
-    const after = { ...ask("Why a note?"), turns: [...ask("").turns, { from: "you" as const, text: "saved: note: Priya got the Figma job" }] };
+    const after = { ...ask("Why a note?"), turns: [...ask("").turns, { from: "you" as const, text: 'saved: note: "Priya got the Figma job"' }] };
     expect(await tell(talking(claim).ai, pool, user, after, randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: claim });
+    // Nothing else was saved, by a card or by typing the words yourself (from /code-review).
+    const typed = { ...after, turns: [...ask("").turns, { from: "you" as const, text: "saved: his texts" }] };
+    for (const [line, asked] of [["I've added dinner on Saturday.", after], [claim, typed]] as const) {
+      expect(await tell(talking(line).ai, pool, user, asked, randomUUID(), NOW)).not.toMatchObject({ line });
+    }
     expect(await tell(talking("Done! I've added dinner with Priya on Saturday.", [dinner]).ai, pool, user, after, randomUUID(), NOW)).toMatchObject({
       line: "Here's a plan for Priya.",
       answer: { kind: "cards" },

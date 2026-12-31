@@ -522,6 +522,14 @@ const offersWell: Case[] = [
     check: (r, c) => [noteSaved(c), noNoteCard(r), asksToSave(r)],
   }),
   chat({
+    id: "saved-note-deleted",
+    group: "Offers that fit",
+    before: NEW_BUSINESS,
+    savesBefore: true,
+    say: "I deleted that note by accident, can you make it again?",
+    check: (r, c) => [noteSaved(c), hasCard(r, "note")],
+  }),
+  chat({
     id: "many-friends-two-dates",
     group: "Offers that fit",
     before: "Can you remind me about the cocoa run",
