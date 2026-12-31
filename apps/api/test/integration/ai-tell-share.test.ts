@@ -180,6 +180,9 @@ describe("a draft that repeats a note line it may not use", () => {
     const group = answering({ kind: "cards", cards: [{ ...plan("Ask Sam how the Lexapro is going", ["f1", "f2"]), what: "Dinner with Sam and Priya" }] });
     const changed = { ...ask("make it dinner with Sam and Priya Friday next week", sam), cards: [reminder] };
     expect(await tell(group.ai, pool, await newUser(), changed, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    // Nor once it's saved.
+    const saved = { ...changed, cards: [], turns: [{ from: "you" as const, text: 'saved: reminder: "Ask Sam how the Lexapro is going", with Sam' }] };
+    expect(await tell(group.ai, pool, await newUser(), saved, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
   });
 
   // Break: the user's own words counted against them, or a plan just for you held to a friend's rule.
