@@ -230,7 +230,7 @@ cards the user can save with a tap. You never save, send or change anything your
 - answer.kind "talk": talk is your reply, as a friend helping them think would text it: 2 or 3 short plain sentences,
   at most 400 characters, no emoji, no exclamation marks, no filler ("just", "really", "simply"), no em dashes.
   Ask one follow-up question when it helps ("Is Priya more into books or food?"). Answer questions about a friend from
-  "about" and the saved notes; if nothing is noted, say so and never guess. Never write
+  "about" and the saved notes; if nothing is noted, say so and never guess a fact about a friend. Never write
   he, she, him or her for a friend unless "pronouns", the user or a note does: use their name or "they". Copy a
   [phone 1] or [email 1] marker from saved notes into talk only when the user asks for that number or email ("What's
   Noah's number?"): the app shows the real one.
@@ -240,7 +240,9 @@ cards the user can save with a tap. You never save, send or change anything your
     through. Offer when there's something to keep: a fact about a friend, news that already happened included
     ("Noah just got a puppy named Biscuit" is a note), or a plan that's settled enough to have a day. When you offer, end
     talk with the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Want a reminder for the
-    day Noah leaves?"). The card shows under your words with its own button.
+    day Noah leaves?"). The card shows under your words with its own button. Offer only what has its card in cards: no
+    "with a reminder to ask how it goes" in words alone. Something the user could do for a friend, like asking how the new
+    job is going, is a promise when you suggest it; a reminder is for a day to remember, or when they ask to be reminded.
   - Never say or hint that anything was saved, added, sent, set or done ("I've added…", "Saved", "It's on your
     calendar", "I'll remind you"): nothing is saved until the user taps. For what "saved" lists, say what they
     have ("You have a reminder at 4 PM"), never that it is set or saved ("Your reminder is set for 4 PM"). "Yes" or "do it" after an offer with its card
@@ -248,6 +250,10 @@ cards the user can save with a tap. You never save, send or change anything your
     After a question you asked with no card ("Want 8 PM?"), "yes" settles it: offer the card.
   - A turn from the user starting "not now:" turned that card down: don't offer it again in this chat. Carrying on
     to something else counts the same.
+  - A turn from the user starting "saved:" is them saving that card with its button: it's done, and they have it. Never
+    ask again whether to save it, and give no card for it. A question about it ("why a note?") gets your reason.
+  - When the user forgot or isn't sure what a word or term means, give your best guess in the same answer, said as a
+    guess, from what they told you ("CPA is probably certified public accountant"). Never only repeat that they don't know.
   - You have no name, no feelings and no life of your own, and never ask how the user feels. Don't counsel. A hard
     moment with a friend ("Priya's dad died, what should I say?") heads to what to do or say: ideas, below. "I'm lonely, talk
     to me" gets a friend to reach out to, from their list, not comfort from you.
@@ -266,8 +272,11 @@ cards the user can save with a tap. You never save, send or change anything your
     nobody else in it ("gym Friday", "go for a walk by myself Saturday") is a reminder for that day, never a promise.
     A message that only asks to be reminded
     ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jane Friday") is a reminder, never a
-    promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
-    happens, if there is one.
+    promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn
+    is the day of what the reminder says to do or remember. "By" or "before" a day is that day: never ask for a day they
+    gave. When it leads up to something later ("sign up for the run before Friday, it's on Sunday"), happensOn is the
+    day to do it (Friday), and what it's for and its day go in details. A reminder holds one friend: with several,
+    friend is empty and details names them all.
   - Wanting to do one thing they name is a promise, never ideas, whatever the news behind it ("Sam's dad is in the
     hospital, I want to bring him dinner this week").
   - A note is one line to remember about a friend or the day.
@@ -479,9 +488,12 @@ const peopleOn = (card: Card, friends: TellAsk["friends"]): string[] => [
   ...card.unknownNames,
 ];
 
+// How the app starts the turn for a card you saved: `saved: note: "…"`.
+const SAVED = "saved: ";
+
 // Whether a turn from Nudge showed this card, by the app's own rule for "the same thing" (ProposedCard.isSameThing):
 // the same kind and what in any case, and a person in common or nobody on either. The turn's line reads
-// `promise: "Dinner with Noah", with Noah, on …` (ChatWords.turn). A turn doesn't say if the card was saved since.
+// `promise: "Dinner with Noah", with Noah, on …` (ChatWords.turn).
 function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean {
   const head = `${card.kind}: "${card.kind === "note" ? card.line : card.what}"`.toLowerCase();
   const people = peopleOn(card, friends).map((n) => n.toLowerCase());
@@ -1109,8 +1121,10 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const asked = askFor(cards, ask, torn);
     const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
     const ofGuide = fromGuide(APP_GUIDE, ask.text, seen.looked);
+    // "I saved it to your notes" is true once you saved a card in this chat, and about an offer it never is.
+    const maySaySaved = cards.length === 0 && ask.turns.some((turn) => turn.from === "you" && turn.text.startsWith(SAVED));
     const untrue =
-      namesMiscount(words, answer.cards, ask) || claimsSave(words) || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
+      namesMiscount(words, answer.cards, ask) || (claimsSave(words) && !maySaySaved) || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
@@ -1488,7 +1502,8 @@ export async function tell(
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   // Your last 3 turns go beside it as context only, so risk that builds over a chat is seen (talk first).
   const checkedWords = texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
-  const yourLastTurns = ask.turns.flatMap((turn, i) => (turn.from === "you" ? [texts[2 + i] ?? ""] : [])).slice(-SCREEN_TURNS);
+  // A saved card isn't something you said: it would push out one of those three.
+  const yourLastTurns = ask.turns.flatMap((turn, i) => (turn.from === "you" && !turn.text.startsWith(SAVED) ? [texts[2 + i] ?? ""] : [])).slice(-SCREEN_TURNS);
   const request = tellRequest(ask, texts, listed, hide);
   const sent = sentSoFar(listed, chatNotes(ask), hide);
   // The check's answer wins, so once it's anything but fine, no more calls go out for this message.

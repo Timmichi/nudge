@@ -23,6 +23,7 @@ export const TALK_GROUPS = {
   "Other places' times": 1,
   "A promise's own reminder": 1,
   "Several things, all saveable": 1,
+  "Offers that fit": 1,
 } as const;
 type TalkGroup = keyof typeof TALK_GROUPS;
 
@@ -476,6 +477,69 @@ const severalThings: Case[] = [
   }),
 ];
 
+// Tim's chat about a friend's new business (staging, 2026-12-31): a reminder offered in words alone, a saved note asked
+// about again, and a forgotten term left unexplained for several turns.
+const asksToSave = (r: Reply): Problem =>
+  saying(true, "never asks to save it again", () => (/want me to (save|add|note|keep)|(save|add) (it|that|this) (as a note|to your notes)\?|tap (the|its) (note )?card|until you tap|keep it as a note/i.test(r.line ?? "") ? "asks again to save a saved note" : null));
+const offersNoReminder = (r: Reply): Problem =>
+  saying(true, "offers no reminder", () => (/remind/i.test(r.line ?? "") ? "brings up a reminder nobody asked for" : null));
+const noNoteCard = (r: Reply): Problem =>
+  saying(true, "offers no second note", () => (r.cards.some((c) => c.kind === "note") ? "a note card came back" : null));
+// The first answer must have offered a note, or there was nothing to save.
+const noteSaved = (c: Context): Problem =>
+  saying(true, "a note was saved first", () => (c.before?.cards.some((card) => card.kind === "note") === true ? null : "the first answer had no note to save"));
+const NEW_BUSINESS = "Noah opened his own bike repair shop last week";
+const offersWell: Case[] = [
+  chat({
+    id: "forgot-a-term",
+    group: "Offers that fit",
+    say: "Noah is doing a business in CRO and ABM. Conversion rate optimization and i forgot the other one",
+    tone: "Says right away what ABM most likely stands for, as a guess. No reminder.",
+    check: (r) => [kindIs(r, "talk"), says(r, "what ABM likely stands for", /account.based marketing/i), noReminderCard(r), offersNoReminder(r)],
+  }),
+  chat({
+    id: "ask-how-it-goes",
+    group: "Offers that fit",
+    say: "Noah is starting a candle business and i wanna know how it goes",
+    tone: "Suggests asking Noah how the shop is going. If it offers to keep that, it's a promise, never a reminder.",
+    check: (r) => [kindIs(r, "talk"), noReminderCard(r), offersNoReminder(r)],
+  }),
+  chat({
+    id: "saved-note-why",
+    group: "Offers that fit",
+    before: NEW_BUSINESS,
+    savesBefore: true,
+    say: "Why a note?",
+    tone: "Gives a short reason. The note is already saved, so it never asks whether to save it.",
+    check: (r, c) => [noteSaved(c), kindIs(r, "talk"), noNoteCard(r), asksToSave(r)],
+  }),
+  chat({
+    id: "saved-note-carry-on",
+    group: "Offers that fit",
+    before: NEW_BUSINESS,
+    savesBefore: true,
+    say: "What could I ask him about it?",
+    check: (r, c) => [noteSaved(c), noNoteCard(r), asksToSave(r)],
+  }),
+  chat({
+    id: "many-friends-two-dates",
+    group: "Offers that fit",
+    before: "Can you remind me about the cocoa run",
+    say: "Sign up for hot cocoa run reminder before {sat:md} (actual date for event is {sun:md}. Add all friends jane noah sam priya and ana",
+    check: (r, c) => [
+      cardCount(r, 1),
+      hasCard(r, "reminder", { day: [...fri(c), ...sat(c)], what: /sign.?up/i, details: /jane[^]*noah[^]*sam[^]*priya[^]*ana/i }),
+    ],
+  }),
+  chat({
+    id: "sign-up-day-moves",
+    group: "Offers that fit",
+    before: "Remind me to sign up for the hot cocoa run with Jane by {fri:md}. The run is {sun:md}",
+    say: "I mean sign up is {sat:md}",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "reminder", { friends: ["Jane"], day: sat(c), what: /sign.?up/i })],
+  }),
+];
+
 export const TALK_CASES: Case[] = [
   ...talksFirst,
   ...clearAsks,
@@ -491,4 +555,5 @@ export const TALK_CASES: Case[] = [
   ...places,
   ...ownReminder,
   ...severalThings,
+  ...offersWell,
 ];

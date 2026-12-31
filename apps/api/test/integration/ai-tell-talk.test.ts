@@ -169,6 +169,19 @@ describe("a talk answer", () => {
     expect((await results(user.id)).sort()).toEqual(["bad_answer", "ok"]);
   });
 
+  // Spec, "A saved card is done": asked about it, Nudge says you have it. Break: every "I saved it" dropped as untrue,
+  // so "Why a note?" right after saving one got the can't-help line (staging, 2026-12-31).
+  it("may say it's saved once you saved a card in this chat, but never of a new card", async () => {
+    const user = await newUser();
+    const claim = "I saved it to your notes so you can look back on it.";
+    const after = { ...ask("Why a note?"), turns: [...ask("").turns, { from: "you" as const, text: "saved: note: Priya got the Figma job" }] };
+    expect(await tell(talking(claim).ai, pool, user, after, randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: claim });
+    expect(await tell(talking("Done! I've added dinner with Priya on Saturday.", [dinner]).ai, pool, user, after, randomUUID(), NOW)).toMatchObject({
+      line: "Here's a plan for Priya.",
+      answer: { kind: "cards" },
+    });
+  });
+
   // Spec, "Days and times come from code": the card says Fri, Jan 1 though the model wrote Jan 2, so words with the model's
   // day give way to Nudge's own line (from /code-review). Break: "Make it a promise for Jan 2?" over a card for Jan 1.
   it("drops words that name the day the model miscounted", async () => {

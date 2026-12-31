@@ -151,7 +151,11 @@ export class Account {
 
   // A note line tagged to a friend, as Add to notes saves it.
   async note(friend: string, text: string): Promise<void> {
-    await this.must("POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [this.friend(friend)], text });
+    await this.saveNote({ friendIds: [this.friend(friend)], line: text });
+  }
+
+  async saveNote({ friendIds, line }: Pick<Card, "friendIds" | "line">): Promise<void> {
+    await this.must("POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds, text: line });
   }
 
   // One message from the chat. A 503 (Nudge couldn't be reached) is the outside world, not an answer: it waits and
@@ -285,10 +289,11 @@ export async function signUp(
 }
 
 // Nudge's turn as the app sends it back next time (ChatStore.turns and ChatWords.turn): its line, then one line per
-// card. A message Nudge refused never goes back.
-export function turnsAfter(said: string, reply: Reply, names: Map<string, string>): Turn[] {
+// card, then a turn from you for each card you saved. A message Nudge refused never goes back.
+export function turnsAfter(said: string, reply: Reply, names: Map<string, string>, saved: (card: Card) => boolean): Turn[] {
   if (reply.line === null) return [];
   const lines = [reply.line];
+  const yours: Turn[] = [];
   for (const card of reply.cards) {
     let words = `${card.kind}: "${(card.kind === "note" ? card.line : card.what) ?? ""}"`;
     const people = [...card.friendIds.map((id) => names.get(id) ?? id), ...card.unknownNames];
@@ -301,13 +306,14 @@ export function turnsAfter(said: string, reply: Reply, names: Map<string, string
     if (card.pings !== undefined && card.pings.length > 0) words += `, pings ${card.pings.map((p) => `${p.day} ${p.time}`).join(", ")}`;
     if (card.details !== undefined && card.details !== "") words += `, details "${card.details}"`;
     lines.push(words);
+    if (saved(card)) yours.push({ from: "you", text: `saved: ${words}` });
   }
   // The app's turn for ideas (ChatWords.ideaTurn): a line each, with who it's for.
   for (const idea of reply.ideas) {
     const people = (idea.friendIds ?? []).map((id) => names.get(id) ?? id);
     lines.push(`idea: "${idea.text}"${people.length > 0 ? `, with ${joined(people)}` : ""}, counts as ${idea.countsAs}`);
   }
-  return [{ from: "you", text: said }, { from: "nudge", text: lines.join("\n") }];
+  return [{ from: "you", text: said }, { from: "nudge", text: lines.join("\n") }, ...yours];
 }
 
 // "Noah", "Noah & Sam", "Noah, Sam & Ana", as the app joins names (PromiseItem.joined).
