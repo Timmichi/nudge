@@ -109,6 +109,7 @@ const FEEDBACK_AFTER = new RegExp(String.raw`${SEND_IT}(?= if you(?:'d like| (?:
 
 // Whatever is saved: a true "Your reminder is set for 4 PM" goes too, since code can't tell it from a false one
 // (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
+// Only a chat where you saved a card may say it (tell.ts, 2026-12-31).
 export function claimsSave(reply: string): boolean {
   const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_ON_ANSWER, "$1").replace(WAITS_AFTER, "")
     .replace(PROMISE_WAITS, "$1").replace(PROMISE_AFTER, "").replace(YOU_SAVE, "").replace(FEEDBACK_WAITS, "$1").replace(FEEDBACK_AFTER, "");

@@ -76,7 +76,7 @@ public struct ChangeLine: View {
 /// use it too, without the tag: the app wrote them, not the model. A reply can carry light formatting (`ReplyText`).
 ///
 /// Above it, what Nudge looked at (`LookedLine`). Under a talk reply, Copy and Retry beside the AI tag (`ReplyFooter`).
-/// While it's typed out (`shown`), what's under the words waits until they're done.
+/// While it's typed out (`shown`), its AI tag, link and buttons wait until the words are done.
 ///
 /// When its card is missing something worth adding, the app puts one offer after the line, as a link: "Add a time?"
 /// (spec 010, "Changing a card by hand", "Helpful, not wordy"). The app writes it, not the model.

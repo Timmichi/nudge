@@ -105,11 +105,10 @@ import Observation
     private var generation = 0
     /// When you last sent Nudge a message: within the hour the action bar opens the whole chat.
     private var lastSent: Date?
-    /// Nudge's reply being typed out (spec 010, "Word by word"): its id, the message it answers (its cards wait), and
-    /// how many of its words show.
+    /// Nudge's reply being typed out (spec 010, "Word by word"): its id, and how many of its words
+    /// show.
     struct Typing: Equatable {
         let id: UUID
-        let actionId: String?
         var shown: Int
     }
     private(set) var typing: Typing?
@@ -561,15 +560,15 @@ import Observation
         items[index].body = .you(text: text, answered: true, change: change)
     }
 
-    /// Types out Nudge's reply word by word, about 40 words a second and never longer than 1.5 seconds in all; what's
-    /// under it waits until the words are done. The answer is whole and checked already: nothing shown is taken back.
+    /// Types out Nudge's reply word by word, about 40 words a second and never longer than 1.5 seconds in all; its
+    /// cards are there from the first word. The answer is whole and checked already: nothing shown is taken back.
     private func typeOut(_ item: ChatItem) {
         guard case .nudge(let line, true, _) = item.body else { return }
         let words = ReplyFormat.wordCount(line)
         guard words > 1 else { return }
         let step = Duration.seconds(min(1.0 / 40, 1.5 / Double(words)))
         stopTyping()
-        typing = Typing(id: item.id, actionId: item.actionId, shown: 0)
+        typing = Typing(id: item.id, shown: 0)
         let clock = clock
         typer = Task {
             for shown in 1..<words {
