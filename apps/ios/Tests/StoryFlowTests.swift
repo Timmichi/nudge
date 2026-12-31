@@ -172,6 +172,21 @@ import Testing
         #expect(flow.news.isEmpty)
     }
 
+    /// Break: after the crisis screen, Back opens it again every time and there is no way off the page.
+    @Test func backLeavesAfterTheCrisisScreen() throws {
+        let flow = try leo()
+        flow.go(to: .comingUp)
+        flow.leaveNews("I keep thinking about killing myself ")
+        #expect(flow.crisisShown)
+        #expect(flow.step == .comingUp)
+
+        flow.crisisShown = false
+        flow.leaveNews("I keep thinking about killing myself ")
+        #expect(!flow.crisisShown)
+        #expect(flow.step == .text)
+        #expect(flow.news.isEmpty)
+    }
+
     /// Break: opening Messages counts as a text, though you said "Not yet".
     @Test func onlyYourYesCountsAsATextSent() throws {
         let flow = try leo()

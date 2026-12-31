@@ -13,7 +13,8 @@ struct StoryArrival: View {
 
     var body: some View {
         ZStack {
-            if isLanded { StoryMeeting(onEnd: onEnd) }
+            // A tap meant for the flight must not press its button.
+            if isLanded { StoryMeeting(onEnd: onEnd).allowsHitTesting(!isOpen) }
             if isOpen {
                 StoryOpening(onAccount: onAccount, onSkip: onSkip, isLanded: $isLanded) { isOpen = false }
             }
@@ -127,10 +128,10 @@ private struct StoryOpening: View {
 
     private func fly() async {
         say(1)
-        withAnimation(.easeIn(duration: 2.2)) { light = 0.35 }
+        if !reduceMotion { withAnimation(.easeIn(duration: 2.2)) { light = 0.35 } }
         guard await wait(2.4) else { return }
         say(2)
-        withAnimation(.easeInOut(duration: 2.2)) { light = 1.5 }
+        if !reduceMotion { withAnimation(.easeInOut(duration: 2.2)) { light = 1.5 } }
         guard await wait(2.4) else { return }
         say(3)
         guard await wait(1.8) else { return }

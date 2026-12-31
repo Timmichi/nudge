@@ -74,6 +74,8 @@ enum Hope: String, CaseIterable {
     private var rhythmPicked: Int?
     /// Something you typed was about suicide or self-harm. The setup doesn't go on with those words.
     var crisisShown = false
+    /// The words the crisis screen last came up for.
+    private var crisisWords: String?
     /// What's saved so far; nil until you sign in.
     var saving: SetupSaving?
     /// Made once, so trying again never makes a second reminder.
@@ -190,20 +192,23 @@ enum Hope: String, CaseIterable {
     /// What they have coming up, and a day or nil for "Later or not sure". The crisis screen shows, and nothing is kept,
     /// when it's about suicide or self-harm.
     func tell(_ words: String, on day: String?) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !CrisisWords.match(words) else {
+            crisisWords = words
             crisisShown = true
             return
         }
-        news = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        news = words
         newsDay = day
         asked = 0
         step = .text
     }
 
-    /// Back from what they have coming up: what you typed stays, and emptying the box takes it back.
+    /// Back from what they have coming up: what you typed stays, and emptying the box takes it back. Words the crisis
+    /// screen has already shown for are dropped, so Back always leads out.
     func leaveNews(_ words: String) {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard words != news else { return go(to: .text) }
+        guard words != news, words != crisisWords else { return go(to: .text) }
         guard words.isEmpty else { return tell(words, on: newsDay) }
         forgetNews()
         go(to: .text)
