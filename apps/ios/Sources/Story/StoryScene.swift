@@ -54,16 +54,16 @@ struct StoryScene: View {
     }
 
     private var lightSize: CGFloat {
-        if isTight { return 44 }
+        if isTight { return 36 }
         return step == .goodbye ? 104 : 72
     }
 
     private var lightPlace: UnitPoint {
-        if isTight { return UnitPoint(x: 0.66, y: 0.1) }
+        if isTight { return UnitPoint(x: 0.625, y: 0.1) }
         return switch step {
         case .arrival: UnitPoint(x: 0.76, y: 0.5)
         case .goodbye: UnitPoint(x: 0.78, y: 0.2)
-        default: UnitPoint(x: 0.77, y: 0.2)
+        default: UnitPoint(x: 0.77, y: 0.235)
         }
     }
 }

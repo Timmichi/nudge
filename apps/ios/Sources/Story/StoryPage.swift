@@ -35,8 +35,6 @@ struct StoryPage<Content: View, Foot: View>: View {
                                 .foregroundStyle(NudgeColor.ink).accessibilityAddTraits(.isHeader)
                                 .accessibilityFocused($onTitle)
                                 .contentTransition(.opacity).animation(.default, value: title)
-                                // Any larger, a small iPhone breaks "remembered" in two.
-                                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                             if let line { Text(line).font(NudgeFont.reply).foregroundStyle(NudgeColor.inkSoft) }
                             content.padding(.top, NudgeSpace.m).environment(\.storyScroll, page)
                                 .modifier(StoryArrives(hasArrived: hasArrived, order: 1))
@@ -47,6 +45,8 @@ struct StoryPage<Content: View, Foot: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, NudgeSpace.l).padding(.bottom, NudgeSpace.s)
                         .padding(.horizontal, NudgeSpace.xxl)
+                        // Any larger, a small iPhone breaks "remembered" and "reaching" in two.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -99,8 +99,7 @@ struct StoryTop: View {
         HStack {
             if let back {
                 Button(action: back) {
-                    // Its circle doesn't grow with the text.
-                    Image(systemName: "chevron.left").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    Image(systemName: "chevron.left")
                         .frame(width: 44, height: 44).nudgeChromeGlass(in: .circle, onSoftPage: false)
                         .contentShape(.circle)
                 }
@@ -115,6 +114,8 @@ struct StoryTop: View {
             }
         }
         .font(NudgeFont.chip).foregroundStyle(NudgeColor.ink).buttonStyle(.plain)
+        // Any larger, Skip covers the light and Back's arrow its circle.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(minHeight: 44)
         .padding(.horizontal, NudgeSpace.xxl).padding(.top, NudgeSpace.s)
     }
