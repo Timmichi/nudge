@@ -432,7 +432,12 @@ import Observation
         let you = message.you
         if let unanswered, unanswered != waiting {
             dropped.append(unanswered)
-            if let index = items.firstIndex(where: { $0.id == unanswered.you }) { items[index].unreached = true }
+            // The same words typed again replace it: sent twice, the first would hide the question they answer.
+            if let index = items.firstIndex(where: { $0.id == unanswered.you }),
+                unanswered.text.caseInsensitiveCompare(message.text) != .orderedSame
+            {
+                items[index].unreached = true
+            }
         }
         unanswered = nil
         let before = chatBefore(message)

@@ -97,6 +97,17 @@ import Testing
         #expect(turns == [["from": "you", "text": "Dinner with Priya"]])
     }
 
+    /// Typed again rather than Try again: it goes once. Break: a "Yes" to Nudge's question read as an answer to your own
+    /// first "yes" (from /code-review).
+    @Test func theSameWordsTypedAgainGoOnce() async throws {
+        let (store, server) = store([Self.talk("Send it as feedback?"), .offline, Self.talk("Sent.")])
+        await store.send("Can you change the sky?")
+        await store.send("yes")
+        await store.send("Yes")
+        let turns = try #require(try sent(server, 2)["turns"] as? [[String: String]])
+        #expect(turns.last == ["from": "nudge", "text": "Send it as feedback?"])
+    }
+
     /// Asked again as the app opens, Nudge refused it: it stops going back, as any refused message. Break: off-topic
     /// words sent with every later message.
     @Test func oneRefusedLaterStopsGoingBack() async throws {
