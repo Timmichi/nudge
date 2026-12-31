@@ -222,17 +222,7 @@ public enum StoryColor {
     /// What you said, while Nudge thinks.
     public static let yours = Color(hex: 0x8F7CE6)
     public static let yoursInk = Color(hex: 0x14102E)
-    /// The light filling the screen as you reach Earth.
-    public static let bloom = RadialGradient(
-        colors: [Color(hex: 0xFFF3D6), Color(hex: 0xFFD9A0), Color(hex: 0xFFD9A0).opacity(0)], center: .center,
-        startRadius: 0, endRadius: 100)
-    static let glass = Color(hex: 0xFFFFFF).opacity(0.12)
-    /// Bright where the light catches it, top left and bottom right.
-    static let glassEdge = LinearGradient(
-        colors: [0.85, 0.22, 0.18, 0.55].map { Color(hex: 0xFFFFFF).opacity($0) }, startPoint: .topLeading,
-        endPoint: .bottomTrailing)
     static let night = Color(hex: 0x0C0E28)
-    static let form = Color(hex: 0x0E102C).opacity(0.44)
     static let soap: [Color] = [
         Color(hex: 0x96E1FF).opacity(0.26), Color(hex: 0xFFD696).opacity(0.2), Color(hex: 0xFFAAE1).opacity(0.24),
         Color(hex: 0xAAA0FF).opacity(0.26), Color(hex: 0x96F0DC).opacity(0.22), Color(hex: 0x96E1FF).opacity(0.26),

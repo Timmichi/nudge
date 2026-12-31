@@ -1,59 +1,62 @@
 import NudgeUI
 import SwiftUI
 
-/// One screen of the story with something to answer (specs/019-first-setup): Back and Skip at the top, the words, the
-/// answers, and the buttons at the bottom. It scrolls when it doesn't all fit.
+/// One screen of the setup with something to answer (specs/019-first-setup): Back and Skip at the top, Nudge in the sky,
+/// then the words, the answers, and the buttons at the bottom. It scrolls when it doesn't all fit.
 struct StoryPage<Content: View, Foot: View>: View {
     let title: String
     var line: String?
-    /// Nudge says who it is, when you skipped meeting it.
+    /// What Nudge says first, above the title.
     var intro: String?
     var back: (() -> Void)?
     var skip: (() -> Void)?
+    /// The last screen: Nudge is big and the words are lower.
+    var isGoodbye = false
     @ViewBuilder let content: Content
     @ViewBuilder let foot: Foot
     /// A double tap's second tap would land on this screen's buttons, so they wait a moment.
     @State private var takesTaps = false
+    @State private var hasArrived = false
     @AccessibilityFocusState private var onTitle: Bool
     @Environment(\.dynamicTypeSize) private var textSize
-    @Environment(\.storyAnswersEnd) private var answersEnd
+    @Environment(\.storyIsTight) private var isTight
 
     var body: some View {
-        VStack(spacing: 0) {
-            StoryTop(back: back, skip: skip)
-            ScrollViewReader { page in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                        if let intro {
-                            Text(intro).font(NudgeFont.rowTitle).foregroundStyle(StoryColor.ink)
-                                .padding(.vertical, NudgeSpace.m).padding(.horizontal, NudgeSpace.l)
-                                .background(StoryColor.card, in: .rect(cornerRadius: 20))
-                                .padding(.bottom, NudgeSpace.s)
+        GeometryReader { screen in
+            VStack(spacing: 0) {
+                Color.clear.frame(height: sky(in: screen))
+                ScrollViewReader { page in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                            if let intro {
+                                Text(intro).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink)
+                            }
+                            Text(title).font(isGoodbye ? NudgeFont.pageTitle : NudgeFont.pageName)
+                                .foregroundStyle(NudgeColor.ink).accessibilityAddTraits(.isHeader)
+                                .accessibilityFocused($onTitle)
+                                .contentTransition(.opacity).animation(.default, value: title)
+                                // Any larger, a small iPhone breaks "remembered" in two.
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                            if let line { Text(line).font(NudgeFont.reply).foregroundStyle(NudgeColor.inkSoft) }
+                            content.padding(.top, NudgeSpace.m).environment(\.storyScroll, page)
+                                .modifier(StoryArrives(hasArrived: hasArrived, order: 1))
+                            // Pinned, the largest text's buttons would cover the answers.
+                            if textSize.isAccessibilitySize { buttons }
                         }
-                        Text(title).storyTitle().accessibilityFocused($onTitle)
-                            // Any larger, a small iPhone breaks "remembered" in two.
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                        if let line { Text(line).storyLine() }
-                        content.padding(.top, NudgeSpace.m).environment(\.storyScroll, page)
-                        // Pinned, the largest text's buttons would cover the answers.
-                        if textSize.isAccessibilitySize { buttons }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, NudgeSpace.m)
-                    .padding(.horizontal, NudgeSpace.xxl)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .global).maxY
-                    } action: {
-                        answersEnd.wrappedValue = $0
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, NudgeSpace.l).padding(.bottom, NudgeSpace.s)
+                        .padding(.horizontal, NudgeSpace.xxl)
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                if !textSize.isAccessibilitySize { buttons.padding(.horizontal, NudgeSpace.xxl) }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            if !textSize.isAccessibilitySize { buttons.padding(.horizontal, NudgeSpace.xxl) }
         }
+        .overlay(alignment: .top) { StoryTop(back: back, skip: skip) }
         .allowsHitTesting(takesTaps)
+        .onAppear { hasArrived = true }
         .task {
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
             takesTaps = true
@@ -61,8 +64,29 @@ struct StoryPage<Content: View, Foot: View>: View {
         }
     }
 
+    /// The room above the words for Nudge and the buttons at the top.
+    private func sky(in screen: GeometryProxy) -> CGFloat {
+        if isTight { return 66 }
+        let whole = screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom
+        let feet = StoryPlace.nudge(isGoodbye ? .goodbye : .hopes, isTight: false).y
+        return max(66, whole * feet + 4 - screen.safeAreaInsets.top)
+    }
+
     private var buttons: some View {
         VStack(spacing: NudgeSpace.xs) { foot }.padding(.vertical, NudgeSpace.s)
+            .modifier(StoryArrives(hasArrived: hasArrived, order: 3))
+    }
+}
+
+/// The answers come up a moment after the words. With Reduce Motion they fade in where they are.
+private struct StoryArrives: ViewModifier {
+    let hasArrived: Bool
+    let order: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.opacity(hasArrived ? 1 : 0).offset(y: hasArrived || reduceMotion ? 0 : 18)
+            .animation(.spring(response: 0.5, dampingFraction: 0.85).delay(0.12 + order * 0.05), value: hasArrived)
     }
 }
 
@@ -74,37 +98,34 @@ struct StoryTop: View {
     var body: some View {
         HStack {
             if let back {
-                button(back) {
+                Button(action: back) {
                     // Its circle doesn't grow with the text.
                     Image(systemName: "chevron.left").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44, height: 44).nudgeChromeGlass(in: .circle, onSoftPage: false)
+                        .contentShape(.circle)
                 }
                 .accessibilityLabel("Back")
             }
             Spacer()
-            if let skip { button(skip) { Text("Skip").padding(.horizontal, NudgeSpace.l).frame(minHeight: 44) } }
+            if let skip {
+                Button(action: skip) {
+                    Text("Skip").padding(.horizontal, NudgeSpace.l).frame(minHeight: 44)
+                        .nudgeChromeGlass(in: .capsule, onSoftPage: false).contentShape(.capsule)
+                }
+            }
         }
+        .font(NudgeFont.chip).foregroundStyle(NudgeColor.ink).buttonStyle(.plain)
         .frame(minHeight: 44)
         .padding(.horizontal, NudgeSpace.xxl).padding(.top, NudgeSpace.s)
-    }
-
-    private func button(_ action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
-        Button(action: action) {
-            label().font(NudgeFont.chip).foregroundStyle(StoryColor.words)
-                .storyGlass(in: .rect(cornerRadius: 22)).contentShape(.rect(cornerRadius: 22))
-        }
-        .buttonStyle(.plain)
     }
 }
 
 extension EnvironmentValues {
-    /// Where a page's answers end on screen, from its top.
-    @Entry var storyAnswersEnd: Binding<CGFloat?> = .constant(nil)
     /// Scrolls the page a box is on.
     @Entry var storyScroll: ScrollViewProxy?
 }
 
-/// Something to type on the story's glass. It grows down as the words wrap, so you always see all you wrote, and
+/// Something to type on the setup's white card. It grows down as the words wrap, so you always see all you wrote, and
 /// Return moves on instead of adding a line.
 struct StoryTypeBox: View {
     let title: String

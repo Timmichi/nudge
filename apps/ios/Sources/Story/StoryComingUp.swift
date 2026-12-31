@@ -25,7 +25,8 @@ struct StoryComingUp: View {
             VStack(alignment: .leading, spacing: NudgeSpace.l) {
                 field
                 if !isEmpty {
-                    Text("When?").storyLine().accessibilityAddTraits(.isHeader)
+                    Text("When?").font(NudgeFont.reply).foregroundStyle(NudgeColor.ink).accessibilityAddTraits(
+                        .isHeader)
                     StoryChips(
                         flow.days + [nil], title: dayTitle, isPicked: { !flow.news.isEmpty && $0 == flow.newsDay }
                     ) { day in

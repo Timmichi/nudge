@@ -6,41 +6,40 @@ struct StoryText: View {
     let flow: StoryFlow
     @State private var choosesWhen = false
     @State private var couldNotOpen = false
-    @ScaledMetric(relativeTo: .headline) private var bubble: CGFloat = 248
     @Environment(\.openURL) private var openURL
 
     private var isNight: Bool { StoryTime.isNight(hour: flow.hour) }
 
     var body: some View {
         StoryPage(
-            title: "What could you text \(flow.name)?", line: "Write it your own way. Short is fine.", back: goBack
+            title: flow.question, line: "Text them about it, your own way. Short is fine.",
+            intro: "So it was \(flow.name)'s light.", back: goBack
         ) {
             VStack(spacing: NudgeSpace.s) {
-                question.padding(.bottom, NudgeSpace.m)
-                if isNight {
-                    StoryButton("Remind me \(flow.morning.words(today: flow.today))") { flow.remind(flow.morning) }
-                } else {
-                    // A very long name would fill the button.
-                    StoryButton("Text \(flow.name.count > 18 ? "them" : flow.name)", action: send)
-                }
-                if couldNotOpen { Text("Couldn't open Messages. Try again.").storyHint() }
-                if isNight {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: NudgeSpace.s) {
-                            textNow
-                            notNow
-                        }.fixedSize()
-                        VStack(spacing: NudgeSpace.s) {
-                            textNow
-                            notNow
-                        }
-                    }
-                } else {
-                    notNow
-                }
-                StoryQuietButton("\(flow.name) has something coming up") { flow.go(to: .comingUp) }
+                StoryRow("\(flow.name) has something coming up", end: .arrow) { flow.go(to: .comingUp) }
+                NudgeButton("Another question", systemImage: "dice", kind: .quiet, action: flow.askAnother)
             }
         } foot: {
+            if couldNotOpen {
+                Text("Couldn't open Messages. Try again.").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
+            }
+            if isNight {
+                NudgeButton("Remind me \(flow.morning.words(today: flow.today))") { flow.remind(flow.morning) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NudgeSpace.s) {
+                        textNow
+                        notNow
+                    }.fixedSize()
+                    VStack(spacing: NudgeSpace.xs) {
+                        textNow
+                        notNow
+                    }
+                }
+            } else {
+                // A very long name would fill the button.
+                NudgeButton("Text \(flow.name.count > 18 ? "them" : flow.name)", action: send)
+                notNow
+            }
         }
         .nudgeSheet(isPresented: $choosesWhen) {
             StoryWhen(flow: flow) { reminder in
@@ -50,33 +49,8 @@ struct StoryText: View {
         }
     }
 
-    private var textNow: some View { StoryQuietButton("Text now", action: send) }
-    private var notNow: some View { StoryQuietButton("Not now") { choosesWhen = true } }
-
-    /// The question floats in one of Nudge's bubbles. Where large text needs a wider one than the screen, it's a card.
-    private var question: some View {
-        VStack(spacing: NudgeSpace.m) {
-            ViewThatFits(in: .horizontal) {
-                words.padding(.horizontal, NudgeSpace.xxl).frame(width: bubble, height: bubble)
-                    .background { SoapBubble(size: bubble) }
-                    .modifier(Floating())
-                words.padding(NudgeSpace.l).storyGlass(in: .rect(cornerRadius: NudgeRadius.card))
-            }
-            StoryQuietButton("Another question", systemImage: "dice", action: flow.askAnother)
-        }
-    }
-
-    private var words: some View {
-        VStack(spacing: NudgeSpace.m) {
-            // The bubble is at dawn whatever mode the phone is in.
-            FriendFace(name: flow.fullName, photo: flow.photo, size: 48).environment(\.colorScheme, .light)
-            Text(flow.question).font(NudgeFont.bubbleTitleStandard).foregroundStyle(StoryColor.words)
-                .shadow(color: StoryColor.wordsShadow, radius: 7, y: 1)
-                .multilineTextAlignment(.center).id(flow.question).transition(.opacity)
-        }
-        .frame(maxWidth: .infinity)
-        .animation(.default, value: flow.question)
-    }
+    private var textNow: some View { NudgeButton("Text now", kind: .quiet, action: send) }
+    private var notNow: some View { NudgeButton("Not now", kind: .quiet) { choosesWhen = true } }
 
     private func goBack() {
         if let back = flow.back { flow.go(to: back) }
@@ -162,8 +136,8 @@ struct StoryDidText: View {
     var body: some View {
         StoryPage(title: "Did you text \(flow.name)?", line: "I can't see your messages.") {
         } foot: {
-            StoryButton("Yes, I did", action: flow.texted)
-            StoryQuietButton("Not yet") { flow.go(to: .text) }
+            NudgeButton("Yes, I did", action: flow.texted)
+            NudgeButton("Not yet", kind: .quiet) { flow.go(to: .text) }
         }
     }
 }

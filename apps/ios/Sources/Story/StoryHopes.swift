@@ -13,10 +13,14 @@ struct StoryHopes: View {
             intro: flow.hasMet ? nil : "I'm Nudge. I help you stay close to your friends.",
             back: goBack, skip: goOn
         ) {
-            StoryChips(Hope.allCases, title: \.title, isPicked: flow.hopes.contains, pick: flow.toggle)
+            VStack(spacing: NudgeSpace.s) {
+                ForEach(Hope.allCases, id: \.self) { hope in
+                    StoryRow(hope.title, end: .tick(flow.hopes.contains(hope))) { flow.toggle(hope) }
+                }
+            }
         } foot: {
-            StoryButton("Next") { flow.go(to: .help) }.disabled(flow.hopes.isEmpty)
-            if let onAccount { StoryQuietButton("I already have an account", action: onAccount) }
+            NudgeButton("Next") { flow.go(to: .help) }.disabled(flow.hopes.isEmpty)
+            if let onAccount { NudgeButton("I already have an account", kind: .quiet, action: onAccount) }
         }
     }
 
@@ -29,20 +33,13 @@ struct StoryHelp: View {
     let flow: StoryFlow
 
     var body: some View {
-        VStack(spacing: 0) {
-            StoryTop(back: { flow.go(to: .hopes) }, skip: { flow.go(to: .friend) })
-            StoryCard(
-                .speech(
-                    .init(
-                        name: flow.hopes == [.other] ? "Here's what I can do." : "I can help with that.",
-                        "I'll tell you when it's a good time to reach out, and help you think of what to say."))
-            )
-            .padding(.top, NudgeSpace.m).padding(.horizontal, NudgeSpace.xxl)
-            Spacer()
-            StoryButton("Let's start with one friend") { flow.go(to: .friend) }
-                .padding(.vertical, NudgeSpace.s).padding(.horizontal, NudgeSpace.xxl)
+        StoryPage(
+            title: flow.hopes == [.other] ? "Here's what I can do." : "I can help with that.",
+            line: "I'll tell you when it's a good time to reach out, and help you think of what to say.",
+            back: { flow.go(to: .hopes) }, skip: { flow.go(to: .friend) }
+        ) {
+        } foot: {
+            NudgeButton("Let's start with one friend") { flow.go(to: .friend) }
         }
-        // Any larger, a small iPhone cuts off what Nudge says.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }

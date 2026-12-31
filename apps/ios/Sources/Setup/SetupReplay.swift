@@ -8,7 +8,7 @@ struct SetupReplay: View {
 
     var body: some View {
         StoryView(flow: flow, onEnd: { _ in onEnd() })
-            .safeAreaInset(edge: .top, spacing: 0) { SetupPracticeBar(onClose: onEnd) }
+            .safeAreaInset(edge: .top, spacing: 0) { SetupPracticeBar(onSky: !flow.step.isPainted, onClose: onEnd) }
     }
 }
 

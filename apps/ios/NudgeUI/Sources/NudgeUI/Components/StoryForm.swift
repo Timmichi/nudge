@@ -1,6 +1,63 @@
 import SwiftUI
 
-/// Answers on glass, over the story's painting: they wrap onto as many lines as they need, and a picked one is white.
+/// One answer in the setup: a white card like Today's, with a tick to pick it or an arrow that leads on.
+public struct StoryRow: View {
+    public enum End: Equatable {
+        case tick(Bool)
+        case arrow
+    }
+
+    let title: String
+    let detail: String?
+    let systemImage: String?
+    let end: End
+    let action: () -> Void
+
+    public init(
+        _ title: String, detail: String? = nil, systemImage: String? = nil, end: End, action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.detail = detail
+        self.systemImage = systemImage
+        self.end = end
+        self.action = action
+    }
+
+    private var isPicked: Bool { end == .tick(true) }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: NudgeSpace.m) {
+                if let systemImage {
+                    Image(systemName: systemImage).foregroundStyle(NudgeColor.inkSoft).frame(width: 26)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink)
+                    if let detail { Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft) }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                switch end {
+                case .tick(let isOn):
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title3)
+                        .foregroundStyle(isOn ? NudgeColor.maroonFill : NudgeColor.quiet)
+                        .contentTransition(.symbolEffect(.replace)).accessibilityHidden(true)
+                case .arrow:
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(NudgeColor.inkSoft)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
+            .frame(minHeight: 54)
+            .storyCard(edge: isPicked ? NudgeColor.maroonFill : NudgeColor.cardEdge, width: isPicked ? 1.5 : 1)
+        }
+        .buttonStyle(StoryPress())
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: isPicked)
+    }
+}
+
+/// Small answers side by side, on as many lines as they need.
 public struct StoryChips<Choice: Hashable>: View {
     let choices: [Choice]
     let title: (Choice) -> String
@@ -18,20 +75,19 @@ public struct StoryChips<Choice: Hashable>: View {
     }
 
     public var body: some View {
-        ChipFlow(spacing: 9) {
+        ChipFlow(spacing: NudgeSpace.s) {
             ForEach(choices, id: \.self) { choice in
                 let picked = isPicked(choice)
                 Button {
                     pick(choice)
                 } label: {
                     Text(title(choice)).font(NudgeFont.chip).multilineTextAlignment(.leading)
-                        .foregroundStyle(picked ? StoryColor.ink : StoryColor.words)
-                        .padding(.vertical, NudgeSpace.s).padding(.horizontal, 17)
+                        .foregroundStyle(NudgeColor.ink)
+                        .padding(.vertical, NudgeSpace.s).padding(.horizontal, NudgeSpace.l)
                         .frame(minHeight: 44)
-                        .storyGlass(in: .rect(cornerRadius: 22), isPicked: picked)
-                        .contentShape(.rect(cornerRadius: 22))
+                        .storyCard(edge: picked ? NudgeColor.maroonFill : NudgeColor.cardEdge, width: picked ? 1.5 : 1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StoryPress())
                 .accessibilityAddTraits(picked ? .isSelected : [])
             }
         }
@@ -39,113 +95,54 @@ public struct StoryChips<Choice: Hashable>: View {
     }
 }
 
-/// One answer with a line about it, the full width. White once picked.
-public struct StoryRow: View {
-    let title: String
-    let detail: String
-    let isPicked: Bool
-    let action: () -> Void
-
-    public init(_ title: String, detail: String, isPicked: Bool, action: @escaping () -> Void) {
-        self.title = title
-        self.detail = detail
-        self.isPicked = isPicked
-        self.action = action
-    }
-
-    public var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(NudgeFont.rowTitle)
-                Text(detail).font(NudgeFont.reply).opacity(0.8)
-            }
-            .foregroundStyle(isPicked ? StoryColor.ink : StoryColor.words)
-            .multilineTextAlignment(.leading)
-            .padding(.vertical, NudgeSpace.m).padding(.horizontal, NudgeSpace.xl)
-            .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
-            .storyGlass(in: .rect(cornerRadius: 24), isPicked: isPicked)
-            .contentShape(.rect(cornerRadius: 24))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isPicked ? .isSelected : [])
-        .sensoryFeedback(.selection, trigger: isPicked)
-    }
-}
-
-/// A quieter choice under the story's main button, or beside it: a small glass pill, as wide as its words.
-public struct StoryQuietButton: View {
-    let title: String
-    let systemImage: String?
-    let action: () -> Void
-
-    public init(_ title: String, systemImage: String? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.systemImage = systemImage
-        self.action = action
-    }
-
-    public var body: some View {
-        Button(action: action) {
-            HStack(spacing: NudgeSpace.s) {
-                if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
-                Text(title).multilineTextAlignment(.center)
-            }
-            .font(NudgeFont.chip).foregroundStyle(StoryColor.words)
-            .padding(.vertical, NudgeSpace.s).padding(.horizontal, NudgeSpace.xl)
-            .frame(minHeight: 44)
-            .storyGlass(in: .rect(cornerRadius: 22))
-            .contentShape(.rect(cornerRadius: 22))
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
+struct StoryPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(NudgeMotion.settle, value: configuration.isPressed)
     }
 }
 
 extension View {
-    /// The story's glass, the same at dawn whatever mode the phone is in: it bends the painting behind it and lights up
-    /// under a finger. White once it's `isPicked`.
-    public func storyGlass(in shape: some InsettableShape, isPicked: Bool = false) -> some View {
-        background(isPicked ? StoryColor.card : StoryColor.glass, in: shape)
-            .glassEffect(isPicked ? .identity : .clear.interactive(), in: shape)
-            .overlay { shape.strokeBorder(StoryColor.glassEdge).opacity(isPicked ? 0 : 1).allowsHitTesting(false) }
-            .environment(\.colorScheme, .dark)
+    /// The setup's white card.
+    public func storyCard(edge: Color = NudgeColor.cardEdge, width: CGFloat = 1) -> some View {
+        let shape = RoundedRectangle(cornerRadius: NudgeRadius.row)
+        return background(NudgeColor.paper, in: shape)
+            .overlay { shape.strokeBorder(edge, lineWidth: width).allowsHitTesting(false) }
+            .shadow(color: NudgeColor.cardShadow, radius: 10, y: 4)
+            .contentShape(shape)
     }
 
-    /// Round something to type in; a white edge while you do.
+    /// Round something to type in; a darker edge while you do.
     public func storyField(isFocused: Bool) -> some View {
-        font(NudgeFont.reply).foregroundStyle(StoryColor.words).tint(StoryColor.words)
-            .padding(.vertical, 15).padding(.horizontal, 18)
-            // Behind, so the glass's dark look doesn't reach the keyboard.
-            .background { Color.clear.storyGlass(in: .rect(cornerRadius: 22)) }
-            .overlay { if isFocused { RoundedRectangle(cornerRadius: 22).strokeBorder(StoryColor.card, lineWidth: 2) } }
+        font(NudgeFont.reply).foregroundStyle(NudgeColor.ink).tint(NudgeColor.maroonFill)
+            .padding(NudgeSpace.l)
+            .storyCard(edge: isFocused ? NudgeColor.inkSoft : NudgeColor.cardEdge, width: isFocused ? 1.5 : 1)
     }
 }
 
 extension Text {
     /// The pale words in an empty `storyField`.
-    public static func storyPrompt(_ words: String) -> Text { Text(words).foregroundStyle(StoryColor.wordsSoft) }
+    public static func storyPrompt(_ words: String) -> Text { Text(words).foregroundStyle(NudgeColor.inkSoft) }
 }
 
 /// The gallery's and the snapshot's.
 struct StoryFormStates: View {
-    @State private var picked: Set = ["Know what to say"]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.l) {
-            StoryChips(
-                ["Get closer to my closest friends", "Know what to say", "Something else"], title: { $0 },
-                isPicked: picked.contains
-            ) { picked.formSymmetricDifference([$0]) }
-            StoryRow("Get closer", detail: "More ideas, more often", isPicked: true) {}
-            StoryRow("Not drift apart", detail: "A light hello now and then", isPicked: false) {}
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            StoryRow("Know what to say", end: .tick(true)) {}
+            StoryRow("Get closer", detail: "More ideas, more often", end: .tick(false)) {}
+            StoryRow(
+                "Choose from Contacts", detail: "Only the one you pick.", systemImage: "person.crop.circle", end: .arrow
+            ) {}
+            StoryChips(["Tomorrow", "Friday", "Later or not sure"], title: { $0 }, isPicked: { $0 == "Friday" }) { _ in
+            }
             // Words, as a picture can't draw a live text field.
             Text.storyPrompt("First name").frame(maxWidth: .infinity, alignment: .leading).storyField(isFocused: false)
             Text("Leo").frame(maxWidth: .infinity, alignment: .leading).storyField(isFocused: true)
-            StoryQuietButton("Is there someone you miss?") {}
         }
         .padding(NudgeSpace.xl)
-        .background(StoryColor.ink, in: .rect(cornerRadius: NudgeRadius.card))
+        .background { NudgeSky() }
     }
 }
 
-#Preview("Story answers and fields") { StoryFormStates().padding() }
+#Preview("Setup answers") { StoryFormStates().padding() }

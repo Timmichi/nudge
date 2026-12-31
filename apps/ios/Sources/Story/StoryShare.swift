@@ -7,12 +7,13 @@ struct StoryShare: View {
     private enum Part { case found, shared, back }
 
     let flow: StoryFlow
+    /// Nudge is in the scene behind.
+    @Binding var trick: NudgeFilm.Move?
     @State private var part = Part.found
     /// The light has reached your friend.
     @State private var isLit = false
     /// The stars have reached you.
     @State private var isBrighter = false
-    @State private var trick: NudgeFilm.Move?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -30,7 +31,6 @@ struct StoryShare: View {
         StoryStage {
             yours
             theirs
-            NudgeFilm(.idle, trick: $trick, height: 260).standing(at: StorySpot(196, 762, size: 0.9))
             if part == .back, !reduceMotion {
                 ForEach(0..<4) { FlyingStar(wait: Double($0) * 0.13) }
             }
@@ -61,12 +61,7 @@ struct StoryShare: View {
         ZStack {
             let popped = part != .found
             VStack(spacing: NudgeSpace.s) {
-                FriendFace(name: flow.fullName, photo: flow.photo, size: 72)
-                    // The painting is the same in dark mode, and a lit face isn't black.
-                    .environment(\.colorScheme, .light)
-                    .padding(6)
-                    .storyGlass(in: Circle(), isPicked: isLit)
-                    .shadow(color: isLit ? StoryColor.gold : .clear, radius: 24)
+                FriendLight(name: flow.fullName, photo: flow.photo, size: 100, brighter: isLit ? 1 : 0)
                 Text(flow.name).storyHint().lineLimit(1).frame(maxWidth: 170).opacity(popped ? 1 : 0)
             }
             .position(x: Self.friend.x, y: Self.friend.y + 14)

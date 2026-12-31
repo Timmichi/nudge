@@ -8,51 +8,30 @@ struct StoryFriend: View {
     @State private var picking = false
 
     private var line: String {
-        if let missed = flow.missed {
-            return "I'll bring up \(plainName(missed.firstName)) soon. Who's easy to text today?"
-        }
-        return (flow.hopes.isEmpty ? "" : "I'll keep them in a bubble. ")
-            + "Someone you already talk to is an easy start."
+        guard let missed = flow.missed else { return "Someone you've been thinking about." }
+        return "I'll bring up \(plainName(missed.firstName)) soon. Who's easy to text today?"
     }
 
     var body: some View {
-        StoryPage(
-            title: "Who should we start with?", line: line, back: goBack
-        ) {
-            VStack(spacing: NudgeSpace.xl) {
+        StoryPage(title: "Whose light was it?", line: line, back: goBack) {
+            VStack(spacing: NudgeSpace.s) {
                 if !flow.friend.firstName.isEmpty {
-                    StoryBubbleChoice(title: flow.fullName, size: 124, isPicked: true) {
-                        flow.go(to: .text)
-                    } picture: {
-                        // A lit face, whatever mode the phone is in.
-                        FriendFace(name: flow.fullName, photo: flow.photo, size: 108)
-                            .environment(\.colorScheme, .light)
-                    }
+                    StoryRow(flow.fullName, end: .arrow) { flow.go(to: .text) }
                 }
-                HStack(alignment: .top, spacing: NudgeSpace.xxl) {
-                    StoryBubbleChoice(title: "Pick from Contacts", size: 124) {
-                        Task { await pick() }
-                    } picture: {
-                        Image(systemName: "person.crop.circle").font(.system(size: 46, weight: .light))
-                    }
-                    .disabled(picking)
-                    StoryBubbleChoice(title: "Type a name", size: 104) {
-                        flow.go(to: .name)
-                    } picture: {
-                        Image(systemName: "pencil").font(.system(size: 36, weight: .light))
-                    }
-                    .padding(.top, NudgeSpace.xxl)
+                StoryRow(
+                    "Choose from Contacts", detail: "Only the one you pick.", systemImage: "person.crop.circle",
+                    end: .arrow
+                ) {
+                    Task { await pick() }
                 }
+                .disabled(picking)
+                StoryRow("Type a name", systemImage: "keyboard", end: .arrow) { flow.go(to: .name) }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, NudgeSpace.xxl)
         } foot: {
             if flow.hopes.contains(.back) {
-                StoryQuietButton(flow.missed == nil ? "Is there someone you miss?" : "Change who you miss") {
+                NudgeButton(flow.missed == nil ? "Is there someone you miss?" : "Change who you miss", kind: .quiet) {
                     flow.go(to: .missed)
                 }
-                // Clear of Nudge, at the bottom left.
-                .padding(.leading, 66)
             }
         }
     }
@@ -68,31 +47,6 @@ struct StoryFriend: View {
         defer { picking = false }
         await ContactAccess.askIfNeeded()
         if let contact = await ContactPicker.pick() { flow.pick(contact) }
-    }
-}
-
-/// Something to pick that floats in a glass bubble, with its words under it.
-private struct StoryBubbleChoice<Picture: View>: View {
-    let title: String
-    let size: CGFloat
-    var isPicked = false
-    let action: () -> Void
-    @ViewBuilder let picture: Picture
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: NudgeSpace.s) {
-                picture.foregroundStyle(StoryColor.words).frame(width: size, height: size)
-                    .storyGlass(in: Circle(), isPicked: isPicked)
-                    .shadow(color: isPicked ? StoryColor.gold.opacity(0.8) : .clear, radius: 14)
-                    .modifier(Floating())
-                Text(title).storyHint().multilineTextAlignment(.center).lineLimit(2)
-            }
-            .frame(maxWidth: 160)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 }
 
@@ -134,10 +88,10 @@ struct StoryName: View {
             }
             .submitLabel(.next)
         } foot: {
-            StoryButton(isMissed ? "Save for later" : "Next") { next(startNow: !isMissed) }.disabled(isEmpty)
+            NudgeButton(isMissed ? "Save for later" : "Next") { next(startNow: !isMissed) }.disabled(isEmpty)
             if isMissed {
-                StoryQuietButton("Start with them now") { next(startNow: true) }
-                    .disabled(isEmpty).opacity(isEmpty ? 0.45 : 1)
+                NudgeButton("Start with them now", kind: .quiet) { next(startNow: true) }
+                    .disabled(isEmpty)
             }
         }
         .onAppear { firstTyping = true }
@@ -157,14 +111,14 @@ struct StoryName: View {
     }
 }
 
-/// "9 left" on the story's glass.
+/// "9 left" in a box.
 struct StoryLimit: View {
     let text: String
     let limit: TypedLimit
 
     var body: some View {
         if let left = limit.left(text) {
-            Text("\(left) left").font(NudgeFont.caption).foregroundStyle(StoryColor.wordsSoft).fixedSize()
+            Text("\(left) left").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).fixedSize()
                 .accessibilityLabel("\(left) characters left")
         }
     }

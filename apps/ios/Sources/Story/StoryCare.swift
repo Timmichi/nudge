@@ -14,9 +14,9 @@ struct StoryCare: View {
             } ?? "Pick any that fit.",
             back: goBack, skip: flow.skipCare
         ) {
-            VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
                 ForEach(Hope.care, id: \.self) { hope in
-                    StoryRow(hope.withFriend, detail: hope.whatItMeans, isPicked: flow.care.contains(hope)) {
+                    StoryRow(hope.withFriend, detail: hope.whatItMeans, end: .tick(flow.care.contains(hope))) {
                         flow.toggleCare(hope)
                     }
                 }
@@ -26,7 +26,7 @@ struct StoryCare: View {
                 }
             }
         } foot: {
-            StoryButton("Next") { flow.go(to: .signIn) }
+            NudgeButton("Next") { flow.go(to: .signIn) }
         }
         .nudgeSheet(isPresented: $choosesHowOften) {
             NudgeSheet(title: "How often?") {
@@ -49,8 +49,9 @@ struct StoryCare: View {
             flow.rhythmDays.map { "A nudge about \(Rhythm.words($0).lowercased())" }
                 ?? "No schedule until you've talked"
         )
-        .storyLine()
-        StoryQuietButton("Change") { choosesHowOften = true }.fixedSize().accessibilityLabel("Change how often")
+        .font(NudgeFont.reply).foregroundStyle(NudgeColor.ink)
+        NudgeButton("Change", kind: .quiet) { choosesHowOften = true }.fixedSize().accessibilityLabel(
+            "Change how often")
     }
 
     private func goBack() {
