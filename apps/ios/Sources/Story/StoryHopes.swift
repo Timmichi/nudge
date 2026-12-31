@@ -36,10 +36,13 @@ struct StoryHelp: View {
         StoryPage(
             title: flow.hopes == [.other] ? "Here's what I can do." : "I can help with that.",
             line: "I'll tell you when it's a good time to reach out, and help you think of what to say.",
-            back: { flow.go(to: .hopes) }, skip: { flow.go(to: .friend) }
+            back: goBack, skip: goOn
         ) {
         } foot: {
-            NudgeButton("Let's start with one friend") { flow.go(to: .friend) }
+            NudgeButton("Let's start with one friend", action: goOn)
         }
     }
+
+    private func goBack() { flow.go(to: .hopes) }
+    private func goOn() { flow.go(to: .friend) }
 }

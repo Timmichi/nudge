@@ -99,7 +99,8 @@ private struct StoryOpening: View {
                 Text("Tap the light").storyHint().accessibilityHidden(true).padding(.bottom, NudgeSpace.m)
                 if let onAccount {
                     Button(action: onAccount) {
-                        Text("I already have an account").storyHint().frame(minHeight: 44).contentShape(.rect)
+                        Text("I already have an account").storyHint().multilineTextAlignment(.center)
+                            .frame(minHeight: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
