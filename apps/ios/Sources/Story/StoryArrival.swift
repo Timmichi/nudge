@@ -9,6 +9,8 @@ struct StoryArrival: View {
     let onSkip: () -> Void
     /// Nudge has hopped out of the UFO, which is in the scene behind.
     @Binding var isOut: Bool
+    /// What Nudge does once, in the scene behind.
+    @Binding var trick: NudgeFilm.Move?
     let onEnd: () -> Void
     @State private var isLanded = false
     @State private var isOpen = true
@@ -17,7 +19,7 @@ struct StoryArrival: View {
     var body: some View {
         ZStack {
             // A tap meant for the flight must not press its button.
-            if isLanded { StoryMeeting(onEnd: onEnd).allowsHitTesting(isOut) }
+            if isLanded { StoryMeeting(trick: $trick, onEnd: onEnd).allowsHitTesting(isOut) }
             if isOpen {
                 StoryOpening(onAccount: onAccount, onSkip: onSkip, isLanded: $isLanded) {
                     isOpen = false
@@ -32,8 +34,12 @@ struct StoryArrival: View {
 
 /// The UFO has landed and Nudge hops out.
 private struct StoryMeeting: View {
+    @Binding var trick: NudgeFilm.Move?
     let onEnd: () -> Void
+    @State private var taps = 0
     @AccessibilityFocusState private var onTitle: Bool
+
+    private static let tricks: [NudgeFilm.Move] = [.joy, .spark, .dance]
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -45,6 +51,17 @@ private struct StoryMeeting: View {
         .padding(.top, 72).padding(.bottom, NudgeSpace.s).padding(.horizontal, NudgeSpace.xxl)
         // Any larger, the words cover the light.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        // A tap anywhere but the button is for Nudge, who does its next trick.
+        .background {
+            Color.clear.contentShape(.rect)
+                .onTapGesture {
+                    guard trick == nil else { return }
+                    trick = Self.tricks[taps % Self.tricks.count]
+                    taps += 1
+                }
+                .accessibilityHidden(true)
+        }
+        .sensoryFeedback(.impact, trigger: taps)
         .task { onTitle = true }
     }
 }
@@ -61,14 +78,23 @@ private struct StoryOpening: View {
     @State private var line = Self.first
     @State private var night = 1.0
     @State private var pulse = false
+    /// Nudge dances when you tap it. Aboard it only dances: a hop would poke through the glass.
+    @State private var trick: NudgeFilm.Move?
+    @State private var nudgeTaps = 0
+    /// Sparks where you tapped the sky.
+    @State private var bursts: [Burst] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Burst: Identifiable {
+        let id = UUID()
+        let at: CGPoint
+    }
 
     private static let first = "Out here, every friendship is a light."
     /// Friendships far away: two lights each, with a line between them.
     private static let friends = [
-        (StorySpot(64, 348, size: 0.42), StorySpot(142, 404, size: 0.3)),
-        (StorySpot(58, 520, size: 0.36), StorySpot(170, 556, size: 0.28)),
-        (StorySpot(226, 452, size: 0.3), StorySpot(334, 548, size: 0.38)),
+        (StorySpot(52, 392, size: 0.22), StorySpot(116, 446, size: 0.17)),
+        (StorySpot(286, 470, size: 0.17), StorySpot(344, 536, size: 0.22)),
     ]
 
     var body: some View {
@@ -78,20 +104,19 @@ private struct StoryOpening: View {
                 LinearGradient(
                     colors: [StoryColor.yoursInk, StoryColor.yours.mix(with: StoryColor.yoursInk, by: 0.55)],
                     startPoint: .top, endPoint: .bottom)
-                StoryBackdrop(.sky, isShaded: false).opacity(0.55)
-                    .visualEffect { sky, room in sky.offset(x: pan * room.size.width) }
+                StoryBackdrop(.sky, pan: pan, isShaded: false).opacity(0.55)
                 StorySkyLife(stars: 1, motes: 0)
                 StoryStage { stage(at: time.date) }
             }
         }
         .ignoresSafeArea()
-        .contentShape(.rect)
-        .onTapGesture { if hasLeft { flight.hurry(at: .now) } }
         .overlay { words }
         .opacity(night)
         .allowsHitTesting(!isLanded)
         .accessibilityHidden(isLanded)
         .sensoryFeedback(.impact, trigger: hasLeft)
+        .sensoryFeedback(.impact(weight: .light), trigger: bursts.last?.id)
+        .sensoryFeedback(.impact, trigger: nudgeTaps)
         .task(id: hasLeft) { if hasLeft { await fly() } }
         .onAppear { pulse = true }
     }
@@ -99,6 +124,23 @@ private struct StoryOpening: View {
     @ViewBuilder private func stage(at now: Date) -> some View {
         let ship = flight.ship(at: now)
         let light = flight.light(at: now)
+        // Under everything: a tap on Nudge makes it dance, and anywhere else leaves sparks and hurries the flight.
+        Color.clear.contentShape(.rect)
+            .gesture(
+                SpatialTapGesture().onEnded { tap in
+                    let nudge = NudgeShip.nudge(at: 0, from: ship, to: ship)
+                    if abs(tap.location.x - nudge.x) < max(28, 84 * nudge.size),
+                        (nudge.y - 222 * nudge.size...nudge.y + 6).contains(tap.location.y)
+                    {
+                        nudgeTaps += 1
+                        if trick == nil { trick = .dance }
+                    } else {
+                        sparkle(at: tap.location)
+                        if hasLeft { flight.hurry(at: .now) }
+                    }
+                }
+            )
+            .accessibilityHidden(true)
         Group {
             Path { path in
                 for (one, other) in Self.friends {
@@ -111,8 +153,9 @@ private struct StoryOpening: View {
                 StoryLight(size: spot.size).position(x: spot.x, y: spot.y)
             }
         }
-        .opacity(hasLeft ? 0 : 1)
+        .opacity(hasLeft ? 0 : 0.7)
         .animation(.easeOut(duration: 0.6), value: hasLeft)
+        .allowsHitTesting(false)
         if hasLeft {
             ForEach(StoryFlight.planets.indices, id: \.self) { index in
                 let planet = StoryFlight.planets[index]
@@ -121,23 +164,25 @@ private struct StoryOpening: View {
             }
         } else {
             // A ring that spreads from the new light, so it's the one to tap.
-            Circle().stroke(StoryColor.gold.opacity(0.7), lineWidth: 1.5).frame(width: 84, height: 84)
-                .scaleEffect(pulse && !reduceMotion ? 1.35 : 1).opacity(pulse && !reduceMotion ? 0 : 1)
+            Circle().stroke(StoryColor.gold, lineWidth: 2).frame(width: 96, height: 96)
+                .scaleEffect(pulse && !reduceMotion ? 1.7 : 1).opacity(pulse && !reduceMotion ? 0 : 0.9)
                 .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulse)
                 .position(x: light.x, y: light.y)
+                .allowsHitTesting(false)
         }
         Button {
             flight = StoryFlight(start: .now, isStill: reduceMotion)
             hasLeft = true
         } label: {
-            StoryLight(size: light.size).frame(width: 120, height: 120).contentShape(.circle)
+            StoryLight(size: light.size).frame(width: 140, height: 140).contentShape(.circle)
         }
         .buttonStyle(.plain).disabled(hasLeft)
         .accessibilityLabel("The new light")
         .accessibilityHidden(hasLeft)
         .position(x: light.x, y: light.y)
-        NudgeShip(at: ship, landing: ship, out: 0, rest: .idle)
+        NudgeShip(at: ship, landing: ship, out: 0, rest: .idle, trick: $trick)
             .allowsHitTesting(false)
+        ForEach(bursts) { LightBurst(count: 5).position($0.at).allowsHitTesting(false) }
     }
 
     private var words: some View {
@@ -187,6 +232,15 @@ private struct StoryOpening: View {
         withAnimation(.easeInOut(duration: gone)) { night = 0 }
         guard await wait(gone) else { return }
         onGone()
+    }
+
+    private func sparkle(at spot: CGPoint) {
+        let burst = Burst(at: spot)
+        bursts.append(burst)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            bursts.removeAll { $0.id == burst.id }
+        }
     }
 
     private func say(_ next: String) {

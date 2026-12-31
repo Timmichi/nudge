@@ -19,11 +19,19 @@ final class StoryJourneyTests: XCTestCase {
         picture("1 lights", of: app)
         let skip = app.buttons["Skip"]
         skip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-        let question = app.staticTexts["You were thinking of a friend. Who?"]
+        let question = app.staticTexts["Which friend is this light for?"]
         XCTAssertTrue(question.waitForExistence(timeout: 10), "Skip should work just above its letters too")
         app.buttons["Back"].tap()
         XCTAssertTrue(light.waitForExistence(timeout: 10), "Back should start the story over")
         sleep(1)
+        // Nudge in its UFO, then the sky: neither starts the flight.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.73)).tap()
+        sleep(1)
+        picture("1b nudge tapped", of: app)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.55)).tap()
+        picture("1c sky tapped", of: app)
+        XCTAssertTrue(light.exists, "Only the new light starts the flight")
+        sleep(3)
         light.tap()
         sleep(1)
         picture("2 off", of: app)

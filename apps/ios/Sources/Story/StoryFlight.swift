@@ -17,7 +17,7 @@ struct StoryFlight {
         Planet(look: .earth, width: 300, y: 400, line: "There."),
     ]
     /// Where the ship and the light wait on screen 1, before it starts.
-    static let shipWaits = StorySpot(190, 716, size: 0.6), lightWaits = StorySpot(306, 300, size: 0.8)
+    static let shipWaits = StorySpot(190, 716, size: 0.6), lightWaits = StorySpot(206, 316, size: 1.5)
     /// The middle of the stage, where a planet is when the light has led past it.
     private static let middle: CGFloat = 196, gap: CGFloat = 340
     private static let way = gap * CGFloat(planets.count)

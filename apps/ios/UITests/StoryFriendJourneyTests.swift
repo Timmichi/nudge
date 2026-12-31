@@ -11,7 +11,7 @@ final class StoryFriendJourneyTests: XCTestCase {
         app.launchArguments = ["-story", "-friend"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["You were thinking of a friend. Who?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Which friend is this light for?"].waitForExistence(timeout: 10))
         sleep(1)
         picture("1 who", of: app)
         tap(app.buttons["Type a name"])

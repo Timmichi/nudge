@@ -44,7 +44,8 @@ struct StoryView: View {
         switch flow.step {
         case .arrival:
             StoryArrival(
-                onAccount: onAccount, onSkip: { flow.go(to: .friend) }, isOut: $isOut, onEnd: { flow.go(to: .friend) })
+                onAccount: onAccount, onSkip: { flow.go(to: .friend) }, isOut: $isOut, trick: $trick,
+                onEnd: { flow.go(to: .friend) })
         case .hopes: StoryHopes(flow: flow)
         case .friend: StoryFriend(flow: flow)
         case .name: StoryName(flow: flow, isMissed: false)

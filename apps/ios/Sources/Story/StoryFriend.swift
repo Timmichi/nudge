@@ -8,12 +8,12 @@ struct StoryFriend: View {
     @State private var picking = false
 
     private var line: String {
-        guard let missed = flow.missed else { return "Anyone who comes to mind." }
+        guard let missed = flow.missed else { return "Anyone you'd like to stay close to." }
         return "I'll bring up \(plainName(missed.firstName)) soon. Who's easy to text today?"
     }
 
     var body: some View {
-        StoryPage(title: "You were thinking of a friend. Who?", line: line, back: goBack) {
+        StoryPage(title: "Which friend is this light for?", line: line, back: goBack) {
             VStack(spacing: NudgeSpace.s) {
                 if !flow.friend.firstName.isEmpty {
                     StoryRow(flow.fullName, end: .arrow) { flow.go(to: .text) }
