@@ -1,19 +1,19 @@
 import NudgeUI
 import SwiftUI
 
-/// Screen 4: one friend to start with, from Contacts or typed.
+/// Whose light it was: one friend to start with, from Contacts or typed.
 struct StoryFriend: View {
     let flow: StoryFlow
     /// The contact list is up, or on its way.
     @State private var picking = false
 
     private var line: String {
-        guard let missed = flow.missed else { return "Someone you've been thinking about." }
+        guard let missed = flow.missed else { return "Anyone who comes to mind." }
         return "I'll bring up \(plainName(missed.firstName)) soon. Who's easy to text today?"
     }
 
     var body: some View {
-        StoryPage(title: "Whose light was it?", line: line, back: goBack) {
+        StoryPage(title: "You were thinking of a friend. Who?", line: line, back: goBack) {
             VStack(spacing: NudgeSpace.s) {
                 if !flow.friend.firstName.isEmpty {
                     StoryRow(flow.fullName, end: .arrow) { flow.go(to: .text) }

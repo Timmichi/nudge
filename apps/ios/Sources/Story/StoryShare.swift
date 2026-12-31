@@ -1,8 +1,9 @@
 import NudgeUI
 import SwiftUI
 
-/// The light moment, after you text your friend (specs/019-first-setup, screen 6): their bubble pops, your light reaches
-/// them, and stars fly back to you. Each part waits for a tap. With Reduce Motion on it's still pictures with the same words.
+/// The light moment, back from Messages (specs/019-first-setup): you pop the bubble once the text is sent, your light
+/// reaches your friend, and stars fly back to you. Each part waits for a tap. With Reduce Motion on it's still pictures
+/// with the same words.
 struct StoryShare: View {
     private enum Part { case found, shared, back }
 
@@ -21,8 +22,8 @@ struct StoryShare: View {
 
     private var line: String {
         switch part {
-        case .found: "There it is! That's the light I followed here."
-        case .shared: "Look! \(flow.name) got some of your light."
+        case .found: "Pop it once it's sent."
+        case .shared: "\(flow.name)'s light is on."
         case .back: "And yours got brighter. Those are your stars."
         }
     }
@@ -79,7 +80,21 @@ struct StoryShare: View {
         VStack(alignment: .leading) {
             Text(line).storyTitle().id(line).transition(.swapped)
             Spacer()
-            if canGoOn {
+            if part == .found {
+                // Nudge can't see your messages, so you say.
+                Button(action: goOn) {
+                    Text("Tap to pop it").storyHint().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Pop the bubble")
+                Button {
+                    flow.go(to: .text)
+                } label: {
+                    Text("Not yet").storyHint().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            } else if part == .back, canGoOn {
+                NudgeButton("Keep it lit", action: goOn).transition(.opacity)
+            } else if canGoOn {
                 Button(action: goOn) {
                     Text("Tap to go on").storyHint().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
                 }
@@ -108,9 +123,11 @@ struct StoryShare: View {
     private func goOn() {
         guard canGoOn else { return }
         switch part {
-        case .found: part = .shared
+        case .found:
+            flow.texted()
+            part = .shared
         case .shared: part = .back
-        case .back: flow.go(to: .care)
+        case .back: flow.go(to: .hopes)
         }
     }
 

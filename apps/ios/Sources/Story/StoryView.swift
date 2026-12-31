@@ -12,6 +12,8 @@ struct StoryView: View {
     /// On to Today; true when Nudge should tell you on the day it's back.
     let onEnd: (_ tellsMe: Bool) -> Void
     @State private var trick: NudgeFilm.Move?
+    /// Nudge has hopped out of its UFO.
+    @State private var isOut = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -19,7 +21,7 @@ struct StoryView: View {
         ZStack {
             StoryScene(
                 step: flow.step, friend: flow.fullName.isEmpty ? nil : flow.fullName,
-                photo: flow.photo, trick: $trick)
+                photo: flow.photo, trick: $trick, isOut: flow.step != .arrival || isOut)
             page.id(flow.step).transition(.swapped)
         }
         .modifier(StoryRoom())
@@ -41,15 +43,14 @@ struct StoryView: View {
     @ViewBuilder private var page: some View {
         switch flow.step {
         case .arrival:
-            StoryArrival(onAccount: onAccount, onSkip: { flow.go(to: .hopes) }, onEnd: { flow.meetNudge() })
-        case .hopes: StoryHopes(flow: flow, onAccount: onAccount)
-        case .help: StoryHelp(flow: flow)
+            StoryArrival(
+                onAccount: onAccount, onSkip: { flow.go(to: .friend) }, isOut: $isOut, onEnd: { flow.go(to: .friend) })
+        case .hopes: StoryHopes(flow: flow)
         case .friend: StoryFriend(flow: flow)
         case .name: StoryName(flow: flow, isMissed: false)
         case .missed: StoryName(flow: flow, isMissed: true)
         case .comingUp: StoryComingUp(flow: flow)
         case .text: StoryText(flow: flow)
-        case .didText: StoryDidText(flow: flow)
         case .light: StoryShare(flow: flow, trick: $trick)
         case .care: StoryCare(flow: flow)
         case .signIn: StorySignIn(flow: flow, session: session, onLeave: leave)
@@ -59,9 +60,9 @@ struct StoryView: View {
 }
 
 #if DEBUG
-    /// -story (Xcode builds only): the setup's story, as far as it's built. Add -hopes to start after the hello.
+    /// -story (Xcode builds only): the setup's story, as far as it's built. Add -friend to start after the landing.
     struct StorySample: View {
-        @State private var flow = StoryFlow(at: CommandLine.arguments.contains("-hopes") ? .hopes : .arrival)
+        @State private var flow = StoryFlow(at: CommandLine.arguments.contains("-friend") ? .friend : .arrival)
 
         var body: some View { StoryView(flow: flow, onAccount: {}, onEnd: { _ in }) }
     }

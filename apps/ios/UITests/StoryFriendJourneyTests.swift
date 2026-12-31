@@ -3,66 +3,47 @@ import XCTest
 /// The story's screens after the talk (specs/019-first-setup): hopes, Nudge's help and one friend. Run by hand with the
 /// "Nudge Journeys" scheme; it needs no server.
 final class StoryFriendJourneyTests: XCTestCase {
-    /// Break: an answer can't be picked, Next stays off, or a typed name doesn't go on.
+    /// Break: a typed name doesn't go on, or a very long one breaks the first bubble's screen.
     @MainActor
-    func testHopesLeadToAFriend() throws {
+    func testATypedFriendGetsTheFirstBubble() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-story", "-hopes"]
+        app.launchArguments = ["-story", "-friend"]
         app.launch()
 
-        let next = app.buttons["Next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
-        XCTAssertFalse(next.isEnabled, "Nothing is picked yet")
-        picture("1 hopes", of: app)
-        tap(app.buttons["Get back in touch with someone"])
-        tap(app.buttons["Feel less nervous about reaching out"])
-        picture("2 hopes picked", of: app)
-        tap(next)
-        XCTAssertTrue(app.buttons["Let's start with one friend"].waitForExistence(timeout: 5))
-        sleep(7)
-        picture("3 help", of: app)
-        tap(app.buttons["Let's start with one friend"])
-        XCTAssertTrue(app.staticTexts["Whose light was it?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["You were thinking of a friend. Who?"].waitForExistence(timeout: 10))
         sleep(1)
-        picture("4 friend", of: app)
-
-        tap(app.buttons["Is there someone you miss?"])
-        type("Priya", in: app)
-        picture("5 missed", of: app)
-        tap(app.buttons["Save for later"])
-        XCTAssertTrue(
-            app.staticTexts["I'll bring up Priya soon. Who's easy to text today?"].waitForExistence(timeout: 5))
-        sleep(1)
-        picture("6 friend, one missed", of: app)
-
+        picture("1 who", of: app)
         tap(app.buttons["Type a name"])
         type("Christopher-Alexander Montgomery-Fitzgerald the Third Junio", in: app)
-        picture("7 long name", of: app)
-        tap(next)
+        picture("2 long name", of: app)
+        tap(app.buttons["Next"])
+        XCTAssertTrue(app.staticTexts["Your first bubble."].waitForExistence(timeout: 5))
         sleep(2)
-        picture("8 after", of: app)
+        picture("3 long bubble", of: app)
     }
 
-    /// Break: the text never reaches Messages, coming back doesn't ask about it, the light moment gets stuck, or a
-    /// long line in the box scrolls sideways.
+    /// Break: the text never reaches Messages, coming back doesn't show the bubble to pop, the light moment gets
+    /// stuck, a long line in the box scrolls sideways, or what you hope for doesn't show in what Nudge suggests with Leo.
     @MainActor
     func testATextToLeoLightsThemUp() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-story", "-hopes"]
+        app.launchArguments = ["-story", "-friend"]
         app.launch()
-        tap(app.buttons["Skip"])
         tap(app.buttons["Type a name"])
         type("Leo", in: app)
         tap(app.buttons["Next"])
 
-        XCTAssertTrue(app.staticTexts["So it was Leo's light."].waitForExistence(timeout: 5))
-        sleep(1)
-        picture("10 question", of: app)
-        tap(app.buttons["Another question"])
+        XCTAssertTrue(app.staticTexts["Your first bubble."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Text Leo. Any words will do."].exists)
+        sleep(2)
+        picture("10 bubble", of: app)
+        tap(app.buttons["Need an idea?"])
+        XCTAssertTrue(app.staticTexts["What made you think of Leo?"].waitForExistence(timeout: 5))
+        tap(app.buttons["Another idea"])
         XCTAssertTrue(app.staticTexts["What did you and Leo last laugh about?"].waitForExistence(timeout: 5))
-        picture("11 another question", of: app)
+        picture("11 idea", of: app)
         tap(app.buttons["Leo has something coming up"])
         let what = app.textFields["What is it?"]
         XCTAssertTrue(what.waitForExistence(timeout: 5))
@@ -103,20 +84,26 @@ final class StoryFriendJourneyTests: XCTestCase {
         let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
         XCTAssertTrue(messages.wait(for: .runningForeground, timeout: 10))
         app.activate()
-        XCTAssertTrue(app.staticTexts["Did you text Leo?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Pop it once it's sent."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Not yet"].exists)
         sleep(1)
-        picture("17 did you", of: app)
-        tap(app.buttons["Yes, I did"])
-        for part in ["18 found", "19 shared", "20 back"] {
-            let on = app.buttons["Tap to go on"]
-            XCTAssertTrue(on.waitForExistence(timeout: 5))
-            sleep(1)
-            picture(part, of: app)
-            on.tap()
-        }
+        picture("17 pop it", of: app)
+        tap(app.buttons["Pop the bubble"])
+        XCTAssertTrue(app.staticTexts["Leo's light is on."].waitForExistence(timeout: 5))
+        sleep(1)
+        picture("18 lit", of: app)
+        tap(app.buttons["Tap to go on"])
+        let keep = app.buttons["Keep it lit"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        sleep(1)
+        picture("19 stars", of: app)
+        keep.tap()
 
+        XCTAssertTrue(app.staticTexts["What are you hoping for?"].waitForExistence(timeout: 5))
+        tap(app.buttons["Get closer to my closest friends"])
+        picture("20 hopes", of: app)
+        tap(app.buttons["Next"])
         XCTAssertTrue(app.staticTexts["What would you like with Leo?"].waitForExistence(timeout: 5))
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get closer'")).firstMatch)
         XCTAssertTrue(app.staticTexts["A nudge about every 2 weeks"].waitForExistence(timeout: 5))
         picture("21 care", of: app)
         tap(app.buttons["Change how often"])

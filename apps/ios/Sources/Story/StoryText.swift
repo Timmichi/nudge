@@ -1,9 +1,13 @@
 import NudgeUI
 import SwiftUI
 
-/// Screen 5: a question to get you thinking. You write the text yourself, in Messages, now or when Nudge reminds you.
+/// Your first bubble: texting your friend. You write it yourself, in Messages, now or when Nudge reminds you.
 struct StoryText: View {
     let flow: StoryFlow
+    /// You asked for an idea of what to text about.
+    @State private var wantsIdea = false
+    /// What they have coming up is an idea too, so it stays open once you've said.
+    private var showsIdea: Bool { wantsIdea || !flow.news.isEmpty }
     @State private var choosesWhen = false
     @State private var couldNotOpen = false
     @Environment(\.openURL) private var openURL
@@ -12,12 +16,16 @@ struct StoryText: View {
 
     var body: some View {
         StoryPage(
-            title: flow.question, line: "Text them about it, your own way. Short is fine.",
-            intro: "So it was \(flow.name)'s light.", back: goBack
+            title: "Your first bubble.",
+            line: showsIdea ? flow.question : "Text \(flow.name). Any words will do.", back: goBack
         ) {
             VStack(spacing: NudgeSpace.s) {
-                StoryRow("\(flow.name) has something coming up", end: .arrow) { flow.go(to: .comingUp) }
-                NudgeButton("Another question", systemImage: "dice", kind: .quiet, action: flow.askAnother)
+                NudgeButton(showsIdea ? "Another idea" : "Need an idea?", systemImage: "dice", kind: .quiet) {
+                    if showsIdea { flow.askAnother() } else { wantsIdea = true }
+                }
+                if showsIdea {
+                    StoryRow("\(flow.name) has something coming up", end: .arrow) { flow.go(to: .comingUp) }
+                }
             }
         } foot: {
             if couldNotOpen {
@@ -127,17 +135,4 @@ private struct StoryWhen: View {
     }
 
     private static func capital(_ words: String) -> String { words.prefix(1).uppercased() + words.dropFirst() }
-}
-
-/// Back from Messages: Nudge can't see whether you sent it.
-struct StoryDidText: View {
-    let flow: StoryFlow
-
-    var body: some View {
-        StoryPage(title: "Did you text \(flow.name)?", line: "I can't see your messages.") {
-        } foot: {
-            NudgeButton("Yes, I did", action: flow.texted)
-            NudgeButton("Not yet", kind: .quiet) { flow.go(to: .text) }
-        }
-    }
 }

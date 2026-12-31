@@ -10,6 +10,8 @@ struct StoryScene: View {
     var photo: Image?
     /// What Nudge does once, then rests.
     var trick: Binding<NudgeFilm.Move?> = .constant(nil)
+    /// Nudge is out of its UFO; false while it lands, at the start.
+    var isOut = true
     @Environment(\.storyIsTight) private var isTight
 
     var body: some View {
@@ -22,11 +24,16 @@ struct StoryScene: View {
                 )
                 .opacity(step == .goodbye ? 0 : 1)
                 StoryStage {
-                    NudgeFilm(.idle, trick: trick, height: 260).standing(at: nudge(in: screen.size))
+                    // Once Nudge is out and the story moves on, the UFO flies off by itself, far and small.
+                    NudgeShip(
+                        at: step == .arrival ? StorySpot(132, 664, size: 0.55) : StorySpot(340, 150, size: 0.01),
+                        landing: nudge(in: screen.size), out: isOut ? 1 : 0, rest: .idle, trick: trick)
                 }
                 // The screen where your friend lights up draws its own.
                 if step != .light {
                     FriendLight(name: friend, photo: photo, size: lightSize, brighter: step.morning)
+                        // Your first bubble holds their light.
+                        .background { if step == .text { SoapBubble(size: lightSize * 2.1) } }
                         .modifier(Floating())
                         .position(x: lightPlace.x * screen.size.width, y: lightPlace.y * screen.size.height)
                         .transition(.opacity)
@@ -40,7 +47,7 @@ struct StoryScene: View {
     /// On the ground in the painting, and above the words once they're on Today's sky.
     private func nudge(in size: CGSize) -> StorySpot {
         switch step {
-        case .arrival: StorySpot(196, 722)
+        case .arrival: StorySpot(290, 728, size: 0.72)
         case .light: StorySpot(196, 762, size: 0.9)
         default: spot(StoryPlace.nudge(step, isTight: isTight), in: size)
         }
@@ -61,7 +68,7 @@ struct StoryScene: View {
     private var lightPlace: UnitPoint {
         if isTight { return UnitPoint(x: 0.625, y: 0.1) }
         return switch step {
-        case .arrival: UnitPoint(x: 0.76, y: 0.5)
+        case .arrival: UnitPoint(x: 0.5, y: 0.44)
         case .goodbye: UnitPoint(x: 0.78, y: 0.17)
         default: UnitPoint(x: 0.77, y: 0.235)
         }
@@ -81,16 +88,11 @@ extension StoryFlow.Step {
     fileprivate var morning: Double {
         switch self {
         case .arrival: 0
-        case .hopes: 0.15
-        case .help: 0.25
         case .friend: 0.35
-        case .name, .missed: 0.4
-        case .text: 0.5
-        case .comingUp: 0.55
-        case .didText: 0.65
-        case .care: 0.85
-        case .signIn: 0.93
-        case .light, .goodbye: 1
+        case .name, .missed: 0.45
+        case .text: 0.6
+        case .comingUp: 0.65
+        case .light, .hopes, .care, .signIn, .goodbye: 1
         }
     }
 

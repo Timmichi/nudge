@@ -12,6 +12,11 @@ public struct StorySpot: Equatable, Sendable {
         self.y = y
         self.size = size
     }
+
+    /// Part of the way to `end`: 0 is here, 1 is there.
+    public func moved(_ share: CGFloat, to end: StorySpot) -> StorySpot {
+        StorySpot(x + (end.x - x) * share, y + (end.y - y) * share, size: size + (end.size - size) * share)
+    }
 }
 
 /// Fits the story's drawing to the screen, standing on its bottom edge. Things may reach past its sides.
@@ -47,7 +52,7 @@ extension View {
 
 /// The painting behind the story, darker at the top and bottom, where the words and buttons are.
 public struct StoryBackdrop: View {
-    public enum Place: String, Sendable { case home, sunrise }
+    public enum Place: String, Sendable { case sky, home, sunrise }
 
     let place: Place
     let isShaded: Bool
@@ -65,7 +70,7 @@ public struct StoryBackdrop: View {
                 .frame(width: screen.size.width, height: screen.size.height)
                 .scaleEffect(1.12)
                 // Home is lifted, so Nudge stands on the grass above the buttons.
-                .offset(y: -0.047 * screen.size.height)
+                .offset(y: place == .sky ? 0 : -0.047 * screen.size.height)
                 .id(place)
                 .transition(.opacity)
             if isShaded { shade }
@@ -85,4 +90,11 @@ public struct StoryBackdrop: View {
                 .init(color: StoryColor.night.opacity(0.72), location: 1),
             ], startPoint: .top, endPoint: .bottom)
     }
+}
+
+/// The planets the light leads past.
+public enum StoryPlanet: String, CaseIterable, Sendable {
+    case ice, jungle, earth
+
+    public var picture: Image { Image("story-\(rawValue)", bundle: .module) }
 }

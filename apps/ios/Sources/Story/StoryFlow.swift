@@ -25,15 +25,15 @@ enum Hope: String, CaseIterable {
 /// Where you are in the setup's story and what you've said so far. It all stays on the phone until you sign in.
 @MainActor @Observable final class StoryFlow {
     enum Step {
-        /// The light, the flight and the talk.
+        /// The lights, the flight and the landing.
         case arrival
-        case hopes, help
         case friend, name, missed
-        /// What you could text them, and what they have coming up if you say so.
-        case text, comingUp, didText
-        /// Your light reaching your friend, once you've texted.
+        /// Your first bubble: texting them, and what they have coming up if you say so.
+        case text, comingUp
+        /// Back from Messages: you pop the bubble and your light reaches your friend.
         case light
-        /// What you'd like with them, and how often.
+        /// What you're hoping for, what you'd like with them, and how often.
+        case hopes
         case care
         case signIn
         /// The day Nudge is back.
@@ -50,8 +50,6 @@ enum Hope: String, CaseIterable {
     }
     /// Replayed from Settings: every screen but signing in, and nothing is saved.
     let practice: Bool
-    /// You've talked with Nudge, so it doesn't introduce itself again.
-    private(set) var hasMet = false
     private(set) var hopes: Set<Hope> = []
     private(set) var friend = FriendsStore.NewFriend(firstName: "")
     /// Their photo and numbers as Contacts handed them over, for the setup's own screens. Neither is ever sent.
@@ -90,24 +88,18 @@ enum Hope: String, CaseIterable {
 
     func go(to step: Step) { self.step = practice && step == .signIn ? .goodbye : step }
 
-    func meetNudge() {
-        hasMet = true
-        step = .hopes
-    }
-
     /// Back from this screen; nil where there's nowhere to go back to.
     var back: Step? {
         switch step {
         case .arrival: nil
-        case .hopes: .arrival
-        case .help: .hopes
-        case .friend: hopes.isEmpty ? .hopes : .help
+        case .friend: .arrival
         case .name, .missed: .friend
         case .text: .friend
         case .comingUp: .text
-        case .didText, .light, .goodbye: nil
-        // Once you've texted, the next screen would only ask whether you want to.
-        case .care: textedAt == nil ? .text : nil
+        case .light, .goodbye: nil
+        // Once you've texted, the screen before would only ask whether you want to.
+        case .hopes: textedAt == nil ? .text : nil
+        case .care: .hopes
         case .signIn: .care
         }
     }
@@ -220,20 +212,19 @@ enum Hope: String, CaseIterable {
 
     func openedMessages() {
         openedMessagesAt = now()
-        step = .didText
+        step = .light
     }
 
     func texted() {
         textedAt = openedMessagesAt
         reminder = nil
-        step = .light
     }
 
     /// Nil for "No thanks".
     func remind(_ reminder: StoryReminder?) {
         self.reminder = reminder
         textedAt = nil
-        step = .care
+        step = .hopes
     }
 
     // MARK: What you'd like with them, and how often

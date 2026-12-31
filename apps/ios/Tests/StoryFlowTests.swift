@@ -102,7 +102,7 @@ import Testing
         #expect(flow.back == .text)
         flow.openedMessages()
         flow.texted()
-        flow.go(to: .care)
+        flow.go(to: .hopes)
         #expect(flow.back == nil)
     }
 
@@ -187,11 +187,11 @@ import Testing
         #expect(flow.news.isEmpty)
     }
 
-    /// Break: opening Messages counts as a text, though you said "Not yet".
-    @Test func onlyYourYesCountsAsATextSent() throws {
+    /// Break: opening Messages counts as a text, though you haven't popped the bubble.
+    @Test func onlyPoppingTheBubbleCountsAsATextSent() throws {
         let flow = try leo()
         flow.openedMessages()
-        #expect(flow.step == .didText)
+        #expect(flow.step == .light)
         #expect(flow.textedAt == nil)
         flow.texted()
         #expect(flow.textedAt != nil)
