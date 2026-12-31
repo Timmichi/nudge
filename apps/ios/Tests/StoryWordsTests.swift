@@ -8,8 +8,8 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(StoryWordsStates(), named: "story-words", .light)
     }
 
-    /// Break: your friend's light loses its face or its glow, or the painting doesn't get lighter towards the morning.
-    @Test func storySky() async throws {
-        try await assertSnapshot(StorySkyStates(), named: "story-sky", .light)
+    /// Break: your friend's light loses its face or its glow.
+    @Test func friendLight() async throws {
+        try await assertSnapshot(FriendLightStates(), named: "friend-light", .light)
     }
 }

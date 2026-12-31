@@ -43,7 +43,7 @@ public struct ComponentsGallery: View {
                 Text("Nudge, moving").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeFilmStates()
                 Text("Setup story").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
-                StorySkyStates()
+                FriendLightStates()
                 StoryWordsStates()
                 StoryFormStates()
                 Text("Flame going out, saved and out").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)

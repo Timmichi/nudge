@@ -140,9 +140,7 @@ struct StoryFormStates: View {
             Text.storyPrompt("First name").frame(maxWidth: .infinity, alignment: .leading).storyField(isFocused: false)
             Text("Leo").frame(maxWidth: .infinity, alignment: .leading).storyField(isFocused: true)
         }
-        .padding(NudgeSpace.xl)
-        .background { NudgeSky() }
     }
 }
 
-#Preview("Setup answers") { StoryFormStates().padding() }
+#Preview("Setup answers") { StoryFormStates().padding(NudgeSpace.xl).background { NudgeSky() } }

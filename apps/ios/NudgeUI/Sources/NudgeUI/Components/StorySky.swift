@@ -168,25 +168,35 @@ public struct FriendLight: View {
     }
 }
 
-/// The gallery's: night, a question, morning.
-struct StorySkyStates: View {
+/// The gallery's: nobody yet, their light, and brighter. Cut to a circle, as a picture of the whole glow is too big a file.
+struct FriendLightStates: View {
     var body: some View {
-        HStack(spacing: NudgeSpace.s) {
-            scene(0, name: nil, isMelted: false)
-            scene(0.5, name: "Leo", isMelted: true)
-            scene(1, name: "Leo", isMelted: true)
+        HStack(spacing: NudgeSpace.xl) {
+            light(name: nil, brighter: 0)
+            light(name: "Leo", brighter: 0)
+            light(name: "Leo", brighter: 1)
         }
     }
 
-    private func scene(_ morning: Double, name: String?, isMelted: Bool) -> some View {
-        ZStack {
-            NudgeSky()
-            StoryPainting(morning: morning, isMelted: isMelted, isShaded: !isMelted, isTight: false)
-            FriendLight(name: name, photo: nil, size: 44, brighter: morning)
-        }
-        .aspectRatio(393 / 852, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: NudgeRadius.card))
+    private func light(name: String?, brighter: Double) -> some View {
+        FriendLight(name: name, photo: nil, size: 44, brighter: brighter)
+            .frame(width: 72, height: 72).background(StoryColor.ink).clipShape(.circle)
     }
 }
 
-#Preview("Setup sky") { StorySkyStates().padding() }
+#Preview("Friend's light") { FriendLightStates().padding() }
+
+#Preview("Setup sky: night, a question, morning") {
+    HStack(spacing: NudgeSpace.s) {
+        ForEach([0, 0.5, 1], id: \.self) { morning in
+            ZStack {
+                NudgeSky()
+                StoryPainting(morning: morning, isMelted: morning > 0, isShaded: morning == 0, isTight: false)
+                FriendLight(name: morning > 0 ? "Leo" : nil, photo: nil, size: 44, brighter: morning)
+            }
+            .aspectRatio(393 / 852, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: NudgeRadius.card))
+        }
+    }
+    .padding()
+}
