@@ -34,6 +34,18 @@ import NudgeUI
     /// The tab's read failed, or a change made on it got no answer: what it shows, if anything, stays.
     func missed(_ tab: TabBar.Tab) { behind.insert(tab) }
 
+    /// Each time Nudge opens: after 2 seconds with no answer it shows this phone's copy, and after 10 the line says Nudge
+    /// can't be reached.
+    func opening(
+        clock: any Clock<Duration> = ContinuousClock(), answered: () -> Bool, showCopy: () async -> Void
+    ) async {
+        let opened = Date.now
+        guard (try? await clock.sleep(for: .seconds(2))) != nil else { return }
+        await showCopy()
+        guard (try? await clock.sleep(for: .seconds(8))) != nil else { return }
+        waited(since: opened, answered: answered())
+    }
+
     /// Nudge opened at `opened` and has waited long enough for the tabs not read since.
     /// - Parameter answered: the server answered this open, so only tabs whose read is still on its way are behind.
     func waited(since opened: Date, answered: Bool) {

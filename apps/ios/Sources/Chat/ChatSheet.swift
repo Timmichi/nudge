@@ -857,13 +857,8 @@ struct ChatSheet: View {
             retry: store.retryable == id && !store.busy ? { Task { await store.retry() } } : nil)
     }
 
-    /// Not drawn for now: an answer being asked for again, and, while a reply is typed out, what came with it (its
-    /// cards), until the words are done.
-    private func waits(_ item: ChatItem) -> Bool {
-        if let old = store.retrying, item.actionId == old { return true }
-        guard !reduceMotion, let typing = store.typing, item.id != typing.id else { return false }
-        return item.actionId != nil && item.actionId == typing.actionId
-    }
+    /// Not drawn for now: an answer being asked for again.
+    private func waits(_ item: ChatItem) -> Bool { store.retrying.map { item.actionId == $0 } ?? false }
 
     /// "Add a time?" after Nudge's line while its card has no time, and "Which day works?" after "Here's a plan." while
     /// an idea's card has no day; once it's there, the link goes but keeps its space.
