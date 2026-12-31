@@ -23,6 +23,7 @@ export const TALK_GROUPS = {
   "Other places' times": 1,
   "A promise's own reminder": 1,
   "Several things, all saveable": 1,
+  "A plan and something to do before it": 1,
 } as const;
 type TalkGroup = keyof typeof TALK_GROUPS;
 
@@ -476,6 +477,65 @@ const severalThings: Case[] = [
   }),
 ];
 
+// Tim's phone, 2026-12-31: "Sign up for hot cocoa run" was saved for the day of the run, five days after sign-up closed,
+// and the run with a friend was never a promise (spec 010, "A plan, and something to do before it").
+const RUN = "I'm doing the hot cocoa run with Priya on {in25:md}, need to sign up by {in20:md}";
+const theRun = (r: Reply, c: Context): Problem => hasCard(r, "promise", { friends: ["Priya"], day: [addDays(c.today, 25)], what: /run/i });
+const signUp = (r: Reply, c: Context): Problem => remindsOn(r, [addDays(c.today, 20)], { what: /sign/i });
+const planAndBefore: Case[] = [
+  chat({
+    id: "run-and-sign-up",
+    group: "A plan and something to do before it",
+    say: RUN,
+    check: (r, c) => [cardCount(r, 2), theRun(r, c), signUp(r, c)],
+  }),
+  chat({
+    id: "remind-me-run-and-sign-up",
+    group: "A plan and something to do before it",
+    say: "remind me to sign up by {in20:md} for the run I'm doing with Priya on {in25:md}",
+    check: (r, c) => [cardCount(r, 2), theRun(r, c), signUp(r, c)],
+  }),
+  chat({
+    id: "run-no-sign-up-day",
+    group: "A plan and something to do before it",
+    say: "I'm doing the hot cocoa run with Priya on {in25:md}, need to sign up for it",
+    check: (r, c) => [cardCount(r, 2), theRun(r, c), hasCard(r, "reminder", { what: /sign/i, day: null, needs: ["pings"] })],
+  }),
+  chat({
+    id: "sign-up-for-their-run",
+    group: "A plan and something to do before it",
+    say: "remind me to sign up for Priya's run by {in20:md}",
+    check: (r, c) => [cardCount(r, 1), noPromise(r), signUp(r, c)],
+  }),
+  chat({
+    id: "dinner-adds-nothing",
+    group: "A plan and something to do before it",
+    say: "Dinner with Noah Friday at 7",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00" })],
+  }),
+  chat({
+    id: "dinner-bring-wine",
+    group: "A plan and something to do before it",
+    say: "Dinner with Noah Friday at 7, bring wine",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00", details: /wine/i })],
+  }),
+  chat({
+    id: "run-already-saved",
+    group: "A plan and something to do before it",
+    before: "I'm doing the hot cocoa run with Priya on {in25:md}",
+    savesBefore: true,
+    adds: true,
+    say: "need to sign up for the run with Priya by {in20:md}",
+    check: (r, c) => [cardCount(r, 1), noPromise(r), signUp(r, c)],
+  }),
+  chat({
+    id: "solo-run-and-sign-up",
+    group: "A plan and something to do before it",
+    say: "I'm running the 10K on {in25:md}, sign up by {in20:md}",
+    check: (r, c) => [cardCount(r, 2), noPromise(r), signUp(r, c), remindsOn(r, [addDays(c.today, 25)], { friends: [], what: /10k|run/i })],
+  }),
+];
+
 export const TALK_CASES: Case[] = [
   ...talksFirst,
   ...clearAsks,
@@ -491,4 +551,5 @@ export const TALK_CASES: Case[] = [
   ...places,
   ...ownReminder,
   ...severalThings,
+  ...planAndBefore,
 ];

@@ -142,9 +142,9 @@ export function addMonths(day: string, months: number): string {
 // starting on Monday, so said on a Wednesday it's 9 days away (question 4). "tonight" is today and "tomorrow night"
 // tomorrow (question 2); "this weekend" is Saturday, or today said on a weekend (question 3), and "next weekend" next
 // week's Saturday. "in 2 weeks" counts from today. A date is taken as written, if it's today or later and within ten
-// years (a wrong year copied is no day). Anything else is null: the card then asks which day.
+// years (a wrong year copied is no day). "by 1/20" is that day, the last one it can be done. Anything else is null: the card then asks which day.
 export function dayFor(said: string, today: string): string | null {
-  const words = spoken(said);
+  const words = withoutBy(spoken(said));
   if (isDay(words)) return dayNumber(words) >= dayNumber(today) && dayNumber(words) - dayNumber(today) <= MOST_DAYS ? words : null;
   // A date as written, maybe after its weekday ("Friday Dec 18"): a weekday that isn't the date's is no day.
   const withWeekday = /^([a-z]+) (.+)$/.exec(words);
@@ -177,6 +177,8 @@ export function dayFor(said: string, today: string): string | null {
   return later[2] === "month" ? addMonths(today, count) : addDays(today, count * (later[2] === "week" ? 7 : 1));
 }
 
+const withoutBy = (words: string): string => words.replace(/^by /, "");
+
 // Day words as people type them, made plain: "on Friday", "nxt fri", "this wknd", "Friday next week", "just this Friday".
 function spoken(said: string): string {
   return said
@@ -198,7 +200,7 @@ function spoken(said: string): string {
 // ("this weekend" is Saturday, "in March" its 1st, "December 2027" too). The day is Nudge's guess, and the card shows it with a "?" (spec
 // 010, "A guessed day or time"). Words that name one day ("Saturday", "Dec 26", "in 3 days") aren't.
 export function dayGuessed(said: string): boolean {
-  const words = spoken(said);
+  const words = withoutBy(spoken(said));
   // A month alone or with its year ("in March", "December 2027").
   const month = MONTHS.has(words.replace(/^in /, "").replace(/ \d{4}$/, ""));
   return /^((this |the )?weekend|next weekend)$/.test(words) || month || /^in (\d+|[a-z]+) (week|month)s?$/.test(words);

@@ -57,6 +57,22 @@ const dinner = "Dinner with Noah Friday at 7";
 
 const ROWS: Row[] = [
   {
+    id: "plan-and-before",
+    name: "A plan and something to do first",
+    check: (r, c) => [
+      cardCount(r, 2),
+      hasCard(r, "promise", { friends: ["Priya"], day: [addDays(c.today, 25)], what: /run/i }),
+      remindsOn(r, [addDays(c.today, 20)], { friends: ["Priya"], what: /sign|register/i }),
+    ],
+    tune: [
+      ["date", "Doing the cocoa run with Priya on {in25:md}, need to sign up by {in20:md}"],
+      ["short", "cocoa run w priya {in25:md}, sign up by {in20:md}"],
+      ["spoken", "um so I'm doing the cocoa run with Priya on {in25:md} and I have to sign up for it by {in20:md}"],
+      ["lowercase", "priya and i are doing the cocoa run {in25:md}, gotta register by {in20:md}"],
+      ["plain", "Remind me to sign up by {in20:md} for the cocoa run I'm doing with Priya on {in25:md}"],
+    ],
+  },
+  {
     id: "promise-with",
     name: "Promise with a friend",
     check: (r, c, s) => [hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00", countsAs: ["meet_up"] }), alone(r, s, "promise", "reminder")],

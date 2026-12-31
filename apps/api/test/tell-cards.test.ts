@@ -51,6 +51,17 @@ const reminder: CardForm = {
 const note: CardForm = { kind: "note", line: "Noah starts at Acme Mon", friend: who("Noah", "f1") };
 
 describe("checkedCards", () => {
+  // Spec 010, "A plan, and something to do before it": the plan and the sign-up each have their own day, and the
+  // sign-up has no ping and asks for nothing. Break: "by 7/20" can't be read, so the reminder asks when.
+  it("gives a plan and what to do before it a day each", () => {
+    const plan: CardForm = { ...promise, what: "Do the fun run with Noah", day: "on 7/25", dayAsDate: "2031-07-25", time: null, pings: [] };
+    const signUp: CardForm = { ...reminder, what: "Sign up for the fun run", friend: who("Noah", "f1"), happensOn: "by 7/20", happensOnAsDate: "2031-07-20", pings: [] };
+    expect(check(plan, signUp)).toMatchObject([
+      { kind: "promise", day: "2031-07-25", friendIds: [NOAH], needed: [] },
+      { kind: "reminder", happensOn: "2031-07-20", pings: [], friendId: NOAH, needed: [] },
+    ]);
+  });
+
   // Spec 010, "The AI calls" (Tim, 2026-12-20: "yes switch to the ai picking the friend"): a friend only from the list
   // sent, by ref; a person Nudge picked no friend for, or a ref not on the list, is a name to ask about. Break: an
   // unknown name dropped (the card silently for nobody), a made-up ref taken as a friend, or one of two Sams picked.

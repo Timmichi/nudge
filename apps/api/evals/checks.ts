@@ -319,11 +319,13 @@ export function nextDayOfMonth(today: string, dayOfMonth: number): string {
   throw new Error("No such day in the next two months.");
 }
 
-// A phrasing's dates written as people type them: "{fri:md}" is the coming Friday as "12/18", "{tomorrow:md}" tomorrow.
+// A phrasing's dates written as people type them: "{fri:md}" is the coming Friday as "12/18", "{tomorrow:md}" tomorrow,
+// "{in20:md}" 20 days from today.
 export function fillDates(say: string, today: string): string {
   return say.replace(/\{(\w+):md\}/g, (_, when: string) => {
-    const day = when === "tomorrow" ? addDays(today, 1) : next(today, when as Weekday)[0];
-    if (day === undefined || (when !== "tomorrow" && !WEEKDAYS.includes(when as Weekday))) throw new Error(`No date for {${when}:md}.`);
+    const ahead = when === "tomorrow" ? 1 : /^in\d+$/.test(when) ? Number(when.slice(2)) : null;
+    const day = ahead === null ? next(today, when as Weekday)[0] : addDays(today, ahead);
+    if (day === undefined || (ahead === null && !WEEKDAYS.includes(when as Weekday))) throw new Error(`No date for {${when}:md}.`);
     return `${String(Number(day.slice(5, 7)))}/${String(Number(day.slice(8)))}`;
   });
 }

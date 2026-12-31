@@ -34,6 +34,16 @@ describe("dayFor", () => {
     expect(dayFor("next weekend", "2026-12-20")).toBe("2026-12-26");
   });
 
+  // Spec 010, "A plan, and something to do before it", rule 2: "by" a day is that day, the last one it can be done.
+  // "Before" one isn't that day, so the card asks. Break: "by 1/20" read as no day, so a day you gave is asked for.
+  it("reads by a day as that day, and before a day as none", () => {
+    expect(["by 12/20", "by Dec 20", "by the 20th", "by Sunday", "By this Sunday"].map((w) => dayFor(w, WED))).toEqual(Array(5).fill("2026-12-20"));
+    expect(dayFor("by 1/20", "2026-12-31")).toBe("2027-01-20");
+    expect(dayFor("by tomorrow night", WED)).toBe("2026-12-17");
+    expect(dayGuessed("by the weekend")).toBe(true);
+    expect(["before 12/20", "by then", "by 7"].map((w) => dayFor(w, WED))).toEqual([null, null, null]);
+  });
+
   // Evals promise-for.2 (2026-12-20): "Bring Sam soup tomorow" lost its day once, when the model copied the typo. A
   // word a letter or two off one day word, and closer to it than to any other, is that word; a known word or a short
   // one is never changed. Break: "tomorow" read as no day, or "munday" (as near Sunday as Monday) taken as either.
