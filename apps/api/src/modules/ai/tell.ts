@@ -491,7 +491,7 @@ const peopleOn = (card: Card, friends: TellAsk["friends"]): string[] => [
 
 // How the app writes the turn for a card you saved or turned down: `saved: note: "…"`, `not now: promise: "…"`. The card's
 // words are Nudge's, so they never count as something you said.
-const SAVED_CARD = /^saved: (?:promise|reminder|note): "/;
+const SAVED_CARD = /^saved: (promise|reminder|note): "/;
 const TAPPED_CARD = /^(?:saved|not now): (?:promise|reminder|note): "/;
 type Turn = TellAsk["turns"][number];
 const youTyped = (turn: Turn): boolean => turn.from === "you" && !TAPPED_CARD.test(turn.text);
@@ -1128,8 +1128,14 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const ofGuide = fromGuide(APP_GUIDE, ask.text, seen.looked);
     // "I saved it to your notes" is true once you saved a card in this chat, unless a card is still open. Only the word
     // "saved": "I've added dinner" or "I'll remind you" would be about something else.
-    const maySaySaved = cards.length === 0 && ask.cards.length === 0 && ask.turns.some((turn) => turn.from === "you" && SAVED_CARD.test(turn.text));
-    const claims = claimsSave(maySaySaved ? words.replace(/\bsaved\b/gi, "") : words);
+    // And only of a kind you saved: a sentence that names just another kind ("Your reminder is saved") is untrue.
+    const savedKinds = ask.turns.flatMap((turn) => (turn.from === "you" && SAVED_CARD.exec(turn.text)?.[1]) || []);
+    const maySaySaved = cards.length === 0 && ask.cards.length === 0 && savedKinds.length > 0;
+    const withoutSaved = (sentence: string) => {
+      const kinds = sentence.toLowerCase().match(/promise|reminder|note/g) ?? [];
+      return kinds.length === 0 || kinds.some((kind) => savedKinds.includes(kind)) ? sentence.replace(/\bsaved\b/gi, "") : sentence;
+    };
+    const claims = claimsSave(maySaySaved ? words.replace(/[^.!?]+/g, withoutSaved) : words);
     const untrue =
       namesMiscount(words, answer.cards, ask) || claims || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));

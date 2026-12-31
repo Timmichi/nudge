@@ -187,6 +187,14 @@ describe("a talk answer", () => {
     });
   });
 
+  // From the review of #1552. Break: a saved note letting Nudge say a reminder it never made is saved.
+  it("after a saved note, still can't say a reminder is saved", async () => {
+    const user = await newUser();
+    const after = { ...ask("Remind me to call her at 4"), turns: [{ from: "you" as const, text: 'saved: note: "Priya got the Figma job"' }] };
+    const told = await tell(talking("Your reminder is saved for 4 PM.").ai, pool, user, after, randomUUID(), NOW);
+    expect(told.outcome).not.toBe("answered");
+  });
+
   // Spec, "Days and times come from code": the card says Fri, Jan 1 though the model wrote Jan 2, so words with the model's
   // day give way to Nudge's own line (from /code-review). Break: "Make it a promise for Jan 2?" over a card for Jan 1.
   it("drops words that name the day the model miscounted", async () => {
