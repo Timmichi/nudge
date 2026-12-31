@@ -125,13 +125,16 @@ import Testing
     /// A card you saved goes back as saved (Tim, 2026-12-31). Break: Nudge asking whether to save what you just did.
     @Test func aSavedCardGoesBackAsSaved() async throws {
         let (store, server) = store([
-            Self.talk("Want this?", cards: Self.dinner), .json(.created, Self.bubble), Self.talk("Sounds fun."),
+            Self.talk("Want this?", cards: Self.dinner), .json(.created, Self.bubble), .json(.noContent, "{}"),
+            Self.talk("Sounds fun."),
         ])
         await store.send("Dinner with Priya on Saturday")
         let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
         await store.save(card.id, savedWords: "Promised · Dinner with Priya")
+        // The card's own report goes out unwaited: let it land first, so the message is always the fourth.
+        for _ in 0..<2000 where server.requests.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
         await store.send("What should I bring?")
-        let turns = try #require(try sent(server, 2)["turns"] as? [[String: String]])
+        let turns = try #require(try sent(server, 3)["turns"] as? [[String: String]])
         #expect(turns.last?["from"] == "you")
         #expect(turns.last?["text"]?.hasPrefix(#"saved: promise: "Dinner with Priya""#) == true)
     }
