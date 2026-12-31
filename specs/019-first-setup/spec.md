@@ -1,32 +1,35 @@
 # 019 First setup: spec
 
-Status: Tim approved the story on the try-out page on 2026-12-29, and screens 1 to 9 are in the app. Still to come: the
-tour, Leo's hopes on Leo's page, and hopes in the overnight ideas.
+Status: screens 1 to 10 are in the app. On 2026-12-30 Tim chose a new look and opening, "Night into clean sky", from five
+to try on the phone; it's built and waits for Tim to try it. Still to come: Leo's hopes on Leo's page, and hopes in the
+overnight ideas.
 
-You see a small light, follow it to Earth and find out it's yours: Nudge heard it and came. Then you use it once, on one
-real friend. It takes a few minutes and ends on Today. It shows what Nudge is for, and it must never feel like a list of
+A light comes on when you think of a friend. Nudge saw yours, followed it and found you. Then you use Nudge once, on the
+friend whose light it was. It takes a few minutes and ends on Today. It shows what Nudge is for, and it must never feel like a list of
 chores.
 
 ## The screens
 
 | # | Screen | What happens |
 |---|---|---|
-| 1 | **The light** | "Nudge heard something, very far away." You tap the light. |
-| 2 | **Flight and hello** | "Follow it." Three planets go by ("Not from here."), then Earth ("There."). You tap the light and the UFO dives in. "It's coming from you." Nudge hops out and you talk: five replies to tap, and bubbles to pop. |
+| 1 | **The light** | Night. "Far away, Nudge saw a light come on." You tap the light and follow it down: "Someone was thinking of a friend." "So it followed the light." "And it led to you." |
+| 2 | **Hello** | Nudge's home, early morning. "I'm Nudge. I followed the light to you. One comes on when you think of a friend." and "Hi, Nudge". |
 | 3 | **What are you hoping for?** | Six answers, pick any. Then "I can help with that. I'll tell you when it's a good time to reach out, and help you think of what to say." and "Let's start with one friend". |
-| 4 | **Who should we start with?** | One person, from Contacts or typed. "Someone you already talk to is an easy start." |
+| 4 | **Whose light was it?** | One person, from Contacts or typed. "Someone you've been thinking about." From here their face is in the light. |
 | 5 | **What could you text Leo?** | One small question at a time to get you thinking. You write the text yourself, in Messages. A quiet link, "Leo has something coming up", is there for when that's true. |
 | 6 | **Did you text Leo?** | Back from Messages. "Yes, I did" plays the light moment. |
 | 7 | **What would you like with Leo?** | Get closer, Not drift apart, Get back in touch, Go gently. Pick any. One line under them says how often, with Change. |
 | 8 | **Sign in with Apple** | "Sign in so Nudge remembers Leo, even if you change phones." |
-| 9 | **When Nudge is back** | "Go live your day. I'll be back Friday to hear how it went for Leo." "Tell me on Friday" asks for notifications; "I'll check the app myself" doesn't. |
+| 9 | **When Nudge is back** | "Go live your day. I'll be back Friday to hear how it went for Leo." After a text it starts with "Leo's light is on." "Tell me on Friday" asks for notifications; "I'll check the app myself" doesn't. |
 | 10 | **Today** | "Want me to show you around? It takes under a minute." |
 
 - **Skip** on screens 1 and 2 goes to screen 3, which then starts with "I'm Nudge. I help you stay close to your friends."
   Screen 7 can be skipped too, and "Not now" on screen 5 goes on without a text.
 - **"I already have an account"** is on screens 1 and 3. It goes to Sign in with Apple, then to Today.
-- The exact words, order and timing are the try-out page's, apart from screens 5 and 6. The app
-  builds them again in SwiftUI.
+- **The look** (Tim, 2026-12-30: the painted art, blended with the app's own look): it starts at night and gets lighter
+  screen by screen until it is morning. After the hello the painting lifts and melts into the same sky as Today. The
+  questions use Today's white cards, buttons and type. The friend's light stays on screen from screen 4 to the end.
+  Always the light look, whatever the phone is set to. With Reduce Motion the scene holds still.
 
 ### Screen 3: hopes
 Get closer to my closest friends · Stop drifting apart from people · Get back in touch with someone · Know what to say ·
@@ -142,8 +145,6 @@ other rules hang on them. You can change Leo's on Leo's page, next to how often.
 - It's "it" or "Nudge". Three eyes, violet, no arms, hands or accessories. It stands on the ground and can't fly.
 - Closed eyes are plain low curves. Its smile is small. Only filmed clips move its body; a still picture is never bent.
   Moving the whole figure is fine.
-- The UFO is metal. Nudge's antennae stay inside the glass in every frame. To get out, the glass pops, Nudge rises straight
-  up behind the hull (92 points, 560 ms), then hops forward and down (760 ms).
 - The light is yours, and stars are your light. There's no second thing to collect, and nobody says "love".
 - **On Today it's the same light:** when you mark a friend's bubble done it pops, their face lights up where it was, and
   the stars fly from it to your count, in about a second. It still lights up when you've reached the week's limit on stars.
