@@ -163,7 +163,8 @@ and details he can see at a glance.
   sheet rises to full height in one motion, then the keyboard comes.
 - **Who it's about, by itself** (Tim, 2026-12-22): the card has no friend picker. A friend named in WHAT ("Get Sam a
   gift") shows as a face and name with a × under the words; one tap on × removes it. With nobody named, nothing shows.
-  Opened from a friend's page, that friend's face is there from the start.
+  Opened from a friend's page, that friend's face is there from the start. (A draft changes this: "Who a reminder is
+  about", below.)
 - **Then the day and its pings:** beside the face, "+ Details", and under them one card
   with the day and the pings ("The day and its pings"). Repeats will go on the day (spec 016).
 - **Details waits** behind "+ Details" until tapped. The card keeps one
@@ -212,6 +213,45 @@ and details he can see at a glance.
   its own close, the reminders button, a tap on the page, another tab, another day, holding a bubble, the action bar
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
   Reminder opens over the tray, so it's still open when the card closes; ＋ Promise and Make it a promise do the same.
+
+## Who a reminder is about (draft, 2026-12-31, waiting for Tim's OK)
+
+The reminder card tags a friend the way a note does: by itself when your words name one, and by a tap when they don't.
+Replaces "the card has no friend picker" (Tim, 2026-12-22).
+
+**What prompted it.** "Sign up for hot cocoa run" was about a friend, but its words never named her. The chat, a friend's
+page and the tray can all put a friend on a reminder. The card could only take one off.
+
+| You type | The card shows |
+|---|---|
+| Title "Get Sam a gift" | About Sam × |
+| Title "Sign up for the run", details "Priya is coming too" | About Priya × |
+| Title "Call Sam", details "Ask about Noah's party" | About Sam × (the title wins) |
+| Title "Call Sam", with Sam Kim and Sam Lee | "Sam?" · tap it to pick which one |
+| Title "Call Sam", details "Sam Lee's new number", with both Sams | About Sam L. × |
+| Title "Get tickets for Noah and Priya" | The empty tag spot |
+| "Sign up for hot cocoa run" | The empty tag spot |
+
+**The rules**
+
+1. **The title first, then the details.** The details are read only when the title names nobody, or to settle which Sam
+   it means. Names are found as now: whole words, on the phone, once typing pauses, with no AI.
+2. **One friend a reminder.** Words that name two friends tag neither: the spot stays empty for you to pick.
+3. **The empty tag spot** sits where the friend's name goes, beside "+ Details", and looks like the one on a note line.
+   Tapping it, or the name on the card, opens the tray's own picker: Me and your friends' faces. Me leaves it empty.
+4. **"Sam?" asks, and never blocks.** It opens the same picker with the two Sams first. Saved unanswered, the reminder is
+   about nobody.
+5. **What you choose stays.** A friend you pick, or one the card opened with, stays until you tap × or pick another,
+   whatever you type next. One you take off, or Me, doesn't come back by itself while the words still name them.
+6. **A saved reminder never changes by being opened.** Its words are read again only once you change them.
+7. **"About", never "with" or "for":** the card says "About Priya", and the tray's quiet line "For Thu · 🔔 Pings Wed
+   6 PM · About Sam". With nobody, the tray still says "Just me". With is for promises.
+
+**Not changing:** the server, the chat (it picks the friend from what you said), and words changed right in a tray row,
+which leave the friend as it is.
+
+**Later:** AI working out "her" or "my sister", as in notes: you're looking at the card, and a tap is quicker. Several
+friends on one reminder (Later, below).
 
 ## Promise it? (Tim, 2026-12-22; widened 2026-12-26)
 

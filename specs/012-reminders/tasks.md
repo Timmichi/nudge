@@ -65,6 +65,13 @@ Design A, "The day and its pings" (Tim, 2026-12-22)
   integration tests for a promise with no time of day, one with a reminder, one turned off by hand, one already kept, and
   one with a friend due the same day.
 
+Who a reminder is about (draft, 2026-12-31; each after Tim's OK of the spec)
+- [ ] **W1. NudgeUI: the card's friend line and the tray row's "About Sam".** The empty tag spot, "Sam?" and "About
+  Priya ×". Own PR, a preview of every state, screenshots, the board's Components page, Tim's OK.
+- [ ] **W2. The card: names in the details, "Sam?", and picking a friend** with the tray's picker. Shows: a unit test for
+  each row of the spec's table and for rules 5 and 6; a journey that picks a friend the words don't name, saves, and
+  finds them on the reminder.
+
 - [ ] **8. F: the setup in `plan.md`** (the APNs key into Railway, Push Notifications on the app id).
 - [ ] **9. F: on your iPhone** (Nudge Staging against staging, after S6 and 8): make a reminder for two minutes from
   now and lock the phone; it pings once. Make "Dinner with Noah" for tonight, see the bell, move it and see its reminder move;
