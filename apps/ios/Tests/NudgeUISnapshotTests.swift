@@ -577,6 +577,15 @@ struct NudgeUISnapshotTests {
             ReminderCardStates(part), named: "reminder-card-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Picking who it's about (spec 012, "Who a reminder is about"): "About Sam", a long name, "Sam?", and the empty
+    /// tag spot with Details closed and open. Break: "About" lost or cut by a long name, "Sam?" looking settled, or no
+    /// empty spot beside a reminder about nobody.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func reminderCardAbout(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ReminderCardStates(.about), named: "reminder-card-about-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     @Test(arguments: [ReminderCardStates.Part.twoPings, .howEarly])
     func reminderCardLargestText(_ part: ReminderCardStates.Part) async throws {
         try await assertSnapshot(

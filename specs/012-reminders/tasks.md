@@ -65,7 +65,7 @@ Design A, "The day and its pings" (Tim, 2026-12-22)
   integration tests for a promise with no time of day, one with a reminder, one turned off by hand, one already kept, and
   one with a friend due the same day.
 
-Who a reminder is about (draft, 2026-12-31; each after Tim's OK of the spec)
+Who a reminder is about (Tim, 2026-12-31)
 - [ ] **W1. NudgeUI: the card's friend line and the tray row's "About Sam".** The empty tag spot, "Sam?" and "About
   Priya ×". Own PR, a preview of every state, screenshots, the board's Components page, Tim's OK.
 - [ ] **W2. The card: names in the details, "Sam?", and picking a friend** with the tray's picker. Shows: a unit test for

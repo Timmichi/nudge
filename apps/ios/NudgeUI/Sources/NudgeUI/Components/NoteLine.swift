@@ -137,10 +137,10 @@ public struct NoteLine<Words: View>: View {
             Button {
                 act(.answer(id))
             } label: {
-                dottedChip("Who?")
+                DottedTag("Who?")
             }.buttonStyle(.plain).accessibilityLabel(spoken)
         } else {
-            dottedChip("Who?").accessibilityElement(children: .ignore).accessibilityLabel(spoken)
+            DottedTag("Who?").accessibilityElement(children: .ignore).accessibilityLabel(spoken)
         }
     }
 
@@ -156,16 +156,8 @@ public struct NoteLine<Words: View>: View {
                 Button("Not a friend", systemImage: "xmark") { act(.remove(id)) }
             }
         } label: {
-            dottedChip(chip)
+            DottedTag(chip)
         }
-    }
-
-    private func dottedChip(_ words: String) -> some View {
-        Text(words).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
-            .foregroundStyle(NudgeColor.inkSoft)
-            .padding(.horizontal, 10).frame(minHeight: 26)
-            .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
-            .contentShape(Capsule())
     }
 
     /// A tag's pill: its picture, then the name.
@@ -183,22 +175,16 @@ public struct NoteLine<Words: View>: View {
 
     /// The empty spot at the end of a line about nobody: tap it to tag a friend or Me.
     @ViewBuilder private var spot: some View {
-        let spot = Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.quiet)
-            .frame(width: 26, height: 26)
-            .overlay(Circle().strokeBorder(NudgeColor.noteTagSpot, style: dotted))
-            .contentShape(Circle())
         if let act {
             Button {
                 act(.add)
             } label: {
-                spot
+                TagSpot()
             }.buttonStyle(.plain).accessibilityLabel("Add a tag")
         } else {
-            spot.accessibilityHidden(true)
+            TagSpot().accessibilityHidden(true)
         }
     }
-
-    private var dotted: StrokeStyle { StrokeStyle(lineWidth: 1.2, dash: [3, 3]) }
 
     // MARK: Date
 

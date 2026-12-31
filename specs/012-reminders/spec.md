@@ -163,8 +163,8 @@ and details he can see at a glance.
   sheet rises to full height in one motion, then the keyboard comes.
 - **Who it's about, by itself** (Tim, 2026-12-22): the card has no friend picker. A friend named in WHAT ("Get Sam a
   gift") shows as a face and name with a × under the words; one tap on × removes it. With nobody named, nothing shows.
-  Opened from a friend's page, that friend's face is there from the start. (A draft changes this: "Who a reminder is
-  about", below.)
+  Opened from a friend's page, that friend's face is there from the start. (Changed
+  2026-12-31: "Who a reminder is about", below.)
 - **Then the day and its pings:** beside the face, "+ Details", and under them one card
   with the day and the pings ("The day and its pings"). Repeats will go on the day (spec 016).
 - **Details waits** behind "+ Details" until tapped. The card keeps one
@@ -214,7 +214,7 @@ and details he can see at a glance.
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
   Reminder opens over the tray, so it's still open when the card closes; ＋ Promise and Make it a promise do the same.
 
-## Who a reminder is about (draft, 2026-12-31, waiting for Tim's OK)
+## Who a reminder is about (Tim, 2026-12-31)
 
 The reminder card tags a friend the way a note does: by itself when your words name one, and by a tap when they don't.
 Replaces "the card has no friend picker" (Tim, 2026-12-22).

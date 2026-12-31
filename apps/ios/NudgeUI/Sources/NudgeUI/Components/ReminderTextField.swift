@@ -9,7 +9,9 @@ extension ReminderFields where Details == ReminderTextField {
     ///     rows.
     ///   - pings: each ping in words, soonest first; [] shows "No ping" and "+ Add a ping".
     ///   - lit: the ping being changed in the picker tray; nil for none.
-    ///   - who: the friend its words name; nil shows no face. `removeWho` is their ×.
+    ///   - who: the friend it's about; nil shows no face. `removeWho` is their ×.
+    ///   - unsure: a name two friends share ("Sam"), with nobody picked: "Sam?". Needs `pickWho`.
+    ///   - pickWho: opens the picker, from the name, "Sam?" or the empty spot; nil when the screen can't pick a friend.
     ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
     ///   - repeats: how often it comes back; nil for no Repeats row. With No day yet there's none either.
     ///     `changeRepeats` opens its tray.
@@ -17,14 +19,15 @@ extension ReminderFields where Details == ReminderTextField {
     ///   - detailsTyping: give Details the keyboard, and say when it has it.
     public init(
         details: Binding<String>, day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?,
-        showsDetails: Bool, repeats: RepeatsLine? = nil, detailsTyping: FocusState<Bool>.Binding,
-        changeDay: (() -> Void)?, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
-        removeWho: @escaping () -> Void, addDetails: @escaping () -> Void, changeRepeats: @escaping () -> Void = {}
+        unsure: String? = nil, showsDetails: Bool, repeats: RepeatsLine? = nil,
+        detailsTyping: FocusState<Bool>.Binding, changeDay: (() -> Void)?, changePing: @escaping (Int) -> Void,
+        addPing: @escaping () -> Void, pickWho: (() -> Void)? = nil, removeWho: @escaping () -> Void,
+        addDetails: @escaping () -> Void, changeRepeats: @escaping () -> Void = {}
     ) {
         self.init(
-            day: day, pings: pings, lit: lit, who: who, showsDetails: showsDetails, repeats: repeats,
-            changeRepeats: changeRepeats, changeDay: changeDay, changePing: changePing, addPing: addPing,
-            removeWho: removeWho, addDetails: addDetails,
+            day: day, pings: pings, lit: lit, who: who, unsure: unsure, showsDetails: showsDetails,
+            repeats: repeats, changeRepeats: changeRepeats, changeDay: changeDay, changePing: changePing,
+            addPing: addPing, pickWho: pickWho, removeWho: removeWho, addDetails: addDetails,
             details: ReminderTextField(text: details, prompt: "Optional", typing: detailsTyping))
     }
 }

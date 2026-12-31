@@ -2,8 +2,10 @@ import SwiftUI
 
 /// The reminder card's fields (spec F11a; design A, board "Exploring · when a reminder pings", approved by Tim on
 /// 2026-12-22): under the card's title, which holds its words as a promise card's does, the friend its words name
-/// beside "+ Details", then one card with the day and its pings. No picking a friend: a name in the words brings its
-/// face, and × takes it off (Tim, 2026-12-22; board "One job each"). Each ping is a sentence counted from the day
+/// beside "+ Details", then one card with the day and its pings. A name in the words brings its
+/// face, and × takes it off (Tim, 2026-12-22; board "One job each"). With `pickWho` you can pick a friend too (Tim,
+/// 2026-12-31; `specs/012-reminders/spec.md`, "Who a reminder is about"): "About Priya", "Sam?" for a name two friends
+/// share, or the empty tag spot a note line has. Each ping is a sentence counted from the day
 /// ("Pings you the day before", its date and time under it); with none, "No ping" and "+ Add a ping"; with No day yet,
 /// the day row alone. Repeats is the last row, when the screen gives it (`specs/016-repeats/spec.md`, rule 1). Details
 /// waits behind "+ Details" until used (shown from the start when it has something). The card keeps one height from the
@@ -16,6 +18,7 @@ public struct ReminderFields<Details: View>: View {
     let pings: [ReminderPingLine]
     let lit: Int?
     let who: Bubble.Person?
+    let unsure: String?
     let showsDetails: Bool
     let repeats: RepeatsLine?
     let changeRepeats: () -> Void
@@ -23,26 +26,31 @@ public struct ReminderFields<Details: View>: View {
     let changeDay: (() -> Void)?
     let changePing: (Int) -> Void
     let addPing: () -> Void
+    /// nil until the screen can pick a friend: then the card has no "About", no "Sam?" and no empty spot.
+    let pickWho: (() -> Void)?
     let removeWho: () -> Void
     let addDetails: () -> Void
 
     init(
-        day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?, showsDetails: Bool,
-        repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {}, changeDay: (() -> Void)?,
-        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, removeWho: @escaping () -> Void,
-        addDetails: @escaping () -> Void, details: Details
+        day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?, unsure: String? = nil,
+        showsDetails: Bool, repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {},
+        changeDay: (() -> Void)?, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
+        pickWho: (() -> Void)? = nil, removeWho: @escaping () -> Void, addDetails: @escaping () -> Void,
+        details: Details
     ) {
         self.details = details
         self.day = day
         self.pings = pings
         self.lit = lit
         self.who = who
+        self.unsure = unsure
         self.showsDetails = showsDetails
         self.repeats = repeats
         self.changeRepeats = changeRepeats
         self.changeDay = changeDay
         self.changePing = changePing
         self.addPing = addPing
+        self.pickWho = pickWho
         self.removeWho = removeWho
         self.addDetails = addDetails
     }
@@ -65,15 +73,19 @@ public struct ReminderFields<Details: View>: View {
 
     private func fields(details: some View, showsDetails: Bool, who: Bubble.Person?) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            if who != nil || !showsDetails {
+            if who != nil || pickWho != nil || !showsDetails {
                 HStack(spacing: NudgeSpace.l) {
                     if let who {
-                        FriendChip(person: who, remove: removeWho).layoutPriority(1).transition(Self.swap)
+                        FriendChip(person: who, pick: pickWho, remove: removeWho).layoutPriority(1)
+                            .transition(Self.swap)
+                    } else if let pickWho {
+                        nobodyYet(pickWho).id(unsure).transition(Self.swap)
                     }
                     // The chip gets the rest of the row, so only a very long name is cut.
                     if !showsDetails {
-                        // Another one with a face than without, so it never slides across the name.
-                        more("+ Details", action: addDetails).fixedSize().id(who == nil).transition(Self.swap)
+                        // Another one with a face, with "Sam?" and with neither, so it never slides across the name.
+                        more("+ Details", action: addDetails).fixedSize().id(who == nil ? unsure ?? "" : nil)
+                            .transition(Self.swap)
                     }
                 }
                 // As tall with nobody named, so the day under it doesn't move when a face appears.
@@ -99,6 +111,19 @@ public struct ReminderFields<Details: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// "Sam?" for a name two friends share, or the empty spot: a tap picks who it's about. Drawn small, the tap area
+    /// the full 44.
+    private func nobodyYet(_ pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            Group {
+                if let unsure { DottedTag("\(unsure)?") } else { TagSpot() }
+            }
+            .padding(9).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).padding(-9)
+        .accessibilityLabel(unsure.map { "\($0)? Which \($0)? Pick one." } ?? "Add who it's about")
+    }
+
     private func dayRow(_ trailing: FieldRow.Trailing) -> some View {
         FieldRow(systemImage: "calendar", value: day ?? "No day yet", trailing: trailing, empty: day == nil)
     }
@@ -114,20 +139,22 @@ public struct ReminderFields<Details: View>: View {
     }
 }
 
-/// The friend a reminder is about, on its card: their face and name in a white capsule, and × to take them off. Only ×
-/// is a button.
+/// The friend a reminder is about, on its card: their face and name in a white capsule, and × to take them off. With
+/// `pick` it says "About Priya", and a tap on the name picks someone else; without, only × is a button.
 private struct FriendChip: View {
     let person: Bubble.Person
+    let pick: (() -> Void)?
     let remove: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            PersonPhoto(name: person.name, photo: person.photo, size: 24).accessibilityHidden(true)
-            Text(person.calledBy).font(NudgeFont.body(13.5, .bold, relativeTo: .subheadline)).lineLimit(1)
-                .foregroundStyle(NudgeColor.ink)
+        Group {
+            if let pick {
+                Button(action: pick) { label }.buttonStyle(.plain)
+                    .accessibilityLabel("About \(person.calledBy)").accessibilityHint("Change who it's about")
+            } else {
+                label
+            }
         }
-        // Room for the ×, which is drawn small with the full 44 to tap.
-        .padding(.leading, NudgeSpace.s).padding(.trailing, 38).frame(minHeight: 34)
         .overlay(alignment: .trailing) {
             Button(action: remove) {
                 Image(systemName: "xmark").font(NudgeFont.body(11, .bold, relativeTo: .subheadline))
@@ -142,18 +169,36 @@ private struct FriendChip: View {
         // × with the keyboard up: the words are still being typed.
         .keepsKeyboard()
     }
+
+    private var label: some View {
+        HStack(spacing: 6) {
+            PersonPhoto(name: person.name, photo: person.photo, size: 24).accessibilityHidden(true)
+            HStack(spacing: 4) {
+                if pick != nil {
+                    // Never cut: a long name gives way.
+                    Text("About").font(NudgeFont.body(13.5, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(NudgeColor.inkSoft).fixedSize()
+                }
+                Text(person.calledBy).font(NudgeFont.body(13.5, .bold, relativeTo: .subheadline)).lineLimit(1)
+                    .foregroundStyle(NudgeColor.ink)
+            }
+        }
+        // Room for the ×, which is drawn small with the full 44 to tap.
+        .padding(.leading, NudgeSpace.s).padding(.trailing, 38).frame(minHeight: 34)
+        .contentShape(Capsule())
+    }
 }
 
 extension ReminderFields where Details == Text {
     /// The details drawn as they are, for the snapshot tests, which can't draw a text field.
     init(
         details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil, who: Bubble.Person?,
-        repeats: RepeatsLine? = nil, dayStays: Bool = false
+        unsure: String? = nil, picksWho: Bool = false, repeats: RepeatsLine? = nil, dayStays: Bool = false
     ) {
         self.init(
-            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, repeats: repeats,
-            changeDay: dayStays ? nil : {},
-            changePing: { _ in }, addPing: {}, removeWho: {}, addDetails: {}, details: Text(details))
+            day: day, pings: pings, lit: lit, who: who, unsure: unsure, showsDetails: !details.isEmpty,
+            repeats: repeats, changeDay: dayStays ? nil : {}, changePing: { _ in }, addPing: {},
+            pickWho: picksWho ? {} : nil, removeWho: {}, addDetails: {}, details: Text(details))
     }
 }
 
@@ -221,6 +266,9 @@ public struct ReminderCardStates: View {
         case nobody
         /// A repeat's next date, not made yet: its day can't be changed.
         case dayStays
+        /// Picking who it's about: a friend the words name, one picked by hand with a long name, "Sam?", and the empty
+        /// spot, without Details and with.
+        case about
     }
 
     let part: Part
@@ -258,6 +306,23 @@ public struct ReminderCardStates: View {
                     pings: [ReminderPingLine(sentence: "Pings you the day before", when: "Mon, Jan 4 at 9 AM")],
                     who: .noah, repeats: RepeatsLine(value: "Every 2 weeks on Tue"), dayStays: true)
             }
+            if part == .all || part == .about {
+                about("Get Sam a gift", who: .sam)
+                about("Order the cake", who: Bubble.Person(name: "Grandma Rosalind Featherstonehaugh"))
+                about("Call Sam", unsure: "Sam")
+                about("Sign up for the hot cocoa run")
+                about("Sign up for the hot cocoa run", details: "Sign up by 1/20.")
+            }
+        }
+    }
+
+    /// The words, and the card's fields with no day: only who it's about changes.
+    private func about(
+        _ what: String, who: Bubble.Person? = nil, unsure: String? = nil, details: String = ""
+    ) -> some View {
+        VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
+            TitleWithButtons(what, prompt: reminderWhatPrompt, edit: {}) { PencilButton {} }
+            ReminderFields(details: details, day: nil, pings: [], who: who, unsure: unsure, picksWho: true)
         }
     }
 
