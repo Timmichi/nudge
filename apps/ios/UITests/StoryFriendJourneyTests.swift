@@ -23,7 +23,7 @@ final class StoryFriendJourneyTests: XCTestCase {
         sleep(7)
         picture("3 help", of: app)
         tap(app.buttons["Let's start with one friend"])
-        XCTAssertTrue(app.staticTexts["Who should we start with?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Whose light was it?"].waitForExistence(timeout: 5))
         sleep(1)
         picture("4 friend", of: app)
 
@@ -57,7 +57,7 @@ final class StoryFriendJourneyTests: XCTestCase {
         type("Leo", in: app)
         tap(app.buttons["Next"])
 
-        XCTAssertTrue(app.staticTexts["What could you text Leo?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["So it was Leo's light."].waitForExistence(timeout: 5))
         sleep(1)
         picture("10 question", of: app)
         tap(app.buttons["Another question"])

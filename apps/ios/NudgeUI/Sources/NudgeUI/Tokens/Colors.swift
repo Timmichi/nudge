@@ -216,10 +216,9 @@ public enum StoryColor {
     public static let wordsSoft = Color(hex: 0xFFFFFF).opacity(0.82)
     /// Behind words on the painting, so they stay readable.
     public static let wordsShadow = Color(hex: 0x080A20).opacity(0.55)
-    /// Nudge's card and the main button, and the words on them.
-    public static let card = Color(hex: 0xFFFFFF)
+    /// Words on something light.
     public static let ink = Color(hex: 0x1C2742)
-    /// What you said, while Nudge thinks.
+    /// The opening's night sky, at the bottom and at the top.
     public static let yours = Color(hex: 0x8F7CE6)
     public static let yoursInk = Color(hex: 0x14102E)
     static let night = Color(hex: 0x0C0E28)

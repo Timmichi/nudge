@@ -50,15 +50,12 @@ public struct StoryBackdrop: View {
     public enum Place: String, Sendable { case home, sunrise }
 
     let place: Place
-    let pan: CGFloat
     let isShaded: Bool
 
     /// - Parameters:
-    ///   - pan: how far it has slid sideways, as a share of its width, up to 0.05 either way.
     ///   - isShaded: darker at the top and bottom, behind white words.
-    public init(_ place: Place, pan: CGFloat = 0, isShaded: Bool = true) {
+    public init(_ place: Place, isShaded: Bool = true) {
         self.place = place
-        self.pan = pan
         self.isShaded = isShaded
     }
 
@@ -68,7 +65,7 @@ public struct StoryBackdrop: View {
                 .frame(width: screen.size.width, height: screen.size.height)
                 .scaleEffect(1.12)
                 // Home is lifted, so Nudge stands on the grass above the buttons.
-                .offset(x: pan * screen.size.width, y: -0.047 * screen.size.height)
+                .offset(y: -0.047 * screen.size.height)
                 .id(place)
                 .transition(.opacity)
             if isShaded { shade }

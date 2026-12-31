@@ -16,7 +16,7 @@ chores.
 | 2 | **Hello** | Nudge's home, early morning. "I'm Nudge. I followed the light to you. One comes on when you think of a friend." and "Hi, Nudge". |
 | 3 | **What are you hoping for?** | Six answers, pick any. Then "I can help with that. I'll tell you when it's a good time to reach out, and help you think of what to say." and "Let's start with one friend". |
 | 4 | **Whose light was it?** | One person, from Contacts or typed. "Someone you've been thinking about." From here their face is in the light. |
-| 5 | **What could you text Leo?** | One small question at a time to get you thinking. You write the text yourself, in Messages. A quiet link, "Leo has something coming up", is there for when that's true. |
+| 5 | **"So it was Leo's light."** | One small question at a time to get you thinking, as the title. You write the text yourself, in Messages. A quiet link, "Leo has something coming up", is there for when that's true. |
 | 6 | **Did you text Leo?** | Back from Messages. "Yes, I did" plays the light moment. |
 | 7 | **What would you like with Leo?** | Get closer, Not drift apart, Get back in touch, Go gently. Pick any. One line under them says how often, with Change. |
 | 8 | **Sign in with Apple** | "Sign in so Nudge remembers Leo, even if you change phones." |
