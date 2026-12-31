@@ -78,6 +78,26 @@ public struct ActionOrb: View {
     }
 }
 
+/// "Tell Nudge anything…", then each example, fading from one to the next.
+private struct ExampleLines: View {
+    let examples: [String]
+    @State private var turn = 0
+
+    var body: some View {
+        let lines = ["Tell Nudge anything…"] + examples.map { "Try “\($0)”" }
+        Text(lines[turn % lines.count])
+            .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.inkSoft)
+            .lineLimit(2)
+            .id(turn).transition(.opacity)
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .task {
+                while (try? await Task.sleep(for: .seconds(4))) != nil {
+                    withAnimation(.easeInOut(duration: 0.4)) { turn += 1 }
+                }
+            }
+    }
+}
+
 /// The box docked on the keyboard (spec 009), under `MakeChips`, which make one by hand with no AI. Roomy
 /// like a compose box, two lines tall when empty, it grows as the words wrap up to `tallest`, then scrolls (Tim,
 /// 2026-12-15). Its button is the mic while it's empty, send once there are words, and stop while listening, in the
@@ -129,6 +149,7 @@ public struct ActionBox: View {
     let onStop: (() -> Void)?
     let names: [NSRange]
     let cursor: Binding<NSRange>?
+    let examples: [String]
     /// The same place, as SwiftUI's field has it: a new one moves the field's cursor there.
     @State private var place = Place()
     /// Where the field last said the cursor is.
@@ -164,10 +185,11 @@ public struct ActionBox: View {
     ///   - names: where the friends picked with @ stand in `text`, in UTF-16: marked.
     ///   - cursor: where the cursor is, or what's selected, in UTF-16. Set, it moves there: set it with any words you
     ///     put in the box. Nil, the cursor goes after them.
+    ///   - examples: things you could say, shown one after another while the box is empty (spec 010, item 11).
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
         onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil, editing: Editing? = nil,
-        onStop: (() -> Void)? = nil, names: [NSRange] = [], cursor: Binding<NSRange>? = nil
+        onStop: (() -> Void)? = nil, names: [NSRange] = [], cursor: Binding<NSRange>? = nil, examples: [String] = []
     ) {
         _text = text
         self.listening = listening
@@ -180,7 +202,11 @@ public struct ActionBox: View {
         self.onStop = onStop
         self.names = names
         self.cursor = cursor
+        self.examples = examples
     }
+
+    /// The examples stand in for the field's own prompt, which stays for VoiceOver.
+    private var showsExamples: Bool { editing == nil && text.isEmpty && !examples.isEmpty && !reduceMotion }
 
     /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
     private var lineHeight: CGFloat { Self.lineHeight(textScale) }
@@ -270,13 +296,14 @@ public struct ActionBox: View {
             },
             // iOS's own grey is too faint on the clear box.
             prompt: onGlass && editing == nil
-                ? Text("Tell Nudge anything…").foregroundStyle(NudgeColor.inkSoft) : nil,
+                ? Text("Tell Nudge anything…").foregroundStyle(showsExamples ? .clear : NudgeColor.inkSoft) : nil,
             axis: .vertical
         )
         .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
         .tint(editing == nil ? nil : NudgeColor.maroon)
         .lineLimit(editing == nil ? 2...mostLines : 1...5)
         .background { MarkedNames(text: text, names: editing == nil ? names : []) }
+        .overlay(alignment: .topLeading) { if showsExamples { ExampleLines(examples: examples) } }
         // Opened with words in it, the field would put the cursor after their first letter.
         .onAppear {
             let range = cursor.flatMap { Range($0.wrappedValue, in: text) } ?? text.endIndex..<text.endIndex
@@ -552,6 +579,10 @@ public struct RemindersButton: View {
         ActionBox(
             text: $empty, listening: true, onSoftPage: true, typing: $typing, onSpeak: {},
             onSend: {})
+        // In a chat: what you could say, one after another.
+        ActionBox(
+            text: $empty, listening: false, onSoftPage: true, typing: $typing, onSpeak: {}, onSend: {},
+            examples: ["Dinner with Noah Friday at 7", "Remind me to call Mom Sunday"])
         // While Nudge works: Stop.
         ActionBox(
             text: $empty, listening: false, onSoftPage: true, typing: $typing, onSpeak: {}, onSend: {}, onStop: {})

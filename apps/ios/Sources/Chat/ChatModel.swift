@@ -231,7 +231,10 @@ enum ChatWords {
     }
 
     /// The three a new chat offers, different each time, with your friends' names where it can (spec 010, item 11).
-    static func suggestions(friends: [String]) -> [String] {
+    static func suggestions(friends: [String]) -> [String] { Array(examples(friends: friends).prefix(3)) }
+
+    /// Things you could say, for the chat's empty box.
+    static func examples(friends: [String]) -> [String] {
         var names = friends.shuffled()
         let first = names.popLast() ?? "Noah"
         let second = names.popLast() ?? "Mom"
@@ -240,7 +243,7 @@ enum ChatWords {
             "Dinner with \(first) Friday at 7", "Remind me to call \(second) Sunday", "Ideas for \(third)",
             "Coffee with \(second) next week", "Remind me about \(first)'s birthday", "\(third) got the job",
         ]
-        return Array(all.shuffled().prefix(3))
+        return all.shuffled()
     }
 
     /// What a change did to a card, said in a few words: "Moved to Sun", "Added Sam", "Time 8 AM". Two at most, then
