@@ -32,6 +32,8 @@ made the promise by hand by then.
 
 - Each time Nudge opens with a connection, it saves a copy of Today, Coming up, Friends and Notes on the phone.
 - Opening waits up to 2 seconds for the server, then shows the copy. On a good connection it looks as it does now.
+- A slow server isn't "Can't reach Nudge" (Tim, 2026-12-31). The line under the title comes when a read or a save fails,
+  or when 10 seconds pass with no answer.
 - When the server answers, the fresh screen replaces the copy.
 - The line under the title shows on Today, Coming up, Friends and Notes, in the same place on each.
 - The copy relies on the iPhone's own lock, with no Face ID of its own, and stays out of iCloud backups.

@@ -124,6 +124,26 @@ import Testing
         #expect(app.line.line(for: .notes) == nil)
     }
 
+    // A server that takes 3 seconds is slow, and one that takes more than 10 can't be reached (Tim, 2026-12-31: the line
+    // came up each time they opened Nudge). Break: the line next to the copy at 2 seconds, or never.
+    @Test func aSlowServerShowsTheCopyFirstAndTheLineOnlyAfterTenSeconds() async {
+        let app = opened()
+        await read(.notes, app, Self.good(.notes))
+        let clock = ManualClock()
+        var copyShown = false
+        let opening = Task {
+            await app.line.opening(clock: clock, answered: { false }, showCopy: { copyShown = true })
+        }
+        await clock.waitForSleepers(1, dueWithin: .seconds(2))
+        clock.advance(by: .seconds(2))
+        await clock.waitForSleepers(1, dueWithin: .seconds(8))
+        #expect(copyShown)
+        #expect(app.line.line(for: .notes) == nil)
+        clock.advance(by: .seconds(8))
+        await opening.value
+        #expect(app.line.line(for: .notes) != nil)
+    }
+
     // The server answered the open, but Friends is still on its way; Notes isn't being read, under a page left open.
     // Break: yesterday's friends with no line, or the line on Notes with a good connection.
     @Test func onceTheServerAnsweredOnlyATabStillBeingReadIsBehind() async {
