@@ -4,9 +4,9 @@
 // The app's own lines for answers with none from Nudge (apps/ios/Sources/Chat/ChatModel.swift, ChatWords).
 const FIXED = {
   off_topic: "I can only help with your friends and plans: promises, reminders, notes, ideas and texts.",
-  cannot_help: "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder.",
+  cannot_help: "I can't help with that one. You can still make it by hand on Today.",
   unclear: "I didn't catch that. Try something like “Dinner with Noah Friday at 7”.",
-  paused: "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder.",
+  paused: "Nudge is taking a break until 3 AM. You can still make things by hand on Today.",
   no_consent: "(The consent sheet: Allow or Not now.)",
   daily_limit: "Nudge can't answer right now. Your words are still here. Try again later, or make it by hand.",
   crisis: "(The crisis screen, with no line and no card.)",

@@ -337,7 +337,7 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   Done) and under the box soften into a gentle blur that fades in over a short distance: no hard line, no dark band.
   The edge is clear when nothing is under it, and text stays readable through it. Builder: use iOS 26's own scroll
   edge effect (`scrollEdgeEffectStyle(.soft, for:)`, as `Chrome/ListPage.swift` already does at the top). It alone
-  left the words readable behind the chips, so over it a line dims bit by bit as it nears them and is gone before it
+  left the words readable right over the box, so over it a line dims bit by bit as it nears them and is gone before it
   touches them, never cut flat (Tim, 2026-12-23). At rest the last line sits clear of it.
 
 **How replies look** (frames 2 and 3).
@@ -597,7 +597,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
     after; if a marker comes back missing, your raw words stay. Tidied words only fill the box: they are checked
     like any message when you send them.
 - **Picking a friend with @** (Tim, 2026-12-23; board "Exploring · mention a friend with @", phone 5): typing @ in the
-  chat's box, or in the light open's, opens your friends above it, over the ＋ chips. The list, the names and Backspace
+  chat's box, or in the light open's, opens your friends right above it. The list, the names and Backspace
   work as in `specs/015-notes`, the section of the same name.
   - The message sends the friends you picked as `friendIds`, in the order they stand in it, each one once. With 20
     picked, the most a message takes, another @ stays plain text.
@@ -615,22 +615,22 @@ show how many messages use them (`look_up` rows). To check against the first eva
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
   the keyboard goes down. Opening, it covers the box from the first frame, also as the box rides down with the
-  keyboard; closing, its ＋ chips and its box go at once, so they never show beside Today's. The ＋ chips do what Today's do:
-  the chat closes, and the promise card, the reminder card or a blank note opens, with the keyboard up. What was in the
-  chat's box is still there when you open it again. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
+  keyboard; closing, its box goes at once, so it never shows beside Today's. The chat has no ＋ chips: you tell Nudge
+  what to make (Tim, 2026-12-31: "once you're in the chat, you should be able to just tell it what to do"); they stay
+  on Today. What was in the chat's box is still there when you open it again. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
 - **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
-  keyboard, the box and the ＋ chips glide down together, and the keyboard never covers the box. The chat's
+  keyboard and the box glide down together, and the keyboard never covers the box. The chat's
   words follow the finger the whole time; at the end of the chat they come down with the box too, so no gap opens above
   it. Nothing moves when you let go. A short chat pulled down springs back. A
   drag up keeps the keyboard. The keyboard isn't held under the finger, iOS's own way: iOS drops it in one frame as you
   let go, and the box comes down alone (filmed on a bare screen, 2026-12-23).
-- **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
-  right end of the ＋ Promise, ＋ Reminder and ＋ Note row, with a count when messages came while you were up there.
+- **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows
+  over the right end of the box, where the words have almost faded, with a count when messages came while you were
+  up there.
   Tapping it scrolls smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you
-  to the newest. It sits in the row, outside the chat, so it covers nothing, and its space is kept while it's hidden,
-  so the row keeps its height; it hides
-  while a part of a card is being changed (Tim, 2026-12-17; moved off the chat 2026-12-20, ideas board).
+  to the newest. Its place is kept while it's hidden, so nothing moves; it hides while a part of a card is being changed
+  (Tim, 2026-12-17; moved off the chat 2026-12-20, ideas board).
 
 ## Changing a card by hand
 
@@ -648,7 +648,7 @@ where the keyboard lives. The card never changes size. It behaves like the New p
     both don't fit side by side. The chat's title, "Nudge", stays on one line and shrinks to fit (2026-12-23).
 - **Tap a part:** it turns pink on the card, which shows each change as you make it. One part is open at a time.
   - The words and Details: the chat's box becomes the editor, with a maroon edge, ✓ in place of the mic or send, and
-    a bar where the ＋ chips sit: "Changing the words" ("Changing the details", "Adding details"), "Goes on the card,
+    a bar over the box: "Changing the words" ("Changing the details", "Adding details"), "Goes on the card,
     not to Nudge.", and ×. Return keeps the words, wherever the cursor is, and a pasted line break is a space; in
     Details Return adds a line, and the box grows up to 5 lines, over the chat. Anything you had half typed to Nudge
     comes back after.
@@ -828,7 +828,7 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Off topic:** "I can only help with your friends and plans: promises, reminders, notes, ideas and texts.",
   then two of the suggestion chips. With talk first: "I can only talk about your friends and plans.", then two of
   the suggestion chips.
-- **Can't help:** "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder."
+- **Can't help:** "I can't help with that one. You can still make it by hand on Today."
 - **Crisis screen** (full screen, quiet, one button "Close"): "If you or someone you know is thinking about suicide
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
@@ -839,7 +839,7 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Asking who ideas are for:** "Who's it for?", with your friends (most due first) and Just me. After an idea is
   tapped: "Here's a plan. Which day works?" ("Here's a plan for you. Which day works?" for Just me). The app writes
   these, so no AI tag on them; the card under the second has its own.
-- **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
+- **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand on Today."
 - **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8): "Shorten
   it, or save it as a note." and **Save as a note**.
 - **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again later,

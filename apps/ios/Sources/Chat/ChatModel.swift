@@ -190,11 +190,11 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
 /// The chat's words that aren't the model's (spec 010, "Fixed words"), and how the app words a change.
 enum ChatWords {
     static let offTopic = "I can only talk about your friends and plans."
-    static let cannotHelp = "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder."
+    static let cannotHelp = "I can't help with that one. You can still make it by hand on Today."
     /// Words Nudge can't read ("J", "Hhjk"; Tim's answer 10, 2026-12-17).
     static let unclear = "I didn't catch that. Try something like \u{201C}Dinner with Noah Friday at 7\u{201D}."
     static let paused =
-        "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
+        "Nudge is taking a break until 3 AM. You can still make things by hand on Today."
     static let needsYourOK = "Nudge needs your OK before it reads messages. Your words are still here."
     static let cantAnswerNow =
         "Nudge can't answer right now. Your words are still here. Try again later, or make it by hand."

@@ -497,10 +497,9 @@ struct NudgeUISnapshotTests {
             ChatIdeasStates(scrolls: false), named: "chat-ideas-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// Back to the newest in the chat (spec 010, "Back to the newest"; moved into the ＋ chips row 2026-12-20): hidden,
-    /// shown, and with a count of 2, at the row's right end. Break: the hidden button still drawing or giving up its
-    /// place (the chips would shift as it shows), the count going, the button leaving the row's end, or the chevron
-    /// turning maroon or blue (it's a control: ink). The glass isn't drawn off screen.
+    /// Back to the newest in the chat (spec 010, "Back to the newest"): hidden, shown, and with a count of 2. Break: the
+    /// hidden button still drawing or giving up its place (the box would shift as it shows), the count going, or the
+    /// chevron turning maroon or blue (it's a control: ink). The glass isn't drawn off screen.
     @Test(arguments: [ColorScheme.light, .dark])
     func latestPill(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(

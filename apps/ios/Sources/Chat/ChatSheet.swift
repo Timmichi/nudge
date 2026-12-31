@@ -15,10 +15,6 @@ struct ChatSheet: View {
     let loadPlans: () async -> [String: [PromiseItem]]
     /// Opened from the action bar, or sent from the box on the keyboard: the box gets the keyboard, as the bare box would.
     var startTyping = false
-    /// "＋ Promise", "＋ Reminder" and "＋ Note" over the box: the chat closes and what they make opens.
-    let onPromise: () -> Void
-    let onReminder: () -> Void
-    let onNote: () -> Void
     /// A friend's page, from "Looked at your notes about Noah": the chat closes first.
     let openFriend: (String) -> Void
     /// A promise's card, from "Change that one": the chat closes first.
@@ -32,7 +28,7 @@ struct ChatSheet: View {
     @State private var wasTyping = false
     @State private var suggestions: [String] = []
     @State private var plans: [String: [PromiseItem]] = [:]
-    /// The chips and the box, and what's under them (the keyboard while it's up), as measured: a tray covers both.
+    /// The box and the row over it, and what's under them (the keyboard while it's up), as measured: a tray covers both.
     @State private var boxHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
     /// The home bar's part of it, the keyboard up or not.
@@ -53,7 +49,7 @@ struct ChatSheet: View {
     /// it's there the link goes but keeps its space, until the card moves down under a later line.
     @State private var offered: [UUID: (words: String, card: UUID)] = [:]
     @State private var latest = LatestRule()
-    /// Bumped by the ⌄ in the chips row, which sits outside the chat's scroll reader.
+    /// Bumped by the ⌄ over the box, which sits outside the chat's scroll reader.
     @State private var toNewest = 0
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
@@ -342,7 +338,7 @@ struct ChatSheet: View {
         store.items[..<exchangeStart].contains { !$0.isDay }
     }
 
-    /// The words are gone before they reach the title or the chips.
+    /// The words are gone before they reach the title or the box.
     private var fade: some View {
         VStack(spacing: 0) {
             LinearGradient(stops: ChatFade.top.stops, startPoint: .top, endPoint: .bottom)
@@ -372,26 +368,23 @@ struct ChatSheet: View {
     private static let top = "top"
     private static let exchange = "exchange"
 
-    /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
+    /// Back to the newest, and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
         let typed = store.edit?.typed == true
         let covered = typed || listed != nil
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
-                // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
-                MakeChips(
-                    onSoftPage: true,
-                    latest: LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 },
-                    onPromise: onPromise, onReminder: onReminder, onNote: onNote
-                )
-                .opacity(covered ? 0 : 1)
-                .allowsHitTesting(!covered)
-                // Under a tray their glass lit up as a finger took its ×.
-                .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(covered)
-                // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(covered ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: covered)
+                // Keeps its row while hidden, so showing it moves nothing (spec 010); hidden while the box is an editor.
+                LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .opacity(covered ? 0 : 1)
+                    .allowsHitTesting(!covered)
+                    // Under a tray their glass lit up as a finger took its ×.
+                    .environment(\.nudgeGlassReacts, store.edit == nil)
+                    .accessibilityHidden(covered)
+                    // Gone before the editor is over them: fading as it came, they showed through it.
+                    .animation(covered ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: covered)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
@@ -412,7 +405,7 @@ struct ChatSheet: View {
             .padding(NudgeChrome.keyboardInset)
             .fixedSize(horizontal: false, vertical: true)
             .offset(y: toRise)
-            // Gone at once as the chat closes: Today's own chips and pill come up here, and both showed.
+            // Gone at once as the chat closes: Today's own pill comes up here, and both showed.
             .animation(.easeOut(duration: 0.1)) { $0.opacity(closing ? 0 : 1) }
             .accessibilityHidden(true, isEnabled: store.edit?.typed == false)
             // Read again as a part closes: a spoken message's tidied words can change the box under a tray.
@@ -421,7 +414,7 @@ struct ChatSheet: View {
             } action: {
                 if let height = $0 { boxHeight = height }
             }
-            // The editor grows upward past the chips as its words wrap (spec 010, "Changing a card by hand"). The room
+            // The editor grows upward past the row over it as its words wrap (spec 010, "Changing a card by hand"). The room
             // kept for the box stays as it was, so the chat doesn't move.
             .frame(height: store.edit == nil ? nil : boxHeight, alignment: .bottom)
             // The keyboard's space, kept while a tray is in its place.
@@ -429,7 +422,7 @@ struct ChatSheet: View {
         }
     }
 
-    /// Who's listed over the chips as you type @ (specs/015-notes, "Picking a friend with @").
+    /// Who's listed over the box as you type @ (specs/015-notes, "Picking a friend with @").
     private var listed: MentionedText.Listed? {
         guard typing, store.edit == nil else { return nil }
         return store.words.listed(at: store.cursor, among: friends.all, atMost: ChatCalls.friendsPicked)
@@ -475,7 +468,7 @@ struct ChatSheet: View {
             cancel: { leaveEdit(toBox: true, store.putBack) }, keep: { leaveEdit(toBox: true, store.keepEdit) })
     }
 
-    /// The day, time, repeat or who tray, in the keyboard's place: the chips', the box's and the keyboard's height
+    /// The day, time, repeat or who tray, in the keyboard's place: the box's, its row's and the keyboard's height
     /// together.
     @ViewBuilder private var tray: some View {
         if let edit = store.edit, !edit.typed, let card = store.editedCard {

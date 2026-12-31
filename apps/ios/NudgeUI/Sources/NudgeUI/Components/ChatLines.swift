@@ -285,7 +285,7 @@ public struct ChatLinesStates: View {
             YouSaid("make it Sunday", change: ChangeLine("Moved to Sunday") {})
             YouSaid("add Sam", change: ChangeLine("Added Sam", undone: true) {})
             NudgeSaid(
-                "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder.", fromAI: false
+                "I can't help with that one. You can still make it by hand on Today.", fromAI: false
             )
             NudgeCooking(still: true)
         }
