@@ -822,7 +822,14 @@ private struct ChatGrowing<Page: View>: ViewModifier {
         let fromBox = isPresented && chrome.boxOpen
         content.nudgeGrowingPage(
             isPresented: $isPresented, from: fromBox ? chrome.boxFrame : chrome.barFrame, sourceRidesDown: fromBox,
-            page: page)
+            page: page
+        )
+        // Under the chat the tabs are blurred, and a blur thins out at the screen's edges: the tab's own colour shows
+        // there, where the window's white made pale corners above the chat.
+        .background {
+            Rectangle().fill(chrome.tab == .today ? AnyShapeStyle(NudgeColor.sky) : AnyShapeStyle(NudgeColor.softPage))
+                .ignoresSafeArea()
+        }
     }
 }
 

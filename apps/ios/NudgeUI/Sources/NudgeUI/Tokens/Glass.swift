@@ -22,13 +22,15 @@ public enum NudgeGlass {
             : (.white.opacity(0.75), .white.opacity(0.62))
     }
 
-    /// The chat's page's tint over its blur, at its top and its bottom (`NudgeChatPage`). The blur adds some white or
-    /// grey of its own: together they are the approved picture's colour.
+    /// The chat's page's tint over what's behind it, at its top and its bottom (`NudgeChatPage`).
     static func chatTint(dark: Bool) -> (top: Color, bottom: Color) {
         dark
-            ? (Color(hex: 0x14161F).opacity(0.7), Color(hex: 0x14161F).opacity(0.7))
-            : (.white.opacity(0.42), .white.opacity(0.36))
+            ? (Color(hex: 0x14161F).opacity(0.45), Color(hex: 0x14161F).opacity(0.45))
+            : (.white.opacity(0.2), .white.opacity(0.25))
     }
+
+    /// How much what's behind the chat's page is blurred (`GrowingPage`).
+    static let chatBlur: CGFloat = 20
 }
 
 extension View {
@@ -40,7 +42,7 @@ extension View {
     /// The app's frame's glass (spec 009): the menu, the tabs, the action bar, the reminders and search buttons and the
     /// docked box. Real Liquid Glass that flexes under a finger, so pieces sharing a `GlassEffectContainer` morph into
     /// each other. Over the soft page it gets a faint grey tint and a hairline rim, so it still reads as glass on a pale
-    /// page; Obsidian keeps the hairline. On the chat's hazy glass it's clear, with a bright edge and a soft blue shadow
+    /// page; Obsidian keeps the hairline. On the chat's glass it's clear, with a bright edge and a soft blue shadow
     /// (`nudgeOnGlass`). With Reduce Transparency, solid paper with a hairline. `shown`: off while the view wears
     /// something else, so it stays the same view (the docked box as a card's editor).
     public func nudgeChromeGlass(
@@ -54,7 +56,7 @@ extension View {
         shadow(color: .black.opacity(onSoftPage ? 0.1 : 0.05), radius: 14, y: 4)
     }
 
-    /// Fades these words out while the chat's hazy glass is over them (spec 010, "Where it lives"): behind the messages
+    /// Fades these words out while the chat's glass is over them (spec 010, "Where it lives"): behind the messages
     /// they'd be dark smudges.
     public func nudgeFadesUnderGlass() -> some View {
         modifier(FadesUnderGlass())
@@ -74,9 +76,9 @@ extension EnvironmentValues {
     @Entry public var nudgeGlassReacts = true
     /// Bubbles wear a picture of their glass instead of drawing it live: for a board where they move all the time.
     @Entry public var nudgeGlassAsPicture = false
-    /// This is on the chat's hazy glass (`NudgeChatPage`).
+    /// This is on the chat's glass (`NudgeChatPage`).
     @Entry public var nudgeOnGlass = false
-    /// The chat's hazy glass is over this (`nudgeFadesUnderGlass`).
+    /// The chat's glass is over this (`nudgeFadesUnderGlass`).
     @Entry public var nudgeUnderGlass = false
 }
 

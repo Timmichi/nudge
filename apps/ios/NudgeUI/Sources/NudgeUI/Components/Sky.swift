@@ -125,17 +125,16 @@ public struct NudgeSoftPage: View {
     }
 }
 
-/// The chat's page (Tim, 2026-12-23: "Also i feel like nudge chat should be a hazy glass"; spec 010, "Where it lives"): a
-/// strong blur of what's behind it under a thin white in light and a thin near-black in dark, with a bright edge. With
-/// Reduce Transparency, the solid soft page. `GrowingPage` draws it under its page.
+/// The chat's page (Tim, 2026-12-31: "i thought we had something more transaprent"; spec 010, "Where it lives"): a thin
+/// white in light and a thin near-black in dark, with a bright edge, over what's behind it, which `GrowingPage` blurs.
+/// With Reduce Transparency, the solid soft page. `GrowingPage` draws it under its page.
 public struct NudgeChatPage<S: Shape>: View {
     let shape: S
     let seen: Double
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    /// - Parameter seen: 0 to 1 as it fades in. Each layer fades on its own: in a group that fades, the blur has nothing
-    ///   behind it to blur.
+    /// - Parameter seen: 0 to 1 as it fades in.
     public init(shape: S, seen: Double = 1) {
         self.shape = shape
         self.seen = seen
@@ -146,7 +145,6 @@ public struct NudgeChatPage<S: Shape>: View {
             if reduceTransparency {
                 shape.fill(NudgeColor.softPage).opacity(seen)
             } else {
-                shape.fill(.ultraThinMaterial).opacity(seen)
                 shape.fill(gradient(NudgeGlass.chatTint(dark: scheme == .dark))).opacity(seen)
                 // Half of the line falls outside the shape and is cut off.
                 shape.stroke(gradient(edge), lineWidth: scheme == .dark ? 2 : 3).clipShape(shape).opacity(seen)
