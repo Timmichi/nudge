@@ -37,7 +37,7 @@ erDiagram
 ## How the things connect
 
 - **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
-  a birthday (closeness is asked when adding, only to fill in the rhythm), and optional pronouns
+  a birthday (closeness is asked when adding and fills in the rhythm; from 2026-12-30 the answer is kept too, not built yet), and optional pronouns
   (She/her, He/him or They/them, only for the chat's counts; decision 2026-12-22). It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
 - **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); the one thing they can answer is the question on a link you sent, and that answer is kept on the invite (`specs/018-friend-links`). Their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for. A promise marked "Only you" still has its

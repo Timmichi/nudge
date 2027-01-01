@@ -15,9 +15,21 @@ what building needs.
 3. Holding a row opens its menu: change rhythm, take a break, edit, delete. ("We caught up" needs bubbles, so it comes
    with F4.)
 
-**Closeness is a question, not a column** (decision 2026-12-06): "How close are you?" is easier to answer than "how
-many days?", so the app asks it and fills in the rhythm (7, 14, 30 or 90 days). The server stores only the rhythm,
-because nothing else would use the answer. If a later feature needs closeness, it adds the column then.
+**Closeness is asked, and from 2026-12-30 kept** (Tim; not built yet). "How close are you?" is easier to answer than
+"how many days?", so the app asks it and fills in the rhythm (7, 14, 30 or 90 days). Until 2026-12-30 the server stored
+only the rhythm (decision 2026-12-06), because nothing else used the answer. Now the Friends list uses it:
+
+- **Closest first.** The list gets one more order, "Closest": Inner circle, Close friends, Good friends, Keeping in
+  touch, then friends who were never asked. Inside each group the order is Who needs you's. The list still opens on
+  "Who needs you".
+- **It's only what you said.** Nudge never works closeness out from how much you do or record, and the ⋯ menu can
+  change it. Changing it never changes the rhythm.
+- **The rhythm is optional for close friends.** Under Inner circle and Close friends one line says so: "Talk most
+  days? Pick None and Nudge won't ask." They still start on every week and every 2 weeks. Not chosen: starting Inner
+  circle on None, because someone who adds their closest people first would get an empty Today.
+- **For Tim's OK before it's built:** one new column, `friends.closeness` (`inner_circle`, `close`, `good`,
+  `keeping_in_touch`, or empty for a friend who was never asked); `POST /friends` and `PATCH /friends/:id` take it and
+  `GET /friends` gives it. No new table. The list's look is drawn first.
 
 ## The tables
 

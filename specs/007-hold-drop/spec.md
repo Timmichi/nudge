@@ -95,7 +95,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 - **A.** Text goes through the Messages app, as the final frame `Show up · Text` draws ("Open Messages with the
   draft"), and the welcome-back sheet asks how it went. The frame has no send-inside-Nudge button (checked
-  2026-12-14); an in-app message sheet is under Later.
+  2026-12-14); an in-app message sheet is under Later. Replaced for Text on 2026-12-30: "Text is sent from inside
+  Nudge", below.
 - **B.** 3 new drafts per text, like the dice; they count toward the 40 AI uses a day.
 - **C.** "Anything to remember about Noah?" is asked now, and saved as a line in today's note, tagged to that friend (F8's `note` and `note_tag`, built here).
 - **D.** "Let go: did it" for every kind; the done pill afterwards says what you did ("Called Leo ★ +40"). Closes
@@ -152,8 +153,13 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - A rhythm nudge sent to tomorrow with Not today is only to look at on tomorrow's board: it can't be held there.
   Which actions it would have on a later day is for Tim to decide when it comes up.
 - "Nudge noticed · from your notes" on the Text sheet (F8: there are no notes to notice yet).
-- An in-app message sheet for Text (send without leaving Nudge, so no welcome-back question): not drawn; ask Tim
-  before adding.
+- **Text is sent from inside Nudge** (Tim, 2026-12-30; replaces A for Text; not built yet). Text opens Apple's own
+  message sheet over the Text sheet, with the draft and the friend's number filled in. You still press send yourself.
+  - Sent: the bubble is done at once, with the done pill and Undo, and welcome back asks nothing.
+  - Cancelled: you're back on the Text sheet and nothing changed.
+  - A phone that can't show the sheet (no SIM and no iMessage, or the simulator): Messages opens as in A, and welcome
+    back asks.
+  - Tried on Tim's iPhone before it merges, because the simulator can't send a text.
 - Two copies of one draft request arriving at the same moment (before either is saved) can use two drafts; one
   request at a time, as the app sends them, can't.
 - Until S4, a resend answers the bubble's latest draft for that friend, which can be a newer one than the resent

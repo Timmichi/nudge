@@ -362,6 +362,9 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 
 ## Later
 
+- Buttons on the Due today notification ("Texted", "Called", "Met up") that answer it without opening Nudge
+  (2026-12-30). Left for later: they sit behind a long press, so few people find them. Worth another look if testers
+  say recording is a chore.
 - The same words when "Remind me instead" is left open past 3 AM with the idea's own day still picked: the server refuses
   the day first, so the card says "Couldn't save · Try again" until another day is picked.
 - Repeating reminders, with F12 (6 above).
