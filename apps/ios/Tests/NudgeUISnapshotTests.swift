@@ -364,6 +364,14 @@ struct NudgeUISnapshotTests {
             ChatCardsStates([.long]), named: "chat-cards-long-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A chat card with Counts as open (specs/022-ways-to-catch-up, point 2). Break: the tiles outside the card or over
+    /// its other rows, the card's own kind not picked, or "Change" still showing where "Done" closes them.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatCardCountsAs(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatCardsStates([.countsAs]), named: "chat-cards-counts-as-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
     /// waiting day losing "Needed" or its pink, a card with nothing picked losing its quiet "No reminder" line (the card would

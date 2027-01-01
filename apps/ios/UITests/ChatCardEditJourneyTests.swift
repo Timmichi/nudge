@@ -5,8 +5,8 @@ import XCTest
 /// no AI key.
 final class ChatCardEditJourneyTests: XCTestCase {
     /// The card has nobody on it, so it asks "Who's it for?" and Promise it waits until Jane is picked. With the keyboard
-    /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; tap Evening; Promise it. Break: a promise
-    /// for nobody sent to the server, which refuses it, a tray pick not reaching the card, the row being changed under
+    /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; tap Evening; count it as
+    /// Give; Promise it. Break: a promise for nobody sent to the server, which refuses it, a tray pick not reaching the card, the row being changed under
     /// the tray or the card's words under the header, Return not keeping the words, the card changing height at any step
     /// (everything under it would jump), or a saved card's rows still being buttons.
     @MainActor
@@ -79,6 +79,24 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reminds you at 5 PM"].exists, "The card should say when it reminds you")
         attachScreenshot(named: "3b-evening")
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Picking the evening shouldn't change the card's height")
+
+        // Counts as (specs/022-ways-to-catch-up, point 2): its tiles open in the card, in sight, and a pick closes them.
+        let countsAs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Counts as'")).firstMatch
+        countsAs.tap()
+        let give = app.buttons["Give, 40 stars"].firstMatch
+        XCTAssertTrue(give.waitForExistence(timeout: 3), "Counts as should open its tiles")
+        Thread.sleep(forTimeInterval: 0.6)
+        attachScreenshot(named: "3c-counts-as")
+        XCTAssertLessThan(
+            app.buttons["Think of them, 10 stars"].firstMatch.frame.maxY, topOfTheBox(app),
+            "The last tile should be over the box")
+        give.tap()
+        XCTAssertTrue(app.buttons["Counts as Give"].waitForExistence(timeout: 3), "The card should count as Give")
+        XCTAssertTrue(give.waitForNonExistence(timeout: 3), "A pick should close the tiles")
+        XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Closed, the card should be its old height")
+        // Promise it closes them too, or the card would shrink as it saves.
+        countsAs.tap()
+        XCTAssertTrue(give.waitForExistence(timeout: 3), "Counts as should open again")
         app.buttons["Promise it"].firstMatch.tap()
         let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Promised · Dinner with Noah at'"))
         XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 10), "The button's row should become the saved line")
@@ -165,14 +183,12 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
     }
 
-    /// Scrolls to an earlier card, its top under the bar. Every other drag starts lower: one that starts on Counts as
-    /// opens its menu's hold instead of scrolling.
+    /// Scrolls to an earlier card, its top under the bar.
     @MainActor
     private func scrollBack(to row: XCUIElement, in app: XCUIApplication) {
         let chat = app.scrollViews.firstMatch
-        for turn in 0..<20 where !row.exists || row.frame.minY < app.frame.height * 0.25 {
-            let from = turn.isMultiple(of: 2) ? 0.3 : 0.36
-            chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from)).press(
+        for _ in 0..<20 where !row.exists || row.frame.minY < app.frame.height * 0.25 {
+            chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
                 forDuration: 0.1, thenDragTo: chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
                 withVelocity: .slow, thenHoldForDuration: 0.3)
         }

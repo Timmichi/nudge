@@ -77,30 +77,17 @@ struct NudgeDetailsSheet: View {
             }
             .disabled(rolling)
             if let why = words.why { WhyNudge(text: why) }
-            FieldRow(
-                systemImage: "calendar", value: words.day(today: today),
-                trailing: words.fixed ? .link("Fixed") : .none)
-            Menu {
-                ForEach(CountsAs.onAtFirst, id: \.self) { kind in
-                    Button(kind.choice, systemImage: kind.systemImage) {
-                        var next = draft
-                        next.countsAs = kind
-                        change(next)
-                    }
+            FieldGroup {
+                FieldRow(
+                    systemImage: "calendar", value: words.day(today: today),
+                    trailing: words.fixed ? .link("Fixed") : .none)
+                CountsAsField(draft.countsAs) { kind in
+                    var next = draft
+                    next.countsAs = kind
+                    change(next)
                 }
-            } label: {
-                // The small kind line of frame Sheet/rhythm-nudge: "Counts as Call ⌃".
-                HStack(spacing: NudgeSpace.xs) {
-                    Image(symbol: draft.countsAs.systemImage).accessibilityHidden(true)
-                    Text("Counts as")
-                    Text(draft.countsAs.title).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
-                    Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
-                }
-                .font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
-                .padding(.horizontal, NudgeSpace.s)
+                .disabled(rolling)
             }
-            .buttonStyle(.plain)
-            .disabled(rolling)
         } footer: {
             if let problem = problem ?? edits?.refusal {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)

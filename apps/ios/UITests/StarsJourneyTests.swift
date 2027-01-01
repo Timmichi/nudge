@@ -48,8 +48,8 @@ final class StarsJourneyTests: XCTestCase {
         let week = app.descendants(matching: .any)["This week, 10 of 400 stars"]
         XCTAssertTrue(week.waitForExistence(timeout: 10), "The star's tile should show the week's stars")
         for row in [
-            "Text, 10 stars", "Think of them, 10 stars", "Call, 20 stars", "Play, 20 stars", "Give, 40 stars",
-            "Help, 40 stars", "Meet up, 40 stars",
+            "Text, 10 stars", "Call, 20 stars", "Meet up, 40 stars", "Play, 20 stars", "Give, 40 stars",
+            "Help, 40 stars", "Think of them, 10 stars",
         ] {
             XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The page should list \(row)")
         }

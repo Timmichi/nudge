@@ -70,7 +70,9 @@ public enum ChatPromisePart: Hashable, Sendable {
 /// picked (spec 010, item 6). A part a message just changed glows for a moment (item 5).
 ///
 /// Every row is always there at one height, filled or empty, and long words end in "…", so the card never changes size
-/// while you change it (spec 010, "Changing a card by hand"): empty details read "Add details", quiet, with "Optional". The part being changed at the bottom of the chat is pink until it's kept or put back.
+/// while you change it, but for Counts as, whose tiles open inside it (spec 010, "Changing a card by hand"): empty
+/// details read "Add details", quiet, with "Optional". The part being changed at the bottom of the chat is pink until
+/// it's kept or put back.
 /// At the accessibility text sizes the words wrap instead, and the card is as tall as they need.
 public struct ChatPromiseFields: View {
     let what: String?
@@ -88,7 +90,8 @@ public struct ChatPromiseFields: View {
     let guessed: Set<ChatPromisePart>
     let editing: ChatPromisePart?
     let pickPart: (DayPart) -> Void
-    let pickCountsAs: ((CountsAs) -> Void)?
+    let countsAsOpen: Bool
+    let pickCountsAs: (CountsAs) -> Void
     let saved: Bool
     let tap: (ChatPromisePart) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -111,8 +114,8 @@ public struct ChatPromiseFields: View {
     ///   - editing: the part being changed at the bottom of the chat, pink until kept or put back.
     ///   - guessed: the day or time that is Nudge's guess ("this weekend"), in its chip with a "?" until you pick it.
     ///   - pickPart: Morning, Afternoon or Evening was tapped, the picked one too. "Pick a time" is a tap on `.time`.
-    ///   - pickCountsAs: Counts as opens iOS's menu, as on the New promise sheet; picking is the change. Nil: its row
-    ///     is tapped like the others.
+    ///   - countsAsOpen: Counts as shows its tiles under its row, inside the card (spec 022, point 2).
+    ///   - pickCountsAs: a tile was tapped; picking is the change.
     ///   - saved: the card is saved: the Change links fade, empty details say "No details", and nothing
     ///     can be tapped.
     ///   - tap: a row was tapped, to change it by hand.
@@ -121,8 +124,9 @@ public struct ChatPromiseFields: View {
         time: TimeOfDayRow.Picked?, passed: Set<DayPart> = [], repeats: String? = nil, repeatsNeeded: Bool = false,
         countsAs: CountsAs, reminder: ReminderLine, changed: Set<ChatPromisePart> = [],
         editing: ChatPromisePart? = nil, guessed: Set<ChatPromisePart> = [],
-        pickPart: @escaping (DayPart) -> Void = { _ in }, pickCountsAs: ((CountsAs) -> Void)? = nil,
-        saved: Bool = false, tap: @escaping (ChatPromisePart) -> Void
+        pickPart: @escaping (DayPart) -> Void = { _ in }, countsAsOpen: Bool = false,
+        pickCountsAs: @escaping (CountsAs) -> Void = { _ in }, saved: Bool = false,
+        tap: @escaping (ChatPromisePart) -> Void
     ) {
         self.what = what
         self.details = details
@@ -139,6 +143,7 @@ public struct ChatPromiseFields: View {
         self.editing = editing
         self.guessed = guessed
         self.pickPart = pickPart
+        self.countsAsOpen = countsAsOpen
         self.pickCountsAs = pickCountsAs
         self.saved = saved
         self.tap = tap
@@ -209,27 +214,24 @@ public struct ChatPromiseFields: View {
         details.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
-    @ViewBuilder private var countsAsRow: some View {
-        let countsAsField = field { saved in
-            FieldRow(
-                systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title,
-                trailing: link("Change", saved), oneLine: true)
-        }
-        if let pickCountsAs, !saved {
-            Menu {
-                ForEach(CountsAs.onAtFirst, id: \.self) { kind in
-                    Button {
-                        pickCountsAs(kind)
-                    } label: {
-                        Label(kind.choice, systemImage: kind == countsAs ? "checkmark" : kind.systemImage)
-                    }
+    private var countsAsRow: some View {
+        VStack(spacing: 0) {
+            row(.countsAs) {
+                field { saved in
+                    FieldRow(
+                        systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title,
+                        trailing: countsAsOpen && !saved ? .done : link("Change", saved), oneLine: true)
                 }
-            } label: {
-                countsAsField.chatChanged(lit(.countsAs))
             }
-            .buttonStyle(.plain)
-        } else {
-            row(.countsAs) { countsAsField }
+            if countsAsOpen, !saved {
+                WhatYouDid(picked: countsAs, planned: true, pick: pickCountsAs)
+                    .padding(NudgeSpace.m)
+                    .transition(.opacity)
+            }
+        }
+        // Where the chat scrolls to when the card is too tall to show whole. Only one card's tiles are open at a time.
+        .background(alignment: .top) {
+            if countsAsOpen { Color.clear.frame(height: 1).id(ChatPromisePart.countsAs) }
         }
     }
 
@@ -425,13 +427,15 @@ private struct ChatChanged: ViewModifier {
 
 /// Every state of the chat's cards, for previews, the gallery and the snapshot tests.
 public struct ChatCardsStates: View {
-    /// A promise card; one with long words; the waiting card and the note card; the saved ones; or a promise that
-    /// repeats, one repeat too long for its row, and then waiting and saved: the snapshot takes them apart to keep each
-    /// picture under the repo's 200 KB.
-    public enum Part: Sendable { case promises, long, notes, saved, repeats, repeatsLong, repeatsAfter }
+    /// A promise card; one with long words; one with Counts as open; the waiting card and the note card; the saved
+    /// ones; or a promise that repeats, one repeat too long for its row, and then waiting and saved: the snapshot takes
+    /// them apart to keep each picture under the repo's 200 KB.
+    public enum Part: Sendable { case promises, long, countsAs, notes, saved, repeats, repeatsLong, repeatsAfter }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.promises, .long, .notes, .saved, .repeats, .repeatsLong, .repeatsAfter]) {
+    public init(
+        _ parts: Set<Part> = [.promises, .long, .countsAs, .notes, .saved, .repeats, .repeatsLong, .repeatsAfter]
+    ) {
         self.parts = parts
     }
 
@@ -476,6 +480,18 @@ public struct ChatCardsStates: View {
                         reminder: ReminderLine(
                             "Reminds you Wed, Dec 30 at 9 AM, and at 6 PM on the day", isOn: true, canChange: false),
                         editing: .what
+                    ) { _ in }
+                } footer: {
+                    NudgeButton("Promise it", systemImage: "checkmark") {}
+                }
+            }
+            if parts.contains(.countsAs) {
+                // Counts as is open: its tiles are in the card, under its row.
+                ChatCard(eyebrow: "New promise · Noah") {
+                    ChatPromiseFields(
+                        what: "Dinner with Noah", details: "", who: "Noah", day: "Fri, Dec 18", time: .time("7 PM"),
+                        countsAs: .meetUp,
+                        reminder: ReminderLine("Reminds you at 6 PM", isOn: true, canChange: false), countsAsOpen: true
                     ) { _ in }
                 } footer: {
                     NudgeButton("Promise it", systemImage: "checkmark") {}

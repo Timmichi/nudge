@@ -17,6 +17,7 @@ struct NudgeDice: View {
     /// At the day's limit: whether it still holds, read again (it lifts at 3 AM).
     let stillPaused: () async -> Bool
 
+    @Environment(\.waysToCatchUp) private var ways
     @State private var telling = false
     @State private var told = ""
 
@@ -41,8 +42,16 @@ struct NudgeDice: View {
                     way("Surprise me", "Anything at all", "sparkles", .surprise)
                     way("A challenge", "A bit outside the usual", "flag", .challenge)
                     Menu {
-                        ForEach(CountsAs.onAtFirst, id: \.self) { kind in
-                            Button(kind.choice, systemImage: kind.systemImage) { roll(.makeIt(kind)) }
+                        ForEach(ways, id: \.self) { kind in
+                            Button {
+                                roll(.makeIt(kind))
+                            } label: {
+                                Label {
+                                    Text(kind.title)
+                                } icon: {
+                                    Image(symbol: kind.systemImage)
+                                }
+                            }
                         }
                     } label: {
                         Text("Make it a…")

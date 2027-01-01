@@ -138,7 +138,7 @@ import Testing
         #expect(try open(store, "meet").stars == 30)
     }
 
-    // GET /v1/stars, as the streak and stars page lists it: each kind with its own value, in the main spec's order. The
+    // GET /v1/stars, as the streak and stars page lists it: each kind with its own value, in the order of spec 022, point 1. The
     // values are all different here so a swap shows. Break: a kind shown with another kind's value.
     @Test func thePageListsEachKindWithItsOwnValue() async throws {
         let answer = FakeServer.Answer.json(
@@ -148,8 +148,8 @@ import Testing
         let read = try #require(
             await StarsRead.load(
                 from: APIClient.make(config: config, transport: FakeServer([answer]), accessToken: { realToken })))
-        #expect(read.values.map(\.kind) == [.text, .thinkOfThem, .call, .play, .give, .help, .meetUp])
-        #expect(read.values.map(\.stars) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(read.values.map(\.kind) == [.text, .call, .meetUp, .play, .give, .help, .thinkOfThem])
+        #expect(read.values.map(\.stars) == [1, 3, 7, 4, 5, 6, 2])
         #expect(read.week == 370 && read.weekLimit == 400)
     }
 }
