@@ -227,7 +227,7 @@ describe("POST /v1/agent/messages", () => {
     await pool.query("update users set nudges_made_for = '2031-08-15' where id = $1", [a.id]);
     const key = `birthday:${leo}:2031:before`;
     const nudge = { nudgeType: "birthday" as const, key, day: "2031-08-15", text: "Plan something special", countsAs: "think_of_them" as const, onTheDay: false };
-    await insertNudge(pool, a.id, leo, nudge, { ...nudge, details: "" }, 0);
+    await insertNudge(pool, a.id, leo, nudge, nudge, 0);
     const aboutSent = (text: string) => aboutFriends(a, text);
 
     const saved = { name: "Leo", birthday: "Tue, Aug 19 (2031-08-19)", born: 2001, turns: 30, pronouns: "he/him", nudgesADay: 2 };
@@ -268,7 +268,7 @@ describe("POST /v1/agent/messages", () => {
     ]);
 
     const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-21", dueOn: "2031-08-21" };
-    const open = await insertNudge(pool, a.id, leo, nudge, { text: "Call Leo", details: "", countsAs: "call" }, 0);
+    const open = await insertNudge(pool, a.id, leo, nudge, { text: "Call Leo", countsAs: "call" }, 0);
     expect(await next("When will you nudge me about Leo?")).toBe("on Thu, Aug 21");
 
     const promise = (await make(a, { text: "Dinner", friendIds: [leo, ana], day: "2031-08-20" })).json<{ id: string }>().id;
@@ -292,7 +292,7 @@ describe("POST /v1/agent/messages", () => {
     const leo = await friend(a, "Leo");
     await dueBubble(pool, a.id, leo, "2031-08-07", "2031-08-14");
     const birthday = { nudgeType: "birthday" as const, key: `birthday:${leo}:2031:day`, day: "2031-08-15", text: "Call Leo", countsAs: "call" as const, onTheDay: true };
-    await insertNudge(pool, a.id, leo, birthday, { text: "Call Leo", details: "", countsAs: "call" }, 0);
+    await insertNudge(pool, a.id, leo, birthday, { text: "Call Leo", countsAs: "call" }, 0);
     const next = async () => (await aboutFriends(a, "When will you nudge me about Leo?")).about?.rhythmNudge;
     expect(await next()).toBe("already on Today");
     const dinner = (await make(a, { text: "Dinner", friendIds: [leo], day: "2031-08-15" })).json<{ id: string }>().id;

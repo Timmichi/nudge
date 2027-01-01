@@ -122,13 +122,14 @@ interface Row {
   nudge_type: string;
   day: string;
   text: string;
+  details: string;
   from_line: string | null;
   state: string;
 }
 const nudgesOf = async (userId: string): Promise<Row[]> =>
   (
     await pool.query<Row>(
-      `select p.friend_id, p.nudge_key, b.nudge_type, b.day::text as day, b.text, b.from_line, p.state
+      `select p.friend_id, p.nudge_key, b.nudge_type, b.day::text as day, b.text, b.details, b.from_line, p.state
        from bubble_members p join bubbles b on b.id = p.bubble_id where p.user_id = $1 order by b.created_at, p.nudge_key`,
       [userId],
     )
@@ -137,7 +138,7 @@ const sentTexts = (sent: MessageCreateParamsNonStreaming[]) => sent.flatMap((r) 
 
 describe("nudges from notes overnight", () => {
   // "Noah is sick", written yesterday, is news to react to. Break: no note nudge made, the wrong type or day, or no
-  // from_line for Why this nudge.
+  // from_line for Why this nudge; or details the AI made up saved on it (specs/006-nudges: they're yours to fill in).
   it("makes a just-in-time nudge from yesterday's line, linked to it, once", async () => {
     const a = await person();
     const noah = await friendOf(a.id, "Noah");
@@ -152,6 +153,7 @@ describe("nudges from notes overnight", () => {
         nudge_type: "just_in_time",
         day: DAY,
         text: "Bring Noah some soup",
+        details: "",
         from_line: sick,
         state: "open",
       },

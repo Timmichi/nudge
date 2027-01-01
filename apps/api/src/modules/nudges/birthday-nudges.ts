@@ -45,14 +45,15 @@ export interface LetGoWanted {
   dueOn: null;
 }
 
-// Saves one nudge Nudge made, in Nudge's words, keyed so it's never made twice, with the note line it came from. `order` puts nudges saved in one
+// Saves one nudge Nudge made, in Nudge's words, keyed so it's never made twice, with the note line it came from. Its
+// details stay empty for you to fill in (specs/006-nudges). `order` puts nudges saved in one
 // transaction a millisecond apart, in the pick order: one transaction has one now(), and Today breaks ties by arrival.
 export async function insertNudge(
   db: Db,
   userId: string,
   friendId: string,
   wanted: Wanted | LetGoWanted,
-  words: { text: string; details: string; countsAs: CountsAs },
+  words: { text: string; countsAs: CountsAs },
   order: number,
 ): Promise<string> {
   const row = await db.query<{ bubble_id: string }>(
@@ -68,7 +69,7 @@ export async function insertNudge(
     [
       wanted.nudgeType,
       words.text,
-      words.details,
+      "",
       words.countsAs,
       wanted.day,
       wanted.nudgeType === "rhythm" ? wanted.dueOn : null,
@@ -169,5 +170,5 @@ export async function birthdayNudgeNow(db: Db, userId: string, friend: BirthdayF
     [userId, friend.id],
   );
   const wanted = birthdayNudges(friend, day, new Set(keys.rows.map((k) => k.key))).filter((w) => w.onTheDay);
-  for (const [order, w] of wanted.entries()) await insertNudge(db, userId, friend.id, w, { ...w, details: "" }, order);
+  for (const [order, w] of wanted.entries()) await insertNudge(db, userId, friend.id, w, w, order);
 }

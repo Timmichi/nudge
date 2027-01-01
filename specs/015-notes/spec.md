@@ -603,7 +603,7 @@ becomes a nudge the next morning at the earliest.
   day (so an undated line is looked at on at most 3 nights, never on the day it was written), and lines dated the
   coming day (a week-only date on that week's first day, decision 11). A month date never makes a nudge; the reminder card
   is for that. Lasting facts and Me lines never make one.
-- **The AI decides if a line is worth a nudge** and, if so, writes it (what ≤ 40 characters, details, counts as) and
+- **The AI decides if a line is worth a nudge** and, if so, writes it (what ≤ 40 characters, counts as; no details, they're yours) and
   quotes the words it relied on. Worth one: news to react to ("Noah is sick" → "Bring Noah some soup"), an event
   today ("interview Tuesday" → "Wish Noah luck today"). Not worth one: lasting facts, something already done.
 - **Code checks the rest:** the quote is in the line; the day comes from the line's date, never the AI; nothing for an

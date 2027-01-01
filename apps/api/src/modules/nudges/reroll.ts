@@ -140,10 +140,10 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         }
         if ((await friendOf(db, user.id, bubble, today)) === null) return { status: "not_rhythm" };
         await db.query(
-          `update bubbles set text = $2, details = $3, counts_as = $4, written_by = 'nudge', rerolls_left = rerolls_left - 1,
+          `update bubbles set text = $2, details = '', counts_as = $3, written_by = 'nudge', rerolls_left = rerolls_left - 1,
                               ${NO_DRAFT}
            where id = $1`,
-          [bubble.id, rolled.nudge.text, rolled.nudge.details, rolled.nudge.countsAs],
+          [bubble.id, rolled.nudge.text, rolled.nudge.countsAs],
         );
         await endIdeas(db, user.id, friendId, today);
         const after = await reread(db, user.id, bubble.id);

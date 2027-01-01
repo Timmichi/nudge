@@ -28,11 +28,11 @@ import {
 export const rerollHows = ["like_this", "what_nudge_knows", "surprise", "challenge", "make_it", "tell"] as const;
 export type RerollHow = (typeof rerollHows)[number];
 
-// What a reroll is asked: the friend (as the nightly call sends them), the nudge it replaces, and how to roll.
-// `kind` comes with make_it, `words` (what you typed) with tell.
+// What a reroll is asked: the friend (as the nightly call sends them), the nudge it replaces (its details may be
+// the user's own), and how to roll. `kind` comes with make_it, `words` (what you typed) with tell.
 export interface RerollAsk {
   friend: FriendToWrite;
-  current: Nudge;
+  current: Nudge & { details: string };
   how: RerollHow;
   kind?: CountsAs | undefined;
   words?: string | undefined;
@@ -106,7 +106,7 @@ function readAnswer(message: Message, ask: RerollAsk): Read<Nudge> {
   const passing = firstPassing(written);
   return passing === null
     ? { result: "bad_answer", value: null }
-    : { result: "ok", value: { text: passing.text, details: passing.details, countsAs: passing.countsAs } };
+    : { result: "ok", value: passing };
 }
 
 // A different nudge, or why there's none: daily_limit at the user's 40 calls today, otherwise nudge_unavailable (no
