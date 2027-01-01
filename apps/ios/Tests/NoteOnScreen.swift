@@ -35,10 +35,16 @@ import Testing
     /// process of its own, and when iOS loses its link to that, as on GitHub's Macs, it takes the keyboard from the field.
     private final class Window: UIWindow {
         var keyboard: UIView?
+        var fieldLeaves: (() -> Void)?
 
         override func didAddSubview(_ view: UIView) {
             super.didAddSubview(view)
             (view as? NoteTextView)?.inputView = keyboard
+        }
+
+        override func willRemoveSubview(_ view: UIView) {
+            if view is NoteTextView { fieldLeaves?() }
+            super.willRemoveSubview(view)
         }
     }
 
@@ -48,6 +54,11 @@ import Testing
     let server = FakeServer([.json(.ok, #"{"notes":[],"more":false}"#)])
     let notes: NoteListStore
     let window: UIWindow
+    /// Runs as the page, now grown, takes in the field you type in. A test can't wait for a moment of the growing itself:
+    /// all tests take turns on one thread, and on a busy Mac the page can grow between two turns.
+    var pageTakesField: (() -> Void)? {
+        didSet { (window as? Window)?.fieldLeaves = pageTakesField }
+    }
     /// iOS has said the keyboard is up. It scrolls to the cursor then.
     private(set) var keyboardIsUp = false
 
@@ -105,9 +116,14 @@ import Testing
             .contains(field.convert(part, to: scroll))
     }
 
-    /// What scrolls the page.
+    /// What scrolls the page. Not looked for from the field: as the page takes in the one you type in, it has none.
     var scroll: UIScrollView? {
-        sequence(first: field?.superview, next: \.?.superview).lazy.compactMap { $0 as? UIScrollView }.first
+        Self.pages(window.rootViewController)?.topViewController.flatMap { Self.scroll(in: $0.view) }
+    }
+
+    private static func scroll(in view: UIView) -> UIScrollView? {
+        if view is NoteTextView { return nil }
+        return view as? UIScrollView ?? view.subviews.reduce(nil) { $0 ?? scroll(in: $1) }
     }
 
     /// Opens a new note's page as the app does, with the keyboard first.
