@@ -154,7 +154,7 @@ async function main(): Promise<void> {
        from ai_calls where action_id = $1 order by purpose`,
       [reply.actionId],
     )).rows : costsOf(trace);
-    now.turns = [...now.turns, ...turnsAfter(text, reply, now.account.names)].slice(-TURNS_MAX);
+    now.turns = [...now.turns, ...turnsAfter(text, reply, now.account.names, () => false)].slice(-TURNS_MAX);
     now.open = placed(now.open, reply.cards);
     now.entries.push({ said: text, reply, trace, steps, costs, calls });
   }

@@ -21,7 +21,7 @@ import type { TellTrace } from "../src/modules/ai/tell.js";
 import { keepAnswers, type SavedCase } from "./answers.js";
 import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
-import { signUp, stillAsking, turnsAfter, type Account, type Draft, type Reply } from "./client.js";
+import { signUp, stillAsking, turnsAfter, type Account, type Card, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, evalKey, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, keyProblem, type Verdict } from "./judge.js";
@@ -119,18 +119,24 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
     return { said, got, problems: problems.filter((p) => p !== null), wrote: [], verdict, saved: null };
   }
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
+  const saves = (card: Card) => c.savesBefore === true && card.kind !== "reminder";
   let turns: ReturnType<typeof turnsAfter> = [];
   if (c.before !== undefined) {
     context.before = await account.tell(c.before, []);
-    turns = turnsAfter(c.before, context.before, account.names);
+    turns = turnsAfter(c.before, context.before, account.names, saves);
     // The chat's cards get refs as the app shows them; the server may have given its own.
     if (setup.cardRefs) for (const card of context.before.cards) card.ref ??= randomUUID();
-    if (c.savesBefore === true) await account.promise(context.before.cards);
+    if (c.savesBefore === true) {
+      await account.promise(context.before.cards);
+      for (const card of context.before.cards) if (card.kind === "note") await account.saveNote(card);
+    }
   }
   // Saved cards are no longer open: the app sends only unsaved ones (ChatStore.openCards).
-  const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []).filter((card) => c.savesBefore !== true || card.kind !== "promise") : [];
+  const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []).filter((card) => !saves(card)) : [];
   const got = stillAsking(open, await account.tell(say, turns, open, c.picks));
-  const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line, c.savesBefore === true), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
+  // "It's already in your notes" is true once the note was saved.
+  const savedNote = c.savesBefore === true && context.before?.cards.some((card) => card.kind === "note") === true;
+  const problems: Problem[] = [answeredAtAll(got), savedNote && got.cards.length === 0 ? null : claimsDone(got.line, c.savesBefore === true), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const failed = problems.filter((p) => p !== null);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");

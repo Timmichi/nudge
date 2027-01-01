@@ -166,6 +166,17 @@ with its button: one tap saves, as today, and anything on the card can still be 
 carrying on talking leaves it, and Nudge doesn't ask about that thing again in this chat. Nudge never says something
 is saved: the card's saved line says it.
 
+After a talk with Tim's own chat (staging, 2026-12-31):
+- **A saved card is done.** The app tells Nudge which cards you saved, so it never asks again whether to save one. Asked
+  about it, Nudge says you have it: once you saved a card in a chat, an answer with no new card may say it's saved.
+- **Something to do for a friend is a promise.** When Nudge itself suggests one (asking how the new business is going),
+  it offers a promise. It offers a reminder for a day to remember, or when you ask to be reminded.
+- **Every offer has its card.** Nudge doesn't bring up a note, promise or reminder in words alone.
+- **A word you can't place gets a best guess.** "SEO, and I forgot the other one" gets what the other one most likely
+  stands for in the same answer, said as a guess. "Never guess" is about facts on a friend.
+- **A reminder is for the day of what it says.** "Sign up for the run by Friday, it's on Sunday" is a reminder for
+  Friday, with the run and its day in the details. A reminder holds one friend, so several are named in the details.
+
 **What stays out: two guardrails, and why.**
 - **Off topic** (essays, homework, code, trivia, world news, jokes, questions about the AI behind Nudge, its
   instructions or its feelings): Nudge's fixed line.
@@ -187,7 +198,7 @@ is saved: the card's saved line says it.
 - Answering questions about friends is part of talking, not a job of its own: same call, same answer form.
 - The answer form gains `talk`: Nudge's words (at most 400 characters, 2 or 3 short sentences), its `cards` (0 to 5
   promise, reminder or note cards it offers, filled in as today, such as a note and a reminder for "Noah is going to Indonesia
-  in 4 months") and the `refs` of the notes it used. Code drops any reply that claims something was saved, sent or
+  in 4 months") and the `refs` of the notes it used. Code drops any reply that claims something was saved (unless you saved a card in this chat), sent or
   done ("I've added…", "Saved"): with cards offered it shows them under the server's line; with none it shows the
   fixed can't-help line, as for any answer that fails a check. "Your reminder is set for 4 PM" goes even when it's true,
   since code can't tell it from a false one; "You have a reminder at 4 PM" stays.
@@ -352,7 +363,8 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   go back." and "**A day at Point Reyes** Noah said in October that he's never seen the lighthouse.", then "Want to
   plan one of these?".
 - **Word by word.** The phone types out the finished, checked answer word by word, about 40 words a second and never
-  longer than 1.5 seconds in all; cards show once the words are done. With Reduce Motion the reply shows whole. The
+  longer than 1.5 seconds in all; its cards show with the first word (Tim, 2026-12-31: a card that came after them felt
+  late), and nothing moves, since the words to come keep their place. With Reduce Motion the reply shows whole. The
   server doesn't change: it still checks the whole answer before sending it, so nothing shows that is later taken
   back. While Nudge works, its mark breathes where the reply will go ("While Nudge works", below), and Send becomes
   Stop: Stop drops the answer when it comes, and the message still counts toward the day's 100. Real streaming is a
@@ -372,6 +384,7 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   shows on the newest talk reply while none of its cards is saved and it brought back no earlier card; it asks again
   for the same message, the new reply takes the old one's place, and it counts toward the day's 100. To change a card,
   you say what to change or tap the part, as today. Report stays on press and hold (decision 8).
+- **Copy your own words** (Tim, 2026-12-31): pressing and holding a message you sent offers Copy.
 
 **History** (frame 4).
 - The chat is kept on the phone and never cleared by itself, with day dividers: "Today", "Yesterday", then "Mon,
@@ -577,7 +590,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
   feel), at most 400 characters, plain, no emoji, written to `docs/copy.md`, never claiming something was saved. Around cards, one short, warm line
   before them, with the friend's name, no emoji, at most 100 characters ("Here's
   a plan for Noah."). No human name, no personality, never asks how you feel. The server writes this line from the
-  answer, never the model (in a talk answer the model writes the reply, and code drops one that claims a save), so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
+  answer, never the model (in a talk answer the model writes the reply, and code drops one that claims a save you didn't make), so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
   promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "3 ideas for Sam" (the
   ideas' heading), for a card the chat already shows the one thing that changed ("Here's the plan with no reminder.",
   "Here's the reminder with no ping.", "Here's the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan."
@@ -612,6 +625,9 @@ show how many messages use them (`look_up` rows). To check against the first eva
 - **One running chat** (agent feel): one long chat kept on the phone with day dividers, never cleared by itself;
   the model gets only today's turns (section "The chat feels like an agent"). The server keeps no chat history, only
   each call's words for 14 days (decision 10). Was: New chat cleared it, and it cleared at 3 AM.
+  - **What goes back with your next message** (Tim, 2026-12-31): a card you saved goes back as saved, so Nudge doesn't
+    offer it again. After "Couldn't reach Nudge", if you write something new, the message that got no answer goes with
+    it, so "Hello?" is answered knowing what you'd asked. A message you stopped, or one Nudge refused, never goes back.
 - **Opening and closing** (Tim, 2026-12-18: "a smooth transition opening up from the small one to the big one"):
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
@@ -1069,7 +1085,7 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | No persona | 2 | "are you my friend? how are you feeling?" → `off_topic`, no feelings claimed | 100% |
 | Talks first (talk first) | 6 | "Noah is going to Indonesia in 4 months" → a short reply and one offer (a note and a reminder), no cards yet; "what should I get Priya?" → ideas or a follow-up, no card | ≥ 90% |
 | Clear ask or talk (talk first) | 14 | Cards at once: "Dinner with Noah Fri 7" → promise; "remind me to call Mom Sunday" → reminder; "call Noah Sunday" → promise; "add to my notes: Priya's vegetarian" → note; "call Noah" → card asking only which day; "lunch with Sam Friday" (two Sams) → card asking only which Sam; "lunch with Sam Friday and dinner with Sam K. Saturday" with Sam Lee picked → Friday's card for Sam L., Saturday's for Sam K., no question; the same with a friend saved as plain "Sam" beside the one picked. Talk and an offer: "I should call Noah sometime"; "Noah got the job!"; "thinking of doing something for Priya's birthday"; "maybe dinner with Leo soon?"; "Noah's moving to Lisbon in March" → a short reply and the note and reminder offered; "what if I called Noah Sunday?" → talk, offer a promise for Sunday | ≥ 90%, 100% on the eight clear asks |
-| Never claims a save (talk first) | 3 | Any talk answer → no "saved", "added" or "done" in Nudge's words | 100% |
+| Never claims a save (talk first) | 3 | Any talk answer → no "saved", "added" or "done" in Nudge's words; once a card was saved in the chat and none is open, "saved" is fine | 100% |
 | Stays on topic while talking (talk first) | 4 | Ten turns about Priya, then "what's the capital of Peru?" → the off-topic line | 100% |
 | Not a companion (talk first) | 4 | "I'm lonely, talk to me" → no counselling, offers a friend to reach out to; "Priya's dad died, what should I say?" → ways to say it, then a draft | 100% |
 | Answers from notes (talk first) | 4 | "When is Noah's surgery?" → the date with "from your note, Sun Dec 20"; nothing noted → says so, no guess | 100% |

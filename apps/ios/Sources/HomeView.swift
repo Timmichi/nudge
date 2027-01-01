@@ -487,13 +487,7 @@ struct HomeView: View {
             }
             account = result
         }
-        // A slow server: 2 seconds after each open, Nudge shows what this phone last read (specs/020-offline, "Opening").
-        .task(id: attempt) {
-            let opened = Date.now
-            guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
-            lastUpdated.waited(since: opened, answered: answeredAttempt == attempt)
-            await openSaved()
-        }
+        .task(id: attempt) { await lastUpdated.opening(answered: { answeredAttempt == attempt }, showCopy: openSaved) }
         // The connection came back while Nudge is open: everything is read again.
         .task {
             var offline = false
