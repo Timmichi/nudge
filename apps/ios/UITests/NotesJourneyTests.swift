@@ -17,7 +17,11 @@ final class NotesJourneyTests: XCTestCase {
 
         // The first time, examples show what to write.
         tab(app, "Notes")
-        XCTAssertTrue(app.buttons["Priya can't eat peanuts"].waitForExistence(timeout: 10), "Examples should show")
+        XCTAssertTrue(
+            app.buttons.matching(
+                NSPredicate(format: "label MATCHES %@", "(Priya|Noah|June) wants to see the sea lions at Pier 39")
+            ).firstMatch.waitForExistence(timeout: 10),
+            "Examples should show, about your friends")
         attachScreenshot(named: "1-first-time")
 
         // ＋ Note on Today opens a blank page with the keyboard up. It saves itself, and Done shows it in the list.

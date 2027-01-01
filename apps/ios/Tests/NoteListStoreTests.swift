@@ -125,7 +125,7 @@ import Testing
         let server = FakeServer([Self.list([Self.note("a")])])
         let notes = store(server)
         await notes.load()
-        let page = notes.newPage(starter: "Leo ")
+        let page = notes.newPage("Leo ")
         #expect(page.text == "Leo ")
         await page.flush()
         await notes.left(page)
@@ -133,12 +133,24 @@ import Testing
         #expect(ids(notes) == ["a"])
         #expect(notes.message == nil)
 
-        let written = notes.newPage(starter: "Leo ")
+        let written = notes.newPage("Leo ")
         written.type("Leo starts a new job")
         server.then(.json(.ok, Self.answer(written)))
         await notes.left(written)
         #expect(sent(server).contains("PUT /v1/notes/one/\(written.id)"))
         #expect(ids(notes) == [written.id, "a"])
+    }
+
+    // Break: an example opened and left as it was saving something made up about a real friend.
+    @Test func anExampleLeftAsItWasIsNeverSaved() async {
+        let server = FakeServer([Self.list([])])
+        let notes = store(server)
+        await notes.load()
+        let page = notes.newPage("Leo wants to see the sea lions at Pier 39")
+        await page.flush()
+        await notes.left(page)
+        #expect(sent(server).count == 1)
+        #expect(notes.isFirstTime)
     }
 
     // Break: words typed on a new page and cleared again before it's left staying in the list and on the server.

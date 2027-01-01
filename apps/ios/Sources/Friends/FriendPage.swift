@@ -234,7 +234,7 @@ struct FriendPage: View {
             .init("Promise", systemImage: "calendar.badge.plus", label: "New promise") { opens.newPromise(friend) },
             .init("Reminder", systemImage: "bell", label: "New reminder") { opens.newReminder(friend) },
             .init("Note", systemImage: "square.and.pencil", label: "New note") {
-                opened = notePages?.list.newPage(starter: "\(plainName(friend.name)) ")
+                opened = notePages?.list.newPage("\(plainName(friend.name)) ")
             },
         ])
     }
