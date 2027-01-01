@@ -59,9 +59,9 @@ const noah: FriendToWrite = {
 const sam: FriendToWrite = { shortName: "Sam K.", rhythmDays: 30, dueOn: "2031-03-20", recent: [], notes: NO_NOTES };
 // What the hand-written list gives a friend with none of its nudges in their last 10 (fallbacks.ts: the first one),
 // and the one after it in turn.
-const fromList = { text: "Send them a photo from your day", details: "", countsAs: "text" };
-const nextFromList = { text: "Call just to hear how they are", details: "", countsAs: "call" };
-const tooLong = { text: "Send Noah the playlist from the road trip!", details: "", countsAs: "text" }; // 42 characters
+const fromList = { text: "Send them a photo from your day", countsAs: "text" };
+const nextFromList = { text: "Call just to hear how they are", countsAs: "call" };
+const tooLong = { text: "Send Noah the playlist from the road trip!", countsAs: "text" }; // 42 characters
 
 // Anthropic, faked: answers `reply` (or throws it, or works it out from what was sent), and keeps what it was sent and what was reported to Sentry.
 function fakeAnthropic(reply: Message | Error | ((request: MessageCreateParamsNonStreaming) => Message)): { ai: Ai; sent: MessageCreateParamsNonStreaming[]; reported: string[] } {
@@ -106,7 +106,7 @@ const message = (answer: unknown, stopReason: Message["stop_reason"] = "end_turn
     usage: { input_tokens: 1500, output_tokens: 400 },
   }) as Message;
 
-const coffee = { text: "Grab a coffee together", details: "Somewhere near his work.", countsAs: "meet_up" };
+const coffee = { text: "Grab a coffee together", countsAs: "meet_up" };
 
 describe("writeNudges", () => {
   // Break: using the first nudge without the checks (a 41-character title reaches a bubble), or mixing up friends.
@@ -115,7 +115,7 @@ describe("writeNudges", () => {
     const anthropic = fakeAnthropic(
       message({
         friends: [
-          { friend: 2, nudges: [{ text: "Call to hear about the new job", details: "", countsAs: "call" }] },
+          { friend: 2, nudges: [{ text: "Call to hear about the new job", countsAs: "call" }] },
           { friend: 1, nudges: [tooLong, coffee] },
         ],
       }),
@@ -123,7 +123,7 @@ describe("writeNudges", () => {
     const written = await writeNudges(anthropic.ai, pool, user, [noah, sam], NOW);
     expect(written).toEqual({
       result: "ok",
-      nudges: [coffee, { text: "Call to hear about the new job", details: "", countsAs: "call" }],
+      nudges: [coffee, { text: "Call to hear about the new job", countsAs: "call" }],
     });
     // Spec: $0.10 and $0.50 per million tokens, so 1,500 in and 400 out is $0.00035.
     expect(await loggedFor(user.id)).toEqual([{ result: "ok", input_tokens: 1500, output_tokens: 400, cost: "0.00035" }]);
@@ -147,8 +147,8 @@ describe("writeNudges", () => {
   // Break: a title, a name or a note sent as typed, or "[phone 1]" in a bubble.
   it("hide phone numbers and emails in names, titles and notes, and never use a nudge with a marker", async () => {
     const user = await newUser();
-    const ring = { text: "Ring [phone 1]", details: "", countsAs: "call" };
-    const write = { text: "Send a photo", details: "To [Email 1].", countsAs: "text" };
+    const ring = { text: "Ring [phone 1]", countsAs: "call" };
+    const write = { text: "Send a photo to [Email 1]", countsAs: "text" };
     const anthropic = fakeAnthropic(message({ friends: [{ friend: 1, nudges: [ring, write, coffee] }, { friend: 2, nudges: [ring, write] }] }));
     const title = "Call Noah on (415) 555-0132";
     const about = { ...noah, recent: [{ title, countsAs: "call" as const, outcome: "done" }], notes: { ...NO_NOTES, facts: ["His mom is on (415) 555-0188, Noah on (415) 555-0132"] } };
@@ -170,11 +170,11 @@ describe("writeNudges", () => {
     const texts = (request: MessageCreateParamsNonStreaming) => (request.messages[0]?.content as { text: string }[]).map((part) => part.text);
     const anthropic = fakeAnthropic((request) => {
       const { friends } = JSON.parse(texts(request)[0] ?? "") as { friends: { friend: number; name: string }[] };
-      const about = (n: number) => ({ text: `Call ${friends[n - 1]?.name ?? ""}`, details: `For friend ${String(n)}`, countsAs: "call" });
+      const about = (n: number) => ({ text: `Call ${friends[n - 1]?.name ?? ""}`, countsAs: n === 1 ? "call" : "text" });
       return message({ friends: [2, 1].map((n) => ({ friend: n, nudges: [about(n)] })) });
     });
     const { nudges } = await writeNudges(anthropic.ai, pool, await newUser(), [lena, other], NOW);
-    expect(nudges.map((n) => [n.text, n.details])).toEqual([["Call Lena", "For friend 1"], ["Call Lena", "For friend 2"]]);
+    expect(nudges.map((n) => [n.text, n.countsAs])).toEqual([["Call Lena", "call"], ["Call Lena", "text"]]);
     const [, first, second] = anthropic.sent.flatMap(texts);
     expect(first).toMatch(/friend="Lena \(friend 1\)"[^]*Plays tennis/);
     expect(second).toMatch(/friend="Lena \(friend 2\)"[^]*Likes ramen/);

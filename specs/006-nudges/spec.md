@@ -206,8 +206,10 @@ Priya's birthday Sat Dec 19):
   nudge (`not_needed`); if a later change gives it a day that hasn't passed, that same row is re-dated and reopens,
   so `nudge_key` still never brings back one you answered. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
 - **One call per person a night** (question C), only when someone needs an idea: `claude-haiku-5-5`, effort `low`,
-  structured output (a JSON schema: three ideas per friend, each `text`, `details`, `countsAs`), checked again with
-  Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
+  structured output (a JSON schema: three ideas per friend, each `text`, `countsAs`), checked again with
+  Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). **An idea is
+  only the activity** (Tim, 2026-12-31): "Grab a coffee together". Nudge never writes details, here, on a reroll or from a
+  note: they stay empty for you to fill in. Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
 - **What it is sent** (question B): for each friend needing an idea, their short name (no surname, no birthday,
   no contact details), the rhythm, the due day's date and weekday ("due Sat Dec 19", 6d), and the last 10 bubbles
   with them (title, kind, what happened to it), plus what you said you hope for, with your friends and with them
@@ -239,7 +241,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 |---|---|---|
 | `POST /bubbles/:id/skip` | `{ actionId }` | 200 the bubble, `changeId`. 409 `not_skippable` (a rhythm nudge or a promise), 409 `not_open`. |
 | `POST /bubbles/:id/not-today` | `{ actionId }` | 200 the bubble, `changeId`. 409 `due_today`, 409 `not_rhythm`, 409 `not_open`. |
-| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same nudge); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it` (needs `kind`), `tell` (needs `words`, up to 300 characters, else 400) | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `not_open` (answered), 409 `daily_limit`, 409 `no_consent` before Allow (no call, the roll not used); 503 `nudge_unavailable`, the roll not used (7b), also at the app's monthly cap. |
+| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same nudge); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it` (needs `kind`), `tell` (needs `words`, up to 300 characters, else 400) | 200 the bubble with new text and counts as, and empty details, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `not_open` (answered), 409 `daily_limit`, 409 `no_consent` before Allow (no call, the roll not used); 503 `nudge_unavailable`, the roll not used (7b), also at the app's monthly cap. |
 | `PATCH /bubbles/:id` (F4's) on a nudge | `text`, `details`, `countsAs` | 200 the bubble, still a nudge, now `writtenBy: "you"` (Today reads it). 400 for a day, time, place or friends: those are Nudge's (Promise picks a day). 409 `not_open` once answered. |
 | `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmRenewed: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
 | `POST /bubbles/:id/promise` (F4's) | | 400 `past_due_day` for a rhythm nudge promised after its due day (overdue: after today plus 7). |

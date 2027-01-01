@@ -221,22 +221,17 @@ export function nightNudges(friends: NightInput[], day: string): Wanted[][] {
 
 export interface Written {
   text: string;
-  details: string;
   countsAs: string;
 }
 
-const DETAILS_MAX_CODE_POINTS = 2000;
-
 // A nudge the AI wrote, as it may reach a bubble, or null when it breaks a rule. The same limits the API puts on a
-// title and details (modules/promises/routes.ts: no NUL, which Postgres can't store; a title trimmed, in NFC, 1 to
-// 40 characters), plus a title on one line (no control characters or line separators) and one of the seven kinds.
+// title (modules/promises/routes.ts: trimmed, in NFC, 1 to 40 characters), on one line (no control characters or line
+// separators), and one of the seven kinds.
 export function checkWritten(written: Written): (Written & { countsAs: CountsAs }) | null {
   const text = written.text.trim().normalize("NFC");
-  const details = written.details.trim();
   const kind = countsAsKinds.find((k) => k === written.countsAs);
   if (!titleFits(text) || /[\p{Cc}\u2028\u2029]/u.test(text) || kind === undefined) return null;
-  if (details.includes("\u0000") || Array.from(details).length > DETAILS_MAX_CODE_POINTS) return null;
-  return { text, details, countsAs: kind };
+  return { text, countsAs: kind };
 }
 
 // The first of the AI's answers that passes the checks; the others are thrown away (6a).

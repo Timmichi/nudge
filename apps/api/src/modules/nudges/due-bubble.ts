@@ -47,5 +47,5 @@ export async function dueBubbleAgain(db: Db, userId: string, friendId: string, w
   );
   const idea = fallbackFor(recent.rows.map((r) => r.text));
   const wanted = { nudgeType: "rhythm" as const, key: `rhythm:${friendId}`, ...was };
-  return insertNudge(db, userId, friendId, wanted, { ...idea, details: "" }, 0);
+  return insertNudge(db, userId, friendId, wanted, idea, 0);
 }

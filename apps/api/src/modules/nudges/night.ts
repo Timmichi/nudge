@@ -135,7 +135,6 @@ interface ToMake {
   friendId: string;
   wanted: Wanted;
   text: string;
-  details: string;
   countsAs: CountsAs;
 }
 
@@ -289,13 +288,13 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
     const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now, hopes);
     if (holdIfFailed && written.result === "failed") return "failed";
     const toMake = wanted.map(({ row, wanted: w }): ToMake => {
-      if (w.nudgeType === "birthday") return { friendId: row.id, wanted: w, text: w.text, details: "", countsAs: w.countsAs };
+      if (w.nudgeType === "birthday") return { friendId: row.id, wanted: w, text: w.text, countsAs: w.countsAs };
       if (w.nudgeType === "just_in_time") throw new Error("a note nudge without notes");
       const words = written.nudges[rhythm.findIndex((r) => r.wanted === w)];
       if (words === undefined) throw new Error("no words for a rhythm nudge");
       return { friendId: row.id, wanted: w, ...words };
     });
-    const notes = fromNotes.nudges.map((n): ToMake => ({ friendId: n.friendId, wanted: noteWanted(n, day), text: n.text, details: n.details, countsAs: n.countsAs }));
+    const notes = fromNotes.nudges.map((n): ToMake => ({ friendId: n.friendId, wanted: noteWanted(n, day), text: n.text, countsAs: n.countsAs }));
     return save(pool, person, day, [...toMake, ...notes], fromNotes.nudges, pretendDays);
   }
 

@@ -11,7 +11,7 @@ import { allowAi } from "../support/consent.js";
 // POST /v1/bubbles/:id/reroll and Today's rerollsPaused (specs/006-nudges, "The rules", "The API", 6c, 7a, 7b).
 // Anthropic and the clock are faked; the database and the rest are real. What is sent to Anthropic and how its answer
 // is checked: ai-reroll.test.ts. Expected from the spec: only rhythm nudges
-// reroll, 3 times; a reroll replaces text, details and counts as and makes it Nudge's words; the day stays; at the
+// reroll, 3 times; a reroll replaces text and counts as, clears details and makes it Nudge's words; the day stays; at the
 // daily limit 409 daily_limit; a failed call 503 nudge_unavailable with the roll kept; a resend answers the same.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 
@@ -99,8 +99,8 @@ afterAll(async () => {
 });
 
 describe("POST /v1/bubbles/:id/reroll", () => {
-  // Spec: "3 per nudge"; "A reroll replaces what, details and counts-as together; the day stays"; a reroll makes
-  // written_by nudge. Break: a fourth reroll allowed, the count not going down, the day moved, or a hand-edited
+  // Spec: "3 per nudge"; "A reroll replaces what and counts-as together and leaves details empty; the day stays"; a reroll makes
+  // written_by nudge. Break: the AI's own details, or the old idea's, on the new one; a fourth reroll allowed, the count not going down, the day moved, or a hand-edited
   // nudge staying "your words" after a reroll.
   it("gives new words three times, then no_rerolls_left", async () => {
     const rhythm = await nudge("rhythm");
@@ -109,7 +109,7 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     const first = await reroll(a, rhythm);
     expect([first.statusCode, first.json()]).toMatchObject([
       200,
-      { bubble: { id: rhythm, text: coffee.text, details: coffee.details, countsAs: "meet_up", day: "2026-12-10" }, rerollsLeft: 2 },
+      { bubble: { id: rhythm, text: coffee.text, details: "", countsAs: "meet_up", day: "2026-12-10" }, rerollsLeft: 2 },
     ]);
     expect(await saved(rhythm)).toMatchObject({ written_by: "nudge", day: "2026-12-10" });
     expect((await reroll(a, rhythm)).json()).toMatchObject({ bubble: { text: call.text }, rerollsLeft: 1 });

@@ -9,8 +9,7 @@ import type { LineDate } from "../../rules/line-dates.js";
 import { checkWritten, quoteIn } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
-import { hasOtherMarker } from "./contact-details.js";
-import { askCounted, formatOf, hiding, HOPES_RULE, hopesSent, HOW_TO_WRITE, nameSent, parsed, type Ai, type Read } from "./nudges.js";
+import { askCounted, formatOf, hiding, HOPES_RULE, hopesSent, HOW_TO_WRITE, nameSent, parsed, withoutMarkers, type Ai, type Read } from "./nudges.js";
 import { lineSent, savedNotes } from "./saved-notes.js";
 
 // One line that could be a nudge for one friend tonight: `key` and `dated` as the rules need them.
@@ -42,7 +41,6 @@ export interface WrittenNote {
   dated: boolean;
   written: string;
   text: string;
-  details: string;
   countsAs: CountsAs;
 }
 
@@ -67,7 +65,7 @@ const Answer = z.object({
     z.object({
       ref: z.string().describe("The line's ref, as given"),
       nudge: z
-        .object({ text: z.string(), details: z.string(), countsAs: z.enum(countsAsKinds), quote: z.string() })
+        .object({ text: z.string(), countsAs: z.enum(countsAsKinds), quote: z.string() })
         .nullable()
         .describe("The nudge, or null when the line isn't worth one"),
     }),
@@ -132,7 +130,7 @@ function readerFor(sent: Sent): (message: Message) => Read<WrittenNote[]> {
       seen.add(a.ref);
       if (!quoteIn(found.sentText, a.nudge.quote)) return [];
       const checked = checkWritten(a.nudge);
-      if (checked === null || hasOtherMarker(`${checked.text} ${checked.details}`, new Map())) return [];
+      if (checked === null || !withoutMarkers(checked)) return [];
       const { line, friend } = found;
       return [{ key: line.key, friendId: friend.friendId, lineId: line.lineId, dated: line.dated, written: line.written, ...checked }];
     });

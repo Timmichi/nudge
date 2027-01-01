@@ -310,16 +310,15 @@ describe("the quote check on a nudge from a note", () => {
 describe("the checks on a nudge Nudge wrote", () => {
   // Break: letting a title over 40 characters, an empty one or a made-up kind reach a bubble.
   it("drop one that breaks a rule, and take the first that passes", () => {
-    const good = { text: "Ask how the climb went", details: "He was nervous.", countsAs: "text" };
+    const good = { text: "Ask how the climb went", countsAs: "text" };
     expect(checkWritten({ ...good, text: "Ask how the climbing competition went on Saturday" })).toBeNull();
     expect(checkWritten({ ...good, text: "   " })).toBeNull();
     expect(checkWritten({ ...good, countsAs: "hug" })).toBeNull();
     // What the database can't store, or a title that would show on two lines.
-    expect(checkWritten({ ...good, details: "He was\u0000 nervous." })).toBeNull();
+    expect(checkWritten({ ...good, text: "Ask how\u0000 the climb went" })).toBeNull();
     expect(checkWritten({ ...good, text: "Ask how\u2028the climb went" })).toBeNull();
     expect(firstPassing([{ ...good, countsAs: "hug" }, { ...good, text: " Send that playlist " }, good])).toEqual({
       text: "Send that playlist",
-      details: "He was nervous.",
       countsAs: "text",
     });
   });
