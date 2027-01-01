@@ -95,7 +95,7 @@ import Testing
         }
         let showUp = try #require(store.board?.showUp(waiting.bubbleId, as: waiting.kind))
         #expect(showUp.title == "Call Leo")
-        #expect(showUp.line == "Call · ★ 20")
+        #expect(showUp.spokenLine == "Call · 20 stars")
         await store.finish(showUp, friendIds: waiting.friendIds)
         let sent = try #require(
             zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/friends/leo/caught-up" }?.1)

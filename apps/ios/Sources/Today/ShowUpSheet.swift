@@ -30,6 +30,8 @@ struct ShowUpSheet: View {
     /// The consent sheet was shown in this opening: no first draft is asked again by itself until Show up opens anew,
     /// so Not now or a failed Allow leaves the bubble to type in (a change you tap asks again).
     @State private var consentAsked = false
+    /// The star in the line under the title: as tall as its capitals, growing with the text size.
+    @ScaledMetric(relativeTo: .subheadline) private var starSize: CGFloat = 14
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -80,7 +82,9 @@ struct ShowUpSheet: View {
                     Text(showUp.title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(showUp.line).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+                    showUp.line(star: RainbowStar.words(size: starSize))
+                        .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+                        .accessibilityLabel(showUp.spokenLine)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -362,13 +366,22 @@ struct ShowUp {
         }
     }
 
-    /// "Call · ★ 20"; a promise adds its time and place: "Meet up · ★ 40 · 12:30 PM · Café Luna". With nothing left to
-    /// add, no number at all, never "★ 0" (Tim, 2026-12-15).
-    var line: String {
-        var parts = [stars > 0 ? "\(kind.title) · ★ \(stars)" : kind.title]
-        if let when = item.promise?.when { parts.append(when) }
-        if let place = item.promise?.place, !place.isEmpty { parts.append(place) }
-        return parts.joined(separator: " · ")
+    /// "Call · ★ 20", with the drawn `star`; a promise adds its time and place: "Meet up · ★ 40 · 12:30 PM · Café Luna".
+    /// With nothing left to add, no number at all, never "★ 0" (Tim, 2026-12-15).
+    func line(star: Text) -> Text {
+        guard stars > 0 else { return Text(spokenLine) }
+        // A no-break space, so a line never ends between the star and its number.
+        return Text("\(kind.title) · \(star)\u{A0}\(stars)\(whenAndWhere)")
+    }
+
+    /// The same line as VoiceOver says it: "Meet up · 40 stars · 12:30 PM · Café Luna".
+    var spokenLine: String {
+        (stars > 0 ? "\(kind.title) · \(stars) stars" : kind.title) + whenAndWhere
+    }
+
+    /// " · 12:30 PM · Café Luna", or nothing.
+    private var whenAndWhere: String {
+        [item.promise?.when, item.promise?.place].compactMap(\.self).filter { !$0.isEmpty }.map { " · \($0)" }.joined()
     }
 
     /// Whose part a call to `friend` finishes: only theirs when it's for several (spec F6, "done covers only those

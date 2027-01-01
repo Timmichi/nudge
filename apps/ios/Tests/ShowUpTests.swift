@@ -45,10 +45,12 @@ struct ShowUpTests {
     /// Breaks if a promise's time and place drop off its line (frame `Show up · Meet up`: "Meet up · ★ 40 · Sat 12:30 ·
     /// Café Luna"), or a nudge's "Not yet" line talks about a promise it isn't.
     @Test func theLineAndNotYet() {
-        #expect(Self.showUp(.meetUp, time: "12:30", place: "Café Luna").line == "Meet up · ★ 20 · 12:30 PM · Café Luna")
-        #expect(Self.showUp(.call).line == "Call · ★ 20")
+        #expect(
+            Self.showUp(.meetUp, time: "12:30", place: "Café Luna").spokenLine
+                == "Meet up · 20 stars · 12:30 PM · Café Luna")
+        #expect(Self.showUp(.call).spokenLine == "Call · 20 stars")
         // Nothing left to add shows no number, never "★ 0" (Tim, 2026-12-15).
-        #expect(Self.showUp(.call, stars: 0).line == "Call")
+        #expect(Self.showUp(.call, stars: 0).spokenLine == "Call")
         #expect(Self.showUp(.help).notYet == "Not yet? Leave it and the promise stays")
         #expect(Self.showUp(.help, promise: false).notYet == "Not yet? Leave it and it stays on Today")
     }
