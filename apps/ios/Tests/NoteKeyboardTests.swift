@@ -73,18 +73,15 @@ import Testing
         // The room iOS's keyboard takes.
         screen.window.rootViewController?.additionalSafeAreaInsets.bottom = 300
         let page = screen.notes.newPage(String(repeating: "Noah called, he starts on Tuesday. ", count: 80))
-        screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
-        #expect(
-            await eventually { screen.keyboard.field(for: page) != nil && screen.scroll != nil && screen.endIsInSight },
-            "As it grows")
-        // The keyboard can still change height here, and the page may move as far as it does, no further.
+        // From here the keyboard can still change height, and the page may move as far as it does, no further.
         func place() -> (page: CGFloat, keyboard: CGFloat)? {
             screen.scroll.map { ($0.contentOffset.y, $0.adjustedContentInset.bottom) }
         }
-        var before = place()
+        var before: (page: CGFloat, keyboard: CGFloat)?
+        screen.pageTakesField = { before = place() }
+        screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
         while let field = screen.keyboard.field(for: page) {
             #expect(field.tintColor == .clear)
-            if screen.cursorIsInSight { before = place() }
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await eventually { screen.field?.isFirstResponder == true })
