@@ -441,6 +441,21 @@ describe("tell", () => {
     expect((quiet as { line?: string }).line).toBe("Here's the reminder with no ping.");
   });
 
+  // specs/022-ways-to-catch-up: Nudge's AI never answers Pray for them, so a card you set to it comes back as Think of
+  // them. Break: "make it Saturday" also changing what the promise counts as.
+  it("keeps Pray for them on a card you change something else on", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Pray for Noah", day: "2031-07-18", countsAs: "pray_for_them" as const, friendIds: [NOAH], pings: [] };
+    const countsAsAfter = async (countsAs: string) => {
+      const answer = cards({ ...dinner, what: "Pray for Noah", details: "", ref: "1", friends: [who("Noah", "f1")], day: "2031-07-19", time: "", pings: [], countsAs });
+      const told = await tell(fakeAnthropic(message(answer)).ai, pool, user, { ...ask("make it Saturday"), cards: [open] }, randomUUID(), NOW);
+      return told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards : null;
+    };
+    expect(await countsAsAfter("think_of_them")).toMatchObject([{ day: "2031-07-19", countsAs: "pray_for_them" }]);
+    // "Make it a call": a change you asked for still goes through.
+    expect(await countsAsAfter("call")).toMatchObject([{ countsAs: "call" }]);
+  });
+
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:
   // "Who is Lily?" once, then not again on every message; "Which Sam do you mean?" when two friends are Sam; "Which day do you want to call Noah?" for a day it needs (spec
   // item 6); "Here's the updated plan." for a card the chat already shows; and what the card is for the rest. Break: the
