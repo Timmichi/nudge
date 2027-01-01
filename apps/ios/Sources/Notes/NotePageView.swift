@@ -42,7 +42,10 @@ struct NotePageView: View {
             .onScrollGeometryChange(for: [CGFloat].self) {
                 [$0.contentSize.height, $0.containerSize.height]
             } action: { _, _ in
-                if keyboard.field(for: store) != nil { page.scrollTo(Self.words, anchor: .bottom) }
+                guard keyboard.field(for: store) != nil else { return }
+                page.scrollTo(Self.words, anchor: .bottom)
+                // Again once the page is laid out: iOS can skip a change that comes while it scrolls.
+                Task { page.scrollTo(Self.words, anchor: .bottom) }
             }
         }
         .scrollDismissesKeyboard(.interactively)
