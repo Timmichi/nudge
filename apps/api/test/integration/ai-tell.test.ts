@@ -446,14 +446,15 @@ describe("tell", () => {
   it("keeps Pray for them on a card you change something else on", async () => {
     const user = await newUser();
     const open = { ref: "card-1", kind: "promise" as const, what: "Pray for Noah", day: "2031-07-18", countsAs: "pray_for_them" as const, friendIds: [NOAH], pings: [] };
-    const countsAsAfter = async (countsAs: string) => {
+    const countsAsAfter = async (countsAs: string, said = "make it Saturday") => {
       const answer = cards({ ...dinner, what: "Pray for Noah", details: "", ref: "1", friends: [who("Noah", "f1")], day: "2031-07-19", time: "", pings: [], countsAs });
-      const told = await tell(fakeAnthropic(message(answer)).ai, pool, user, { ...ask("make it Saturday"), cards: [open] }, randomUUID(), NOW);
+      const told = await tell(fakeAnthropic(message(answer)).ai, pool, user, { ...ask(said), cards: [open] }, randomUUID(), NOW);
       return told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards : null;
     };
     expect(await countsAsAfter("think_of_them")).toMatchObject([{ day: "2031-07-19", countsAs: "pray_for_them" }]);
-    // "Make it a call": a change you asked for still goes through.
-    expect(await countsAsAfter("call")).toMatchObject([{ countsAs: "call" }]);
+    // A change you asked for still goes through (the second from /code-review).
+    expect(await countsAsAfter("call", "make it a call")).toMatchObject([{ countsAs: "call" }]);
+    expect(await countsAsAfter("think_of_them", "count it as Think of them")).toMatchObject([{ countsAs: "think_of_them" }]);
   });
 
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:

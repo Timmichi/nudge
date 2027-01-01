@@ -146,11 +146,12 @@ describe("a promise or reminder's line", () => {
     ]);
   });
 
-  // Spec F4's Counts as: Give and Help are for someone. Break: "Flowers with Ingrid".
-  it("says for when it counts as Give or Help", () => {
-    expect([line("Flowers", ["Ingrid"], "give"), line("Move boxes", ["Noah"], "help"), line("Lunch", ["Noah"], "meet_up")]).toEqual([
+  // Spec F4's Counts as: Give, Help and Pray are for someone. Break: "Flowers with Ingrid", "Pray with Noah".
+  it("says for when it counts as Give, Help or Pray for them", () => {
+    expect([line("Flowers", ["Ingrid"], "give"), line("Move boxes", ["Noah"], "help"), line("Pray", ["Noah"], "pray_for_them"), line("Lunch", ["Noah"], "meet_up")]).toEqual([
       "Flowers for Ingrid",
       "Move boxes for Noah",
+      "Pray for Noah",
       "Lunch with Noah",
     ]);
   });

@@ -1382,8 +1382,10 @@ function shownCards(
     const ref = open?.kind === card.kind ? open.ref : undefined;
     if (said !== null) sent.delete(said);
     if (ref === undefined) return plain;
-    // The AI has no Pray for them to answer with: a card you set to it comes back as Think of them (specs/022-ways-to-catch-up).
-    if (plain.kind === "promise" && open?.countsAs === "pray_for_them" && plain.countsAs === "think_of_them") plain.countsAs = "pray_for_them";
+    // The AI has no Pray for them to answer with: a card you set to it comes back as Think of them, and stays as you set
+    // it unless you said "think" (specs/022-ways-to-catch-up).
+    const stillPray = open?.countsAs === "pray_for_them" && !/\bth(?:ink|ought)/iu.test(ask.text);
+    if (plain.kind === "promise" && plain.countsAs === "think_of_them" && stillPray) plain.countsAs = "pray_for_them";
     // A day or time the change left as it was stays Nudge's guess until you pick it or tap ✓ (from /code-review), or
     // name it in this message: "make it Saturday" on a "this weekend" card for Sat makes Saturday yours.
     if (plain.kind !== "promise" || form?.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };

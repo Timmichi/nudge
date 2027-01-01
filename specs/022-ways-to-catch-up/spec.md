@@ -37,7 +37,8 @@ joins them, and you can turn off the ones you don't use.
   `think_of_them` and `pray_for_them` can be in it; anything else is a 400.
 - Hiding only changes what the app offers. The server takes any kind, so a phone that hasn't heard about a change yet
   never has a save refused.
-- Nudge's AI never answers with `pray_for_them`, since most people have it off.
+- Nudge's AI never answers with `pray_for_them`, since most people have it off. "Make it a… Pray for them" asks it in
+  words, and the server saves the kind. Asked what you did for Think of them, the chat counts Pray for them too.
 
 ## Left out
 
@@ -49,3 +50,5 @@ joins them, and you can turn off the ones you don't use.
 - The chat counting "Pray for Noah" as Pray for them when it's on. Until then its card says Think of them, and you can
   change it there.
 - Nudge can still suggest one you turned off, such as a game while Play is off.
+- An older copy of the app can't read Pray for them, so Today doesn't load there. It takes a second phone that hasn't
+  updated. Before there are many users, the server should send that phone Think of them instead.

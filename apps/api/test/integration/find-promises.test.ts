@@ -80,6 +80,17 @@ describe("find_promises", () => {
     expect((await find(a, { count_by: "kind", kinds: ["call"] })).by).toMatchObject([{ kind: "call", made: 1 }]);
   });
 
+  // specs/022-ways-to-catch-up: Nudge's AI has no Pray for them to ask for, so Think of them finds both (from
+  // /code-review). Break: a promise you counted as Pray for them missing from what you thought of.
+  it("finds Pray for them with Think of them", async () => {
+    await promised(pool, a, "2026-12-01", "Evening prayer", [[noah, "done"]], { countsAs: "pray_for_them" });
+    await promised(pool, a, "2026-12-02", "Call", [[noah, "done"]], { countsAs: "call" });
+    const found = await find(a, { count_by: "kind", kinds: ["think_of_them"] });
+    expect(found.by).toMatchObject([{ kind: "pray_for_them", made: 1 }]);
+    // "for", as with Help: "Evening prayer with Noah" would be praying together.
+    expect(found.promises.map((p) => p.line)).toEqual(["Evening prayer for Noah"]);
+  });
+
   // Break: a word that must be typed as the title has it, or a friend's name (never in a title) finding nothing.
   it("finds by words in the title, and moved ones", async () => {
     await promised(pool, a, "2026-12-01", "Birthday dinners", [[noah, "done"]]);
