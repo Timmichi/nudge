@@ -21,6 +21,7 @@ enum KindWords {
         case .help: "Sounds like helping out"
         case .meetUp: "Sounds like meeting up"
         case .thinkOfThem: "Sounds like thinking of them"
+        case .prayForThem: "Sounds like praying for them"
         }
     }
 
@@ -34,6 +35,7 @@ enum KindWords {
         case .help: "help \(name)"
         case .meetUp: "meet up with \(name)"
         case .thinkOfThem: "think of \(name)"
+        case .prayForThem: "pray for \(name)"
         }
     }
 

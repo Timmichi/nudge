@@ -31,7 +31,7 @@ struct WasThatIt {
         switch promise.countsAs {
         case .call: "Was this that call?"
         case .text: "Was this that text?"
-        case .meetUp, .play, .give, .help, .thinkOfThem: "Was this it?"
+        case .meetUp, .play, .give, .help, .thinkOfThem, .prayForThem: "Was this it?"
         }
     }
 }

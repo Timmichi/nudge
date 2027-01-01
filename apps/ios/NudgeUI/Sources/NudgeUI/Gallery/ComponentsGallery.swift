@@ -155,6 +155,7 @@ public struct ComponentsGallery: View {
                 DayPickerStates()
                 Text("Counts as").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 CountsAsChipsStates()
+                WaysToCatchUpStates()
                 Text("Coming up").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ComingUpRowsStates()
                 ComingUpRemindersStates()

@@ -84,7 +84,7 @@ private struct FriendHistoryRow: View {
 
     @ViewBuilder private var icon: some View {
         switch item.what {
-        case .did(let kind): Image(systemName: kind.systemImage)
+        case .did(let kind): Image(symbol: kind.systemImage)
         case .kept, .keptLate: Image.promiseMark.resizable().scaledToFit().frame(width: 20, height: 20)
         case .late: Image(systemName: "calendar.badge.exclamationmark")
         case .missed, .letGo: Image(systemName: "xmark.circle")

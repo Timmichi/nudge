@@ -217,7 +217,7 @@ public struct ChatPromiseFields: View {
         }
         if let pickCountsAs, !saved {
             Menu {
-                ForEach(CountsAs.allCases, id: \.self) { kind in
+                ForEach(CountsAs.onAtFirst, id: \.self) { kind in
                     Button {
                         pickCountsAs(kind)
                     } label: {

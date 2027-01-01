@@ -249,6 +249,14 @@ private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double
 }
 
 extension Image {
+    /// Praying hands, which Apple has no symbol for: "folded_hands" from Google's Material Symbols (Apache 2.0).
+    static let foldedHands = "folded-hands"
+
+    /// One of Apple's symbols by name, or `foldedHands`.
+    public init(symbol name: String) {
+        self = name == Self.foldedHands ? Image(name, bundle: .module) : Image(systemName: name)
+    }
+
     /// A promise's mark, the handshake on its bubble, in the colour of the words beside it.
     public static var promiseMark: Image { Image("stamp-handshake", bundle: .module) }
 

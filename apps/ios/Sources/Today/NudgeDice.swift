@@ -41,7 +41,7 @@ struct NudgeDice: View {
                     way("Surprise me", "Anything at all", "sparkles", .surprise)
                     way("A challenge", "A bit outside the usual", "flag", .challenge)
                     Menu {
-                        ForEach(CountsAs.allCases, id: \.self) { kind in
+                        ForEach(CountsAs.onAtFirst, id: \.self) { kind in
                             Button(kind.choice, systemImage: kind.systemImage) { roll(.makeIt(kind)) }
                         }
                     } label: {
