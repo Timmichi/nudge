@@ -79,7 +79,7 @@ public struct ChatIdeas: View {
             if !idea.picked { pick(idea.id) }
         } label: {
             HStack(spacing: NudgeSpace.m) {
-                Image(systemName: idea.systemImage).font(.system(size: 17)).foregroundStyle(NudgeColor.inkSoft)
+                Image(symbol: idea.systemImage).font(.system(size: 17)).foregroundStyle(NudgeColor.inkSoft)
                     .frame(width: 22).accessibilityHidden(true)
                 Text(idea.text).font(NudgeFont.body(16, .semibold, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
                     .fixedSize(horizontal: false, vertical: true)

@@ -81,7 +81,7 @@ struct NudgeDetailsSheet: View {
                 systemImage: "calendar", value: words.day(today: today),
                 trailing: words.fixed ? .link("Fixed") : .none)
             Menu {
-                ForEach(CountsAs.allCases, id: \.self) { kind in
+                ForEach(CountsAs.onAtFirst, id: \.self) { kind in
                     Button(kind.choice, systemImage: kind.systemImage) {
                         var next = draft
                         next.countsAs = kind
@@ -91,7 +91,7 @@ struct NudgeDetailsSheet: View {
             } label: {
                 // The small kind line of frame Sheet/rhythm-nudge: "Counts as Call ⌃".
                 HStack(spacing: NudgeSpace.xs) {
-                    Image(systemName: draft.countsAs.systemImage).accessibilityHidden(true)
+                    Image(symbol: draft.countsAs.systemImage).accessibilityHidden(true)
                     Text("Counts as")
                     Text(draft.countsAs.title).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                     Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)

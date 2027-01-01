@@ -132,7 +132,7 @@ public struct FieldRow: View {
     }
 
     private var icon: some View {
-        Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(valueInk)
+        Image(symbol: systemImage).font(NudgeFont.textStrong).foregroundStyle(valueInk)
             // In a chat card it stops growing at its column's width: past that it ran into the words.
             .dynamicTypeSize(...(oneLine ? DynamicTypeSize.xxxLarge : .accessibility5))
             .frame(width: 22).accessibilityHidden(true)

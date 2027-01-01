@@ -26,10 +26,10 @@ import Testing
         return ShowUp(item: item, answering: card)
     }
 
-    /// Break: asking after Think of them, Play, Give or Help (the spec: never), or asking about Sam after a call only
-    /// Priya got; or the words leaving the spec's "Anything to remember about Sam and Priya?".
+    /// Break: asking after Think of them, Pray for them, Play, Give or Help (the spec: never), or asking about Sam
+    /// after a call only Priya got; or the words leaving the spec's "Anything to remember about Sam and Priya?".
     @Test func whoAndWhenItAsks() throws {
-        for kind in [CountsAs.thinkOfThem, .play, .give, .help] {
+        for kind in [CountsAs.thinkOfThem, .prayForThem, .play, .give, .help] {
             #expect(RememberAsk.after(Self.showUp(kind), friendIds: nil)?.did == nil)
         }
         let call = try #require(RememberAsk.after(Self.showUp(.call), friendIds: ["priya"]))

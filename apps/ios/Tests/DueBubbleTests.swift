@@ -127,10 +127,13 @@ import Testing
         #expect(try await item(type: "just_in_time", label: "Nudge · today only").starsUpTo == nil)
     }
 
-    // Spec, "Stars": Text and Think of them 10, Call and Play 20, Give, Help and Meet up 40.
+    // Spec, "Stars": Text, Think of them and Pray for them 10, Call and Play 20, Give, Help and Meet up 40.
     @Test func eachKindIsWorthItsStars() {
         #expect(
             CountsAs.worth
-                == [.text: 10, .thinkOfThem: 10, .call: 20, .play: 20, .give: 40, .help: 40, .meetUp: 40])
+                == [
+                    .text: 10, .thinkOfThem: 10, .prayForThem: 10, .call: 20, .play: 20, .give: 40, .help: 40,
+                    .meetUp: 40,
+                ])
     }
 }

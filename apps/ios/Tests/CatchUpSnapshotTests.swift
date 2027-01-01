@@ -26,6 +26,15 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(CatchUpStates(.long), named: "catch-up-long", .light)
     }
 
+    /// The tiles with Pray for them on, Counts as open on a card, and a promise that counts as one you turned off (spec
+    /// 022). Break: Pray for them without its hands, planned ones in the past tense, a hidden one showing, or the hidden
+    /// one the promise counts as missing.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func waysToCatchUp(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WaysToCatchUpStates(), named: "ways-to-catch-up-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Break: "Thought of them" or a kind's stars cut short at a large text size. Only that part of the sheet, so the picture stays
     /// under the 200 KB limit.
     @Test func catchUpLargeText() async throws {

@@ -181,32 +181,43 @@ public struct AnotherIdeaLabel: View {
     }
 }
 
-/// The seven things you can do for a friend, each with its stars: tap the one you did. With a pick
-/// (logging an earlier day) the picked one fills in maroon.
+/// The ways to catch up, each with its stars: tap the one you did, or the one a promise counts as. The picked one
+/// fills in maroon. It shows `waysToCatchUp`, and a picked one you've since turned off.
 public struct WhatYouDid: View {
     let stars: [CountsAs: Int]
     let picked: CountsAs?
+    let planned: Bool
     let pick: (CountsAs) -> Void
+    @Environment(\.waysToCatchUp) private var ways
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.nudgeSheetIsOpen) private var sheetIsOpen
 
-    /// - Parameter stars: what each would add; one that would add none shows no star.
-    public init(stars: [CountsAs: Int], picked: CountsAs? = nil, pick: @escaping (CountsAs) -> Void) {
+    /// - Parameters:
+    ///   - stars: what each would add; one that would add none shows no star.
+    ///   - planned: not done yet: "Call", where one you did says "Called".
+    public init(
+        stars: [CountsAs: Int] = CountsAs.worth, picked: CountsAs? = nil, planned: Bool = false,
+        pick: @escaping (CountsAs) -> Void
+    ) {
         self.stars = stars
         self.picked = picked
+        self.planned = planned
         self.pick = pick
     }
 
-    /// As on the board, with Thought of them across the bottom.
-    private static let rows: [[CountsAs]] = [[.text, .call, .meetUp], [.play, .give, .help], [.thinkOfThem]]
+    /// Three to a row; the last one or two share theirs.
+    private var rows: [[CountsAs]] {
+        let shown = CountsAs.allCases.filter { ways.contains($0) || $0 == picked }
+        return stride(from: 0, to: shown.count, by: 3).map { Array(shown[$0..<min($0 + 3, shown.count)]) }
+    }
 
     public var body: some View {
         VStack(spacing: NudgeSpace.s) {
             // Three across cuts "Helped" at the largest sizes, so there they go one above the other.
             if typeSize.isAccessibilitySize {
-                ForEach(Self.rows.flatMap { $0 }, id: \.self) { tile($0, wide: true) }
+                ForEach(rows.flatMap { $0 }, id: \.self) { tile($0, wide: true) }
             } else {
-                ForEach(Self.rows, id: \.self) { row in
+                ForEach(rows, id: \.self) { row in
                     HStack(spacing: NudgeSpace.s) {
                         ForEach(row, id: \.self) { tile($0, wide: row.count == 1) }
                     }
@@ -219,14 +230,15 @@ public struct WhatYouDid: View {
         let isPicked = kind == picked
         let shape = RoundedRectangle(cornerRadius: NudgeRadius.field)
         let worth = stars[kind] ?? 0
+        let words = planned ? kind.title : kind.did
         return Button {
             if sheetIsOpen() { pick(kind) }
         } label: {
             (wide ? AnyLayout(HStackLayout(spacing: NudgeSpace.s)) : AnyLayout(VStackLayout(spacing: 6))) {
                 HStack(spacing: 6) {
-                    Image(systemName: kind.systemImage).font(NudgeFont.body(14, .medium, relativeTo: .body))
+                    Image(symbol: kind.systemImage).font(NudgeFont.body(14, .medium, relativeTo: .body))
                         .accessibilityHidden(true)
-                    Text(kind.did)
+                    Text(words)
                 }
                 .font(NudgeFont.body(15, .bold, relativeTo: .body))
                 .foregroundStyle(isPicked ? .white : NudgeColor.ink)
@@ -247,18 +259,70 @@ public struct WhatYouDid: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(worth > 0 ? "\(kind.did), \(worth) stars" : kind.did)
+        .accessibilityLabel(worth > 0 ? "\(words), \(worth) stars" : words)
         .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
     }
 }
 
+/// Counts as on a card: its row, and under it the tiles while it's open. Picking one closes them.
+public struct CountsAsField: View {
+    let countsAs: CountsAs
+    let pick: (CountsAs) -> Void
+    @State private var isOpen: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(_ countsAs: CountsAs, pick: @escaping (CountsAs) -> Void) {
+        self.init(countsAs, isOpen: false, pick: pick)
+    }
+
+    fileprivate init(_ countsAs: CountsAs, isOpen: Bool, pick: @escaping (CountsAs) -> Void) {
+        self.countsAs = countsAs
+        self.pick = pick
+        _isOpen = State(initialValue: isOpen)
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            Button {
+                show(!isOpen)
+            } label: {
+                FieldRow(
+                    systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title,
+                    trailing: isOpen ? .done : .link("Change"))
+            }
+            .buttonStyle(.plain)
+            if isOpen {
+                WhatYouDid(picked: countsAs, planned: true) {
+                    pick($0)
+                    show(false)
+                }
+                .padding(NudgeSpace.m)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func show(_ open: Bool) {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { isOpen = open }
+    }
+}
+
+extension EnvironmentValues {
+    /// The ways to catch up you've kept on, in Settings.
+    @Entry public var waysToCatchUp: [CountsAs] = CountsAs.onAtFirst
+}
+
 extension CountsAs {
+    /// What each earns.
+    public static let worth = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.stars) })
+
     /// What you did, without a name, as the tiles say it: "Met up".
     public var did: String {
         switch self {
         case .text: "Texted"
         case .call: "Called"
         case .thinkOfThem: "Thought of them"
+        case .prayForThem: "Prayed for them"
         case .play: "Played"
         case .give: "Gave"
         case .help: "Helped"
@@ -327,10 +391,6 @@ public struct CatchUpStates: View {
 
     public init(_ part: Part) { self.part = part }
 
-    private static let stars: [CountsAs: Int] = [
-        .text: 10, .thinkOfThem: 10, .call: 20, .play: 20, .give: 40, .help: 40, .meetUp: 40,
-    ]
-
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
             switch part {
@@ -345,7 +405,7 @@ public struct CatchUpStates: View {
                 } reach: {
                     TextOrCall(name: "Leo", text: {}, call: {})
                 }
-                SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars) { _ in } }
+                SheetGroup("What did you do?") { WhatYouDid { _ in } }
             case .earlier:
                 FriendSheetTop(
                     "When did you catch up?", detail: "It counts on the day it happened.", name: "Leo",
@@ -354,7 +414,7 @@ public struct CatchUpStates: View {
                     ["2026-12-30", "2026-12-29", "2026-12-28", "2026-12-27", "2026-12-26", "2026-12-25"], across: 3,
                     picked: "2026-12-30"
                 ) { _ in }
-                SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars, picked: .call) { _ in } }
+                SheetGroup("What did you do?") { WhatYouDid(picked: .call) { _ in } }
                 FlameNote("That’s on time. Your flame goes to 23.", days: 23)
             case .long:
                 FriendSheetTop(
@@ -367,7 +427,7 @@ public struct CatchUpStates: View {
                 } reach: {
                     TextOrCall(name: "Christopher-James", text: {}, call: {})
                 }
-                SheetGroup("What did you do?") { WhatYouDid(stars: Self.stars) { _ in } }
+                SheetGroup("What did you do?") { WhatYouDid { _ in } }
             }
         }
     }
@@ -379,4 +439,31 @@ public struct CatchUpStates: View {
 #Preview("A long name") { CatchUpStates(.long).padding(24).nudgeSoftPage() }
 #Preview("Due today, large text") {
     ScrollView { CatchUpStates(.due).padding(24) }.nudgeSoftPage().dynamicTypeSize(.accessibility2)
+}
+
+/// The ways to catch up with Pray for them on: one you did, Counts as open on a card, and a promise that counts as one
+/// you've turned off.
+public struct WaysToCatchUpStates: View {
+    public init() {}
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
+            SheetGroup("What did you do?") { WhatYouDid(picked: .prayForThem) { _ in } }
+                .environment(\.waysToCatchUp, CountsAs.allCases)
+            FieldGroup {
+                FieldRow(systemImage: "calendar", value: "Fri, Jan 8")
+                CountsAsField(.meetUp, isOpen: true) { _ in }
+                FieldRow(systemImage: "text.alignleft", value: "Ask about the new job")
+            }
+            .environment(\.waysToCatchUp, CountsAs.allCases)
+            FieldGroup { CountsAsField(.prayForThem) { _ in } }
+            FieldGroup { CountsAsField(.play, isOpen: true) { _ in } }
+                .environment(\.waysToCatchUp, [.text, .call, .meetUp])
+        }
+    }
+}
+
+#Preview("Ways to catch up") { ScrollView { WaysToCatchUpStates().padding() }.nudgeSoftPage() }
+#Preview("Ways to catch up, dark") {
+    ScrollView { WaysToCatchUpStates().padding() }.nudgeSoftPage().preferredColorScheme(.dark)
 }

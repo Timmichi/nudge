@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "What did you do?": the seven kinds as chips, choose one (board "Exploring · F4 promises", Round 2 e, option B,
+/// "What did you do?": the kinds as chips, choose one (board "Exploring · F4 promises", Round 2 e, option B,
 /// picked 2026-12-07). Each is its icon and word on white; the chosen one turns ink with a tick. No star numbers while
 /// choosing (F7): the stars show in the done pill afterwards. The chips wrap onto as many lines as they need.
 public struct CountsAsChips: View {
@@ -10,13 +10,13 @@ public struct CountsAsChips: View {
 
     public var body: some View {
         ChipFlow(spacing: 7) {
-            ForEach(CountsAs.allCases, id: \.self) { kind in
+            ForEach(CountsAs.onAtFirst, id: \.self) { kind in
                 let chosen = selection == kind
                 Button {
                     selection = kind
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: chosen ? "checkmark" : kind.systemImage)
+                        Image(symbol: chosen ? "checkmark" : kind.systemImage)
                             .font(NudgeFont.body(12, .bold, relativeTo: .caption)).accessibilityHidden(true)
                         Text(kind.title).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
                     }

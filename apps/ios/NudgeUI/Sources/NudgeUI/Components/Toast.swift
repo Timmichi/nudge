@@ -156,7 +156,7 @@ public struct Toast: View {
     private var row: some View {
         HStack(spacing: 10) {
             if let systemImage {
-                Image(systemName: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
+                Image(symbol: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
             }
             said
             steps
@@ -257,19 +257,25 @@ private struct UndoButton: View {
     }
 }
 
-/// What a bubble counts as: the seven kinds, with the icon and the done words each shows. The raw values are the
-/// API's.
+/// What a bubble counts as: the eight ways to catch up, in the order every list shows them
+/// (`specs/022-ways-to-catch-up`), with the icon and the done words each shows. The raw values are the API's.
 public enum CountsAs: String, CaseIterable, Codable, Sendable {
     case text, call
-    case thinkOfThem = "think_of_them"
-    case play, give, help
     case meetUp = "meet_up"
+    case play, give, help
+    case thinkOfThem = "think_of_them"
+    case prayForThem = "pray_for_them"
 
+    /// The ones on until you change them: Pray for them starts off.
+    public static let onAtFirst = allCases.filter { $0 != .prayForThem }
+
+    /// Its icon, drawn with `Image(symbol:)`.
     public var systemImage: String {
         switch self {
         case .text: "message"
         case .call: "phone"
         case .thinkOfThem: "heart"
+        case .prayForThem: Image.foldedHands
         case .play: "gamecontroller"
         case .give: "gift"
         case .help: "hand.raised"
@@ -283,6 +289,7 @@ public enum CountsAs: String, CaseIterable, Codable, Sendable {
         case .text: "Text"
         case .call: "Call"
         case .thinkOfThem: "Think of them"
+        case .prayForThem: "Pray for them"
         case .play: "Play"
         case .give: "Give"
         case .help: "Help"
@@ -293,7 +300,7 @@ public enum CountsAs: String, CaseIterable, Codable, Sendable {
     /// The stars doing it earns (spec 008, "Stars"), shown before the server answers with what it paid.
     public var stars: Int {
         switch self {
-        case .text, .thinkOfThem: 10
+        case .text, .thinkOfThem, .prayForThem: 10
         case .call, .play: 20
         case .give, .help, .meetUp: 40
         }
@@ -308,6 +315,7 @@ public enum CountsAs: String, CaseIterable, Codable, Sendable {
         case .text: "Texted \(name)"
         case .call: "Called \(name)"
         case .thinkOfThem: "Thought of \(name)"
+        case .prayForThem: "Prayed for \(name)"
         case .play: "Played with \(name)"
         case .give: "Gave to \(name)"
         case .help: "Helped \(name)"

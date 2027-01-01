@@ -711,10 +711,10 @@ struct PromiseSheet: View {
         return kind
     }
 
-    /// Counts as, changed right on the card (board g, option 3): the seven kinds, each with its stars (F7).
+    /// Counts as, changed right on the card (board g, option 3): the kinds, each with its stars (F7).
     private var countsAs: some View {
         Menu {
-            ForEach(CountsAs.allCases, id: \.self) { kind in
+            ForEach(CountsAs.onAtFirst, id: \.self) { kind in
                 Button(kind.choice, systemImage: kind.systemImage) {
                     draft.countsAs = kind
                     kindChosen = true
