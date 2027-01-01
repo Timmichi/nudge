@@ -420,11 +420,9 @@ describe("POST /v1/agent/messages", () => {
     expect(blocksSent()[0]).toContain(`<saved_notes friend="Noah" shown="40" of="50">`);
   });
 
-  // Spec 015, "What the AI reads": three ideas get lines dated in the next 30 days, then the newest from the last 30
-  // days, 20 lines. A quick reply after "3 ideas for Noah" is ideas for Noah. Fri Aug 15 2031: dated Aug 15 to Sep 14,
-  // written from Jul 16. Break: ideas sent the chat's 40, an old undated line sent, a date in October counted, or any
-  // message after ideas, or with "idea" in it, read as asking for them.
-  it("sends ideas the friend's lines dated in the next 30 days, then their newest from the last 30, 20 in all", async () => {
+  // Spec 015, "What the AI reads": a message asking for ideas, or a quick reply after "3 ideas for Noah", gets the same
+  // lines as any other. Fri Aug 15 2031: Noah's jazz line is 75 days old. Break: ideas sent only recent lines.
+  it("sends ideas the same lines as any other message, old ones too", async () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
     const line = (text: string, writtenOn: string, date?: Noted["date"]) => ({ text, share: null, writtenOn, tagged: [noah], ...(date === undefined ? {} : { date }) });
@@ -437,20 +435,28 @@ describe("POST /v1/agent/messages", () => {
       ],
       "2031-06-01",
     );
-    await noted(a, Array.from({ length: 25 }, (_, i) => line(`Noah plain line ${String(i + 1)}`, "2031-08-10")), "2031-08-10");
+    await noted(a, Array.from({ length: 5 }, (_, i) => line(`Noah plain line ${String(i + 1)}`, "2031-08-10")), "2031-08-10");
     const turns = [
       { from: "you", text: "ideas for Noah" },
       { from: "nudge", text: "3 ideas for Noah" },
     ];
-    await tell(a, { text: "Only texts", turns });
-    const [lines = []] = notesSent();
-    expect(lines.map((l) => l.text)).toEqual(["Noah's recital is Sep 5", ...Array.from({ length: 19 }, (_, i) => `Noah plain line ${String(i + 7)}`)]);
-    // A question after the ideas, or "no idea", is no ask for ideas: the chat's 40, the October wedding too (from
-    // /code-review).
-    for (const text of ["when is his wedding?", "I have no idea what Noah wants"]) {
+    for (const text of ["ideas for Noah", "Only texts", "when is his wedding?"]) {
       await tell(a, { text, turns });
-      expect(notesSent()[0]?.map((l) => l.text)).toContain("Noah's wedding is Oct 1");
+      expect(notesSent()[0]?.map((l) => l.text)).toEqual([
+        "Noah's recital is Sep 5",
+        "Noah's wedding is Oct 1",
+        "Noah likes jazz",
+        ...Array.from({ length: 5 }, (_, i) => `Noah plain line ${String(i + 1)}`),
+      ]);
     }
+  });
+
+  // Ideas for a friend with no notes: the AI is told there are none, so it doesn't pretend to know them. Break: no block.
+  it("says when a friend has no notes", async () => {
+    const a = await consented();
+    await friend(a, "Noah");
+    await tell(a, { text: "ideas for Noah", turns: [] });
+    expect(blocksSent()[0]).toContain(`<saved_notes friend="Noah" shown="0" of="0">`);
   });
 
   // Spec 015, "What the AI reads": your Me lines go to the chat, at most 10: What Nudge knows about you, dated ones
