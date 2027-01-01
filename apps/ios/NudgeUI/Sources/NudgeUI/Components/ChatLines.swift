@@ -6,11 +6,14 @@ import SwiftUI
 public struct YouSaid: View {
     let text: String
     let change: ChangeLine?
+    let copy: (() -> Void)?
     @Environment(\.nudgeOnGlass) private var onGlass
 
-    public init(_ text: String, change: ChangeLine? = nil) {
+    /// - Parameter copy: pressing and holding the bubble offers Copy; nil for no menu.
+    public init(_ text: String, change: ChangeLine? = nil, copy: (() -> Void)? = nil) {
         self.text = text
         self.change = change
+        self.copy = copy
     }
 
     public var body: some View {
@@ -23,6 +26,8 @@ public struct YouSaid: View {
                     in: RoundedRectangle(cornerRadius: 22)
                 )
                 .accessibilityLabel("You said: \(text)")
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22))
+                .contextMenu { if let copy { Button("Copy", systemImage: "doc.on.doc", action: copy) } }
             change
         }
         // A short message hugs the right edge; a long one stops short of the left, so it still reads as yours.
@@ -71,7 +76,7 @@ public struct ChangeLine: View {
 /// use it too, without the tag: the app wrote them, not the model. A reply can carry light formatting (`ReplyText`).
 ///
 /// Above it, what Nudge looked at (`LookedLine`). Under a talk reply, Copy and Retry beside the AI tag (`ReplyFooter`).
-/// While it's typed out (`shown`), what's under the words waits until they're done.
+/// While it's typed out (`shown`), its AI tag, link and buttons wait until the words are done.
 ///
 /// When its card is missing something worth adding, the app puts one offer after the line, as a link: "Add a time?"
 /// (spec 010, "Changing a card by hand", "Helpful, not wordy"). The app writes it, not the model.

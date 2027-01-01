@@ -690,6 +690,9 @@ describe("tell", () => {
       { from: "you" as const, text: "two" },
       { from: "you" as const, text: "three" },
       { from: "you" as const, text: "four at 415 555 0132" },
+      // Cards you saved or turned down push none of your three out (from /code-review).
+      { from: "you" as const, text: 'saved: note: "Priya got the job"' },
+      { from: "you" as const, text: 'not now: promise: "Dinner"' },
     ];
     await tell(anthropic.ai, pool, await newUser(), { ...ask("ok"), turns, pinned: '{"what":"Lunch"}' }, randomUUID(), NOW);
     const check = anthropic.sent.find((r) => r.max_tokens === SCREEN_MAX_TOKENS)?.messages[0]?.content;

@@ -80,7 +80,7 @@ export interface ChatCase extends Shared {
   noOpenCards?: true;
   // The follow-up adds a card; any other follow-up changes the card the first message made (apps/ios AgentAnswerTests).
   adds?: true;
-  // The first message's promise cards are saved (Promise it) before the follow-up, so they're no longer open cards.
+  // The first message's promises and notes are saved with their buttons before the follow-up, so they're no longer open.
   savesBefore?: true;
   check: (reply: Reply, c: Context) => Problem[];
 }
