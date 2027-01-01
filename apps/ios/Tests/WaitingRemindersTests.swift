@@ -36,9 +36,11 @@ import Testing
     }
 
     /// The app opened on one reminder, with no connection from here on but for reading Today.
-    private func opened(friend: Bool = false) async throws -> (TodayStore, ReminderItem) {
+    private func opened(friend: Bool = false, clock: ManualClock = ManualClock()) async throws -> (
+        TodayStore, ReminderItem
+    ) {
         server.today = Self.today(Self.reminder(friend: friend))
-        let store = TodayStore(api: api, clock: ManualClock(), retryPause: .zero, waiting: waiting)
+        let store = TodayStore(api: api, clock: clock, retryPause: .zero, waiting: waiting)
         await store.load()
         return (store, try #require(store.board?.reminders.first))
     }
@@ -66,6 +68,25 @@ import Testing
         #expect(waiting.all.isEmpty)
         #expect(store.board?.reminders.map(\.done) == [true])
         #expect(Set(sent(to: "/v1/reminders/r1/done").map { $0["actionId"] }).count == 1)
+    }
+
+    // The connection comes back and Today is read while a send that began without one is still out: once that fails, the
+    // tick is sent again. Break: the read joining a send that gives up, so the server has the tick only at the next read.
+    @Test func aReadDuringASendWithNoConnectionSendsItAgain() async throws {
+        let clock = ManualClock()
+        let (store, row) = try await opened(clock: clock)
+        await store.markDone(row)
+        let lost = FakeServer.Held(.offline)
+        server.then(.held(lost), for: "/v1/reminders/r1/done")
+        let sending = Task { await store.sendWaiting() }
+        await lost.sent()
+        server.then(.json(.ok, Self.reminder(done: true)), for: "/v1/reminders/r1/done")
+        let reading = Task { await store.load() }
+        // The read waits for that send, for up to 5 s.
+        await clock.waitForSleepers(dueWithin: .seconds(5))
+        lost.release()
+        _ = await (sending.value, reading.value)
+        #expect(waiting.all.isEmpty)
     }
 
     // Undo of a tick that went out meanwhile is the reminder's own. Break: a bubble's Undo sent for it, which the server

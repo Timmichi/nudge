@@ -273,6 +273,8 @@ import SwiftUI
     /// The one of them that waited and is being sent now: nothing newer goes ahead of it.
     private var goingOut: String?
     private var sendingWaiting: Task<Void, Never>?
+    /// Asked to send again while that was on its way: the connection may have come back since it began.
+    private var sendAgain = false
     /// A read didn't wait for all of it: Today is read again once it's answered.
     private var readTooSoon = false
     /// The stars of what's waiting, which the server's total doesn't have yet.
@@ -1397,10 +1399,17 @@ import SwiftUI
     /// `longest`: how long to wait for that; the rest still goes, and Today is read again after it.
     func sendWaiting(upTo longest: Duration? = nil) async {
         guard !waiting.all.isEmpty else { return }
+        sendAgain = sendingWaiting != nil
         let run =
             sendingWaiting
             ?? Task {
-                let answered = await sendEachWaiting()
+                var (answered, offline) = await sendEachWaiting()
+                while offline, sendAgain {
+                    sendAgain = false
+                    let again = await sendEachWaiting()
+                    answered = answered || again.answered
+                    offline = again.offline
+                }
                 sendingWaiting = nil
                 defer { readTooSoon = false }
                 if answered, readTooSoon { Task { await load() } }
@@ -1416,10 +1425,11 @@ import SwiftUI
         if sendingWaiting == run { readTooSoon = true }
     }
 
-    /// Whether the server answered any.
-    private func sendEachWaiting() async -> Bool {
+    /// Whether the server answered any, and whether it stopped with no connection.
+    private func sendEachWaiting() async -> (answered: Bool, offline: Bool) {
         var stuck: Set<String> = []
         var answered = false
+        var offline = false
         for id in waiting.all.map(\.id) {
             guard let change = waiting[id] else { continue }
             guard !onTheirWay.contains(id), stuck.isDisjoint(with: change.bubbles) else {
@@ -1442,7 +1452,10 @@ import SwiftUI
             guard waiting[id] != nil else { continue }
             if case .failed(let neverLeft) = answer {
                 // No connection at all: the rest can't go either.
-                if neverLeft { break }
+                if neverLeft {
+                    offline = true
+                    break
+                }
                 waiting.change(id) { $0.mayHaveArrived = true }
                 stuck.formUnion(change.bubbles)
                 continue
@@ -1500,7 +1513,7 @@ import SwiftUI
             redraw()
         }
         if answered, let afterSave { Task { await afterSave() } }
-        return answered
+        return (answered, offline)
     }
 
     /// Moves the header's stars, and this week's, when they're known.
