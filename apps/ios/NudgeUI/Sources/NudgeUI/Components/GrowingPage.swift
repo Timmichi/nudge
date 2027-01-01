@@ -7,8 +7,9 @@ extension View {
     /// in `source` can hand the keyboard to a field in `page` without the keyboard going down.
     ///
     /// The page sits where a full-height sheet would, rounded under the status bar with a grabber; a drag down from its
-    /// top closes it, as a sheet's would. It's hazy glass (`NudgeChatPage`), so it draws no page of its own, and this
-    /// view's words fade out under it (`nudgeFadesUnderGlass`). With Reduce Motion it fades in and out in place.
+    /// top closes it, as a sheet's would. It's see-through glass (`NudgeChatPage`), so it draws no page of its own, and
+    /// this view is blurred and its words fade out under it (`nudgeFadesUnderGlass`). With Reduce Motion it fades in
+    /// and out in place.
     /// - Parameters:
     ///   - source: where it grows from and shrinks into, in global coordinates; read as it opens and as it closes.
     ///     Empty grows it from the bottom middle.
@@ -60,6 +61,9 @@ private struct GrowingPage<Page: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // What the page's glass shows (spec 010, "Where it lives"): this view, soft. Its edges thin out to see-through
+            // at the screen's edges, so whoever presents the page puts this view's own colour behind it.
+            .blur(radius: reduceTransparency ? 0 : NudgeGlass.chatBlur * min(1, max(0, grown)))
             // Changed where `grown` is, so the words go and come back in the page's own motion.
             .environment(\.nudgeUnderGlass, grown > 0 && !reduceTransparency)
             // Under the page, VoiceOver reads only the page, as under a sheet. With no page this is switched off: `false`
