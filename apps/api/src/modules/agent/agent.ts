@@ -85,12 +85,7 @@ export interface SavedCard {
 // The most friends a chat is about (spec 010, decision 11; talk first), and the most lines sent about each (linesFor).
 const ABOUT_MOST = 3;
 const TELL_LINES = 40;
-const IDEAS_LINES = 20;
 const NOTES_OTHERS = 5;
-// A message asking for ideas ("ideas for Noah's birthday?", never "no idea"), or one of the quick replies under them
-// (ChatIdeas in NudgeUI), which get the lines ideas need.
-const ASKS_IDEAS = /\bideas\b/i;
-const IDEA_REPLIES = new Set(["low-key", "outdoors", "big gesture", "only calls", "only texts", "something new", "more like the first"]);
 
 // The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, when its call
 // failed (Try again calls again), or when it showed a number from your notes, which its kept words don't have. A crisis kept no words; one whose words were cleared after 14 days answers can't
@@ -195,17 +190,13 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
 
 // How the chat picks a friend's lines (specs/015-notes, "What the AI reads, job by job"): for the friend a message is
 // about, lines dated from 7 days ago to 90 days ahead, then lines sharing a word with the message, then the newest, 40
-// in all; for ideas, lines dated in the next 30 days, then the newest from the last 30 days, 20 in all; for the other
-// friends the chat is about, their newest 5 (decision 2026-12-21-three-friends-per-chat).
-export type LinesFor = "tell" | "ideas" | "background";
+// in all; for the other friends the chat is about, their newest 5 (decision 2026-12-21-three-friends-per-chat).
+export type LinesFor = "tell" | "background";
 
 async function linesFor(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, job: LinesFor, text: string): Promise<AiLine[]> {
   if (job === "background") return linesAbout(pool, userId, friend.id, { from: "0001-01-01", most: NOTES_OTHERS, audience: { to: "you" }, today });
-  if (job === "ideas") {
-    return chatLinesAbout(pool, userId, friend.id, { dated: { from: today, to: addDays(today, 30) }, words: "", writtenFrom: addDays(today, -30), most: IDEAS_LINES, today });
-  }
   const dated = { from: addDays(today, -7), to: addDays(today, 90) };
-  return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, [friend.shortName, friend.firstName]), writtenFrom: null, most: TELL_LINES, today });
+  return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, [friend.shortName, friend.firstName]), most: TELL_LINES, today });
 }
 
 // The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), What Nudge
@@ -481,14 +472,10 @@ export function createAgent(
     const carries = meant.length === 0 && !FOR_YOU.test(message.text);
     const carried = carries ? ideasFriend(yours, message.turns) : null;
     const friend = meant.length === 1 ? (meant[0] ?? null) : carried;
-    // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
-    // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
-    const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
-    const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
-    // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
+    // The friends the chat is about: the first with the most lines, the others as background (talk first).
     const theirs = chatFriends(others, message.text, message.turns, friend === null ? picks : [friend]);
     const [about, all] = await Promise.all([
-      Promise.all(theirs.map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text))),
+      Promise.all(theirs.map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? "tell" : "background", message.text))),
       // Every line find_notes would search, so Claude knows how many weren't sent. An answer can do without the count.
       theirs.length === 0 ? null : countLines(pool, userId, theirs.map((f) => f.id)).catch((error: unknown) => {
         ai?.report("Counting a friend's notes failed", error instanceof Error ? error.name : "unknown");

@@ -105,7 +105,7 @@ describe("a marked line, and a line in a marked note, stay out of", () => {
     [
       "a chat about the friend",
       () => three("Priya paints"),
-      async () => textOf(await chatLinesAbout(pool, a.id, priya, { dated: { from: DAY, to: DAY }, words: "paints", writtenFrom: null, most: 20, today: DAY })),
+      async () => textOf(await chatLinesAbout(pool, a.id, priya, { dated: { from: DAY, to: DAY }, words: "paints", most: 20, today: DAY })),
     ],
     ["the chat's lines about you", () => three("I paint", { as: ME }), async () => textOf(await meLines(pool, a.id, DAY))],
     [

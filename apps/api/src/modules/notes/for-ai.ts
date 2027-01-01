@@ -86,7 +86,7 @@ export async function linesAbout(
 }
 
 // $1 the user, $2 the friend, $3 and $4 the first and last day a date of the line's may touch to come first, $5 the
-// message's words ('' for none), $6 the first written day of the rest (null for any), $7 lines a page, $8 the offset.
+// message's words ('' for none), $6 lines a page, $7 the offset.
 // Dated lines first, then those sharing a word with the message (Postgres's English words, so "pottery?" finds "got
 // into pottery" and "the" finds nothing), then the newest.
 const CHAT_LINES = `
@@ -102,25 +102,24 @@ const CHAT_LINES = `
             where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed'
               and coalesce(x.ends_on, x.starts_on) >= $3::date and x.starts_on <= $4::date) as dated,
     tsvector_to_array(to_tsvector('english', l.text)) && tsvector_to_array(to_tsvector('english', $5)) as matches) r
-  where l.user_id = $1 and l.known is null and (r.dated or $6::date is null or l.written_on >= $6::date)
-  order by r.dated desc, r.matches desc, l.written_on desc, n.created_at desc, l.position desc limit $7 offset $8`;
+  where l.user_id = $1 and l.known is null
+  order by r.dated desc, r.matches desc, l.written_on desc, n.created_at desc, l.position desc limit $6 offset $7`;
 
 // Oldest first, then note by note in the order they were made, each note's lines in order.
 const inOrder = (a: AiLine, b: AiLine): number =>
   a.writtenOn.localeCompare(b.writtenOn) || a.noteMade.localeCompare(b.noteMade) || a.position - b.position;
 
 // What the chat picks from a friend's lines (specs/015-notes, "What the AI reads, job by job"): lines with a date
-// within `dated`, then lines sharing a word with `words`, then the newest written on or after `writtenFrom` (any day
-// when null), at most `most`, oldest first. The chat's own answer is for you, so every share goes, each line with what
-// reachOf needs to say who a text drafted with it may reach.
+// within `dated`, then lines sharing a word with `words`, then the newest, at most `most`, oldest first. The chat's own
+// answer is for you, so every share goes, each line with what reachOf needs to say who a text drafted with it may reach.
 export async function chatLinesAbout(
   db: Db,
   userId: string,
   friendId: string,
-  { dated, words, writtenFrom, most, today }: { dated: { from: string; to: string }; words: string; writtenFrom: string | null; most: number; today: string },
+  { dated, words, most, today }: { dated: { from: string; to: string }; words: string; most: number; today: string },
 ): Promise<AiLine[]> {
   const rows = await firstRows(
-    (limit, offset) => db.query<Row>(CHAT_LINES, [userId, friendId, dated.from, dated.to, words, writtenFrom, limit, offset]),
+    (limit, offset) => db.query<Row>(CHAT_LINES, [userId, friendId, dated.from, dated.to, words, limit, offset]),
     most,
     (lines) => factsFor({ to: "you" }, lines.map(lineOf), today),
   );
