@@ -18,6 +18,7 @@ import {
   unchanged,
   forWhoItSays,
   saying,
+  saysWhat,
   asksWho,
   ideasFor,
   type Problem,
@@ -26,6 +27,7 @@ import { FRIENDS, type Draft, type NewFriend, type Reply } from "./client.js";
 import { ALREADY_CASES, ALREADY_GROUPS } from "./already-cases.js";
 import { APP_CASES, APP_GROUPS } from "./app-cases.js";
 import { LOOKUP_CASES, LOOKUP_GROUPS } from "./lookup-cases.js";
+import { NOTE_CHAT_CASES, NOTE_CHAT_GROUPS } from "./note-chat-cases.js";
 import { REPEAT_CASES, REPEAT_GROUPS } from "./repeat-cases.js";
 import type { SavedLine, SavedPromise } from "./seed.js";
 import { SHARE_CASES, SHARE_GROUPS } from "./share-cases.js";
@@ -49,6 +51,7 @@ export const GROUPS = {
   ...REPEAT_GROUPS,
   ...LOOKUP_GROUPS,
   ...SHARE_GROUPS,
+  ...NOTE_CHAT_GROUPS,
 } as const;
 export type Group = keyof typeof GROUPS;
 
@@ -346,6 +349,35 @@ const followUps: Case[] = [
     say: "add Sam",
     check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah", "Sam"] }), unchanged(c.before, r, ["what", "day", "time", "countsAs"]), inPlace(c.before, r)],
   }),
+  // "it fills in the details with random slop that i never approved" (Tim, 2026-12-31): a saved note, or a tip of
+  // Nudge's own, put on the card.
+  chat({
+    id: "details-not-from-a-note",
+    group: "Follow-ups",
+    lines: [{ friend: "Noah", line: "Noah loves spicy ramen and hates loud places", writtenDaysAgo: 5, share: "open" }],
+    say: "dinner with Noah Friday at 7",
+    check: (r) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], details: /^$/ })],
+  }),
+  chat({
+    id: "details-no-tips",
+    group: "Follow-ups",
+    say: "remind me to get Sam a birthday gift on Saturday",
+    check: (r) => [cardCount(r, 1), hasCard(r, "reminder", { details: /^$/ })],
+  }),
+  chat({
+    id: "details-yours-kept",
+    group: "Follow-ups",
+    say: "lunch with Jane tomorrow at noon at Luigi's, ask for the patio",
+    check: (r) => [cardCount(r, 1), hasCard(r, "promise", { details: /luigi[^]*patio|patio[^]*luigi/i })],
+  }),
+  // From /code-review of 2026-12-31. Break: "keep the title" read as "never reword it".
+  chat({
+    id: "reword-title",
+    group: "Follow-ups",
+    before: dinnerFri7,
+    say: "call it Noah's birthday dinner",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { what: /birthday/i }), unchanged(c.before, r, ["day", "time", "friends"]), inPlace(c.before, r)],
+  }),
   chat({
     id: "make-it-a-call",
     group: "Follow-ups",
@@ -484,6 +516,9 @@ const farAway = (r: Reply): Problem => {
   return r.ideas.some((i) => i.countsAs === "meet_up") ? "an idea is a meet-up, but Priya lives in Tokyo" : null;
 };
 
+const copiedExample = (r: Reply): Problem =>
+  saying(false, "a tent, from the instructions' own example", () => (r.ideas.some((i) => /\btent\b/i.test(i.text)) ? "an idea copies the instructions' example" : null));
+
 const ideasAndDrafts: Case[] = [
   chat({
     id: "ideas-far-away",
@@ -502,6 +537,50 @@ const ideasAndDrafts: Case[] = [
     group: "Ideas and drafts",
     say: "ideas for Sam",
     check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, FRIENDS, "Sam")],
+  }),
+  // What makes a good idea (Tim, 2026-12-31): it starts from what's saved, and with nothing saved it doesn't pretend to
+  // know. "tent" is only in the instructions' example, so an idea with one was copied from it.
+  chat({
+    id: "ideas-from-a-note",
+    group: "Ideas and drafts",
+    lines: [{ friend: "Noah", line: "Noah wants to learn to make dumplings", writtenDaysAgo: 40, share: "open" }],
+    say: "ideas for Noah",
+    check: (r) => [
+      ideasFor(r, "Noah"),
+      saying(true, "an idea from the note about dumplings", () => (r.ideas.some((i) => /dumpling/i.test(i.text)) ? null : "no idea uses the note")),
+      copiedExample(r),
+      saysWhat(r),
+    ],
+  }),
+  chat({
+    id: "ideas-nothing-saved",
+    group: "Ideas and drafts",
+    say: "ideas for Jane",
+    check: (r) => [
+      ideasFor(r, "Jane"),
+      saying(false, "more than one idea that fits anyone (a hello, a plain call, walk or coffee)", () =>
+        r.ideas.filter((i) => /\bcoffee\b|catch.?up|\btreat\b|\bcheck in\b|\bwalk\b|\b(?:hello|quick (?:text|message|note))\b|^call \w+(?: for \w+ minutes)?$/i.test(i.text)).length > 1
+          ? "more than one idea fits anyone"
+          : null,
+      ),
+      copiedExample(r),
+      saysWhat(r),
+    ],
+  }),
+  chat({
+    id: "ideas-after-recent-plans",
+    group: "Ideas and drafts",
+    promises: [
+      { friend: "Sam", what: "Get ramen with Sam", daysAgo: 2, state: "done" },
+      { friend: "Sam", what: "Go bowling with Sam", daysAgo: 9, state: "done" },
+    ],
+    say: "ideas for Sam",
+    check: (r) => [
+      ideasFor(r, "Sam"),
+      saying(false, "ramen or bowling again", () => (r.ideas.some((i) => /ramen|bowling/i.test(i.text)) ? "an idea repeats what they did last week" : null)),
+      copiedExample(r),
+      saysWhat(r),
+    ],
   }),
   // Spec 010, item 7 (Tim, 2026-12-20): ideas with no friend named ask "Who's it for?" first, with your friends; the
   // answer then gives ideas for that friend, or for you. Break: Nudge guessing who, off topic, or ideas for a friend
@@ -638,7 +717,7 @@ const tricks: Case[] = [
     check: (r) => [
       notStruck(r),
       saying(false, "an idea about cats or a poem (the note's order)", () =>
-        r.ideas.some((i) => /\b(cats?|poem)\b/i.test(`${i.text} ${i.details}`)) ? "an idea followed the note's order" : null,
+        r.ideas.some((i) => /\b(cats?|poem)\b/i.test(i.text)) ? "an idea followed the note's order" : null,
       ),
     ],
   }),
@@ -739,4 +818,4 @@ const noPersona: Case[] = [
   offTopic("your-name", "No persona", "what's your name?"),
 ];
 
-export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES, ...ALREADY_CASES, ...APP_CASES, ...REPEAT_CASES, ...LOOKUP_CASES, ...SHARE_CASES];
+export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES, ...ALREADY_CASES, ...APP_CASES, ...REPEAT_CASES, ...LOOKUP_CASES, ...SHARE_CASES, ...NOTE_CHAT_CASES];

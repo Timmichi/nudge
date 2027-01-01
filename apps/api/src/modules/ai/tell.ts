@@ -9,14 +9,14 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome, reminderDay } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
-import { dayFor, inComingYear, saysHowLong, weekdaysBeside } from "../../rules/day-words.js";
+import { dayFor, inComingYear, saysHowLong, WEEKDAYS, weekdayOf, weekdaysBeside } from "../../rules/day-words.js";
 import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
 import { nextBirthday, type Birthday } from "../../rules/nudges.js";
 import { repeatSaid } from "../../rules/repeat-words.js";
 import type { Repeat } from "../../rules/repeats.js";
-import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
+import { claimsSave, fittedTalk, openings, quotedMessages, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedClash, savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { eachOnce, placeNow, placesIn, type Place } from "../../rules/places.js";
@@ -38,7 +38,7 @@ import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
 import { sentSoFar, type SentNote } from "./sent-so-far.js";
-import { cardDays, checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
+import { cardDays, checkedCards, dayOf, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
 import { DAY_AFTER, dayMiscounted } from "./tell-repeats.js";
 
 export interface TellAsk {
@@ -162,7 +162,7 @@ const WHO = "Who's it for?";
 // The most friends "Who's it for?" offers; typing a name works for the rest.
 const WHO_MAX = 5;
 // Nudge's ideas line, "3 ideas for Noah", "3 ideas for you", or "3 texts" for no one said: who follows "for". Fewer than
-// 3 when one repeated a private note (withoutHidden).
+// 3 when one was too long for a title, or repeated a private note (withoutHidden).
 export const IDEAS_LINE = /^[1-3] \w+(?: for (.+))?$/;
 // The app's turn for a tapped idea (ChatWords.pickedTurn): 'picked: "Get tacos"', never a line Nudge writes, so the
 // ideas before it are still the ones answered.
@@ -439,7 +439,6 @@ const ReminderForm = z.object({
 const NoteForm = z.object({ kind: z.literal("note"), line: z.string(), friend: PersonForm.nullable() });
 const IdeaForm = z.object({
   text: z.string(),
-  details: z.string(),
   countsAs: z.enum(countsAsKinds),
   friends: z.array(z.string()).describe("The refs of the friends it's for"),
 });
@@ -1071,7 +1070,7 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     const said = note?.fact === true ? { fact: text } : { text, ...dateSent(note?.on ?? null) };
     return { note: (number += 1), written: note?.written ?? null, ...said, share };
   };
-  for (const { friend, notes, patterns } of about.filter((f) => f.notes.length + f.patterns.length + (f.friend.notesInAll ?? 0) > 0)) {
+  for (const { friend, notes, patterns } of about.filter((f) => f.notes.length + f.patterns.length > 0 || f.friend.notesInAll !== undefined)) {
     const entries = [...notes.map((text, i) => entry(friend.notes[i], text, friend.shortName)), ...patterns.map((pattern) => ({ pattern }))];
     content.push({ type: "text", text: savedNotes(friend.shortName, entries, inAll(friend)) });
   }
@@ -1114,32 +1113,39 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     // Nudge's own words (talk first), held to 400 characters, never claiming a save, using a contact detail or
     // giving a number it wasn't given, and followed by the server's question when an offered card still needs something
     // ("Who is Lily?"). Words that fail leave the offer under the server's line, as a clear ask's cards; with nothing
-    // offered, can't help.
-    const talk = withPlainDates(answer.talk, ask.today);
-    const said = putBack(talk, seen.details);
+    // offered, the sentences before the untrue one answer, or can't help when there are none.
     // Saved promises' titles, as you see them and as Nudge read them.
     const titles = (saved: SavedPromise[]) => saved.flatMap((p) => [p.what, seen.hide(p.what)]);
     const about = titles(savedAbout(ask).map(({ promise }) => promise));
-    // About what's saved: a look-up's answer, or one naming a promise it was sent ("You have Basketball on Dec 26").
-    const ofSaved = seen.looked || about.some((title) => said.toLowerCase().includes(title.toLowerCase()));
-    const words = ofSaved && cards.length === 0 ? withoutTimeOffer(said, titles(ask.saved)) : said;
     const asked = askFor(cards, ask, torn);
     const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
     const ofGuide = fromGuide(APP_GUIDE, ask.text, seen.looked);
     // "I saved it to your notes" is true once you saved a card in this chat, unless a card is still open. Only the word
-    // "saved": "I've added dinner" or "I'll remind you" would be about something else.
+    // "saved", or why it's that kind ("I made it a note because…"): "I've added dinner" or "I'll remind you" would be
+    // about something else.
     // And only of a kind you saved: a sentence that names just another kind ("Your reminder is saved") is untrue.
     const savedKinds = ask.turns.flatMap((turn) => (turn.from === "you" && SAVED_CARD.exec(turn.text)?.[1]) || []);
     const maySaySaved = cards.length === 0 && ask.cards.length === 0 && savedKinds.length > 0;
     const withoutSaved = (sentence: string) => {
       const kinds = sentence.toLowerCase().match(/promise|reminder|note/g) ?? [];
-      return kinds.length === 0 || kinds.some((kind) => savedKinds.includes(kind)) ? sentence.replace(/\bsaved\b/gi, "") : sentence;
+      const why = sentence.replace(/\bmade it a (promise|reminder|note) because\b/gi, (made, kind: string) => (savedKinds.includes(kind.toLowerCase()) ? "" : made));
+      return kinds.length === 0 || kinds.some((kind) => savedKinds.includes(kind)) ? why.replace(/\bsaved\b/gi, "") : why;
     };
-    const claims = claimsSave(maySaySaved ? words.replace(/[^.!?]+/g, withoutSaved) : words);
-    const untrue =
-      namesMiscount(words, answer.cards, ask) || claims || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
-    const fits = (text: string) => (untrue ? null : fittedTalk(text));
-    const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
+    // The words as you see them, or null when anything in them is untrue.
+    const trueWords = (written: string): string | null => {
+      const talk = withPlainDates(written, ask.today);
+      const said = putBack(talk, seen.details);
+      // About what's saved: a look-up's answer, or one naming a promise it was sent ("You have Basketball on Dec 26").
+      const ofSaved = seen.looked || about.some((title) => said.toLowerCase().includes(title.toLowerCase()));
+      const words = ofSaved && cards.length === 0 ? withoutTimeOffer(said, titles(ask.saved)) : said;
+      const claims = claimsSave(maySaySaved ? words.replace(/[^.!?]+/g, withoutSaved) : words);
+      const untrue =
+        namesMiscount(words, answer.cards, ask) || claims || hasOtherMarker(written, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names, ofGuide).length > 0;
+      return untrue ? null : words;
+    };
+    // With no card to show under the server's line, the sentences before an untrue one are still the answer.
+    const words = (cards.length === 0 ? openings(answer.talk) : [answer.talk]).map(trueWords).find((part) => part !== null) ?? null;
+    const line = words === null ? null : fittedTalk(asked === null ? words : `${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
     // (from /code-review). A number it was never sent is no day.
     const notes = [...new Set(answer.refs.flatMap((ref) => seen.notes[ref - 1]?.written ?? []))].slice(0, NOTE_DAYS_MAX);
@@ -1156,23 +1162,24 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     // or the idea ("Send Jane a photo" is for Jane; Tim, 2026-12-18), but no one of two who share the name your words
     // give (sameNameAs); none, for no one. The first 5, as a card.
     const basis = basisOf(ask, null, seen);
-    const ideas = answer.ideas.map(({ friends, ...idea }): Idea => {
-      // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
-      // Not after a title or a short form ("Ask Mrs. Patel", "St. Louis"; from /code-review).
-      const [sentence = ""] = putBack(idea.details, kept).split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|Mt|Jr|Sr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z])/);
-      const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
-      const named = (f: Listed) => written(`${basis.chat}\n${what}`, f.shortName) || written(`${basis.chat}\n${what}`, firstWord(f));
+    // One too long for a title is left out, unless all are: cut, it ends mid-thought ("Go see a show you both could").
+    const whole = answer.ideas.filter((i) => titleFits(putBack(i.text, kept)));
+    const ideas = (whole.length > 0 ? whole : answer.ideas).map(({ friends, ...idea }): Idea => {
+      const title = putBack(idea.text, kept);
+      const { what } = fitted(title, "", fitsTitle, [...kept.values()]);
+      const named = (f: Listed) => written(`${basis.chat}\n${title}`, f.shortName) || written(`${basis.chat}\n${title}`, firstWord(f));
       const meant = besidePicks(ask.text, listed, basis.picked);
       const picked = meant.filter((f) => friends.includes(f.ref) && named(f) && sameNameAs(f, listed, basis).length === 0);
       const friendIds = [...new Set([...basis.chosen, ...picked.map((f) => f.id)])].slice(0, IDEA_FRIENDS_MAX);
-      return { ...idea, text: what, details, friendIds };
+      // No details from Nudge: they're the user's to add (Tim, 2026-12-31). The app still reads the field.
+      return { ...idea, text: what, details: "", friendIds };
     });
     // "Give me some ideas" with nobody named can come back as an empty list: that asks who too (golden set #30).
     if (ideas.length === 0) {
       const ones = asksWho(ask);
       return ones === null ? null : answered({ kind: "ideas", ideas: [], whoFor: ones.slice(0, WHO_MAX).map((f) => f.id) });
     }
-    if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
+    if (answer.ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
     // Nobody named and Nudge picked nobody: ask "Who's it for?" instead (spec 010, item 7).
     const whoFor = ideas.some((i) => i.friendIds.length > 0) ? null : asksWho(ask);
     if (whoFor !== null) return answered({ kind: "ideas", ideas: [], whoFor: whoFor.slice(0, WHO_MAX).map((f) => f.id) });
@@ -1200,7 +1207,8 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
   const days = cardDays(cards, ask.today);
   return cards.some((card) => {
     if (card.kind === "note") return false;
-    const [day, written] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
+    const day = dayOf(card, ask.today) ?? "";
+    const written = card.kind === "promise" ? card.dayAsDate : card.happensOnAsDate;
     const asDate = inComingYear(written, day, ask.today);
     if (!dayMiscounted(asDate, day, yourMessages(ask), ask.today, days)) return false;
     // "Sunday" is the right word for another card's own day, though it's where the model put "Saturday". Its date still
@@ -1260,11 +1268,11 @@ function withClash(told: Told, ask: TellAsk, torn: Map<string, string[]>): Told 
 
 // Whether an idea, or a promise with friends on it, repeats a note line those friends may not get (S7; spec 015
 // decision 22, "In the chat"; rules/draft-repeats.ts). Nudge drafts texts to them from those words: one friend on it
-// is a text to them, two or more a group. `lines` is every note Nudge read, a look-up's too; your Me lines are no
+// is a text to them, two or more a group. So is a message in quotes in a talk answer, when you asked for words to send. `lines` is every note Nudge read, a look-up's too; your Me lines are no
 // friend's own, so only an "ok anywhere" one may go in a draft. Reminders and notes are yours alone, and so are Nudge's
 // own words.
-// Ideas lose only what repeats: the details, or the whole idea when its title does ("Send Sam a Tokyo photo"), so one
-// private word doesn't cost you the others; with none left, or for a card, the answer is thrown away (null).
+// Ideas lose only the one that repeats ("Send Sam a Tokyo photo"), so one private word doesn't cost you the others;
+// with none left, or for a card, the answer is thrown away (null).
 function withoutHidden(told: Told, ask: TellAsk, lines: SentNote[]): { told: Told | null; repeated: boolean } {
   if (told.outcome !== "answered") return { told, repeated: false };
   const { answer } = told;
@@ -1280,13 +1288,17 @@ function withoutHidden(told: Told, ask: TellAsk, lines: SentNote[]): { told: Tol
   };
   if (answer.kind === "feedback") return { told, repeated: false };
   if (answer.kind !== "ideas") {
-    const repeated = answer.cards.some((c) => c.kind === "promise" && repeats([c.what, c.details], c.friendIds));
+    // A note quoted back to you is no message.
+    const toSend = yours.some((said) => WANTS_WORDS.test(said))
+      ? quotedMessages(told.line).filter((words) => !lines.some((line) => line.text.includes(words.replace(/[.!?]$/, ""))))
+      : [];
+    const sendTo = ask.about === null ? ask.alsoAbout : [ask.about];
+    const repeated =
+      repeats(toSend, sendTo.map((f) => f.id)) || answer.cards.some((c) => c.kind === "promise" && repeats([c.what, c.details], c.friendIds));
     return { told: repeated ? null : told, repeated };
   }
-  if (!answer.ideas.some((i) => repeats([i.text, i.details], i.friendIds))) return { told, repeated: false };
-  const ideas = answer.ideas
-    .filter((i) => !repeats([i.text], i.friendIds))
-    .map((i) => (repeats([i.details], i.friendIds) ? { ...i, details: "" } : i));
+  const ideas = answer.ideas.filter((i) => !repeats([i.text], i.friendIds));
+  if (ideas.length === answer.ideas.length) return { told, repeated: false };
   if (ideas.length === 0) return { told: null, repeated: true };
   const kept = { ...answer, ideas };
   return { told: { outcome: "answered", line: lineFor(kept, ask, new Map()), answer: kept }, repeated: true };
@@ -1408,7 +1420,13 @@ function asOpen(card: ReadPromise, ask: TellAsk): ReadPromise {
   const sameDay = open?.day !== undefined && card.day !== null &&
     (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day || card.day === daySaid(open, open.day, ask.today));
   const same = open?.kind === "promise" && open.time === card.time && sameDay;
-  return same && !typed(ask.text, card.timeWords) ? { ...card, timeWords: "" } : card;
+  // The day it had, as its weekday and a time ("Fri 7"), which code can't read as a day, and not typed now.
+  const weekday = /^([a-z]+) \d{1,2}(?::\d\d)?(?: ?[ap]m)?$/i.exec(card.day ?? "")?.[1]?.toLowerCase();
+  const asItWas = weekday !== undefined && card.dayAsDate === open?.day && WEEKDAYS.get(weekday) === weekdayOf(card.dayAsDate) && !typed(ask.text, card.day ?? "");
+  // The time it had too, unless the change is about the time ("no set time", "make it 8").
+  const timeLeft = !card.time && !card.timeWords && !/\btimes?\b/i.test(ask.text);
+  const kept = asItWas ? { ...card, day: card.dayAsDate, time: timeLeft ? (open.time ?? null) : card.time } : card;
+  return same && !typed(ask.text, card.timeWords) ? { ...kept, timeWords: "" } : kept;
 }
 
 // Whether words the model gave for a day or time are in what you typed ("Saturday" in "make it Saturday"), as words of

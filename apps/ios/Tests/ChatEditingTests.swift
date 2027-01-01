@@ -289,6 +289,50 @@ import Testing
         #expect(try card(store).card == before)
     }
 
+    /// "Add Lily" (spec 010, "Adding a friend from "Who is Lily?""): one dinner and its reminder both ask, so it's offered
+    /// once, and adding Lily puts them on both, beside Noah, with nothing left to ask. Break: a button on each card, the
+    /// reminder still asking, or Noah taken off the dinner.
+    @Test func addingLilyPutsThemOnEveryCardThatAsked() async throws {
+        let store = ChatStore(
+            api: APIClient.make(
+                config: config,
+                transport: FakeServer([
+                    .json(
+                        .ok,
+                        """
+                        {"outcome":"answered","line":"Who is Lily?","answer":{"kind":"cards","cards":[
+                        {"kind":"promise","what":"Dinner with Noah and Lily","day":"2026-12-18","countsAs":"meet_up",
+                        "friendIds":["n1"],"unknownNames":["Lily"],"pings":[],"needed":[]},
+                        {"kind":"reminder","what":"Book dinner with Lily","happensOn":"2026-12-18","friendIds":[],
+                        "unknownNames":["Lily"],"pings":[],"needed":[]}]}}
+                        """)
+                ]), accessToken: { realToken }), defaults: defaults, clock: ManualClock())
+        store.today = { "2026-12-16" }
+        await store.send("Dinner with Noah and Lily Friday, and remind me to book it")
+        func cards() -> [(id: UUID, card: ProposedCard)] {
+            store.items.compactMap { if case .card(let card, nil) = $0.body { ($0.id, card) } else { nil } }
+        }
+        #expect(cards().map { store.namesToAdd(on: $0.id, friends: ["Noah"]) } == [["Lily"], []])
+        #expect(cards().allSatisfy { !$0.card.ready })
+
+        store.added("l1", for: "Lily")
+        #expect(cards().map(\.card.friendIds) == [["n1", "l1"], ["l1"]])
+        #expect(cards().allSatisfy { $0.card.ready })
+        #expect(cards().allSatisfy { store.namesToAdd(on: $0.id, friends: ["Noah", "Lily"]).isEmpty })
+    }
+
+    /// No "Add Sam" when Sam is a friend's first name ("Which Sam do you mean?"). Break: a second Sam added by mistake.
+    @Test func noAddForAFriendsOwnName() async throws {
+        let (store, _) = await chat(friends: [], unknown: ["sam", "Lily"])
+        #expect(store.namesToAdd(on: try card(store).id, friends: ["Sam", "Sam", "Noah"]) == ["Lily"])
+    }
+
+    /// A card with 5 friends can't take a sixth. Break: "Add Lily" making a promise the server refuses.
+    @Test func noAddOnAFullCard() async throws {
+        let (store, _) = await chat(friends: ["n1", "s1", "p1", "l1", "m1"], unknown: ["Lily"])
+        #expect(store.namesToAdd(on: try card(store).id, friends: ["Noah"]).isEmpty)
+    }
+
     /// A guessed day (spec 010, "A guessed day or time"): the card shows it with a "?", the tray says what Nudge read, ×
     /// keeps the guess, and ✓ on the same day makes it yours. Break: the "?" staying after ✓, the tray not saying what
     /// Nudge read, or × losing the "?".

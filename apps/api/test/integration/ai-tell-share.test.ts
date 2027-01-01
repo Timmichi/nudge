@@ -88,7 +88,7 @@ const ask = (text: string, about: AboutFriend | null, alsoAbout: AboutFriend[] =
   me: [],
   saved: [],
 });
-const idea = (text: string, details: string) => ({ text, details, countsAs: "text", friends: ["f1"] });
+const idea = (text: string) => ({ text, countsAs: "text", friends: ["f1"] });
 const plan = (details: string, friends: string[]) => ({
   kind: "promise",
   ref: "",
@@ -110,15 +110,12 @@ describe("a draft that repeats a note line it may not use", () => {
   // or the drop left silent: nothing for Tim in Sentry.
   it("takes his Lexapro out of ideas for Sam, keeps the others, and says so in Sentry", async () => {
     const user = await newUser();
-    const ideas = [idea("Text Sam to check in", "Ask how the Lexapro is going"), idea("Send Sam a meme", "Something to make him laugh"), idea("Ask Sam to lunch", "A low-key lunch this week")];
+    const ideas = [idea("Ask Sam about Lexapro"), idea("Send Sam a meme"), idea("Ask Sam to lunch")];
     const { ai, reported } = answering({ kind: "ideas", ideas });
     const told = await tell(ai, pool, user, ask("ideas for Sam", sam), randomUUID(), NOW);
     expect(JSON.stringify(told)).not.toContain("Lexapro");
-    expect(told).toMatchObject({ line: "3 texts for Sam", answer: { ideas: [{ text: "Text Sam to check in", details: "" }, { text: "Send Sam a meme" }, { text: "Ask Sam to lunch" }] } });
+    expect(told).toMatchObject({ line: "2 texts for Sam", answer: { ideas: [{ text: "Send Sam a meme" }, { text: "Ask Sam to lunch" }] } });
     expect(reported).toEqual(["A chat draft repeated a note line it may not use"]);
-    const titled = answering({ kind: "ideas", ideas: [idea("Ask Sam about Lexapro", ""), ...ideas.slice(1)] });
-    const fewer = await tell(titled.ai, pool, user, ask("ideas for Sam", sam), randomUUID(), NOW);
-    expect(fewer).toMatchObject({ line: "2 texts for Sam", answer: { ideas: [{ text: "Send Sam a meme" }, { text: "Ask Sam to lunch" }] } });
   });
 
   // The model answers "Give me some ideas" with no ideas at all when nobody is named (golden set #30). Break: that read
@@ -131,7 +128,7 @@ describe("a draft that repeats a note line it may not use", () => {
   // Break: an empty list of ideas shown when every one repeated a private line.
   it("can't help when every idea for Sam repeats one", async () => {
     const user = await newUser();
-    const ideas = [idea("Ask Sam about Lexapro", ""), idea("Text Sam on his Lexapro", ""), idea("Toast to Lexapro with Sam", "")];
+    const ideas = [idea("Ask Sam about Lexapro"), idea("Text Sam on his Lexapro"), idea("Toast to Lexapro with Sam")];
     expect(await tell(answering({ kind: "ideas", ideas }).ai, pool, user, ask("ideas for Sam", sam), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
     expect(await results(user.id)).toEqual(["bad_answer"]);
   });
@@ -140,9 +137,9 @@ describe("a draft that repeats a note line it may not use", () => {
   // in Nudge's words reaches Sam.
   it("drops a text for Sam that repeats a fact only you may know", async () => {
     const withFact: AboutFriend = { ...sam, notes: [...sam.notes, { written: "2033-04-02", text: "Sam is in therapy", on: null, fact: true, reach: { to: "you" } }] };
-    const ideas = [idea("Text Sam to check in", "Ask how therapy is going"), idea("Send Sam a meme", "Something to make him laugh"), idea("Ask Sam to lunch", "A low-key lunch this week")];
+    const ideas = [idea("Ask Sam how therapy is"), idea("Send Sam a meme"), idea("Ask Sam to lunch")];
     const told = await tell(answering({ kind: "ideas", ideas }).ai, pool, await newUser(), ask("ideas for Sam", withFact), randomUUID(), NOW);
-    expect(told).toMatchObject({ answer: { ideas: [{ text: "Text Sam to check in", details: "" }, {}, {}] } });
+    expect(told).toMatchObject({ line: "2 texts for Sam", answer: { ideas: [{ text: "Send Sam a meme" }, { text: "Ask Sam to lunch" }] } });
   });
 
   // Break: Nudge's own words held to the drafts' rule, so "What do I know about Sam?" can't say it.
@@ -153,11 +150,20 @@ describe("a draft that repeats a note line it may not use", () => {
     expect(await tell(ai, pool, user, ask("what do I know about Sam?", sam), randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: words });
   });
 
+  // From /code-review: help with a text comes as a message in quotes. Break: a private line in words for Sam to read, or
+  // your own note quoted back to you taken for one.
+  it("holds a message in quotes for Sam to the drafts' rule", async () => {
+    const say = async (talk: string) => tell(answering({ kind: "talk", talk, refs: [] }).ai, pool, await newUser(), ask("help me text Sam", sam), randomUUID(), NOW);
+    expect(await say('You could send: "Hey Sam, how are you finding the Lexapro?"')).toEqual({ outcome: "cannot_help" });
+    expect(await say('You could send: "Hey Sam, how are you feeling after the surgery?"')).toMatchObject({ outcome: "answered" });
+    expect(await say('You wrote "Sam told me he\'s been on Lexapro since March".')).toMatchObject({ outcome: "answered" });
+  });
+
   // Break: a fresh knee kept from Sam himself, or let into a plan Priya is on too.
   it("lets a fresh knee into a text to Sam alone, never a plan with Priya", async () => {
-    const ideas = [idea("Text Sam about the knee", "Ask how the ACL surgery went"), idea("Send Sam a meme", "Something to make him laugh"), idea("Ask Sam to lunch", "A low-key lunch this week")];
+    const ideas = [idea("Ask how the ACL surgery went"), idea("Send Sam a meme"), idea("Ask Sam to lunch")];
     const toSam = await tell(answering({ kind: "ideas", ideas }).ai, pool, await newUser(), ask("ideas for Sam", sam), randomUUID(), NOW);
-    expect(toSam).toMatchObject({ outcome: "answered", answer: { kind: "ideas" } });
+    expect(toSam).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ text: "Ask how the ACL surgery went" }, {}, {}] } });
     const group = answering({ kind: "cards", cards: [plan("Ask how the ACL surgery went", ["f1", "f2"])] });
     expect(await tell(group.ai, pool, await newUser(), ask("dinner with Sam and Priya Friday next week", null, [sam, priya]), randomUUID(), NOW)).toEqual({
       outcome: "cannot_help",

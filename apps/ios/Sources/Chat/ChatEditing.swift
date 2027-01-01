@@ -113,6 +113,40 @@ extension ChatStore {
         }
     }
 
+    /// The names on the card `id` that "Add Lily" offers to add as friends (spec 010, "Adding a friend from "Who is
+    /// Lily?""): not a name in `friends`, which asks "Which Sam do you mean?". A name on two cards is offered once, on
+    /// the first.
+    /// shortcut: a nickname two friends could have ("Mike", with two Michaels) is offered too, until the server says which
+    /// names it was torn on.
+    func namesToAdd(on id: UUID, friends: [String]) -> [String] {
+        guard case .card(let card, nil) = todays.first(where: { $0.id == id })?.body else { return [] }
+        return card.unknownNames.filter { name in
+            cards(asking: name).first?.id == id
+                && !friends.contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+        }
+    }
+
+    /// The friend added for `name`: they're on every card that asked who that is.
+    func added(_ friendId: String, for name: String) {
+        for (id, before) in cards(asking: name) {
+            var card = before
+            card.unknownNames.removeAll { $0.caseInsensitiveCompare(name) == .orderedSame }
+            if !card.friendIds.contains(friendId) { card.friendIds.append(friendId) }
+            card.needed.removeAll { $0 == "friends" }
+            handChanged(id, from: before, to: card)
+        }
+    }
+
+    /// Today's cards not saved or turned down that ask who `name` is, with room for one more friend.
+    private func cards(asking name: String) -> [(id: UUID, card: ProposedCard)] {
+        todays.compactMap { item in
+            guard case .card(let card, nil) = item.body, card.notNow != true, card.friendIds.count < FriendPicker.most,
+                card.unknownNames.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame })
+            else { return nil }
+            return (item.id, card)
+        }
+    }
+
     /// The friends taken off whose names the words still say: "Remove the name" offers to take them out.
     var namesLeftInWords: [String] {
         guard let edit, edit.part == .friends, let card = editedCard else { return [] }

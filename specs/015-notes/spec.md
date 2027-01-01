@@ -459,7 +459,7 @@ emails are masked first. Lines with the gate's crisis words are never sent.
 
 | Job | What goes, for the one friend in question | At most |
 |---|---|---|
-| Chat: talk, cards and answers (`tell`) | What Nudge knows; lines dated from 7 days ago to 90 days ahead; lines sharing a word with the message (code: Postgres's English words, so "pottery?" finds "got into pottery"); then the newest, to fill. Its block says how many lines weren't sent, so the chat knows when to search | 40 lines |
+| Chat: talk, cards, ideas and answers (`tell`) | What Nudge knows; lines dated from 7 days ago to 90 days ahead; lines sharing a word with the message (code: Postgres's English words, so "pottery?" finds "got into pottery"); then the newest, to fill. Its block says how many lines weren't sent, so the chat knows when to search | 40 lines |
 | Chat: the notes look-up (`find_notes`, spec 010 "The chat looks things up") | Lines and facts containing the words the chat picks, for the friends it names or all of them, with the rules above (never untagged, Me, crisis, removed or replaced) | Every matching friend, 2 lines each (20 with one friend); 100 lines in all, a safety limit |
 | Chat: three ideas (a message asking for ideas, or a quick reply after them) | What Nudge knows; dated lines in the next 30 days; the newest from the last 30 days | 20 lines |
 | Chat: the other friends it's about (up to 2, as background) | What Nudge knows; their newest lines | 5 lines each |
@@ -783,8 +783,8 @@ everything".
 
 ## Later
 
-- The chat's drafts are checked by code (`rules/draft-repeats.ts`): an idea, or a promise with friends on it, that
-  repeats a line its share keeps from them (3 words in a row with 2 uncommon ones, a capitalised name like
+- The chat's drafts are checked by code (`rules/draft-repeats.ts`): an idea, a message in quotes when you
+  asked for words to send, or a promise with friends on it, that repeats a line its share keeps from them (3 words in a row with 2 uncommon ones, a capitalised name like
   Lexapro, or a sensitive word like chemo; never words you typed) throws the answer away as can't help, logged as a bad answer and sent to
   Sentry with no words. A reworded leak ("how's the knee?" from a stale line) gets past it; the prompt is the guard
   there.

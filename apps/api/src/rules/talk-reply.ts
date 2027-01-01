@@ -26,6 +26,21 @@ export function fittedTalk(reply: string): string | null {
   return cut;
 }
 
+// A message in quotes for the user to send: 3 words or more, so never a button ("Save", "Add to notes") or a short title.
+const QUOTED = /["“](?!add to notes\b)(?=[\p{L}\p{N}])((?:[^\s"“”]+\s+){2}[^"“”]+)["”]/giu;
+export const quotedMessages = (reply: string): string[] => [...reply.matchAll(QUOTED)].map((found) => found[1] ?? "");
+const endsInQuote = (part: string): boolean =>
+  part.split('"').length % 2 === 0 || part.split("“").length > part.split("”").length;
+
+// The reply whole, then each run of its first full sentences that fits, longest first: when one sentence is untrue, what
+// came before it still stands. Not after a yes: "Got it!" with "I've added it" gone would still read as done.
+const AGREES = /^\s*(?:(?:got it|ok|okay|done|noted|no problem|all right|alright|sounds good|will do|of course|yes|yep|you got it|sure thing|on it|consider it done)\b|(?:great|perfect|sure|absolutely)[!.,])/i;
+export function openings(reply: string): string[] {
+  if (AGREES.test(reply)) return [reply];
+  const ends = [...reply.matchAll(SENTENCE_END)].map((end) => reply.slice(0, end.index + end[0].length));
+  return [reply, ...ends.filter((part) => part !== reply && !endsInQuote(part) && length(part) <= TALK_MAX).reverse()];
+}
+
 // Whether the reply says something was saved, added, sent or set ("I've added…", "Saved.", "It's on your calendar"),
 // or will be ("I'll remind you"). A dropped reply shows the can't-help line, so when a line could go either way it is
 // let through (Tim, 2026-12-20: working well over strict rules). Fine: a question offering to ("Want me to save
@@ -111,7 +126,8 @@ const FEEDBACK_AFTER = new RegExp(String.raw`${SEND_IT}(?= if you(?:'d like| (?:
 // (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
 // Only a chat where you saved a card may say it (tell.ts, 2026-12-31).
 export function claimsSave(reply: string): boolean {
-  const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_ON_ANSWER, "$1").replace(WAITS_AFTER, "")
+  // The words of a message to send are the user's: "I'll text you" in it is no claim of Nudge's.
+  const words = reply.replace(QUOTED, '""').replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_ON_ANSWER, "$1").replace(WAITS_AFTER, "")
     .replace(PROMISE_WAITS, "$1").replace(PROMISE_AFTER, "").replace(YOU_SAVE, "").replace(FEEDBACK_WAITS, "$1").replace(FEEDBACK_AFTER, "");
   return CLAIMS.some((claim) => claim.test(words));
 }

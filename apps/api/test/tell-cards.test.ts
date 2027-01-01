@@ -206,6 +206,8 @@ describe("checkedCards", () => {
       happensOn: "2031-07-20",
       pings: [{ day: "2031-07-19", time: "09:00" }],
     });
+    // "Before Friday" is Friday too (from /code-review). Break: its untimed ping kept at 9 AM.
+    expect(check({ ...reminder, happensOn: "before Friday", pings: [{ day: "before Friday", time: null }] })?.[0]).toMatchObject({ happensOn: "2031-07-18", pings: [] });
     expect(check({ ...promise, pings: [past] })?.[0]).toMatchObject({ pings: [] });
     expect(check({ ...reminder, happensOn: "2031-07-15", pings: [past] })?.[0]).toMatchObject({
       happensOn: null,
@@ -304,6 +306,29 @@ describe("a reminder pings only when it has a time", () => {
 });
 
 describe("days and times read by code", () => {
+  // From the real-AI run of 2026-12-31: "Dinner with Noah Fri 7", then "add Sam", came back with the day as "Fri 7".
+  // Break: a change to who's coming loses the day, or the model's other date is dropped without asking.
+  it("reads a day without the time the model left on it", () => {
+    const fri = { ...promise, day: "Fri 7", timeWords: "7", pings: [] };
+    expect(check({ ...fri, dayAsDate: "2031-07-18" })?.[0]).toMatchObject({ day: "2031-07-18", time: "19:00", needed: [] });
+    expect(check({ ...fri, dayAsDate: "2031-07-25" })?.[0]).toMatchObject({ day: null, needed: ["day"] });
+  });
+
+  // From /code-review. Break: "remind me Fri 7" loses its ping, or an end date loses its number ("until Jul 25" at 25).
+  it("reads a ping's day without its time too, and leaves a repeat's dates whole", () => {
+    const ping = { day: "Fri 7", time: "", timeWords: "7pm" };
+    expect(check({ ...promise, pings: [{ ...ping, timeWords: "7" }] })?.[0]).toMatchObject({ pings: [{ day: "2031-07-18", time: "19:00" }] });
+    const until = { ...promise, day: "every Friday until Aug 7", dayAsDate: null, timeWords: "7", pings: [] };
+    expect(check(until)?.[0]).toMatchObject({ day: "2031-07-18", repeat: { endsOn: "2031-08-07" } });
+    expect(check({ ...reminder, happensOn: "Fri 7", happensOnAsDate: null, pings: [{ day: "that day", time: "", timeWords: "7" }] })?.[0]).toMatchObject({ happensOn: "2031-07-18" });
+  });
+
+  // From the same run: the ping's words came in both fields. Break: the ping you asked for is left off.
+  it("keeps a ping whose time words only repeat how long before", () => {
+    const ping = { day: "2 hours before", time: "", timeWords: "2 hours before" };
+    expect(check({ ...promise, pings: [ping] })?.[0]).toMatchObject({ pings: [{ day: "2031-07-18", time: "17:00" }] });
+  });
+
   // Spec 010, "Days and times come from code": code reads the user's words and checks the model's date for them. Break:
   // the model's date used when code reads the words another way, or one of the two picked instead of asking.
   it("asks which day when the model's date isn't the one the words mean", () => {

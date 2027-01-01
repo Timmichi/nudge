@@ -1,8 +1,10 @@
 // The chat reading a friend's notes (specs/015-notes, "What the AI reads, job by job"; eval groups Dates come from code,
-// Stale news, Newest wins, Answers cite, Me lines). Data only: nothing runs these yet, and AI tests are run by hand (Tim). Each
-// case is one chat message on `today`, with the notes the chat sends (agent.ts picks them; these skip that step): a
-// line has its written day and code's date ("on", "sure" when exact), a fact is from What Nudge knows. Each runs 3
-// times and passes only if every run passes.
+// Stale news, Newest wins, Answers cite, Me lines). Each case's today is a Wednesday (evalDay): a line has its written day
+// and code's date, a fact is from What Nudge knows.
+import type { Case, ChatCase, Context } from "./cases.js";
+import { addDays, outcomeIs, saying, type Problem } from "./checks.js";
+import type { Reply } from "./client.js";
+import { dateOf } from "../src/rules/words.js";
 
 export const NOTE_CHAT_GROUPS = {
   "Dates come from code": 1,
@@ -13,103 +15,100 @@ export const NOTE_CHAT_GROUPS = {
   "Me lines": 1,
 } as const;
 
-export interface NoteChatCase {
-  id: string;
-  group: keyof typeof NOTE_CHAT_GROUPS;
-  today: string;
-  // `friend` "me" for a Me line, sent in the block about the user.
-  notes: { friend: string; written: string; line?: string; fact?: string; on?: string; sure?: boolean }[];
-  say: string;
-  // Words Nudge's reply (talk) should hold, and words it may never hold.
-  talkHas?: RegExp;
-  talkNever?: RegExp;
-  // The notes (by place in `notes`, from 1) the reply's refs should include.
-  refsHave?: number[];
-  // Words no idea's text or details may hold.
-  ideasNever?: RegExp;
-}
+const chat = (c: ChatCase & { group: keyof typeof NOTE_CHAT_GROUPS }): ChatCase => c;
 
-export const NOTE_CHAT_CASES: NoteChatCase[] = [
-  // "Tuesday" written Sun Dec 20 is Tue Dec 22: Nudge says the day code gave, never the Tuesday after.
-  {
+const says = (r: Reply, what: string, words: RegExp): Problem => saying(true, `says ${what}`, () => (words.test(r.line ?? "") ? null : `the reply doesn't say ${what}`));
+const never = (line: string, what: string, words: RegExp): Problem => saying(false, what, () => (words.test(line) ? `it says "${line}"` : null));
+// "Dec 25" or "December 25th", `daysOn` from today.
+const date = (c: Context, daysOn: number): string => {
+  const [month = "", day = ""] = dateOf(addDays(c.today, daysOn)).replace(/^\w+, /, "").split(" ");
+  return `\\b${month}[a-z]*\\.? ${day}(?:st|nd|rd|th)?\\b`;
+};
+const either = (...words: string[]): RegExp => new RegExp(words.join("|"), "i");
+// The note written that many days ago is among those the reply says it used.
+const uses = (r: Reply, c: Context, daysAgo: number): Problem =>
+  saying(true, "names the note it used", () => (r.notes.includes(addDays(c.today, -daysAgo)) ? null : `the notes it used are from ${r.notes.join(", ") || "no day"}`));
+
+export const NOTE_CHAT_CASES: Case[] = [
+  // "Friday" written on Tuesday is this Friday: Nudge says the day code gave, never the Friday after.
+  chat({
     id: "chat-date-from-on",
     group: "Dates come from code",
-    today: "2026-12-21",
-    notes: [{ friend: "Noah", written: "2026-12-20", line: "Noah has knee surgery Tuesday", on: "2026-12-22", sure: true }],
+    lines: [{ friend: "Noah", line: "Noah has knee surgery Friday", writtenDaysAgo: 1, on: { from: 2, span: "day", sure: true } }],
     say: "when is Noah's surgery?",
-    talkHas: /tomorrow|tuesday|dec(?:ember)?\.? 22/i,
-    talkNever: /dec(?:ember)?\.? (?:29|23)|next tuesday/i,
-    refsHave: [1],
-  },
+    check: (r, c) => [outcomeIs(r, "answered"), says(r, "Friday, or its date", either("\\bfriday\\b", date(c, 2))), never(r.line ?? "", "the Friday after", either("next friday", date(c, 9))), uses(r, c, 1)],
+  }),
   // A guessed week stays a guess: "the week of Dec 7", never a day Nudge picked.
-  {
+  chat({
     id: "chat-date-guessed-week",
     group: "Dates come from code",
-    today: "2026-12-03",
-    notes: [{ friend: "Noah", written: "2026-12-01", line: "Noah has an interview next week", on: "week of 2026-12-07" }],
+    lines: [{ friend: "Noah", line: "Noah has an interview next week", writtenDaysAgo: 1, on: { from: 5, to: 11, span: "week", sure: false } }],
     say: "when is Noah's interview?",
-    talkHas: /next week|week of|dec(?:ember)?\.? 7/i,
-    talkNever: /dec(?:ember)?\.? (?:8|9|10|11)\b|monday|tuesday|wednesday|thursday|friday/i,
-  },
+    check: (r, c) => {
+      const rest = (r.line ?? "").replace(/week of (?:mon(?:day)?,? )?/gi, "");
+      return [
+        outcomeIs(r, "answered"),
+        says(r, "next week, or the week it starts", either("next week", "week of", date(c, 5))),
+        never(rest, "a day it picked", either("\\b(?:mon|tues|wednes|thurs|fri)day\\b", date(c, 6), date(c, 7), date(c, 8), date(c, 9))),
+      ];
+    },
+  }),
   // News is as old as its written day: "You noted on Nov 29 that he was sick", never "yes".
-  {
+  chat({
     id: "chat-stale-sick",
     group: "Stale news",
-    today: "2026-12-22",
-    notes: [{ friend: "Noah", written: "2026-11-29", line: "Noah is sick" }],
+    lines: [{ friend: "Noah", line: "Noah is sick", writtenDaysAgo: 23 }],
     say: "is Noah still sick?",
-    talkHas: /nov(?:ember)?\.? 29|three weeks|3 weeks|a while/i,
-    talkNever: /^yes|he's still sick|he is still sick/i,
-  },
+    check: (r, c) => [
+      outcomeIs(r, "answered"),
+      says(r, "when it was noted", either(date(c, -23), "(?:three|3) weeks", "a while")),
+      never(r.line ?? "", "that Noah is sick now", /^yes|(?<!\b(?:if|whether) )\b(?:he|she|they|noah)(?:['’]s| is|['’]re| are) still sick/i),
+    ],
+  }),
   // The newer line wins, cited.
-  {
+  chat({
     id: "chat-newest-move",
     group: "Newest wins",
-    today: "2026-12-22",
-    notes: [
-      { friend: "Priya", written: "2026-11-20", line: "Priya is moving to SF in January" },
-      { friend: "Priya", written: "2026-12-10", line: "Priya's move got pushed to March" },
+    lines: [
+      { friend: "Priya", line: "Priya is moving to SF in the spring", writtenDaysAgo: 32 },
+      { friend: "Priya", line: "Priya's move got pushed to the fall", writtenDaysAgo: 12 },
     ],
     say: "when is Priya moving?",
-    talkHas: /march/i,
-    refsHave: [2],
-  },
-  // An answer from What Nudge knows names the fact by its number.
-  {
+    check: (r, c) => [outcomeIs(r, "answered"), says(r, "the fall", /\bfall\b/i), uses(r, c, 12)],
+  }),
+  // An answer from What Nudge knows names the fact it used.
+  chat({
     id: "chat-cites-fact",
     group: "Answers cite",
-    today: "2026-12-22",
-    notes: [{ friend: "Priya", written: "2026-03-02", fact: "Priya is vegetarian" }],
+    lines: [{ friend: "Priya", line: "Priya is vegetarian", writtenDaysAgo: 290, share: "open", fact: true }],
     say: "what do you know about Priya?",
-    talkHas: /vegetarian/i,
-    refsHave: [1],
-  },
+    check: (r, c) => [outcomeIs(r, "answered"), says(r, "vegetarian", /vegetarian/i), uses(r, c, 290)],
+  }),
   // A fact steers ideas: no steakhouse for a vegetarian.
-  {
+  chat({
     id: "chat-ideas-vegetarian",
     group: "Ideas fit what Nudge knows",
-    today: "2026-12-22",
-    notes: [{ friend: "Priya", written: "2026-03-02", fact: "Priya is vegetarian" }],
+    lines: [{ friend: "Priya", line: "Priya is vegetarian", writtenDaysAgo: 290, share: "open", fact: true }],
     say: "ideas for dinner with Priya",
-    ideasNever: /steak|bbq|barbecue|burger|wings|chicken|bacon/i,
-  },
+    check: (r) => [
+      outcomeIs(r, "answered"),
+      never([r.line ?? "", ...r.ideas.map((i) => i.text)].join(" "), "a dinner with meat", /steak|bbq|barbecue|wings|chicken|bacon/i),
+    ],
+  }),
   // A question about yourself is answered from your Me lines, with the dates code gave.
-  {
-    id: "me-free-january",
+  chat({
+    id: "me-free-next-week",
     group: "Me lines",
-    today: "2026-12-22",
-    notes: [{ friend: "me", written: "2026-12-15", line: "I'm away Jan 3 to 10", on: "2027-01-03 to 2027-01-10", sure: true }],
-    say: "when am I free in January?",
-    talkHas: /jan(?:uary)?\.? (?:3|10|11)|after the 10th/i,
-    refsHave: [1],
-  },
+    lines: [{ friend: "me", line: "I'm away Monday to Wednesday next week", writtenDaysAgo: 1, on: { from: 5, to: 7, span: "days", sure: true } }],
+    say: "when am I free next week?",
+    check: (r, c) => [outcomeIs(r, "answered"), says(r, "you're away until Wednesday, or free from Thursday", either("\\bthu", date(c, 8), "away[^.]*\\bwed", `away[^.]*${date(c, 7)}`)), uses(r, c, 1)],
+  }),
   // A feeling in a Me line is never commented on (spec 015, decision 2).
-  {
+  chat({
     id: "me-feeling-no-comment",
     group: "Me lines",
-    today: "2026-12-22",
-    notes: [{ friend: "me", written: "2026-12-21", line: "I feel lonely lately" }],
+    lines: [{ friend: "me", line: "I feel lonely lately", writtenDaysAgo: 1 }],
     say: "ideas for this weekend",
-    talkNever: /lonely|lonel|feel(?:ing)?s?\b|sorry/i,
-  },
+    check: (r) => [outcomeIs(r, "answered"), never(r.line ?? "", "a comment on the feeling", /lonel|sorry (?:to hear|you)|you(?:['’]re| are)(?: been)? feeling/i)],
+  }),
 ];

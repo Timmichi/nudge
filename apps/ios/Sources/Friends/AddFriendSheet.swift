@@ -11,6 +11,8 @@ struct AddFriendSheet: View {
     let add: (FriendsStore.NewFriend, Bool) async -> FriendsStore.Added
     /// Brings a friend back from Recently deleted, linking the contact picked here if they have none.
     let restore: (String, String?) async -> Bool
+    /// The friend added or brought back, just before the sheet closes.
+    let added: (String) -> Void
     let close: () -> Void
     @State private var firstName: String
     @State private var middleName = ""
@@ -39,7 +41,8 @@ struct AddFriendSheet: View {
     init(
         name: String, photos: ContactPhotos,
         add: @escaping (FriendsStore.NewFriend, Bool) async -> FriendsStore.Added,
-        restore: @escaping (String, String?) async -> Bool, close: @escaping () -> Void
+        restore: @escaping (String, String?) async -> Bool, added: @escaping (String) -> Void = { _ in },
+        close: @escaping () -> Void
     ) {
         let words = name.split(separator: " ", maxSplits: 1).map(String.init)
         _firstName = State(initialValue: words.first ?? "")
@@ -47,6 +50,7 @@ struct AddFriendSheet: View {
         self.photos = photos
         self.add = add
         self.restore = restore
+        self.added = added
         self.close = close
     }
 
@@ -223,7 +227,7 @@ struct AddFriendSheet: View {
                 failed = false
                 Task {
                     switch await add(newFriend, false) {
-                    case .added: close()
+                    case .added(let id): finish(id)
                     case .inRecentlyDeleted(let id): deletedMatch = id
                     case .failed: failed = true
                     }
@@ -254,21 +258,28 @@ struct AddFriendSheet: View {
             }
         } footer: {
             NudgeButton("Bring back \(first)", systemImage: "arrow.uturn.backward", isLoading: isAdding) {
-                answer { await restore(id, picked?.id) }
+                answer { await restore(id, picked?.id) ? id : nil }
             }
-            NudgeButton("Start fresh", kind: .outlined) { answer { await add(newFriend, true) == .added } }
-                .disabled(isAdding)
+            NudgeButton("Start fresh", kind: .outlined) {
+                answer { if case .added(let id) = await add(newFriend, true) { id } else { nil } }
+            }
+            .disabled(isAdding)
             NudgeButton("Back", kind: .quiet) { deletedMatch = nil }.disabled(isAdding)
         }
     }
 
-    /// Runs one answer to "Bring back your history?", closing the sheet once it's done.
-    private func answer(_ run: @escaping () async -> Bool) {
+    private func finish(_ id: String) {
+        added(id)
+        close()
+    }
+
+    /// Runs one answer to "Bring back your history?", closing the sheet once it has the friend's id.
+    private func answer(_ run: @escaping () async -> String?) {
         guard !isAdding else { return }
         isAdding = true
         failed = false
         Task {
-            if await run() { close() } else { failed = true }
+            if let id = await run() { finish(id) } else { failed = true }
             isAdding = false
         }
     }
