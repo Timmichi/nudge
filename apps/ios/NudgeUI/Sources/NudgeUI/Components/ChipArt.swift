@@ -119,7 +119,7 @@ struct FlameArt: View {
 }
 
 /// The star, wherever stars show (Tim, 2026-12-13: "The star should look the same everywhere"): the drawn rainbow
-/// star, still. The header's chip glows it (`GlowingStar`); a pill puts it in its words (`RainbowStar.inline`).
+/// star, still. The header's chip glows it (`GlowingStar`); a line of words holds it (`RainbowStar.words`).
 public struct RainbowStar: View {
     @ScaledMetric private var scaled: CGFloat
     private let size: CGFloat
@@ -142,11 +142,17 @@ public struct RainbowStar: View {
 
     /// The star as an image a `Text` can hold, `size` points square, so it wraps with the words around it.
     /// Text draws an image at its own size, so this one is drawn at the size asked for.
-    @MainActor public static func inline(size: CGFloat) -> Image {
+    @MainActor static func inline(size: CGFloat) -> Image {
         guard let art = UIImage(named: "star", in: .module, with: nil) else { return Image(systemName: "star.fill") }
         let side = CGSize(width: size, height: size)
         let drawn = UIGraphicsImageRenderer(size: side).image { _ in art.draw(in: CGRect(origin: .zero, size: side)) }
         return Image(uiImage: drawn).renderingMode(.original)
+    }
+
+    /// The star inside a line of words. Text sits an image on the baseline; lowered so the star centres on the words'
+    /// capitals.
+    @MainActor public static func words(size: CGFloat) -> Text {
+        Text(inline(size: size)).baselineOffset(-size * 0.16)
     }
 }
 

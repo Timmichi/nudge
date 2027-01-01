@@ -65,18 +65,29 @@ struct MoveCost: Equatable {
 /// The cost as it shows above the Day page's button: an icon for what it is, then the line, in ink.
 struct MoveCostLine: View {
     let cost: MoveCost
+    /// As tall as the line's capitals, growing with the text size.
+    @ScaledMetric(relativeTo: .body) private var starSize: CGFloat = 16
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
             Image(systemName: icon).foregroundStyle(NudgeColor.inkSoft)
                 // One column for every icon, so the words always start in the same place.
                 .frame(width: 20).accessibilityHidden(true)
-            Text(cost.line).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+            words.font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(cost.line.replacingOccurrences(of: "★", with: "stars"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("move-cost")
+    }
+
+    /// The line, with the drawn star where its ★ is.
+    private var words: Text {
+        guard let mark = cost.line.range(of: "★") else { return Text(cost.line) }
+        let before = String(cost.line[..<mark.lowerBound])
+        let after = String(cost.line[mark.upperBound...])
+        return Text("\(before)\(RainbowStar.words(size: starSize))\(after)")
     }
 
     private var icon: String {

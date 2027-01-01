@@ -91,8 +91,7 @@ public struct Toast: View {
 
     /// The star and its number, with a no-break space so a line never ends between them.
     private var earned: Text? {
-        // Text sits an image on the baseline; lowered so the star centres on the words' capitals.
-        let starArt = Text(RainbowStar.inline(size: starSize)).baselineOffset(-starSize * 0.16)
+        let starArt = RainbowStar.words(size: starSize)
         guard let stars, stars > 0 else { return star ? starArt : nil }
         // Only the number takes the pill's tint, so nothing can paint the star one colour.
         let count = Text("+\(stars)").foregroundStyle(isGold ? words : NudgeColor.gold)
