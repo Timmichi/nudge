@@ -173,7 +173,8 @@
               "play",
               "give",
               "help",
-              "meet_up"
+              "meet_up",
+              "pray_for_them"
             ]
           },
           "stars": {
@@ -700,7 +701,8 @@
               "play",
               "give",
               "help",
-              "meet_up"
+              "meet_up",
+              "pray_for_them"
             ]
           },
           "place": {
@@ -926,7 +928,8 @@
                         "play",
                         "give",
                         "help",
-                        "meet_up"
+                        "meet_up",
+                        "pray_for_them"
                       ]
                     },
                     "friendIds": {
@@ -1011,7 +1014,8 @@
                         "play",
                         "give",
                         "help",
-                        "meet_up"
+                        "meet_up",
+                        "pray_for_them"
                       ]
                     },
                     "friendIds": {
@@ -1099,7 +1103,8 @@
               "play",
               "give",
               "help",
-              "meet_up"
+              "meet_up",
+              "pray_for_them"
             ]
           },
           "regularId": {
@@ -1312,7 +1317,8 @@
               "play",
               "give",
               "help",
-              "meet_up"
+              "meet_up",
+              "pray_for_them"
             ]
           },
           "stars": {
@@ -1839,7 +1845,8 @@
               "play",
               "give",
               "help",
-              "meet_up"
+              "meet_up",
+              "pray_for_them"
             ]
           },
           "place": {
@@ -2065,7 +2072,8 @@
                         "play",
                         "give",
                         "help",
-                        "meet_up"
+                        "meet_up",
+                        "pray_for_them"
                       ]
                     },
                     "friendIds": {
@@ -2150,7 +2158,8 @@
                         "play",
                         "give",
                         "help",
-                        "meet_up"
+                        "meet_up",
+                        "pray_for_them"
                       ]
                     },
                     "friendIds": {
@@ -2238,7 +2247,8 @@
               "play",
               "give",
               "help",
-              "meet_up"
+              "meet_up",
+              "pray_for_them"
             ]
           },
           "regularId": {
@@ -2462,6 +2472,20 @@
                         "stillOpenAt",
                         "checkInWarningOn"
                       ]
+                    },
+                    "hiddenKinds": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "play",
+                          "give",
+                          "help",
+                          "think_of_them",
+                          "pray_for_them"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -2630,6 +2654,20 @@
                         "stillOpenAt",
                         "checkInWarningOn"
                       ]
+                    },
+                    "hiddenKinds": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "play",
+                          "give",
+                          "help",
+                          "think_of_them",
+                          "pray_for_them"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -2689,8 +2727,8 @@
       },
       "patch": {
         "operationId": "patchMe",
-        "summary": "Change your notification settings",
-        "description": "Changes only the settings sent. 404 until the first PUT /v1/me makes your account.",
+        "summary": "Change your notification settings, or the ways to catch up you turned off",
+        "description": "Changes only the settings sent; hiddenKinds replaces the whole list. 404 until the first PUT /v1/me makes your account.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2719,11 +2757,22 @@
                         "type": "boolean"
                       }
                     }
+                  },
+                  "hiddenKinds": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "play",
+                        "give",
+                        "help",
+                        "think_of_them",
+                        "pray_for_them"
+                      ]
+                    }
                   }
-                },
-                "required": [
-                  "notifications"
-                ]
+                }
               }
             }
           }
@@ -2801,6 +2850,20 @@
                         "stillOpenAt",
                         "checkInWarningOn"
                       ]
+                    },
+                    "hiddenKinds": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "play",
+                          "give",
+                          "help",
+                          "think_of_them",
+                          "pray_for_them"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -4088,7 +4151,8 @@
                               "play",
                               "give",
                               "help",
-                              "meet_up"
+                              "meet_up",
+                              "pray_for_them"
                             ]
                           },
                           "stars": {
@@ -4240,7 +4304,8 @@
                                     "play",
                                     "give",
                                     "help",
-                                    "meet_up"
+                                    "meet_up",
+                                    "pray_for_them"
                                   ]
                                 },
                                 "stars": {
@@ -4878,7 +4943,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "day": {
@@ -5105,7 +5171,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "day": {
@@ -5443,7 +5510,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "place": {
@@ -6662,7 +6730,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "text": {
@@ -7930,7 +7999,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "words": {
@@ -14198,7 +14268,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "place": {
@@ -14434,7 +14505,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "place": {
@@ -15125,7 +15197,8 @@
                               "play",
                               "give",
                               "help",
-                              "meet_up"
+                              "meet_up",
+                              "pray_for_them"
                             ]
                           },
                           "stars": {
@@ -16859,7 +16932,8 @@
                       "play",
                       "give",
                       "help",
-                      "meet_up"
+                      "meet_up",
+                      "pray_for_them"
                     ]
                   },
                   "after": {
@@ -17217,6 +17291,11 @@
                           "maximum": 9007199254740991
                         },
                         "meet_up": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pray_for_them": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
@@ -17873,7 +17952,8 @@
                               "play",
                               "give",
                               "help",
-                              "meet_up"
+                              "meet_up",
+                              "pray_for_them"
                             ]
                           },
                           "day": {
@@ -18272,7 +18352,8 @@
                             "play",
                             "give",
                             "help",
-                            "meet_up"
+                            "meet_up",
+                            "pray_for_them"
                           ]
                         },
                         "friendIds": {

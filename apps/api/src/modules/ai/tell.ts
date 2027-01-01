@@ -5,7 +5,7 @@
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
-import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
+import { suggestedKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome, reminderDay } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
@@ -420,7 +420,7 @@ const PromiseForm = z.object({
   time: z.string(),
   timeWords: z.string(),
   friends: z.array(PersonForm),
-  countsAs: z.enum(countsAsKinds),
+  countsAs: z.enum(suggestedKinds),
   pings: z.array(PingForm),
   needed: z.array(z.enum(["what", "day", "friends"])),
 });
@@ -440,7 +440,7 @@ const NoteForm = z.object({ kind: z.literal("note"), line: z.string(), friend: P
 const IdeaForm = z.object({
   text: z.string(),
   details: z.string(),
-  countsAs: z.enum(countsAsKinds),
+  countsAs: z.enum(suggestedKinds),
   friends: z.array(z.string()).describe("The refs of the friends it's for"),
 });
 const CardForms = z.array(z.union([PromiseForm, ReminderForm, NoteForm]));

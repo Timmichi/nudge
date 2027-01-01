@@ -15,8 +15,11 @@ const StarsSheet = z.object({
   // This week's, Monday to Sunday, against weekLimit (400).
   week: z.int(),
   weekLimit: z.int(),
-  // What each kind earns for a friend.
-  values: z.object(Object.fromEntries(countsAsKinds.map((k) => [k, z.int()])) as Record<(typeof countsAsKinds)[number], z.ZodInt>),
+  // What each kind earns for a friend. pray_for_them is always sent; optional so an app that expects it can still read
+  // an answer from a server older than it.
+  values: z
+    .object(Object.fromEntries(countsAsKinds.map((k) => [k, z.int()])) as Record<(typeof countsAsKinds)[number], z.ZodInt>)
+    .partial({ pray_for_them: true }),
   // Always 10: read by app builds from before every promise was for a friend; goes once none is in use.
   yourself: z.int(),
 });

@@ -1,4 +1,5 @@
 import type pg from "pg";
+import type { HideableKind } from "../../rules/stars.js";
 
 // Settings › Notifications (specs/012-reminders, spec 9 and 10): the evening review and Due today (stillOpen*),
 // each with its switch and time (HH:MM), and Last day for your flame (checkInWarningOn), the flame's two's switch.
@@ -52,6 +53,14 @@ export interface Account {
   // Nudge paused for you until then (3 harmful messages in a Nudge day, decision 9); null when it never was.
   agentPausedUntil: Date | null;
   notifications: Notifications;
+  // The ways to catch up you turned off (specs/022-ways-to-catch-up). Pray for them until you turn it on.
+  hiddenKinds: HideableKind[];
+}
+
+// What PATCH /v1/me can change. Left out, a setting stays as it was.
+export interface SettingsChange {
+  notifications?: { [K in keyof Notifications]?: Notifications[K] | undefined } | undefined;
+  hiddenKinds?: HideableKind[] | undefined;
 }
 
 // Your account row. Only these routes read or write it, and always by your own id: no query here takes an id
@@ -63,7 +72,7 @@ export interface UserStore {
   // ones saved stay.
   saveTimeZone(id: string, timeZone: string, now: Date, hopes?: Hope[]): Promise<Account>;
   // Changes only the settings given; null when you have no account yet.
-  saveNotifications(id: string, changes: { [K in keyof Notifications]?: Notifications[K] | undefined }): Promise<Account | null>;
+  saveSettings(id: string, changes: SettingsChange): Promise<Account | null>;
   // Deletes your account row and, through ON DELETE CASCADE, every row of yours. Deleting an account that's
   // already gone is fine.
   remove(id: string): Promise<void>;
@@ -77,7 +86,7 @@ export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): Us
   const columns = `id, time_zone as "timeZone", hopes, ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
     ${CONSENTED_SQL} as "agentConsent", ${SEARCH_CONSENTED_SQL} as "searchConsent", agent_paused_until as "agentPausedUntil",
     json_build_object('reviewOn', review_on, 'reviewAt', to_char(review_at, 'HH24:MI'), 'stillOpenOn', still_open_on,
-      'stillOpenAt', to_char(still_open_at, 'HH24:MI'), 'checkInWarningOn', check_in_warning_on) as notifications`;
+      'stillOpenAt', to_char(still_open_at, 'HH24:MI'), 'checkInWarningOn', check_in_warning_on) as notifications, hidden_kinds as "hiddenKinds"`;
   return {
     async find(id) {
       const result = await pool.query<Account>(`select ${columns} from users where id = $1`, [id]);
@@ -95,13 +104,13 @@ export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): Us
       if (row === undefined) throw new Error("saving the account returned no row");
       return row;
     },
-    async saveNotifications(id, c) {
+    async saveSettings(id, { notifications: c = {}, hiddenKinds }) {
       const result = await pool.query<Account>(
         `update users set review_on = coalesce($2, review_on), review_at = coalesce($3::time, review_at),
            still_open_on = coalesce($4, still_open_on), still_open_at = coalesce($5::time, still_open_at),
-           check_in_warning_on = coalesce($6, check_in_warning_on)
+           check_in_warning_on = coalesce($6, check_in_warning_on), hidden_kinds = coalesce($7::text[], hidden_kinds)
          where id = $1 returning ${columns}`,
-        [id, c.reviewOn ?? null, c.reviewAt ?? null, c.stillOpenOn ?? null, c.stillOpenAt ?? null, c.checkInWarningOn ?? null],
+        [id, c.reviewOn ?? null, c.reviewAt ?? null, c.stillOpenOn ?? null, c.stillOpenAt ?? null, c.checkInWarningOn ?? null, hiddenKinds ?? null],
       );
       return result.rows[0] ?? null;
     },

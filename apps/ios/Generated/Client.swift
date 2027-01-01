@@ -277,9 +277,9 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Change your notification settings
+    /// Change your notification settings, or the ways to catch up you turned off
     ///
-    /// Changes only the settings sent. 404 until the first PUT /v1/me makes your account.
+    /// Changes only the settings sent; hiddenKinds replaces the whole list. 404 until the first PUT /v1/me makes your account.
     ///
     /// - Remark: HTTP `PATCH /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)`.

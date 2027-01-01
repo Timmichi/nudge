@@ -226,7 +226,7 @@ export interface Written {
 
 // A nudge the AI wrote, as it may reach a bubble, or null when it breaks a rule. The same limits the API puts on a
 // title (modules/promises/routes.ts: trimmed, in NFC, 1 to 40 characters), on one line (no control characters or line
-// separators), and one of the seven kinds.
+// separators), and one of the kinds.
 export function checkWritten(written: Written): (Written & { countsAs: CountsAs }) | null {
   const text = written.text.trim().normalize("NFC");
   const kind = countsAsKinds.find((k) => k === written.countsAs);

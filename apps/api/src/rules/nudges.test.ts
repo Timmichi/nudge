@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fallbackFor, fallbacks } from "./fallbacks.js";
 import { birthdayNudgesToCome, checkWritten, firstPassing, nightNudges, noteKey, nudgesFor, quoteIn, type NightFriend, type NoteWanted, type OnBoard } from "./nudges.js";
-import { countsAsKinds } from "./stars.js";
+import { suggestedKinds } from "./stars.js";
 import { titleFits } from "./title.js";
 
 // specs/006-nudges "Example rows": Noah weekly, last caught up Mon Dec 7, so due Mon Dec 14;
@@ -327,7 +327,7 @@ describe("the checks on a nudge Nudge wrote", () => {
 describe("the hand-written list", () => {
   // Break: a hand-written nudge that a bubble would refuse, or a kind with too few or too many (3 to 5 each).
   it("has 3 to 5 for every kind, each a title that fits", () => {
-    for (const kind of countsAsKinds) {
+    for (const kind of suggestedKinds) {
       expect(fallbacks[kind].length).toBeGreaterThanOrEqual(3);
       expect(fallbacks[kind].length).toBeLessThanOrEqual(5);
       for (const text of fallbacks[kind]) expect(titleFits(text)).toBe(true);

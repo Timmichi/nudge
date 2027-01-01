@@ -2,12 +2,20 @@
 // clock. Days are your local dates (YYYY-MM-DD). The Kept your word bonus is src/rules/promises.ts.
 import { addDays, dayNumber } from "./today.js";
 
-export const countsAsKinds = ["text", "call", "think_of_them", "play", "give", "help", "meet_up"] as const;
+// The kinds Nudge suggests by itself. Pray for them is only ever picked by you: most people have it off.
+export const suggestedKinds = ["text", "call", "think_of_them", "play", "give", "help", "meet_up"] as const;
+export type SuggestedKind = (typeof suggestedKinds)[number];
+export const countsAsKinds = [...suggestedKinds, "pray_for_them"] as const;
 export type CountsAs = (typeof countsAsKinds)[number];
+
+// The kinds you can turn off in Settings (specs/022-ways-to-catch-up): all but Text, Call and Meet up.
+export const hideableKinds = ["play", "give", "help", "think_of_them", "pray_for_them"] as const;
+export type HideableKind = (typeof hideableKinds)[number];
 
 const starsByKind: Record<CountsAs, number> = {
   text: 10,
   think_of_them: 10,
+  pray_for_them: 10,
   call: 20,
   play: 20,
   give: 40,

@@ -2,9 +2,9 @@
 // help (the cap reached, Anthropic down, a refusal, a bad answer), so a rhythm nudge always comes. Verb first, under
 // 40 characters, no names (the chip already shows who). Each kind's words follow the pick order in
 // nudge-rebuild-spec ("Counts as"): a thing changes hands is Give, a job for them is Help, and so on.
-import type { CountsAs } from "./stars.js";
+import type { SuggestedKind } from "./stars.js";
 
-export const fallbacks: Record<CountsAs, readonly string[]> = {
+export const fallbacks: Record<SuggestedKind, readonly string[]> = {
   text: [
     "Send them a photo from your day",
     "Text them a song you've had on repeat",
@@ -24,10 +24,10 @@ export const fallbacks: Record<CountsAs, readonly string[]> = {
 };
 
 // The list in turn, one kind after another, so the kinds take turns.
-const inTurn: { text: string; countsAs: CountsAs }[] = (() => {
-  const kinds = Object.keys(fallbacks) as CountsAs[];
+const inTurn: { text: string; countsAs: SuggestedKind }[] = (() => {
+  const kinds = Object.keys(fallbacks) as SuggestedKind[];
   const longest = Math.max(...kinds.map((k) => fallbacks[k].length));
-  const all: { text: string; countsAs: CountsAs }[] = [];
+  const all: { text: string; countsAs: SuggestedKind }[] = [];
   for (let i = 0; i < longest; i += 1) {
     for (const countsAs of kinds) {
       const text = fallbacks[countsAs][i];
@@ -41,7 +41,7 @@ const inTurn: { text: string; countsAs: CountsAs }[] = (() => {
 // last of the list among them, passing over any among them, so the whole list comes round in turn. The list is longer
 // than 10, so one is always free. `tonight` holds the nudges already given to other friends tonight: they are passed
 // over too while another is free.
-export function fallbackFor(recent: string[], tonight: string[] = []): { text: string; countsAs: CountsAs } {
+export function fallbackFor(recent: string[], tonight: string[] = []): { text: string; countsAs: SuggestedKind } {
   const last10 = recent.slice(0, 10);
   const lastUsed = last10.map((text) => inTurn.findIndex((f) => f.text === text)).find((i) => i >= 0) ?? -1;
   const order = [...inTurn.slice(lastUsed + 1), ...inTurn.slice(0, lastUsed + 1)];

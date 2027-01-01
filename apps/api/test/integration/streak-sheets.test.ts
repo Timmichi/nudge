@@ -42,7 +42,7 @@ describe("GET /v1/stars", () => {
   // The total has Sam's 100 too, your first
   // friend. Break: last week's stars in this week's, the 100 counted in the week, or a value that isn't the spec's.
   it("gives this week's stars against 400, all of them, and what each kind earns", async () => {
-    const values = { text: 10, call: 20, think_of_them: 10, play: 20, give: 40, help: 40, meet_up: 40 };
+    const values = { text: 10, call: 20, think_of_them: 10, play: 20, give: 40, help: 40, meet_up: 40, pray_for_them: 10 };
     expect((await call(a, "GET", "/v1/stars")).json()).toEqual({ total: 140, week: 40, weekLimit: 400, values, yourself: 10 });
     accounts.clock.now = at("2026-12-14T09:00:00Z"); // the next Monday
     expect((await call(a, "GET", "/v1/stars")).json()).toMatchObject({ total: 140, week: 0 });

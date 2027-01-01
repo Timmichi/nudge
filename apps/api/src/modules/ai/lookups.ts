@@ -5,7 +5,7 @@
 import type { Tool } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { askedDays, type DayRange, type Toward } from "../../rules/asked-days.js";
-import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
+import { suggestedKinds, type CountsAs } from "../../rules/stars.js";
 import { dayNumber } from "../../rules/today.js";
 
 const WORDS_MOST = 5;
@@ -50,7 +50,7 @@ const inputs = {
     states: z
       .array(z.enum(promiseStates))
       .describe("Only promises in these states, or [] for all. broken: missed by the user. they_cancelled: the friend cancelled. moved: its day was changed."),
-    kinds: z.array(z.enum(countsAsKinds)).describe("Only promises that count as these kinds, or [] for all."),
+    kinds: z.array(z.enum(suggestedKinds)).describe("Only promises that count as these kinds, or [] for all."),
     words: z
       .string()
       .trim()

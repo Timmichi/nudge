@@ -237,6 +237,7 @@ extension Components {
                 case give = "give"
                 case help = "help"
                 case meet_up = "meet_up"
+                case pray_for_them = "pray_for_them"
             }
             /// - Remark: Generated from `#/components/schemas/BubbleInput/countsAs`.
             internal var countsAs: Components.Schemas.BubbleInput.countsAsPayload
@@ -993,6 +994,7 @@ extension Components {
                 case give = "give"
                 case help = "help"
                 case meet_up = "meet_up"
+                case pray_for_them = "pray_for_them"
             }
             /// - Remark: Generated from `#/components/schemas/RegularInput/countsAs`.
             internal var countsAs: Components.Schemas.RegularInput.countsAsPayload?
@@ -1298,6 +1300,7 @@ extension Components {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.countsAsPayload?
@@ -1463,6 +1466,7 @@ extension Components {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload.countsAsPayload
@@ -1607,6 +1611,7 @@ extension Components {
                 case give = "give"
                 case help = "help"
                 case meet_up = "meet_up"
+                case pray_for_them = "pray_for_them"
             }
             /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/countsAs`.
             internal var countsAs: Components.Schemas.CheckInQuestionInput.countsAsPayload
@@ -1938,6 +1943,7 @@ extension Components {
                 case give = "give"
                 case help = "help"
                 case meet_up = "meet_up"
+                case pray_for_them = "pray_for_them"
             }
             /// - Remark: Generated from `#/components/schemas/Bubble/countsAs`.
             internal var countsAs: Components.Schemas.Bubble.countsAsPayload
@@ -2694,6 +2700,7 @@ extension Components {
                 case give = "give"
                 case help = "help"
                 case meet_up = "meet_up"
+                case pray_for_them = "pray_for_them"
             }
             /// - Remark: Generated from `#/components/schemas/Regular/countsAs`.
             internal var countsAs: Components.Schemas.Regular.countsAsPayload?
@@ -2999,6 +3006,7 @@ extension Components {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.countsAsPayload?
@@ -3164,6 +3172,7 @@ extension Components {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload.countsAsPayload
@@ -3308,6 +3317,7 @@ extension Components {
                 case give = "give"
                 case help = "help"
                 case meet_up = "meet_up"
+                case pray_for_them = "pray_for_them"
             }
             /// - Remark: Generated from `#/components/schemas/CheckInQuestion/countsAs`.
             internal var countsAs: Components.Schemas.CheckInQuestion.countsAsPayload

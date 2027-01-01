@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { hideableKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { Clock } from "../reminders/shape.js";
 import { canonicalTimeZone } from "./time-zone.js";
@@ -22,6 +23,9 @@ const Notifications = z.object({
 // "What are you hoping for?" in the first setup (specs/019-first-setup).
 const Hopes = z.array(z.enum(hopeChoices)).max(hopeChoices.length);
 
+// Settings › Ways to catch up (specs/022-ways-to-catch-up): the ones you turned off.
+const HiddenKinds = z.array(z.enum(hideableKinds)).max(hideableKinds.length);
+
 export const Me = z.object({
   id: z.string(),
   timeZone: z.string(),
@@ -35,14 +39,17 @@ export const Me = z.object({
   // Nudge paused for you until then (decision 9); left out when it never was.
   agentPausedUntil: z.iso.datetime().optional(),
   notifications: Notifications,
+  // Always sent; optional for the same reason as searchConsent.
+  hiddenKinds: HiddenKinds.optional(),
 });
-const present = ({ id, timeZone, hopes, agentConsent, searchConsent, agentPausedUntil, notifications }: Account): z.infer<typeof Me> => ({
+const present = ({ id, timeZone, hopes, agentConsent, searchConsent, agentPausedUntil, notifications, hiddenKinds }: Account): z.infer<typeof Me> => ({
   id,
   timeZone,
   hopes,
   agentConsent,
   searchConsent,
   notifications,
+  hiddenKinds,
   ...(agentPausedUntil === null ? {} : { agentPausedUntil: agentPausedUntil.toISOString() }),
 });
 const NotFound = z.object({ error: z.literal("not_found") });
@@ -51,7 +58,9 @@ const BadRequest = z.object({ error: z.enum(["bad_time_zone", "bad_request"]) })
 // Left out, the hopes saved stay: the app sends only the time zone each time it opens.
 const SaveMe = z.object({ timeZone: z.string().min(1).max(64), hopes: Hopes.optional() });
 // Only the settings sent change.
-const ChangeMe = z.object({ notifications: Notifications.partial() });
+const ChangeMe = z
+  .object({ notifications: Notifications.partial().optional(), hiddenKinds: HiddenKinds.optional() })
+  .refine((c) => c.notifications !== undefined || c.hiddenKinds !== undefined);
 const TryAgain = z.object({ error: z.literal("try_again") });
 // apple_code_needed: no code sent; apple_code_refused: Apple said no to it (expired or already used): confirm again.
 const DeleteRefused = z.object({ error: z.enum(["bad_request", "apple_code_needed", "apple_code_refused"]) });
@@ -117,15 +126,15 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null, clo
       {
         schema: {
           operationId: "patchMe",
-          summary: "Change your notification settings",
-          description: "Changes only the settings sent. 404 until the first PUT /v1/me makes your account.",
+          summary: "Change your notification settings, or the ways to catch up you turned off",
+          description: "Changes only the settings sent; hiddenKinds replaces the whole list. 404 until the first PUT /v1/me makes your account.",
           security: [{ bearerAuth: [] }],
           body: ChangeMe,
           response: { 200: Me, 400: BadRequest, 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
-        const account = await users.saveNotifications(request.userId, request.body.notifications);
+        const account = await users.saveSettings(request.userId, request.body);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         return present(account);
       },

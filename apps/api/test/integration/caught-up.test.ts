@@ -35,6 +35,15 @@ afterAll(async () => {
 });
 
 describe("POST /v1/friends/:id/caught-up", () => {
+  // specs/022-ways-to-catch-up: Pray for them earns 10, and it's taken even while it's off in Settings. Break: one of the
+  // database's checks (the bubble's or its star row's) not letting the new kind in.
+  it("takes Pray for them, and it earns 10", async () => {
+    const a = await signedUp("Europe/Paris");
+    const res = await caughtUp(a, await friend(a, "Sam"), { countsAs: "pray_for_them" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ bubble: { countsAs: "pray_for_them", stars: 10 } });
+  });
+
   // Break: not done, the wrong stars, the catch-up not written, missing from Today's done list, or paid twice.
   it("makes a done bubble today, pays its kind, catches Leo up, once", async () => {
     const id = randomUUID();

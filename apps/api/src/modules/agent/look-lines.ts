@@ -164,7 +164,7 @@ interface DaysFound {
 }
 
 const STATES: Record<string, string> = { open: "Still open", kept: "Kept", called_off: "Called off", broken: "Missed", they_cancelled: "They cancelled" };
-const KINDS: Record<string, string> = { meet_up: "Meet up", call: "Call", text: "Text", give: "Give", help: "Help", play: "Play", think_of_them: "Think of them" };
+const KINDS: Record<string, string> = { meet_up: "Meet up", call: "Call", text: "Text", give: "Give", help: "Help", play: "Play", think_of_them: "Think of them", pray_for_them: "Pray for them" };
 const times = (count: number): string => (count === 1 ? "once" : `${String(count)} times`);
 
 // What a look-up found, a line each, and how many there are in all. A phone number or email in one was hidden before it

@@ -56,6 +56,8 @@ model User {
   saveSentFor      DateTime?      @map("save_sent_for") @db.Date
   // What you hope for, picked in the first setup (specs/019-first-setup); empty when never asked.
   hopes            String[]       @default([])
+  // The ways to catch up turned off in Settings (specs/022-ways-to-catch-up).
+  hiddenKinds      String[]       @default(["pray_for_them"]) @map("hidden_kinds")
   aiCalls          AiCall[]
   starEvents       StarEvent[]
   checkInDays      CheckInDay[]
