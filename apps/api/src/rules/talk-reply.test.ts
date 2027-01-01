@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimsSave, fittedTalk, TALK_MAX, withoutTimeOffer, withPlainDates } from "./talk-reply.js";
+import { claimsSave, fittedTalk, openings, quotedMessages, TALK_MAX, withoutTimeOffer, withPlainDates } from "./talk-reply.js";
 
 // Spec 010, "Talk first": Nudge's own words are at most 400 characters, and code drops any that claim something was
 // saved, sent or done ("I've added…", "Saved"). Nothing is saved until the user taps the card's button. A dropped reply
@@ -271,6 +271,39 @@ describe("an offer of a promise, or of feedback, that waits for you", () => {
     claimsSave(piece.repeat(Math.ceil(8_000 / piece.length)));
     expect(performance.now() - from).toBeLessThan(3_000);
   });
+});
+
+// From /code-review: help with a text comes as one message in quotes.
+describe("a message in quotes, for the user to send", () => {
+  // Break: "I'll text you" in a message from the user to a friend read as Nudge's own promise, so the help is thrown away.
+  it.each(["You could send: \"I'll text you tomorrow, I've booked the table.\"", "Try “I'll remind you!” and see."])("claims nothing: %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  // Break: a claim of Nudge's own let through because a title, a button or a message is in quotes beside it.
+  it.each([
+    "I've added \"Dinner with Noah on Friday\".",
+    "You could send \"How did it go today?\" I've added a reminder.",
+    "Tap \"Save\". I've added \"Dinner\" too.",
+  ])("still catches %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
+  });
+
+  // Break: half a message shown, with its closing quote gone.
+  it("is never cut in the middle", () => {
+    const reply = "That's hard. Send \"I'm so sorry. Call me any time.\" I've added a reminder.";
+    expect(openings(reply)).toEqual([reply, "That's hard. Send \"I'm so sorry. Call me any time.\"", "That's hard."]);
+  });
+
+  // Break: a button or a title taken for a message.
+  it("is 3 words or more", () => {
+    expect(quotedMessages("Tap \"Save\" or “Add to notes”, then send “How are you?”")).toEqual(["How are you?"]);
+  });
+});
+
+// From /code-review. Break: "You got it!" left alone once the untrue "I've added it" after it is dropped.
+it.each(["You got it!", "Sure thing!", "On it!", "Consider it done!"])("keeps no opening after %s", (yes) => {
+  expect(openings(`${yes} I've added it.`)).toHaveLength(1);
 });
 
 describe("a talk reply over 400 characters", () => {

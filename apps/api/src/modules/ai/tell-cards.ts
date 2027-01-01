@@ -5,7 +5,7 @@
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
 import { birthdaySaid, type BirthdaySaid, type KnownBirthday } from "../../rules/birthday-words.js";
-import { agreedDay, agreedTime, dayFor, dayGuessed, inComingYear, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed, type CardDay } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, inComingYear, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed, withoutBy, type CardDay } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, MORNING, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -265,6 +265,29 @@ const timeRead = (form: { time: string | null; timeWords?: string | null }): str
   return words === null ? timeOf(form.time) : agreedTime(words, timeOf(form.time));
 };
 
+// A day's words apart from its time's: "Fri 7" beside "7" is Fri. Only when code can't read them whole ("Jan 7" is a day)
+// and what's left is a day ("every Friday until Jan 7" stays).
+function dayApart(day: string, timeWords: string | null | undefined, from: string): string {
+  const time = given(timeWords);
+  if (time === null || dayFor(day, from) !== null || !day.endsWith(` ${time}`)) return day;
+  const left = day.slice(0, -time.length).replace(/ (?:at )?$/, "");
+  return dayFor(left, from) === null ? day : left;
+}
+
+// A card's own day, apart from its time.
+export function dayOf(card: Exclude<CardForm, { kind: "note" }>, from: string): string | null {
+  const [day, timeWords] = card.kind === "promise" ? [card.day, card.timeWords] : [card.happensOn, card.pings[0]?.timeWords];
+  return day === null ? null : dayApart(day, timeWords, from);
+}
+
+// The card with its days apart from their times, and a ping's "2 hours before" written as its time too as no time.
+function daysApart(card: Exclude<CardForm, { kind: "note" }>, from: string): typeof card {
+  const pings = card.pings.map((p) =>
+    p.timeWords === p.day && / before$/i.test(p.day) ? { ...p, time: "", timeWords: "" } : { ...p, day: dayApart(p.day, p.timeWords, from) },
+  );
+  return card.kind === "reminder" ? { ...card, happensOn: dayOf(card, from), pings } : { ...card, day: dayOf(card, from), pings };
+}
+
 // The card with every date the model wrote in its right year (rules/day-words.ts, inComingYear).
 function inRightYear(card: Exclude<CardForm, { kind: "note" }>, from: string): typeof card {
   const right = (date: string | null | undefined, words: string | null): string | null => (date == null ? null : inComingYear(date, words ?? "", from));
@@ -285,7 +308,8 @@ function dateToCheck(words: string, asDate: string | null | undefined, from: str
 export function cardDays(cards: CardForm[], today: string): CardDay[] {
   return cards.flatMap((card) => {
     if (card.kind === "note" || (card.dayFromNote ?? 0) > 0) return [];
-    const [said, date] = card.kind === "promise" ? [card.day, given(card.dayAsDate)] : [card.happensOn, given(card.happensOnAsDate)];
+    const said = dayOf(card, today);
+    const date = given(card.kind === "promise" ? card.dayAsDate : card.happensOnAsDate);
     return said === null || date === null ? [] : [{ said, modelRead: inComingYear(date, said, today) }];
   });
 }
@@ -405,7 +429,7 @@ function withoutDayPings(card: ReminderForm, from: string, context: Context): Re
     const date = dateToCheck(p.day, p.dayAsDate, from, context);
     // The date the model gave the card's own day is that day, also when it miscounted it.
     const toCheck = date === given(happensOnAsDate) ? null : date;
-    return !/morning|before/i.test(`${p.day} ${happensOn ?? ""}`) && agreedDay(pingDayFor(p.day, from, day), toCheck, monthFirstIfThisMonth(p.day, from)) === day;
+    return !/morning|before/i.test(`${withoutBy(p.day)} ${withoutBy(happensOn ?? "")}`) && agreedDay(pingDayFor(p.day, from, day), toCheck, monthFirstIfThisMonth(p.day, from)) === day;
   };
   return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: pings.filter((p) => !untimed(p) || !onlyItsDay(p)) };
 }
@@ -493,7 +517,8 @@ function checkedCard(written: CardForm, context: Context, put: (text: string) =>
   // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
   const countsFrom = ({ dayFromNote }: { dayFromNote?: number | null }) =>
     dayFromNote == null || dayFromNote === 0 ? context.today : (context.noteDays[dayFromNote - 1] ?? null);
-  const dated = withBirthdays(inRightYear(written, countsFrom(written) ?? context.today), context);
+  const wordsFrom = countsFrom(written) ?? context.today;
+  const dated = withBirthdays(inRightYear(daysApart(written, wordsFrom), wordsFrom), context);
   const { card: form, repeats } = withRepeat(dated, countsFrom(dated), context, now);
   const from = countsFrom(form);
   const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context) : form;

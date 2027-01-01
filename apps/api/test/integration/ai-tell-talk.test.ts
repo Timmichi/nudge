@@ -169,6 +169,37 @@ describe("a talk answer", () => {
     expect((await results(user.id)).sort()).toEqual(["bad_answer", "ok"]);
   });
 
+  // Spec, "Talk first": one untrue sentence costs itself and what follows, never the answer before it. Break: the whole
+  // answer swapped for the can't-help line, or words that lean on the claim ("It will ping at 9") left standing.
+  it("keeps the sentences before an untrue one", async () => {
+    const user = await newUser();
+    const good = "Priya starts at Figma on Monday. A card would be a nice touch.";
+    for (const bad of ["I've added a reminder. It will ping at 9 AM.", "You've earned 40 stars with Priya."]) {
+      expect(await tell(talking(`${good} ${bad}`).ai, pool, user, ask("any thoughts?"), randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: good });
+    }
+  });
+
+  // From /code-review. Break: "Got it!" alone, so you believe the reminder exists.
+  it("keeps no opening that only agrees before a claim", async () => {
+    const user = await newUser();
+    for (const yes of ["Got it!", "Okay, dinner with Priya on Friday."]) {
+      expect(await tell(talking(`${yes} I've added a reminder.`).ai, pool, user, ask("dinner with Priya Friday"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    }
+    const news = await tell(talking("Great news for Priya! I've added a reminder.").ai, pool, user, ask("Priya got the job"), randomUUID(), NOW);
+    expect(news).toMatchObject({ line: "Great news for Priya!" });
+  });
+
+  // From the real-AI run of 2026-12-31. Break: "Why a note?" right after saving one gets the can't-help line.
+  it("may say why it made the card you saved a note, never a kind you didn't save", async () => {
+    const user = await newUser();
+    const after = { ...ask("Why a note?"), turns: [{ from: "you" as const, text: 'saved: note: "Priya got the Figma job"' }] };
+    const why = (kind: string) => `I made it a ${kind} because it already happened.`;
+    expect(await tell(talking(why("note")).ai, pool, user, after, randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: why("note") });
+    for (const untrue of [why("reminder"), "I made it a reminder because a note can't ping."]) {
+      expect(await tell(talking(untrue).ai, pool, user, after, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    }
+  });
+
   // Spec, "A saved card is done": asked about it, Nudge says you have it. Break: every "I saved it" dropped as untrue,
   // so "Why a note?" right after saving one got the can't-help line (staging, 2026-12-31).
   it("may say it's saved once you saved a card in this chat, but never of a new card", async () => {
@@ -213,6 +244,8 @@ describe("a talk answer", () => {
         expect(await say(words, dayAsDate)).toMatchObject({ line: "Here's a plan for Priya.", answer: { kind: "cards", cards: [card] } });
       }
     }
+    // The day with its time left on it is the same slip (from /code-review).
+    expect(await say("Make it a promise for Saturday?", "2027-01-02", "friday 7pm")).toMatchObject({ line: "Here's a plan for Priya.", answer: { kind: "cards", cards: [card] } });
     // Two days, both a day late: "Sunday" is the other card's own day, and "Jan 4" is nobody's.
     const two = (words: string, yours = "maybe help Priya move saturday and sunday?", read = [["saturday", "2027-01-03"], ["sunday", "2027-01-04"]]) => {
       const asked = { ...ask(yours), today: "2026-12-30", date: "2026-12-30", clock: now };

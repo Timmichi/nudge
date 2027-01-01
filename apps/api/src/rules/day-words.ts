@@ -143,8 +143,9 @@ export function addMonths(day: string, months: number): string {
 // tomorrow (question 2); "this weekend" is Saturday, or today said on a weekend (question 3), and "next weekend" next
 // week's Saturday. "in 2 weeks" counts from today. A date is taken as written, if it's today or later and within ten
 // years (a wrong year copied is no day). Anything else is null: the card then asks which day.
+// "by" or "before" a day is that day ("sign up before 1/9").
 export function dayFor(said: string, today: string): string | null {
-  const words = spoken(said);
+  const words = spoken(withoutBy(said));
   if (isDay(words)) return dayNumber(words) >= dayNumber(today) && dayNumber(words) - dayNumber(today) <= MOST_DAYS ? words : null;
   // A date as written, maybe after its weekday ("Friday Dec 18"): a weekday that isn't the date's is no day.
   const withWeekday = /^([a-z]+) (.+)$/.exec(words);
@@ -194,11 +195,13 @@ function spoken(said: string): string {
     .replace(/^([a-z]+) (?:of )?next week$/, "next $1");
 }
 
+export const withoutBy = (said: string): string => said.trim().replace(/^(?:by|before)\s+/i, "");
+
 // Words that cover more than one day, which dayFor reads as one: a weekend, a month alone, or weeks or months from now
 // ("this weekend" is Saturday, "in March" its 1st, "December 2027" too). The day is Nudge's guess, and the card shows it with a "?" (spec
 // 010, "A guessed day or time"). Words that name one day ("Saturday", "Dec 26", "in 3 days") aren't.
 export function dayGuessed(said: string): boolean {
-  const words = spoken(said);
+  const words = spoken(withoutBy(said));
   // A month alone or with its year ("in March", "December 2027").
   const month = MONTHS.has(words.replace(/^in /, "").replace(/ \d{4}$/, ""));
   return /^((this |the )?weekend|next weekend)$/.test(words) || month || /^in (\d+|[a-z]+) (week|month)s?$/.test(words);
@@ -245,7 +248,12 @@ export function pingDayFor(said: string, today: string, cardDay: string | null):
 // a day in the next one ("Saturday" on Dec 30, 2026 as 2026-01-02; Dec 28's real-AI run). A date gone by that comes
 // around again within a month of `from` is that one. Any other stays ("Noah had surgery March 5"), and so does one whose
 // words say its year or that it's behind you ("Jan 5, 2026", "last January").
+// A month alone ("2027-05" for "in 4 months") is code's day when that's in it.
 export function inComingYear(date: string, words: string, from: string): string {
+  if (/^\d{4}-\d{2}$/.test(date)) {
+    const read = dayFor(words, from);
+    return read?.startsWith(date) === true ? read : date;
+  }
   if (!isDay(date) || date >= from || /\b(?:\d{4}|last|ago)\b/i.test(words)) return date;
   const yearOn = addMonths(date, 12);
   return yearOn >= from && yearOn <= addMonths(from, 1) ? yearOn : date;
@@ -332,7 +340,7 @@ export function miscounted(modelRead: string, said: string, yours: string[], tod
 
 // The 1st of this month when the words are the month we're in alone ("in December" said in December), else null.
 export function monthFirstIfThisMonth(said: string, today: string): string | null {
-  const month = MONTHS.get(said.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:in|on) /, ""));
+  const month = MONTHS.get(withoutBy(said).toLowerCase().replace(/\s+/g, " ").replace(/^(?:in|on) /, ""));
   return month === Number(today.slice(5, 7)) ? `${today.slice(0, 8)}01` : null;
 }
 
