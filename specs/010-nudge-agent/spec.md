@@ -337,13 +337,16 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
 - **Light or the whole chat.** The light open shows the first time, after an hour with no message from you, and on a
   new Nudge day (from 3 AM). Within an hour of your last message, the pill opens the whole chat where you left off.
   An Ask Nudge pill always opens the whole chat with its card pinned, as today.
-- **The chat is a hazy glass** (Tim, 2026-12-23: "Also i feel like nudge chat should be a hazy glass"). Its page is a
-  strong blur of Today, under white at 42% going to 36% in light and #14161F at 70% in dark, with a bright edge:
-  glossy, never dull or grey. As the chat opens, Today's words fade out (the title and its chips, the row of days, the
-  words on the bubbles, the action bar and the tabs), so nothing dark sits behind the messages; the bubbles and faces
-  stay as soft colour. On the other tabs the whole list fades out. All of it comes back as it closes, in the same
+- **The chat is a see-through glass** (Tim, 2026-12-31: "isn't the background for this chat supposed to be a little
+  bit clear, like glass"; "i thought we had something more transaprent". It was a hazy glass from 2026-12-23, a
+  stronger blur under a thicker white, which came out grey). What's behind the chat is blurred by 20 points and shows
+  through white at 20% going to 25% in light and #14161F at 45% in dark, with a bright edge: on Today the sky's blue
+  comes through, and the bubbles and faces are soft shapes of colour. As the chat opens, Today's words fade out (the
+  title and its chips, the row of days, the words on the bubbles, the action bar and the tabs), so nothing dark sits
+  behind the messages. On the other tabs the whole list fades out. All of it comes back as it closes, in the same
   motion. Cards stay solid. The box, ⋯, Done and the chips are clear bright glass, and in light your own messages are a
-  deeper blue. With Reduce Transparency on, the chat is solid.
+  deeper blue (#A5C6F1), so they stand off the sky behind them. With Reduce Transparency on, the chat is solid and
+  nothing behind it is blurred.
 - **Soft glass at the edges** (Tim, 2026-12-22: "a modern blurred glass feel like Claude or Muse as you scroll, at
   the top and bottom edges. It should be elegant, not annoying"). Messages scrolling under the header (Nudge, ⋯,
   Done) and under the box soften into a gentle blur that fades in over a short distance: no hard line, no dark band.
