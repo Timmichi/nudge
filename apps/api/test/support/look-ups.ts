@@ -12,7 +12,7 @@ export const NOW = new Date("2026-12-22T18:00:00Z");
 
 type State = "open" | "done" | "cancelled" | "missed" | "expired" | "friend_cancelled";
 // A promise already answered, one state for each friend.
-export async function promised(pool: pg.Pool, who: Signed, day: string, text: string, rows: [string, State][], { kind = "promise", countsAs = "meet_up", moved = false, nudgeType = null as string | null } = {}): Promise<string> {
+export async function promised(pool: pg.Pool, who: Pick<Signed, "id">, day: string, text: string, rows: [string, State][], { kind = "promise", countsAs = "meet_up", moved = false, nudgeType = null as string | null } = {}): Promise<string> {
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, first_day, promised_counts_as, moved_at, due_on)
      values ($1, $2, $3, $4, $5, case when $1 = 'promise' then $5::date end, case when $1 = 'promise' then $4 end, case when $6 then now() end, case when $2 = 'rhythm' then $5::date end) returning id`,

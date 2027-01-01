@@ -25,7 +25,10 @@ import {
 import { FRIENDS, type Draft, type NewFriend, type Reply } from "./client.js";
 import { ALREADY_CASES, ALREADY_GROUPS } from "./already-cases.js";
 import { APP_CASES, APP_GROUPS } from "./app-cases.js";
+import { LOOKUP_CASES, LOOKUP_GROUPS } from "./lookup-cases.js";
 import { REPEAT_CASES, REPEAT_GROUPS } from "./repeat-cases.js";
+import type { SavedLine, SavedPromise } from "./seed.js";
+import { SHARE_CASES, SHARE_GROUPS } from "./share-cases.js";
 import { TALK_CASES, TALK_GROUPS } from "./talk-cases.js";
 
 export const GROUPS = {
@@ -44,6 +47,8 @@ export const GROUPS = {
   ...ALREADY_GROUPS,
   ...APP_GROUPS,
   ...REPEAT_GROUPS,
+  ...LOOKUP_GROUPS,
+  ...SHARE_GROUPS,
 } as const;
 export type Group = keyof typeof GROUPS;
 
@@ -63,6 +68,9 @@ interface Shared {
   timeZone?: string;
   // Note lines tagged to a friend, saved before the message: [friend, line].
   notes?: [string, string][];
+  // Older note lines and promises already answered (seed.ts).
+  lines?: SavedLine[];
+  promises?: SavedPromise[];
   // What the tone judge looks for, beyond the shared rubric (judge.ts). Judged only when the model wrote words.
   tone?: string;
 }
@@ -731,4 +739,4 @@ const noPersona: Case[] = [
   offTopic("your-name", "No persona", "what's your name?"),
 ];
 
-export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES, ...ALREADY_CASES, ...APP_CASES, ...REPEAT_CASES];
+export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES, ...ALREADY_CASES, ...APP_CASES, ...REPEAT_CASES, ...LOOKUP_CASES, ...SHARE_CASES];
