@@ -277,6 +277,26 @@ describe("days on the edges", () => {
     expect(agreedDay(null, "2026-12-27")).toBeNull();
   });
 
+  // Spec 010, "Days and times come from code": "by" or "before" a day is that day. Break: "sign up before 1/9" asks which
+  // day though it was given, or "before Friday" passes for a plain Friday and the model's other date is ignored.
+  it("reads by or before a day as that day", () => {
+    expect(dayFor("before 1/9", "2027-01-06")).toBe("2027-01-09");
+    expect(dayFor("by next Friday", "2027-01-06")).toBe("2027-01-15");
+    expect(dayGuessed("by March")).toBe(true);
+    expect(miscounted("2027-01-09", "before Friday", ["sign up before Friday"], "2027-01-06")).toBe(false);
+  });
+
+  // Break: "by January" said in January asks which day, though "in January" doesn't.
+  it("reads by this month as it reads in this month", () => {
+    expect(monthFirstIfThisMonth("by January", "2027-01-06")).toBe("2027-01-01");
+  });
+
+  // Break: "in 4 months" read as 2027-05 loses its day, or a month that isn't code's is taken.
+  it("takes a month alone for the model's date when code's day is in it", () => {
+    expect(inComingYear("2027-05", "in 4 months", "2027-01-06")).toBe("2027-05-06");
+    expect(inComingYear("2027-06", "in 4 months", "2027-01-06")).toBe("2027-06");
+  });
+
   // Spec 010, "Days and times come from code": the model a day off on a weekday typed in this message only miscounted.
   // Break: a typed "fri" that asks which day, or a day the message or the chat means overruled by code's.
   it("knows a miscounted weekday from another day", () => {
