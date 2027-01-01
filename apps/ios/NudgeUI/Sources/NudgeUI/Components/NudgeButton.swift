@@ -80,7 +80,7 @@ public struct NudgeButton: View {
                 } else if let person {
                     FriendFace(name: person.name, photo: person.photo, size: NudgeButton.faceSize)
                 } else if let systemImage {
-                    Image(systemName: systemImage).font(font).accessibilityHidden(true)
+                    Image(symbol: systemImage).font(font).accessibilityHidden(true)
                 }
                 if let detail {
                     VStack(alignment: kind == .choice ? .center : .leading, spacing: 1) {

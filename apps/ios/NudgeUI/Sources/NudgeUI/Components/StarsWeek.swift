@@ -65,7 +65,7 @@ public struct StarValues: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: NudgeSpace.m) {
                         // No bigger than its column, or at large text it covers the word and leaves the card.
-                        Image(systemName: row.systemImage).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                        Image(symbol: row.systemImage).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
                             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .frame(width: 22).accessibilityHidden(true)
                         Text(row.title).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
@@ -95,15 +95,9 @@ public struct StarValues: View {
 /// The stars side's week in its states, for previews and the gallery: early on, near the limit and full. The page
 /// itself is `StreakSheetStates(.stars)`.
 struct StarsSheetStates: View {
-    static let rows: [StarValues.Row] = [
-        .init(systemImage: "message", title: "Text", stars: 10),
-        .init(systemImage: "heart", title: "Think of them", stars: 20),
-        .init(systemImage: "phone", title: "Call", stars: 40),
-        .init(systemImage: "gamecontroller", title: "Play", stars: 40),
-        .init(systemImage: "gift", title: "Give", stars: 40),
-        .init(systemImage: "hand.raised", title: "Help", stars: 80),
-        .init(systemImage: "cup.and.saucer", title: "Meet up", stars: 80),
-    ]
+    static let rows: [StarValues.Row] = CountsAs.onAtFirst.map {
+        .init(systemImage: $0.systemImage, title: $0.title, stars: $0.stars)
+    }
 
     var body: some View {
         VStack(spacing: NudgeSpace.m) {
@@ -126,16 +120,6 @@ public struct StarsPageStates: View {
     let part: Part
 
     public init(_ part: Part = .page) { self.part = part }
-
-    private static let rows: [StarValues.Row] = [
-        .init(systemImage: "message", title: "Text", stars: 10),
-        .init(systemImage: "heart", title: "Think of them", stars: 10),
-        .init(systemImage: "phone", title: "Call", stars: 20),
-        .init(systemImage: "gamecontroller", title: "Play", stars: 20),
-        .init(systemImage: "gift", title: "Give", stars: 40),
-        .init(systemImage: "hand.raised", title: "Help", stars: 40),
-        .init(systemImage: "cup.and.saucer", title: "Meet up", stars: 40),
-    ]
 
     public var body: some View {
         switch part {
@@ -165,7 +149,7 @@ public struct StarsPageStates: View {
         } else {
             StarsWeek(week: 240, limit: 400)
         }
-        StarValues("Stars for each", rows: Self.rows)
+        StarValues("Stars for each", rows: StarsSheetStates.rows)
         RuleCard(
             promise: "Keep a promise: 10 more",
             words: "When you promised it on an earlier day. The biggest thing you do for a friend each day is what "

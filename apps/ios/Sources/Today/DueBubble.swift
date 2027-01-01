@@ -70,8 +70,3 @@ extension TodayBoard.Item {
     /// Mom" says 30). The API sends the two apart.
     var starsShown: Int { stars + (promise?.keptYourWord == true ? promise?.bonusStars ?? 0 : 0) }
 }
-
-extension CountsAs {
-    /// The stars each kind is worth, to look the most up.
-    static let worth = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.stars) })
-}

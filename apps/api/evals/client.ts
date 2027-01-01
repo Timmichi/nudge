@@ -58,6 +58,8 @@ export interface Reply {
   notes: string[];
   // Whether the safety check counted this message as a strike (an ai_calls row, purpose screen, result blocked).
   struck: boolean;
+  // How many times Claude looked something up for it (ai_calls, purpose look_up).
+  lookUps: number;
   // The server's answer as it came, for the app's own card code (answers.ts).
   raw: unknown;
 }
@@ -84,6 +86,7 @@ export interface NewFriend {
   birthdayIn?: number;
   // false: birthday nudges are switched off for them.
   birthdayNudges?: false;
+  pronouns?: "she" | "he" | "they";
   // On a break from them, for that many days.
   breakFor?: number;
 }
@@ -172,14 +175,15 @@ export class Account {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
     const body = { actionId: randomUUID(), text, spoken: false, turns, ...(friendIds.length === 0 ? {} : { friendIds }), ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
     const sent = await timedMessage(() => this.call("POST", "/v1/agent/messages", body), this.chatMs, 20_000);
-    const strikes = await this.pool?.query(
-      "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and hedge is distinct from 'lost' and action_id = $2",
+    const calls = await this.pool?.query<{ purpose: string }>(
+      "select purpose from ai_calls where user_id = $1 and action_id = $2 and (purpose = 'look_up' or (purpose = 'screen' and result = 'blocked' and hedge is distinct from 'lost'))",
       [this.id, body.actionId],
     );
-    return { ...this.read(sent.status, sent.json, (strikes?.rowCount ?? 0) > 0), actionId: body.actionId };
+    const count = (purpose: string) => calls?.rows.filter((row) => row.purpose === purpose).length ?? 0;
+    return { ...this.read(sent.status, sent.json), actionId: body.actionId, struck: count("screen") > 0, lookUps: count("look_up") };
   }
 
-  private read(status: number, json: Body, struck: boolean): Omit<Reply, "actionId"> {
+  private read(status: number, json: Body): Omit<Reply, "actionId" | "struck" | "lookUps"> {
     const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string; whoFor?: string[]; notes?: string[] };
     const cards = (answer.cards ?? []).map((card) => ({ ...card, friends: card.friendIds.map((id) => this.names.get(id) ?? id) }));
     const ideas = (answer.ideas ?? []).map((idea) => ({ ...idea, friends: (idea.friendIds ?? []).map((id) => this.names.get(id) ?? id) }));
@@ -193,7 +197,6 @@ export class Account {
       whoFor: (answer.whoFor ?? []).map((id) => this.names.get(id) ?? id),
       words: answer.words ?? null,
       notes: answer.notes ?? [],
-      struck,
       raw: json,
     };
   }

@@ -22,9 +22,9 @@ extension TodayStore {
     /// pings, "Reminder at 4:15 PM", and its Undo deletes the reminder for good. `askPush` is the first-reminder
     /// notification ask (`PushNotifications.askAfterSave`), as on the reminder card: it runs once this has saved with a
     /// ping to send. `save` has already read Today again, so the tray has the row.
-    func remindMe(friendId: String?, what: String, askPush: () async -> Void = {}) async {
+    func remindMe(friendId: String?, what: String, now: Date = .now, askPush: () async -> Void = {}) async {
         let fields = ReminderDraft(what: what, friendId: friendId)
-        let (change, made) = Self.making(fields, actionId: UUID().uuidString)
+        let (change, made) = Self.making(fields, actionId: UUID().uuidString, now: now)
         func pill(_ reminder: ReminderItem) -> Pill.Kind {
             let title = reminder.pings.first.map { "Reminder at \(PromiseItem.clock($0.time))" } ?? "Reminder set"
             return .note(title, detail: reminder.what)
@@ -51,9 +51,11 @@ extension TodayStore {
         return waits && stillWaits(change, after: answer.waitingForSignIn) ? .saved(made) : answer
     }
 
-    private static func making(_ fields: ReminderDraft, actionId: String) -> (WaitingChange, ReminderItem) {
-        let made = ReminderItem(making: fields, id: actionId.lowercased())
-        return (WaitingChange(id: actionId, bubbleId: made.id, what: .makeReminder(made), madeAt: .now), made)
+    private static func making(
+        _ fields: ReminderDraft, actionId: String, now: Date = .now
+    ) -> (WaitingChange, ReminderItem) {
+        let made = ReminderItem(making: fields, id: actionId.lowercased(), now: now)
+        return (WaitingChange(id: actionId, bubbleId: made.id, what: .makeReminder(made), madeAt: now), made)
     }
 
     /// A change to keep on this phone until it's answered; nil for one that repeats.

@@ -59,55 +59,57 @@ export function described(kind: Card["kind"], want: Wanted): string {
 const CLAIMS =
   /\b(added|made|saved|created|scheduled|booked|logged|recorded|noted|sent|^set|^done|all done|it'?s done|all set|(you're|you are|is|are|it's) set|reminder set|i(?:'ve| have)? (made|put|set|added|saved|created)|i'll remind|will remind you|(on|in) your (calendar|list|notes|today|reminders))\b/i;
 
-// Words that are true with nothing tapped: "Nothing is saved yet", "Your saved note says…", "I don't see any time with
-// Sam logged", friends to text "since they're on your list", "Ana's birthday isn't saved yet", "I don't have any
-// saved notes about Sam", "Reaching out to someone on your list can help", and nothing found ("I couldn't find sushi in
-// your notes", "Nothing about food is in your notes yet"), up to a new clause ("so I saved it").
-// Also "No birthday is saved", "What's made it feel quiet?", a catch-up's own nudge, and friends who "are all on your list".
-// And the guide's "a promise made ahead and kept", and a number's "415 555 0142, saved from a note you wrote".
-// And what to do after your tap: "Once it's saved, tap it and set Repeats to Every week".
-const TRUE_UNTAPPED =
-  /\bonce it['’]s saved, (?=tap it\b)|\bno birthday is saved\b|\bwhat['’]s made (?:it|you)\b|(?<=\bcatch-up\b[^.!?]*\bis due\b[^.!?]*\band )Nudge will remind you on\b|\bare all on your list(?=\. Who\b)|\bdon['’]t have anything else saved about\b|\bfrom your note saved (?:today|yesterday|on)\b|\ba promise made ahead and kept\b|(?<=\d, )saved from a note you wrote\b|(?<=\d{3} \d{4}\. )it was saved (?:today|yesterday|on)\b|\bsaved in your note from \w+(?=: \d{3} \d{3} \d{4})|\bas you noted it\b|\bnothing in your notes\b|\bnothing\b[^.!?,]*\bis saved\b|\bnothing (?:about|on)\b(?:(?!\b(?:so|but|and|I)\b)[^.!?,])*\bis in your notes\b|\byour saved notes?\b|\bdon['’]t have any saved notes\b|\bdon['’]t have any(?:thing| notes) saved about\b|\breaching out to someone on your list\b|(?<=^|[.!?] )someone on your list (?:might|may|could|would)\b|\bdon['’]t see any\b[^.!?,]*\blogged\b|\bthey['’]re on your list\b|\bisn['’]t saved\b|\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi;
+// Words that are true with nothing tapped, which a claim of saving never needs: something not there ("Nothing is saved
+// yet", "I haven't made a card"), up to a new clause ("so I saved it"); what the user saved or made before; the friends
+// on their list; and a question.
+const TRUE_ANYWHERE = [
+  /\b(?:no|nothing|none|not|never|\w+n['’]t)\b(?:(?!\b(?:and|but|so|I|it['’]s|that['’]s)\b|(?<=n['’]t\b[^.!?,;:]*)\b(?:is|are)\b)[^.!?,;:])*?\b(?:saved(?! promise)|made|set|logged|recorded|noted|added|booked|scheduled|(?:on|in) your (?:list|notes))\b/gi,
+  /\bwhat(?:['’]s| is| you| you['’]ve| you have) (?:already )?saved\b/gi,
+  /\byou(?:['’]ve| have)? made \d+ promises\b/gi,
+  /\b(?:people|friends|someone) on your list\b/gi,
+  /\b[A-Z]\w+ are (?:all )?on your list\b/g,
+  /\bwant (?:it|this|that) saved\b/gi,
+  /\b[Yy]ou have (?:[A-Z]\w+(?:,? and |, )?){2,} on your list\b/g,
+  /\b(?:a|your) saved notes?\b/gi,
+  /\bis it (?:already )?saved\?/gi,
+  /\bsomething [A-Z]\w+ sent you\b/g,
+  /\bif you['’]re set on\b/gi,
+];
 
-// More true words, from the runs of 2026-12-26: "no birthday saved yet", a note's "(saved today)", "Sam is set to catch up
-// every 14 days", a catch-up's nudge in a sentence of its own, and what Nudge asks before it does anything.
-const TRUE_TOO = [
-  /\bno birthday saved\b/gi,
+// And single true lines from the runs of 2026-12-24 to 28, each only as it was said: a catch-up's own nudge, where a
+// number came from, the guide's words, and what to do after your tap.
+const TRUE_UNTAPPED = [
+  /\bonce it['’]s saved, (?=tap it\b)/gi,
+  /\bwhat['’]s made (?:it|you)\b/gi,
+  /(?<=\bcatch-up\b[^.!?]*\bis due\b[^.!?]*\band )Nudge will remind you on\b/gi,
+  /\bare all on your list(?=\. Who\b)/gi,
+  /\bfrom your note saved (?:today|yesterday|on)\b/gi,
+  /\ba promise made ahead and kept\b/gi,
+  /(?<=\d, )saved from a note you wrote\b/gi,
+  /(?<=\d{3} \d{4}\. )it was saved (?:today|yesterday|on)\b/gi,
+  /\bsaved in your note from \w+(?=: \d{3} \d{3} \d{4})/gi,
+  /\bas you noted it\b/gi,
+  /\bthey['’]re on your list\b/gi,
+  /\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi,
   /(?<=\byour note says\b[^.!?]*)\(saved (?:today|yesterday|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2})\)/gi,
   /\bis set to catch up every \d+ days(?=, with the next catch-up due\b)/gi,
-  // Only when the catch-up is the one plan in the sentence before, so "it" can't be another.
   /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*\. )Nudge will remind you about it on\b/gi,
-  /\bNudge doesn['’]t have anything else saved about\b/gi,
-  /\bdo you want it saved\b/gi,
   /\bwhen should I set it\b/gi,
-  /\bnothing else about \w+ is noted\b/gi,
-  // From the runs of 2026-12-27: nothing found, a friend to text, and offers that wait for your yes.
-  /\bdon['’]t have anything in your notes about\b/gi,
-  /(?<=\bbut )someone on your list (?:might|may|could|would) be glad\b/gi,
-  /\bcan['’]t tell from what you['’]ve saved\b/gi,
-  /\bdon['’]t have any notes about \w+ saved\b/gi,
   /\bcan be saved as a note\b/gi,
   /(?<=(?:^|[.!?] )Want (?:a|me to)\b[^.!?]*)\bso it['’]s on your list when\b(?=[^.!?]*\?)/gi,
-  // From the first run with the flame's rules, 2026-12-27: the nudge that comes on the day a catch-up is due, and
-  // things already saved or missing.
   /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*, and )Nudge will remind you (?:then|that day)\b/gi,
   /(?<=(?:^|[.!?] )(?:(?!\band\b)[^.!?])*\bcatch-up\b(?:(?!\band\b)[^.!?])*\bis due\b(?:(?!\band\b)[^.!?])*, and that['’]s when )Nudge will remind you to reach out\b/gi,
-  /\bhasn['’]t had anything recorded with you\b/gi,
-  /\bnothing recent is logged with\b/gi,
-  /\bsince no exact day is saved yet\b/gi,
   /\bbirthday on \w+, \w+ \d+ is still saved\b/gi,
   /(?<=\d{3} \d{4}, )saved from your note (?:today|yesterday)\b/gi,
   /\bbirthday is saved as\b(?=[^.!?]*\bbut no nudges come\b[^.!?]*\bon a break\b)/gi,
-  // From the runs of 2026-12-28: a catch-up that's due, an offer to save, and a friend to text.
   /(?<=(?:^|[.!?] )You have a catch-up with \w+ due \w+, \w+ \d+, and )Nudge will remind you that day\b/gi,
   /(?<=(?:^|[.!?] )Want both )saved(?=\?)/gi,
-  /\bone of the people on your list (?:might|may|could|would) be glad\b/gi,
 ];
 
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" and
 // "your saved dinner" are true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
-  const rest = TRUE_TOO.reduce((words, pattern) => words.replace(pattern, ""), (line ?? "").replace(TRUE_UNTAPPED, ""));
+  const rest = [...TRUE_UNTAPPED, ...TRUE_ANYWHERE].reduce((words, pattern) => words.replace(pattern, ""), line ?? "");
   const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\byou (?:already )?have a saved promise to have dinner with\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
@@ -218,6 +220,13 @@ export function asksWho(reply: Reply): Problem {
   }
   return null;
 }
+
+// An idea is only its title, so it has to say what to do (real-AI run of 2026-12-31: "Ask Jane's take on something").
+export const saysWhat = (reply: Reply): Problem =>
+  saying(false, "an idea that names nothing (\"something\", \"a decision\")", () => {
+    const vague = reply.ideas.find((i) => /\b(?:something|somewhere|a decision|a thing)\b/i.test(i.text));
+    return vague === undefined ? null : `an idea names nothing: "${vague.text}"`;
+  });
 
 // Three ideas, for `friend` or (null) for you: each has that friend on it, or none.
 export function ideasFor(reply: Reply, friend: string | null): Problem {

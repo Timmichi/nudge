@@ -209,6 +209,26 @@ describe("tell", () => {
     expect(card).not.toHaveProperty("guessed");
   });
 
+  // Real-AI run of 2026-12-31: "Dinner with Noah Fri 7", then "add Sam", came back asking which day. Break: a day the
+  // change left alone lost because its words can't be read, or a day you name now ("Fri 25") taken for the old one.
+  it("keeps the day a change left alone, however the model wrote it back", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Noah", day: "2031-07-18", time: "19:00", friendIds: [NOAH], pings: [] };
+    const back = { ...dinner, ref: "1", friends: [who("Noah", "f1")], details: "", day: "Fri 7", dayAsDate: "2031-07-18", time: "19:00", pings: [] };
+    const change = (text: string, form: object) =>
+      tell(fakeAnthropic(message(cards({ ...back, ...form }))).ai, pool, user, { ...ask(text), cards: [open] }, randomUUID(), NOW);
+    // With no time beside it, the "7" is the time it had. Break: 7 PM gone from the card with nothing asked.
+    for (const form of [{ timeWords: "7" }, { timeWords: "" }, { time: "", timeWords: "" }]) {
+      expect(await change("bring wine", form)).toMatchObject({ answer: { cards: [{ ref: "card-1", day: "2031-07-18", time: "19:00", needed: [] }] } });
+    }
+    // From /code-review. Break: "no set time" putting the old 7 PM back.
+    expect(await change("no set time", { time: "", timeWords: "" })).not.toMatchObject({ answer: { cards: [{ time: "19:00" }] } });
+    // From /code-review. Break: a new repeat code can't read ("regularly") saved as one dinner on the old day.
+    for (const day of ["regularly", "the usual day", "Tue 7"]) {
+      expect(await change("change the day", { day, timeWords: "" }), day).toMatchObject({ answer: { cards: [{ needed: ["day"] }] } });
+    }
+  });
+
   // Evals of 2026-12-23: "Move it an hour later" took the card's time away. Break: the time lost, a sum code can't check
   // shown without its "?", a time already moved taken for a guess, or (from /code-review on #958) the plan moved by a
   // reminder's or another card's move.
@@ -505,7 +525,9 @@ describe("tell", () => {
   });
 
   // Decision 9, from the Claude review of #563: a title over 40 ("Send flowers to Priya's mom and her sister", 42) or an
-  // idea over 40 is cut to whole words, its full words first in details, and shown. Break: "Couldn't reach Nudge".
+  // idea over 40. The title is cut to whole words, its full words first in details. An idea has no details, which are
+  // yours to add (Tim, 2026-12-31), so one over 40 is left out, and cut only when all are. Break: "Couldn't reach
+  // Nudge", an idea that ends mid-thought ("Go see a museum show you both could"), or details you never wrote.
   it("fits a long title or idea instead of throwing the answer away", async () => {
     const flowers = "Send flowers to Priya's mom and her sister";
     const user = await newUser();
@@ -514,15 +536,10 @@ describe("tell", () => {
     const idea = { text: flowers, details: "", countsAs: "give", friends: [] };
     const ideas = formAnswer({ kind: "ideas", ideas: [idea, { ...idea, text: "Bake her a cake" }, { ...idea, text: "Write her a card" }] });
     const thought = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for me"), randomUUID(), NOW);
-    expect(thought).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ text: "Send flowers to Priya's mom", details: flowers }, {}, {}] } });
-    // An idea's details are one sentence (evals, tone of "my friend's dad died"): a second is cut. Break: the advice
-    // after the first sentence shown.
-    const kind = { text: "Send her a short text", details: "Tell her you're thinking of her. Grief takes time, so be patient with her.", countsAs: "text", friends: [] };
-    // A title isn't the end of a sentence (from /code-review).
-    const meal = { ...kind, text: "Drop off a meal", details: "Ask Mrs. Patel to help you cook. Then go together." };
-    const loss = formAnswer({ kind: "ideas", ideas: [kind, meal, { ...kind, text: "Offer to call" }] });
-    const short = await tell(fakeAnthropic(message(loss)).ai, pool, user, ask("my friend's dad died, help me text her"), randomUUID(), NOW);
-    expect(short).toMatchObject({ answer: { ideas: [{ details: "Tell her you're thinking of her." }, { details: "Ask Mrs. Patel to help you cook." }, {}] } });
+    expect(thought).toMatchObject({ line: "2 ideas for you", answer: { ideas: [{ text: "Bake her a cake", details: "" }, { text: "Write her a card", details: "" }] } });
+    const long = formAnswer({ kind: "ideas", ideas: [idea, idea, idea] });
+    const cutAll = await tell(fakeAnthropic(message(long)).ai, pool, user, ask("ideas for me"), randomUUID(), NOW);
+    expect(cutAll).toMatchObject({ outcome: "answered", answer: { ideas: [{ text: "Send flowers to Priya's mom", details: "" }, {}, {}] } });
   });
 
   // Decision 10, and the length cut (decision 9): a title cut where your phone number is never shows or logs half of

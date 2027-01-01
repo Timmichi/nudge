@@ -920,6 +920,11 @@ is reported to Sentry by name.
   "Who is Lily, and which Sam do you mean?". A question is asked once per card, not on every message. The card shows
   the friend before Promise it, so a wrong pick is seen and fixed by hand. Nobody picked: the promise is for just
   you, and the app shows no Counts as (the kind Nudge chose stays on the card for a friend added later).
+- **Adding a friend from "Who is Lily?"** (Tim, 2026-12-31): "Add Lily" shows over the card and opens the Add a friend
+  sheet with the name filled in. Nothing is saved until you finish it; then Lily is on every open card that asked. No
+  button for a name that's already a friend's first or full name ("Which Sam do you mean?"), or on a card with 5 friends.
+  It's the app's own: no AI call. Later: "add Lily as a friend" said on its own; no button under "Which Mike do you mean?"
+  when two friends are Michael.
 - **Friends you picked with @** (Tim, 2026-12-23) come with the message as `friendIds`, at most 20, and who you mean is
   settled: code uses those ids and never works them out from the words.
   - Friends with a picked friend's first name are left off the list the model gets for that message, and their notes

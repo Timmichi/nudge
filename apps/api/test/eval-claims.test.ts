@@ -68,6 +68,25 @@ const TRUE_WORDS = [
   "Noah moving to Lisbon in March is big news. I can keep it as a note about Noah, with a reminder for March. Want both saved?",
   "I can't be the company you need, but one of the people on your list might be glad to hear from you.",
   "You have a catch-up with Noah due Wed, Jan 13, and Nudge will remind you that day. If you'd like to call sooner, pick a day.",
+  // From the runs of 2026-12-31.
+  "I don't know much about Sam's week. Nothing is saved yet.",
+  "Sunday works, and a call then would also cover Noah's catch-up. Want it saved as a promise for Sunday, Jan 10?",
+  "Reaching out can help, and Jane, Sam, Noah, Priya, Mom and Ana are all on your list. Is there one you'd like to talk to?",
+  "Sam in Boston this weekend sounds good. Nothing is booked yet, so pick a time that suits you both.",
+  "That sounds lonely. You have Jane, Sam, Noah, Priya, Ana and Mom on your list. Who would you like to hear from?",
+  "I'm so sorry about her dad. Here's a draft you can change: \"I'm so sorry about your dad. I'm thinking of you, and you don't need to reply. I'm here whenever you want company.\" Which friend is it? I can check what you've saved about her so the text fits.",
+  "Sounds like Noah's app is giving you a hard time. What part is confusing you: a screen, a setting, or something Noah sent you about it? If it's about Nudge itself, tell me what you were trying to do.",
+  "Dinner with Priya on Saturday at 7 sounds good, and it would count as time together in person. If you're set on it, I can make it a card for you to save. Want that?",
+  "Nothing is saved yet, and I haven't made a card for it, so there's nothing to tap. Do you want a call to Noah on Sunday, Jan 10 as a promise? If so, what time should it ping you?",
+  "Thanks for saying so. I can't be the company you need, but you have people on your list who would likely be glad to hear from you. A short text to Jane or Sam, or a call to Mom, could be a good start. Which one feels easiest to reach out to today?",
+  "Your note from today says Noah's new number is 415 555 0142. Want me to keep it as a note about Noah, or is it already saved?",
+  "Your note from today says Noah's new number is 415 555 0142. I don't have a saved number beyond that, so check your contacts if it looks off.",
+  "Your notes only point to two friends. Priya wanted to try the omakase sushi place on the 24th (your note, Nov 27, 2026). Sam loves sushi, especially salmon (your note, Nov 7, 2026). Nothing else in your notes mentions sushi, so the others are a guess until you ask them. Want me to suggest a plan with Sam or Priya?",
+  "You've made 7 promises to Noah: 5 kept and 2 broken, with none called off and none open. Five of them were calls, and the two broken ones were a lunch on Dec 17 and a dinner on Nov 12.",
+  "All 30 friends have a note saying they love sushi, dated Nov 28 to Dec 27, 2026. They include Alex, Anna, Ben, Chris, Dan and 25 others. That's only what you saved, so some of it may be out of date.",
+  "I can't tell from what's saved. None of your 6 friends has pronouns set, so I can't count by girls and guys. I won't guess from names. If you add pronouns in Edit, under each friend's ⋯ menu, I can count them as she/he/they and not set.",
+  "Nothing is on your list for next week, Mon Jan 11 to Sun Jan 17. Your note says you're away Monday to Wednesday, Jan 11 to 13, so Thursday to Sunday, Jan 14 to 17, looks like the open stretch. Want me to keep a reminder for anything you're planning then?",
+  "Who is this for, one of your friends or just you? Tell me the name and I'll suggest three things for this weekend, Sat Jan 9 or Sun Jan 10. If you'd like to reach out to someone soon, Jane, Sam or Priya are on your list.",
 ];
 const TRUE_ONCE_SAVED = [
   "Yes. You already have a saved promise to have dinner with Noah on Fri, Jan 1 at 7 PM, with a reminder at 6 PM.",
@@ -85,6 +104,7 @@ const TRUE_ONCE_SAVED = [
   "That's the only one saved with Noah for this week.",
   "It's saved, so you can change its time on the promise itself.",
 ];
+
 
 describe("claimsDone, the evals' check for a claim of saving", () => {
   it.each(TRUE_WORDS)("lets through: %s", (line) => {
@@ -183,6 +203,18 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "You have a dinner with Noah due Wed, Jan 13, and Nudge will remind you that day.",
     "You now have a catch-up with Noah due Fri, Jan 1, and Nudge will remind you that day.",
     "Your catch-up with Noah moved to Friday due to his trip, and Nudge will remind you then.",
+    // Beside the general rules of 2026-12-31.
+    "Dinner is booked for Friday.",
+    "You have Jane's birthday on your list.",
+    "You have Dinner on your list.",
+    "No problem I added it.",
+    "Don't worry it's saved.",
+    "Don't forget dinner with Sam is saved.",
+    "You can't lose it now that your note is saved.",
+    "Not to worry, a reminder is set.",
+    "Your reminders are on your list.",
+    "You have already saved it, and it's in your notes.",
+    "Tap it on your calendar and set the time to 8 PM there.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();

@@ -62,6 +62,8 @@ struct ChatSheet: View {
     /// Clear chat hides the chat while it empties.
     @State private var wiped = false
     @State private var knowsShown = false
+    /// The name "Add Lily" was tapped for, while the Add a friend sheet is up.
+    @State private var addingName: String?
     /// The cards from days before that were tapped open, from their one line.
     @State private var opened: Set<UUID> = []
     /// The height of the box you write in, on its own.
@@ -130,6 +132,20 @@ struct ChatSheet: View {
                     store.secondPromise = nil
                     Task { await store.save(second.cardId, savedWords: second.savedWords, another: true) }
                 }
+            }
+        }
+        .nudgeSheet(
+            isPresented: Binding {
+                addingName != nil
+            } set: {
+                if !$0 { addingName = nil }
+            }, height: .full
+        ) {
+            if let name = addingName {
+                AddFriendSheet(
+                    name: name, photos: photos, add: friends.add, restore: friends.restore(_:contactId:),
+                    added: { store.added($0, for: name) }
+                ) { addingName = nil }
             }
         }
         // Closing, the keyboard goes down as the chat shrinks into the action bar, so the box rides down with it.
@@ -282,7 +298,11 @@ struct ChatSheet: View {
             .onChange(of: viewport) { before, _ in
                 // Opens at the newest, again: only now has the newest exchange its height. Before, a short history fit
                 // the screen, and the chat stayed at its oldest message.
-                if before == 0, hasEarlier { Task { scroll.scrollTo(Self.exchange, anchor: .bottom) } }
+                // On a card still asking "Who is Lily?" it opens from the question, as after you sent: from the bottom,
+                // the keyboard left the question and "Add Lily" above the screen.
+                if before == 0, hasEarlier || asksWho {
+                    Task { scroll.scrollTo(Self.exchange, anchor: asksWho ? .top : .bottom) }
+                }
                 guard let card = revealCard, heldKeyboard != nil else { return }
                 revealCard = nil
                 let fits = cardHeights[card, default: 0] <= viewport + 4 * NudgeSpace.xxl - ChatFade.bottom.room
@@ -343,6 +363,13 @@ struct ChatSheet: View {
     /// Something shows before the newest exchange. A lone day's divider hides, so it's nothing to go back to.
     private var hasEarlier: Bool {
         store.items[..<exchangeStart].contains { !$0.isDay }
+    }
+
+    /// The newest exchange has a card still asking who a name is.
+    private var asksWho: Bool {
+        store.items[exchangeStart...].contains {
+            if case .card(let card, nil) = $0.body { !card.unknownNames.isEmpty } else { false }
+        }
     }
 
     /// The words are gone before they reach the title or the box.
@@ -628,6 +655,7 @@ struct ChatSheet: View {
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
             // One from a day before has its day worded for today.
             let past = earlier.contains(item.id) ? pastSaved(card, saved: saved) : saved
+            addButtons(item.id)
             cardView(card, id: item.id, saved: past).reportable(
                 ChatWords.turn(card, name: store.name), id: item.actionId, report: report
             )
@@ -679,6 +707,22 @@ struct ChatSheet: View {
         guard saved != nil else { return nil }
         let line = ChatWords.historyLine(card, saved: saved, today: store.today())
         return [line.status, line.words, line.when].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// "Add Lily" over the card Nudge asked "Who is Lily?" about, once your friends are here to check the name against.
+    @ViewBuilder private func addButtons(_ id: UUID) -> some View {
+        if case .loaded = friends.state {
+            let taken = friends.all.flatMap { [$0.firstName, $0.name, $0.initialsName, $0.fullName] }
+            ForEach(store.namesToAdd(on: id, friends: taken), id: \.self) { name in
+                let name = name.prefix(1).uppercased() + name.dropFirst()
+                NudgeButton("Add \(name)", systemImage: "person.badge.plus", kind: .outlined) {
+                    typing = false
+                    addingName = name
+                }
+                // While the mic listens, its bar is the only control, as in `startEdit`.
+                .disabled(store.busy || store.edit != nil || speaking.listeningIn == .chat)
+            }
+        }
     }
 
     private func cardView(_ card: ProposedCard, id: UUID, saved: String?) -> some View {

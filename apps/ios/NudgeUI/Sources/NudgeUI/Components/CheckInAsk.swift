@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One thing the morning check-in asks about (spec 008, "The morning check-in"; board "How did yesterday go?"): the
 /// friend's face, what it was, why it's asked or what you said, and one row of answers. A second question takes the
-/// first one's place in the same row, so the card never changes size.
+/// first one's place. What you did is the tiles, so there the card grows.
 public struct CheckInAsk: View {
     public struct Answer: Sendable {
         let title: String
@@ -27,8 +27,10 @@ public struct CheckInAsk: View {
     public enum Answers: Sendable {
         /// Sharing the row's width: "Did it" and "Didn't", or the days. They scroll sideways when they don't fit.
         case even([Answer])
-        /// Each as wide as its words, scrolling sideways past the card's edge: what you did, or what now.
+        /// Each as wide as its words, scrolling sideways past the card's edge: what now.
         case scrolling([Answer])
+        /// What you did, as tiles.
+        case did(CountsAs?, pick: @MainActor @Sendable (CountsAs) -> Void)
     }
 
     let title: String
@@ -72,9 +74,13 @@ public struct CheckInAsk: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14)
-            row
-                // Drawn 40 pt tall; each tap area is the full 44.
-                .frame(height: max(height, 44)).padding(.vertical, -2)
+            if case .did(let picked, let pick) = answers {
+                WhatYouDid(picked: picked, pick: pick).padding(.horizontal, 14)
+            } else {
+                row
+                    // Drawn 40 pt tall; each tap area is the full 44.
+                    .frame(height: max(height, 44)).padding(.vertical, -2)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, NudgeSpace.m)
@@ -91,6 +97,7 @@ public struct CheckInAsk: View {
                 scroll(answers)
             }
         case .scrolling(let answers): scroll(answers)
+        case .did: EmptyView()
         }
     }
 
@@ -144,7 +151,7 @@ private struct AnswerPill: View {
         Button(action: answer.pick) {
             HStack(spacing: 6) {
                 if let image = answer.systemImage {
-                    Image(systemName: image).font(NudgeFont.pill)
+                    Image(symbol: image).font(NudgeFont.pill)
                         .foregroundStyle(answer.picked ? .white : NudgeColor.inkSoft)
                 }
                 Text(answer.title).font(NudgeFont.body(14.5, .bold, relativeTo: .body))
@@ -262,7 +269,7 @@ public struct CheckInAskStates: View {
                 ask(
                     "Help Sam pack up the old apartment", "Didn’t do it", change: true, "sam",
                     .scrolling(Self.answers(["Do it today", "Sam cancelled", "Let it go"], ["Let it go"])))
-                ask("Catch up with Leo", "Did it", change: true, "leo", .scrolling(Self.kinds(.call)))
+                ask("Catch up with Leo", "Did it", change: true, "leo", .did(.call) { _ in })
                 CheckInFlame(
                     "This puts out your 22-day flame, and Sam shows Drifting.", days: 22, warns: true)
                 Self.buttons("Clear my answers", ready: true)
@@ -281,7 +288,7 @@ public struct CheckInAskStates: View {
                 ask(
                     "Help Sam pack up the old apartment", "Didn’t do it", change: true, "sam",
                     .scrolling(Self.answers(["Do it today", "Sam cancelled", "Let it go"], ["Let it go"])))
-                ask("Catch up with Leo", "Did it", change: true, "leo", .scrolling(Self.kinds(.call)))
+                ask("Catch up with Leo", "Did it", change: true, "leo", .did(.call) { _ in })
                 CheckInFlame(
                     "This puts out your 22-day flame, and Sam shows Drifting.", days: 22, warns: true)
             case .long:
@@ -323,13 +330,6 @@ public struct CheckInAskStates: View {
 
     private static func answers(_ titles: [String], _ picked: [String]) -> [CheckInAsk.Answer] {
         titles.map { title in .init(title, picked: picked.contains(title)) {} }
-    }
-
-    private static func kinds(_ picked: CountsAs) -> [CheckInAsk.Answer] {
-        let stars: [(CountsAs, Int)] = [(.text, 10), (.call, 20), (.meetUp, 40), (.play, 20)]
-        return stars.map { kind, stars in
-            .init(kind.did, systemImage: kind.systemImage, stars: stars, picked: kind == picked) {}
-        }
     }
 
     private static func buttons(_ link: String, ready: Bool) -> some View {

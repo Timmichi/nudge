@@ -60,7 +60,7 @@ private struct CheckInRowView: View {
     /// What people do most comes first; the rest scrolls into view.
     private static let kinds: [CountsAs] = {
         let first: [CountsAs] = [.text, .call, .meetUp, .play]
-        return first + CountsAs.allCases.filter { !first.contains($0) }
+        return first + CountsAs.onAtFirst.filter { !first.contains($0) }
     }()
 
     let question: CheckInQuestion

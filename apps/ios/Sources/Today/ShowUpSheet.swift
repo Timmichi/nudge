@@ -359,6 +359,7 @@ struct ShowUp {
         case .text: "Text \(names)"
         case .call: "Call \(names)"
         case .thinkOfThem: "Take a moment for \(names)"
+        case .prayForThem: "Pray for \(names)"
         case .play: "Play with \(names)"
         case .give: "Give it to \(names)"
         case .help: "Help \(names)"
@@ -396,6 +397,7 @@ struct ShowUp {
         case .text: "We texted"
         case .call: "We talked"
         case .thinkOfThem: "I'm done"
+        case .prayForThem: "I prayed"
         case .play: "We played"
         case .give: item.friends.count == 1 ? "\(names) has it" : "They have it"
         case .help: "I helped"
@@ -405,7 +407,7 @@ struct ShowUp {
 
     /// The small line under the buttons.
     var notYet: String {
-        if kind == .thinkOfThem { return "Nothing to open; just a moment for \(names)" }
+        if [.thinkOfThem, .prayForThem].contains(kind) { return "Nothing to open; just a moment for \(names)" }
         if kind == .call { return "A missed call doesn't count" }
         if kind == .text { return "Nudge doesn't send it for you. It asks when you're back" }
         return isPromise ? "Not yet? Leave it and the promise stays" : "Not yet? Leave it and it stays on Today"
