@@ -295,9 +295,10 @@ card when you're ready, you tap. Nothing is saved, sent or changed until you tap
 11. **See what Nudge can do.** The light open (agent feel) shows 3 suggestion chips above the box, in one row that
     scrolls sideways, different each time, using your real
     friends where it can ("Dinner with Noah Friday at 7", "Remind me about Ana's birthday", "Ideas for Sam", "Draft
-    a text to Mom", "Send feedback about Nudge"). Tapping one fills the box; it doesn't send. The pill's placeholder
-    can rotate too ("Tell Nudge anything…", "Try: remind me to call Mom Sunday"). A fixed list in code, no AI call
-   .
+    a text to Mom", "Send feedback about Nudge"). Tapping one fills the box; it doesn't send.
+    In a chat with something in it, the empty box cycles through the same kinds of lines (Tim, 2026-12-31): "Tell Nudge
+    anything…", then "Try “Remind me to call Mom Sunday”", a new one every 4 seconds. It stops as you type, and stays
+    on "Tell Nudge anything…" with Reduce Motion and for VoiceOver. A fixed list in code, no AI call.
 12. **Long talking becomes a note.** When a message is long and reads like a note, Nudge offers **Save as a note**
     beside its cards. Comes with the Notes tab (F8): until you can see your notes, a saved one would be lost to you
     (Tim, 2026-12-16). Until then `offerNote` is always false and the model isn't asked for it.

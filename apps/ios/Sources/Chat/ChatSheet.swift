@@ -27,6 +27,8 @@ struct ChatSheet: View {
     /// It had it when they opened: ✓, × and Return leave it up.
     @State private var wasTyping = false
     @State private var suggestions: [String] = []
+    /// What the empty box shows you could say, once the suggestions are gone.
+    @State private var examples: [String] = []
     @State private var plans: [String: [PromiseItem]] = [:]
     /// The box and the row over it, and what's under them (the keyboard while it's up), as measured: a tray covers both.
     @State private var boxHeight: CGFloat = 0
@@ -107,7 +109,8 @@ struct ChatSheet: View {
         }
         .onAppear {
             store.startFreshIfNewDay()
-            suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+            examples = ChatWords.examples(friends: friends.all.map(\.firstName))
+            suggestions = Array(examples.prefix(3))
             noteOffers()
             if startTyping { typing = true }
         }
@@ -397,7 +400,8 @@ struct ChatSheet: View {
                     ActionBox(
                         text: boxWords, listening: false, onSoftPage: true, typing: $typing, onSpeak: speak,
                         onSend: send, tallest: 160, editing: editor, onStop: store.cooking ? { store.stop() } : nil,
-                        names: store.words.marks.map(\.range), cursor: editor == nil ? $store.cursor : nil
+                        names: store.words.marks.map(\.range), cursor: editor == nil ? $store.cursor : nil,
+                        examples: store.items.isEmpty ? [] : examples
                     )
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
