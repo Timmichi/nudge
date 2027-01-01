@@ -24,7 +24,9 @@ import UIKit
     func raise(for page: NotePageStore, editing: Bool = false, then open: @escaping () -> Void) {
         lower()
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard editing || !page.hasWords, let window = scenes.compactMap(\.keyWindow).first else { return open() }
+        guard editing || page.lines.allSatisfy(\.isBlank), let window = scenes.compactMap(\.keyWindow).first else {
+            return open()
+        }
         let field = NoteTextView(page)
         field.accessibilityElementsHidden = true
         // Above the screen: hidden, it couldn't have the keyboard, and with no size its cursor still shows.

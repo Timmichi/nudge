@@ -26,9 +26,20 @@ struct NoteListView: View {
     /// What's typed in search at the bottom (spec 009). Only the tab showing searches.
     private var typed: String { shown ? NoteSearch.words(chrome.searchText) : "" }
 
-    static let examples = [
-        "Noah has an interview on Tuesday", "Priya can't eat peanuts", "Mom wants to see the lights",
-    ]
+    /// The first time's examples, about your own friends (Tim, 2026-12-31). With fewer than three, made-up names you
+    /// don't know anyone by fill in.
+    static func examples(_ friends: [FriendItem]) -> [(words: String, friend: FriendItem?)] {
+        let known = Set(friends.map { plainName($0.firstName) })
+        let madeUp = ["Noah", "Priya", "Mom"].filter { !known.contains($0) }
+        let who: [(name: String, friend: FriendItem?)] =
+            friends.prefix(3).map { (plainName($0.name), $0) } + madeUp.map { ($0, nil) }
+        let what = [
+            "has an interview on Tuesday, then morning buns at Tartine",
+            "loves the tea leaf salad at Burma Superstar",
+            "wants to see the sea lions at Pier 39",
+        ]
+        return zip(who, what).map { ("\($0.name) \($1)", $0.friend) }
+    }
 
     var body: some View {
         ListPage(tab: .notes, toTop: chrome.notesAdded) {
@@ -88,7 +99,12 @@ struct NoteListView: View {
         case .failed:
             tryAgain("Couldn't load your notes.") { await store.load() }.padding(.top, NudgeSpace.xxl)
         case .loaded where store.isFirstTime:
-            NoteExamples(Self.examples, use: write).padding(.top, NudgeSpace.xl)
+            let examples = Self.examples(friends.all)
+            let contactIds = examples.compactMap(\.friend?.contactId)
+            let chips = NoteChips(friends: friends, photos: photos)
+            NoteExamples(examples.map { ($0.words, $0.friend.map(chips.person)) }, use: write)
+                .padding(.top, NudgeSpace.xl)
+                .task(id: contactIds) { await photos.load(contactIds) }
         case .loaded(let list):
             notes(list)
         }

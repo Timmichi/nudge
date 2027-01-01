@@ -50,8 +50,9 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   scroll, or swipe it back. A reminder's swipe stays as it is.
 - **"Note deleted · Undo"** drops from the top, under the title, where Coming up and Friends show theirs (Tim,
   2026-12-24). The title stays.
-- **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
-  words, to change.
+- **Before your first note** the list shows what notes are for and three examples about your own friends, with their
+  faces (Tim, 2026-12-31). With fewer than three friends, made-up names fill in, with no face. Tapping one opens the page
+  with its words, to change; left unchanged, it isn't saved.
 - **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.
 - **Existing day pages become one note each,** with their date, lines and tags.
 - What the AI reads doesn't change: lines, each with the day it was written.

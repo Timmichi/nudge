@@ -151,8 +151,8 @@ import os
 
     var hasWords: Bool { !lines.allSatisfy(\.isBlank) && !onlyStarted }
 
-    /// What a new note opens with that isn't yours yet: the friend's name, from their page. Alone it's never saved, and
-    /// leaving it leaves nothing.
+    /// What a new note opens with that isn't yours yet: the friend's name, from their page, or an example's words, which
+    /// say made-up things about a real friend. Alone it's never saved, and leaving it leaves nothing.
     var starter: String?
 
     private var onlyStarted: Bool {

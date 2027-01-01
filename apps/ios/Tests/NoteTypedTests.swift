@@ -28,6 +28,18 @@ import Testing
         texts.enumerated().map { .init(id: "\($0)", text: $1) }
     }
 
+    // Break: the first time's examples naming made-up people when you have friends, a made-up name you know someone by
+    // showing twice, or an emoji in the middle of a sentence.
+    @Test func examplesAreAboutYourOwnFriends() {
+        let all = NoteListView.examples(Self.friends)
+        #expect(all.map(\.friend?.id) == ["priya", "noah", "sam-kim"])
+        #expect(all.last?.words == "Sam K. wants to see the sea lions at Pier 39")
+        let one = NoteListView.examples([Self.friend("noah", "Noah ❤️")])
+        #expect(one.map(\.friend?.id) == ["noah", nil, nil])
+        #expect(one.map { $0.words.prefix { $0 != " " } } == ["Noah", "Priya", "Mom"])
+        #expect(NoteListView.examples([]).count == 3)
+    }
+
     // Break: names and dates in new words waiting for the server, so nothing shows while you type.
     @Test func newWordsShowTheirNamesAndDates() {
         let typed = Self.line("").typed("Noah has an interview tomorrow", friends: Self.friends)
