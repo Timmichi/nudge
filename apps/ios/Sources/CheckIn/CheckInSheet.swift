@@ -57,12 +57,6 @@ struct CheckInSheet: View {
 
 /// One question's row. A second question ("Which day?", what you did, what now) takes the first one's place.
 private struct CheckInRowView: View {
-    /// What people do most comes first; the rest scrolls into view.
-    private static let kinds: [CountsAs] = {
-        let first: [CountsAs] = [.text, .call, .meetUp, .play]
-        return first + CountsAs.onAtFirst.filter { !first.contains($0) }
-    }()
-
     let question: CheckInQuestion
     let store: CheckInStore
     let photos: ContactPhotos
@@ -95,7 +89,9 @@ private struct CheckInRowView: View {
                 answer("Do it today", .notYet), answer(question.cancelled, .cancelled), answer("Let it go", .letGo),
             ])
         }
-        guard question.kind == .promise || (pick.countsAs != nil && !days.isEmpty) else { return .scrolling(kinds) }
+        guard question.kind == .promise || (pick.countsAs != nil && !days.isEmpty) else {
+            return .did(pick.countsAs) { store.pick($0, for: question) }
+        }
         return .even(
             days.map { day in
                 .init(CheckInQuestion.short(day), picked: pick.doneOn == day) { store.pick(day: day, for: question) }
@@ -104,14 +100,6 @@ private struct CheckInRowView: View {
 
     private func answer(_ title: String, _ answer: CheckInAnswer) -> CheckInAsk.Answer {
         .init(title, picked: pick?.answer == answer) { store.pick(answer, for: question) }
-    }
-
-    private var kinds: [CheckInAsk.Answer] {
-        Self.kinds.map { kind in
-            .init(kind.did, systemImage: kind.systemImage, stars: kind.stars, picked: pick?.countsAs == kind) {
-                store.pick(kind, for: question)
-            }
-        }
     }
 
     /// A repeating promise's missed dates, each ticked on its own, or None.

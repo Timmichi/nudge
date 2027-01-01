@@ -6,19 +6,14 @@ import SwiftUI
 public struct CheckInAsk: View {
     public struct Answer: Sendable {
         let title: String
-        let systemImage: String?
-        let stars: Int?
         let picked: Bool
         let pick: @MainActor @Sendable () -> Void
 
-        /// - Parameter stars: what it earns, on what you did ("Called ★ 20").
         public init(
-            _ title: String, systemImage: String? = nil, stars: Int? = nil, picked: Bool,
+            _ title: String, picked: Bool,
             pick: @escaping @MainActor @Sendable () -> Void
         ) {
             self.title = title
-            self.systemImage = systemImage
-            self.stars = stars
             self.picked = picked
             self.pick = pick
         }
@@ -149,32 +144,18 @@ private struct AnswerPill: View {
 
     private var button: some View {
         Button(action: answer.pick) {
-            HStack(spacing: 6) {
-                if let image = answer.systemImage {
-                    Image(symbol: image).font(NudgeFont.pill)
-                        .foregroundStyle(answer.picked ? .white : NudgeColor.inkSoft)
-                }
-                Text(answer.title).font(NudgeFont.body(14.5, .bold, relativeTo: .body))
-                    .foregroundStyle(answer.picked ? .white : NudgeColor.ink)
-                    .lineLimit(1).truncationMode(.middle)
-                    // Sharing a row, no word is cut: a wider one takes a little from the others.
-                    .fixedSize(horizontal: even, vertical: false)
-                if let stars = answer.stars {
-                    HStack(spacing: 3) {
-                        RainbowStar(size: 13, relativeTo: .footnote)
-                        Text("\(stars)").font(NudgeFont.pill)
-                            .foregroundStyle(answer.picked ? .white : NudgeColor.maroon)
-                    }
-                }
-            }
-            .padding(.horizontal, even ? NudgeSpace.xs : NudgeSpace.m)
-            .frame(maxWidth: even ? .infinity : nil).frame(height: height)
-            .background(answer.picked ? NudgeColor.maroonFill : NudgeColor.answer, in: Capsule())
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            Text(answer.title).font(NudgeFont.body(14.5, .bold, relativeTo: .body))
+                .foregroundStyle(answer.picked ? .white : NudgeColor.ink)
+                .lineLimit(1).truncationMode(.middle)
+                // Sharing a row, no word is cut: a wider one takes a little from the others.
+                .fixedSize(horizontal: even, vertical: false)
+                .padding(.horizontal, even ? NudgeSpace.xs : NudgeSpace.m)
+                .frame(maxWidth: even ? .infinity : nil).frame(height: height)
+                .background(answer.picked ? NudgeColor.maroonFill : NudgeColor.answer, in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(answer.stars.map { "\(answer.title), \($0) stars" } ?? answer.title)
         .accessibilityAddTraits(answer.picked ? .isSelected : [])
     }
 }

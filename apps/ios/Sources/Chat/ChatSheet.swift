@@ -47,6 +47,8 @@ struct ChatSheet: View {
     @State private var revealCard: UUID?
     /// Each card's height, to tell whether it fits over a tray.
     @State private var cardHeights: [UUID: CGFloat] = [:]
+    /// The card whose Counts as shows its tiles.
+    @State private var countsAsOpen: UUID?
     /// Nudge's lines that offered "Add a time?" or "Which day works?", the words, and for which card: once
     /// it's there the link goes but keeps its space, until the card moves down under a later line.
     @State private var offered: [UUID: (words: String, card: UUID)] = [:]
@@ -273,6 +275,21 @@ struct ChatSheet: View {
             .onChange(of: store.items.isEmpty) { _, emptied in
                 if emptied { Task { scroll.scrollTo(Self.top, anchor: .top) } }
             }
+            .onChange(of: store.busy) { openCountsAs(nil) }
+            // The tiles make the card taller: the chat scrolls only as far as they need, or to Counts as itself when the
+            // card is too tall to show whole. A turn later, as above.
+            .onChange(of: countsAsOpen) { _, card in
+                guard let card else { return }
+                Task {
+                    withAnimation(NudgeMotion.settle) {
+                        if fits(card) {
+                            scroll.scrollTo(Self.foot(card))
+                        } else {
+                            scroll.scrollTo(ChatPromisePart.countsAs, anchor: .top)
+                        }
+                    }
+                }
+            }
             // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
             .onChange(of: store.cooking) {
                 if store.cooking || latest.followsAnswer(last: store.items.last) { scrollToExchange(scroll) }
@@ -305,7 +322,7 @@ struct ChatSheet: View {
                 }
                 guard let card = revealCard, heldKeyboard != nil else { return }
                 revealCard = nil
-                let fits = cardHeights[card, default: 0] <= viewport + 4 * NudgeSpace.xxl - ChatFade.bottom.room
+                let fits = fits(card)
                 Task {
                     withAnimation(NudgeMotion.settle) {
                         if fits {
@@ -739,8 +756,16 @@ struct ChatSheet: View {
                     repeats: card.repeatsRow, repeatsNeeded: card.needsRepeat,
                     countsAs: card.kindOfPromise, reminder: reminderLine(card), changed: store.lit[id] ?? [],
                     editing: open,
-                    guessed: card.guessedParts, pickPart: { store.pick(part: $0, on: id) },
-                    pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
+                    guessed: card.guessedParts,
+                    pickPart: {
+                        openCountsAs(nil)
+                        store.pick(part: $0, on: id)
+                    },
+                    countsAsOpen: countsAsOpen == id,
+                    pickCountsAs: {
+                        openCountsAs(nil)
+                        store.pick(countsAs: $0, on: id)
+                    }, saved: saved != nil
                 ) { part in startEdit(id, part) }
                 .task(id: "\(card.day ?? "") \(card.when ?? "") \(card.pings.count)") {
                     if saved == nil { await store.readUsualPings(card) }
@@ -779,7 +804,10 @@ struct ChatSheet: View {
                 ChatNoteFields(line: card.what, friend: card.friendIds.first.map(store.name))
             }
         } footer: {
-            let save = { _ = Task { await store.save(id, savedWords: words.saved) } }
+            let save = {
+                openCountsAs(nil)
+                _ = Task { await store.save(id, savedWords: words.saved) }
+            }
             let notNow = { store.leaveOffer(id) }
             ChatSaveRow(
                 problem: store.problems[id], save: words.button, canSave: card.ready, onSave: save,
@@ -857,6 +885,14 @@ struct ChatSheet: View {
     private func startEdit(_ id: UUID, _ part: ChatPromisePart) {
         // While the mic listens, its bar is the only control: the card waits.
         guard speaking.listeningIn != .chat else { return }
+        guard part != .countsAs else {
+            // As for the other parts: Nudge's answer could change the card under your hands.
+            guard !store.busy else { return }
+            leaveEdit(toBox: false, store.leave)
+            typing = false
+            return openCountsAs(countsAsOpen == id ? nil : id)
+        }
+        openCountsAs(nil)
         let keyboardUp = bottomInset > Self.keyboardFloor
         // From one part to the next, the box you were typing in is still the chat's.
         if store.edit == nil { wasTyping = typing }
@@ -877,6 +913,14 @@ struct ChatSheet: View {
             // A promise saved since the chat opened shows on its day.
             if part == .day { Task { plans = await loadPlans() } }
         }
+    }
+
+    private func fits(_ card: UUID) -> Bool {
+        cardHeights[card, default: 0] <= viewport + 4 * NudgeSpace.xxl - ChatFade.bottom.room
+    }
+
+    private func openCountsAs(_ card: UUID?) {
+        withAnimation(NudgeMotion.settle) { countsAsOpen = card }
     }
 
     /// Every way out of an open part (✓, ×, Return, a tap or drag on the chat, Clear chat): the box or the tray goes the
@@ -946,6 +990,7 @@ struct ChatSheet: View {
     /// The mic (spec 010, "Speaking"): the keyboard goes and the listening bar takes the box's place; after ✓ the words
     /// go in the box, to change or send.
     private func speak() {
+        openCountsAs(nil)
         typing = false
         Task {
             await speaking.start(

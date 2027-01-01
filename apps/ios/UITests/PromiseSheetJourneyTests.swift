@@ -295,8 +295,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         jane.tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jane's face should show Remove")
         app.buttons["Counts as Meet up"].tap()
-        XCTAssertTrue(app.buttons["Give · 40 stars"].waitForExistence(timeout: 5), "One tap should open Counts as")
-        app.buttons["Give · 40 stars"].tap()
+        XCTAssertTrue(app.buttons["Give, 40 stars"].waitForExistence(timeout: 5), "One tap should open Counts as")
+        app.buttons["Give, 40 stars"].tap()
         XCTAssertTrue(app.buttons["Counts as Give"].waitForExistence(timeout: 5), "It should count as Give")
         XCTAssertTrue(waitUntil { !remove.exists }, "Counts as should close Remove")
 

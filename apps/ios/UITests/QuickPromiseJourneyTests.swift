@@ -312,8 +312,8 @@ final class QuickPromiseJourneyTests: XCTestCase {
 
         // Meet up picked by hand: the line stays away, here and on the made promise's own sheet.
         countsAs("Give").tap()
-        app.buttons["Meet up · 40 stars"].tap()
-        XCTAssertTrue(countsAs("Meet up").waitForExistence(timeout: 3), "The menu should make it count as Meet up")
+        app.buttons["Meet up, 40 stars"].tap()
+        XCTAssertTrue(countsAs("Meet up").waitForExistence(timeout: 3), "The tile should make it count as Meet up")
         XCTAssertFalse(line.exists, "A kind picked by hand should stop the line")
         app.buttons["Promise it"].tap()
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it and close")

@@ -653,7 +653,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
 
 Decided 2026-12-17 (board "Exploring · editing a chat card in place", last row). Every part of a promise card Nudge
 proposed in the chat, not saved yet, can be changed right there, and all of it happens at the bottom of the chat,
-where the keyboard lives. The card never changes size. It behaves like the New promise sheet
+where the keyboard lives, but for Counts as. The card never changes size, except while Counts as is open. It behaves like the New promise sheet
 (`specs/014-quick-promise`) wherever it can.
 
 - **The card.** Every part is a row of one height, filled or empty: the words, who, the day, Counts as and Details.
@@ -676,7 +676,8 @@ where the keyboard lives. The card never changes size. It behaves like the New p
   - Time of day: Morning, Afternoon and Evening are picked with one tap, with no tray, and come off with another. Pick a
     time opens the time tray. The reminder line says when it will remind you; it's changed on the sheet, once saved.
     Nudge isn't told about a part of the day you picked: its next answer keeps it unless it names a time.
-  - Counts as: iOS's menu, as on the sheet. Picking is the change. On a promise for just you its row says "Just for
+  - Counts as: its tiles open under its row, inside the card, as on the sheet (`specs/022-ways-to-catch-up`, point 2).
+    Picking is the change and closes them; so do Done, another part, or sending. On a promise for just you its row says "Just for
     you", quietly, and can't be changed, as the sheet has no Counts as for Me (Tim, 2026-12-18).
 - **Keep or put back.** On the words and Details, ✓, Return on the words, or a tap or drag on the chat above keeps the
   change. On a tray only ✓ keeps it, so a day tapped to see what's on it is never kept by mistake; × or a tap on the
@@ -1157,8 +1158,6 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   frame (filmed 2026-12-23, also in the app before the redesign). It isn't the drag's doing; the cause isn't found yet.
 - "Not now", when Nudge asks to use AI, swaps the question for its line in one frame (filmed 2026-12-23). It should fade,
   as the chat's other changes do.
-- A slow drag that starts on a card's "Counts as" row doesn't move the chat, so it doesn't put the keyboard away: that
-  row is iOS's own menu, which keeps the finger (filmed 2026-12-23, the same before the chat put the keyboard away).
 - The chat asks for the keyboard once, as it opens. A test's box missed its keyboard that way once, on GitHub (#1088).
   The app was never seen doing it, and a tap on the box brings the keyboard.
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.

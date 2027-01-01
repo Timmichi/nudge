@@ -306,9 +306,6 @@ public enum CountsAs: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// The kind in a menu, with what it earns: "Meet up · 40 stars".
-    public var choice: String { "\(title) · \(stars) stars" }
-
     /// What the done pill says you did: "Met up with Sam".
     public func done(with name: String) -> String {
         switch self {

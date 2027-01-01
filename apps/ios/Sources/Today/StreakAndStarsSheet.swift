@@ -80,8 +80,8 @@ struct StarsRead: Sendable {
         return StarsRead(
             total: body.total, week: body.week, weekLimit: body.weekLimit,
             values: [
-                (.text, v.text), (.thinkOfThem, v.think_of_them), (.call, v.call), (.play, v.play), (.give, v.give),
-                (.help, v.help), (.meetUp, v.meet_up),
+                (.text, v.text), (.call, v.call), (.meetUp, v.meet_up), (.play, v.play), (.give, v.give),
+                (.help, v.help), (.thinkOfThem, v.think_of_them),
             ])
     }
 }
@@ -108,6 +108,7 @@ struct StreakAndStarsSheet: View {
     var onNext: (FlameOut.Next) -> Void = { _ in }
     @State private var read: (streak: StreakRead, stars: StarsRead)?
     @State private var failed = false
+    @Environment(\.waysToCatchUp) private var ways
 
     var body: some View {
         NudgeSheet {
@@ -139,7 +140,7 @@ struct StreakAndStarsSheet: View {
                     }
                     StarValues(
                         "Stars for each",
-                        rows: read.stars.values.map {
+                        rows: read.stars.values.filter { ways.contains($0.kind) }.map {
                             .init(systemImage: $0.kind.systemImage, title: $0.kind.title, stars: $0.stars)
                         })
                     RuleCard(
