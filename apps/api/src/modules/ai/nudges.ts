@@ -133,7 +133,6 @@ export interface Written {
 export const HOW_TO_WRITE = `- Markers like [phone 1] or [email 1] stand for contact details: never put one in a nudge.
 - text: starts with a verb, about 30 characters and never more than 40, on one line. Leave the name out unless it reads
   better with it: the app already shows who it's for.
-- The text is all they see. Name the activity itself, and leave how, when and where to them.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands: give. A job
   for them: help. In the same place: meet_up. Together from different places: play. Talking live: call. Anything else
   sent: text.`;
@@ -154,7 +153,7 @@ one: whatever is worth a nudge without them still gets one.
 - steady: a light hello.
 - back: one easy step towards talking again, only for a friend whose own list has it.
 - gentle: short, easy things from where the user is, nothing to bring, host or plan, and nothing that needs an answer.
-- words: something to write or ask, named in the text ("Ask how the new job is going").
+- words: when a nudge is a text or a call, name what to write or ask ("Ask how the new job is going").
 Never mention a hope in a nudge.`;
 
 // The hopes to send, left out when there are none. "else" (Something else) says nothing to go by.
