@@ -89,7 +89,7 @@ import Testing
     // closeness answer would store what the founder decided not to keep.
     @Test func addingWithNoRhythmLeavesItOut() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
-        #expect(await store(transport).add(.init(firstName: "Noah")) == .added)
+        #expect(await store(transport).add(.init(firstName: "Noah")) == .added(id: "f1"))
         #expect(transport.requests.first?.method == .post)
         #expect(try sent(transport) == ["firstName": "Noah"])
     }
@@ -163,14 +163,16 @@ import Testing
     // Break: "Start fresh" not saying so, which the server answers with the same 409, so it could never be chosen.
     @Test func startingFreshSaysSo() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
-        #expect(await store(transport).add(.init(firstName: "Sam"), startFresh: true) == .added)
+        #expect(await store(transport).add(.init(firstName: "Sam"), startFresh: true) == .added(id: "f1"))
         #expect(try sent(transport) == ["firstName": "Sam", "startFresh": true])
     }
 
     @Test func addingSendsTheRhythmAndBirthday() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let birthday = FriendItem.Birthday(month: 3, day: 14, year: nil)
-        #expect(await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)) == .added)
+        #expect(
+            await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)) == .added(id: "f1")
+        )
         #expect(try sent(transport) == ["firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
     }
 
@@ -179,7 +181,7 @@ import Testing
     @Test func addingFromContactsSendsTheNamePartsAndTheLink() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let friend = FriendsStore.NewFriend(firstName: "Priya", middleName: " ", lastName: " Shah ", contactId: "C1")
-        #expect(await store(transport).add(friend) == .added)
+        #expect(await store(transport).add(friend) == .added(id: "f1"))
         #expect(try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1"])
     }
 
@@ -212,7 +214,7 @@ import Testing
     @Test(arguments: [(FriendItem.Pronouns.she, "she"), (.he, "he"), (.they, "they")])
     func addingSendsThePickedPronouns(picked: FriendItem.Pronouns, value: String) async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
-        #expect(await store(transport).add(.init(firstName: "Noah", pronouns: picked)) == .added)
+        #expect(await store(transport).add(.init(firstName: "Noah", pronouns: picked)) == .added(id: "f1"))
         #expect(try sent(transport) == ["firstName": "Noah", "pronouns": value])
     }
 

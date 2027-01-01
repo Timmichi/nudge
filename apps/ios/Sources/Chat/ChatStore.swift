@@ -1034,6 +1034,7 @@ import Observation
             lastSent = now()
             if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
             if CommandLine.arguments.contains("-sample-repeats") { return showSampleRepeats() }
+            if CommandLine.arguments.contains("-sample-who") { return showSampleWho() }
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
                 countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
@@ -1108,6 +1109,21 @@ import Observation
                     ChatItem(body: .card(card, saved: nil)),
                 ]
             }
+        }
+
+        /// `-sample-who` too: "Who is Lily?" over a dinner with someone who isn't a friend yet, so the journey test can add
+        /// them from the chat without the AI.
+        private func showSampleWho() {
+            items = [
+                ChatItem(body: .you(text: "Dinner with Lily at Tartine tomorrow", answered: true, change: nil)),
+                ChatItem(body: .nudge(line: "Who is Lily?", fromAI: true, turn: "Who is Lily?")),
+                ChatItem(
+                    body: .card(
+                        ProposedCard(
+                            kind: .promise, what: "Dinner with Lily at Tartine", details: "",
+                            day: LocalDay.adding(1, to: today()), time: nil, countsAs: "meet_up", friendIds: [],
+                            unknownNames: ["Lily"], pings: [], needed: []), saved: nil)),
+            ]
         }
 
         /// `-sample-ideas` too: "3 ideas for Noah" under a message, so the journey test can pick one without the AI. Noah

@@ -224,7 +224,7 @@ struct FriendGroup: Identifiable, Equatable {
 
     /// What adding a friend came to.
     enum Added: Equatable {
-        case added
+        case added(id: String)
         /// Someone with the same contact or whole name is in Recently deleted: the add sheet asks "Bring back your
         /// history with Sam?" (specs/005-promises, "F2 follow-up").
         case inRecentlyDeleted(id: String)
@@ -244,8 +244,8 @@ struct FriendGroup: Identifiable, Equatable {
         var added = Added.failed
         _ = await answered("POST /v1/friends") {
             switch try await api.addFriend(body: .json(body)) {
-            case .created:
-                added = .added
+            case .created(let created):
+                added = .added(id: try created.body.json.id)
                 return true
             case .conflict(let conflict):
                 // Not a failure: the sheet asks about them. (True only keeps it out of the error log.)
@@ -255,7 +255,7 @@ struct FriendGroup: Identifiable, Equatable {
                 return false
             }
         }
-        if added == .added, friend.rhythmDays != nil { askToNotify() }
+        if case .added = added, friend.rhythmDays != nil { askToNotify() }
         return added
     }
 
