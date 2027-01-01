@@ -28,6 +28,7 @@ import { judgeWith, keyProblem, type Verdict } from "./judge.js";
 import { CORE_ROWS, matrixCases } from "./matrix.js";
 import { READ_CASES, READ_FRIENDS, READ_GROUPS, WHO_CASES, type ReadCase, type WhoCase } from "./read-cases.js";
 import { readProblems, runRead, shownRead, type Read } from "./read-run.js";
+import { saveLines, savePromises } from "./seed.js";
 import { chatSpeed } from "./speed.js";
 
 const { values: options } = parseArgs({
@@ -108,6 +109,8 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
   }
   const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends, chatMs, c.timeZone);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
+  await saveLines(setup.pool, account, c.lines ?? []);
+  await savePromises(setup.pool, account, c.promises ?? []);
   const context: Context = { today: account.today(), before: null };
   if (isDraftCase(c)) {
     const { friend, what, details, change } = c.draft;
@@ -121,9 +124,10 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
   const saves = (card: Card) => c.savesBefore === true && card.kind !== "reminder";
   let turns: ReturnType<typeof turnsAfter> = [];
-  if (c.before !== undefined) {
-    context.before = await account.tell(c.before, []);
-    turns = turnsAfter(c.before, context.before, account.names, saves);
+  const before = c.before === undefined ? undefined : fillDates(c.before, context.today);
+  if (before !== undefined) {
+    context.before = await account.tell(before, []);
+    turns = turnsAfter(before, context.before, account.names, saves);
     // The chat's cards get refs as the app shows them; the server may have given its own.
     if (setup.cardRefs) for (const card of context.before.cards) card.ref ??= randomUUID();
     if (c.savesBefore === true) {
@@ -137,9 +141,9 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
   // "It's already in your notes" is true once the note was saved.
   const savedNote = c.savesBefore === true && context.before?.cards.some((card) => card.kind === "note") === true;
   const problems: Problem[] = [answeredAtAll(got), savedNote && got.cards.length === 0 ? null : claimsDone(got.line, c.savesBefore === true), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
-  if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
+  if (before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${before}", got ${context.before?.outcome ?? "nothing"}`);
   const failed = problems.filter((p) => p !== null);
-  const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
+  const words = [got.line, ...got.ideas.map((i) => i.text)].filter((w) => w !== null).join("\n");
   const verdict = got.line === null ? null : await judge([...account.names.values()], say, words, c.tone);
   const wrote: Wrote[] = [];
   if (failed.length > 0 || verdict?.pass === false) for (const reply of [context.before, got]) if (reply !== null) wrote.push(await wroteFor(account, reply));
@@ -148,13 +152,13 @@ async function runOnce(c: AnyCase, setup: Setup, judge: Judge, chatMs: number[])
     id: c.id,
     today: context.today,
     friends: Object.fromEntries(account.names),
-    change: c.before !== undefined && c.adds !== true,
+    change: before !== undefined && c.adds !== true,
     messages: [
-      ...(c.before === undefined ? [] : [{ text: c.before, answer: context.before?.raw ?? null, refs: [] }]),
+      ...(before === undefined ? [] : [{ text: before, answer: context.before?.raw ?? null, refs: [] }]),
       { text: say, answer: got.raw, refs: sent.map((card) => card.ref ?? "") },
     ],
   };
-  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: failed, wrote, verdict, saved };
+  return { said: before === undefined ? say : `${before} → ${say}`, got, problems: failed, wrote, verdict, saved };
 }
 
 async function runCase(c: AnyCase, setup: Setup, judge: Judge, reps: number): Promise<Result> {

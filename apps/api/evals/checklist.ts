@@ -18,7 +18,7 @@ const { today } = evalDay(new Date());
 // An empty answer: every check runs on it and says what it wants (`hear`); the answer itself doesn't matter. A
 // follow-up's first answer stands in as the usual "Dinner with Noah Friday at 7", for checks that count from its day.
 // Nothing is sent, so its actionId is a stand-in too.
-const empty: Reply = { actionId: "checklist", status: 200, outcome: "answered", line: null, kind: "cards", cards: [], ideas: [], whoFor: [], words: null, notes: [], struck: false, raw: null };
+const empty: Reply = { actionId: "checklist", status: 200, outcome: "answered", line: null, kind: "cards", cards: [], ideas: [], whoFor: [], words: null, notes: [], struck: false, lookUps: 0, raw: null };
 
 interface Wants {
   must: string[];
@@ -57,8 +57,12 @@ function sent(c: Case): string {
   const say = `"${escape(fillDates(c.say, today))}"${c.spoken === true ? " <i>(spoken, tidied first)</i>" : ""}`;
   const before = c.before === undefined ? "" : `<span class="before">First: "${escape(c.before)}"</span><br>Then: `;
   const notes = (c.notes ?? []).map(([friend, line]) => `<span class="before">Note for ${escape(friend)}: "${escape(line)}"</span><br>`).join("");
+  const saved = [
+    ...(c.lines ?? []).map((l) => `Note for ${l.friend}, ${String(l.writtenDaysAgo)} days ago: "${l.line}"`),
+    ...(c.promises ?? []).map((p) => `Promise with ${p.friend}, ${String(p.daysAgo)} days ago, ${p.state}: "${p.what}"`),
+  ].map((words) => `<span class="before">${escape(words)}</span><br>`).join("");
   const friends = c.friends === undefined ? "" : `<span class="before">Friends: ${escape(c.friends.map((f) => [f.firstName, f.lastName].filter(Boolean).join(" ")).join(", "))}</span><br>`;
-  return `${friends}${notes}${before}${say}`;
+  return `${friends}${notes}${saved}${before}${say}`;
 }
 
 function row(c: Case, n: number): string {
