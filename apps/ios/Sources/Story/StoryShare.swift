@@ -1,18 +1,20 @@
 import NudgeUI
 import SwiftUI
 
-/// The light moment, after you text your friend (specs/019-first-setup, screen 6): their bubble pops, your light reaches
-/// them, and stars fly back to you. Each part waits for a tap. With Reduce Motion on it's still pictures with the same words.
+/// The light moment, back from Messages (specs/019-first-setup): you pop the bubble once the text is sent, your light
+/// reaches your friend, and stars fly back to you. Each part waits for a tap. With Reduce Motion on it's still pictures
+/// with the same words.
 struct StoryShare: View {
     private enum Part { case found, shared, back }
 
     let flow: StoryFlow
+    /// Nudge is in the scene behind.
+    @Binding var trick: NudgeFilm.Move?
     @State private var part = Part.found
     /// The light has reached your friend.
     @State private var isLit = false
     /// The stars have reached you.
     @State private var isBrighter = false
-    @State private var trick: NudgeFilm.Move?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -20,8 +22,8 @@ struct StoryShare: View {
 
     private var line: String {
         switch part {
-        case .found: "There it is! That's the light I followed here."
-        case .shared: "Look! \(flow.name) got some of your light."
+        case .found: "Pop it once it's sent."
+        case .shared: "\(flow.name)'s light is on."
         case .back: "And yours got brighter. Those are your stars."
         }
     }
@@ -30,7 +32,6 @@ struct StoryShare: View {
         StoryStage {
             yours
             theirs
-            NudgeFilm(.idle, trick: $trick, height: 260).standing(at: StorySpot(196, 762, size: 0.9))
             if part == .back, !reduceMotion {
                 ForEach(0..<4) { FlyingStar(wait: Double($0) * 0.13) }
             }
@@ -61,12 +62,7 @@ struct StoryShare: View {
         ZStack {
             let popped = part != .found
             VStack(spacing: NudgeSpace.s) {
-                FriendFace(name: flow.fullName, photo: flow.photo, size: 72)
-                    // The painting is the same in dark mode, and a lit face isn't black.
-                    .environment(\.colorScheme, .light)
-                    .padding(6)
-                    .storyGlass(in: Circle(), isPicked: isLit)
-                    .shadow(color: isLit ? StoryColor.gold : .clear, radius: 24)
+                FriendLight(name: flow.fullName, photo: flow.photo, size: 100, brighter: isLit ? 1 : 0)
                 Text(flow.name).storyHint().lineLimit(1).frame(maxWidth: 170).opacity(popped ? 1 : 0)
             }
             .position(x: Self.friend.x, y: Self.friend.y + 14)
@@ -84,7 +80,21 @@ struct StoryShare: View {
         VStack(alignment: .leading) {
             Text(line).storyTitle().id(line).transition(.swapped)
             Spacer()
-            if canGoOn {
+            if part == .found {
+                // Nudge can't see your messages, so you say.
+                Button(action: goOn) {
+                    Text("Tap to pop it").storyHint().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Pop the bubble")
+                Button {
+                    flow.go(to: .text)
+                } label: {
+                    Text("Not yet").storyHint().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            } else if part == .back, canGoOn {
+                NudgeButton("Keep it lit", action: goOn).transition(.opacity)
+            } else if canGoOn {
                 Button(action: goOn) {
                     Text("Tap to go on").storyHint().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
                 }
@@ -113,9 +123,11 @@ struct StoryShare: View {
     private func goOn() {
         guard canGoOn else { return }
         switch part {
-        case .found: part = .shared
+        case .found:
+            flow.texted()
+            part = .shared
         case .shared: part = .back
-        case .back: flow.go(to: .care)
+        case .back: flow.go(to: .hopes)
         }
     }
 

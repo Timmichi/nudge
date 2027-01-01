@@ -10,13 +10,13 @@ struct StoryCare: View {
         StoryPage(
             title: "What would you like with \(flow.name)?",
             line: flow.reminder.map {
-                "Your text is saved. I'll remind you \($0.words(today: flow.today))."
+                "I'll remind you \($0.words(today: flow.today))."
             } ?? "Pick any that fit.",
             back: goBack, skip: flow.skipCare
         ) {
-            VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
                 ForEach(Hope.care, id: \.self) { hope in
-                    StoryRow(hope.withFriend, detail: hope.whatItMeans, isPicked: flow.care.contains(hope)) {
+                    StoryRow(hope.withFriend, detail: hope.whatItMeans, end: .tick(flow.care.contains(hope))) {
                         flow.toggleCare(hope)
                     }
                 }
@@ -26,7 +26,7 @@ struct StoryCare: View {
                 }
             }
         } foot: {
-            StoryButton("Next") { flow.go(to: .signIn) }
+            NudgeButton("Next") { flow.go(to: .signIn) }
         }
         .nudgeSheet(isPresented: $choosesHowOften) {
             NudgeSheet(title: "How often?") {
@@ -49,14 +49,9 @@ struct StoryCare: View {
             flow.rhythmDays.map { "A nudge about \(Rhythm.words($0).lowercased())" }
                 ?? "No schedule until you've talked"
         )
-        .storyLine()
-        Button {
-            choosesHowOften = true
-        } label: {
-            Text("Change").storyLine().underline().fixedSize().frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Change how often")
+        .font(NudgeFont.reply).foregroundStyle(NudgeColor.ink)
+        NudgeButton("Change", kind: .quiet) { choosesHowOften = true }.fixedSize().accessibilityLabel(
+            "Change how often")
     }
 
     private func goBack() {

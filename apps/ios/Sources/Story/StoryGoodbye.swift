@@ -41,7 +41,7 @@ struct StorySignIn: View {
             if session != nil {
                 StorySignInButtons(session: session)
             } else {
-                StoryButton("Sign in with Apple") { flow.go(to: .goodbye) }
+                NudgeButton("Sign in with Apple") { flow.go(to: .goodbye) }
             }
         }
     }
@@ -57,14 +57,18 @@ struct StorySignIn: View {
 /// Something didn't save. Try again sends only that, and nobody has to stay.
 struct StoryNotSaved: View {
     let what: String
+    var isGoodbye = false
     let retry: () -> Void
     let leave: () -> Void
 
     var body: some View {
-        StoryPage(title: "Couldn't save \(what)", line: "Check your connection, then try again.") {
+        StoryPage(
+            title: "Couldn't save \(what)", line: "Check your connection, then try again.",
+            isGoodbye: isGoodbye
+        ) {
         } foot: {
-            StoryButton("Try again", action: retry)
-            StoryQuietButton("Go to Today without it", action: leave)
+            NudgeButton("Try again", action: retry)
+            NudgeButton("Go to Today without it", kind: .quiet, action: leave)
         }
     }
 }
@@ -84,12 +88,15 @@ struct StoryGoodbye: View {
         let comeback = flow.comeback
         Group {
             if let tellsMe = notSaved {
-                StoryNotSaved(what: "your reminder", retry: { end(tellsMe) }, leave: { onEnd(false) })
+                StoryNotSaved(what: "your reminder", isGoodbye: true, retry: { end(tellsMe) }, leave: { onEnd(false) })
             } else {
-                StoryPage(title: "Go live your day. I'll be back \(comeback.when) \(comeback.why).") {
+                StoryPage(
+                    title: "Go live your day. I'll be back \(comeback.when) \(comeback.why).",
+                    intro: flow.textedAt == nil ? nil : "\(flow.name)'s light is on.", isGoodbye: true
+                ) {
                 } foot: {
-                    StoryButton(comeback.tellMe) { end(true) }
-                    StoryQuietButton("I'll check the app myself") { end(false) }
+                    NudgeButton(comeback.tellMe) { end(true) }
+                    NudgeButton("I'll check the app myself", kind: .quiet) { end(false) }
                 }
             }
         }

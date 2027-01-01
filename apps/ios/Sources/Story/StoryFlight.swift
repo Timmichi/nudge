@@ -1,7 +1,7 @@
 import Foundation
 import NudgeUI
 
-/// The way to Earth (specs/019-first-setup, screen 2): where everything is on the stage at each moment. It takes 5.2
+/// The way to Earth (specs/019-first-setup, screen 1): where everything is on the stage at each moment. It takes 4.4
 /// seconds, and a tap hurries it along.
 struct StoryFlight {
     struct Planet {
@@ -14,15 +14,14 @@ struct StoryFlight {
     static let planets = [
         Planet(look: .ice, width: 250, y: 340, line: "Not from here."),
         Planet(look: .jungle, width: 270, y: 430, line: "Not from here."),
-        Planet(look: .desert, width: 240, y: 350, line: "Not from here."),
         Planet(look: .earth, width: 300, y: 400, line: "There."),
     ]
     /// Where the ship and the light wait on screen 1, before it starts.
-    static let shipWaits = StorySpot(180, 734, size: 0.72), lightWaits = StorySpot(300, 330, size: 0.5)
+    static let shipWaits = StorySpot(190, 716, size: 0.6), lightWaits = StorySpot(206, 316, size: 1.5)
     /// The middle of the stage, where a planet is when the light has led past it.
     private static let middle: CGFloat = 196, gap: CGFloat = 340
     private static let way = gap * CGFloat(planets.count)
-    private static let seconds = 5.2, hurriedSeconds = 0.9
+    private static let seconds = 4.4, hurriedSeconds = 0.9
 
     private let start: Date
     /// With Reduce Motion: a still picture for each line, with nothing gliding in between.
@@ -73,7 +72,7 @@ struct StoryFlight {
 
     /// It leads the ship, then settles on Earth.
     func light(at now: Date) -> StorySpot {
-        let close = min(1, max(0, (gone(at: now) - Self.gap * 3) / Self.gap))
+        let close = min(1, max(0, (gone(at: now) - Self.gap * 2) / Self.gap))
         return Self.lightWaits.moved(
             offTheGround(at: now), to: StorySpot(352 - 156 * close, 560 - 160 * close, size: 0.4 + 1.1 * close))
     }
@@ -88,6 +87,6 @@ struct StoryFlight {
     /// Said as each planet comes near.
     func line(at now: Date) -> String {
         let near = planetsReached(gone(at: now))
-        return near == 0 ? "Follow it." : Self.planets[near - 1].line
+        return near == 0 ? "" : Self.planets[near - 1].line
     }
 }

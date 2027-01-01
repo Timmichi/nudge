@@ -216,20 +216,12 @@ public enum StoryColor {
     public static let wordsSoft = Color(hex: 0xFFFFFF).opacity(0.82)
     /// Behind words on the painting, so they stay readable.
     public static let wordsShadow = Color(hex: 0x080A20).opacity(0.55)
-    /// Nudge's card and the main button, and the words on them.
-    public static let card = Color(hex: 0xFFFFFF)
+    /// Words on something light.
     public static let ink = Color(hex: 0x1C2742)
-    /// What you said, while Nudge thinks.
+    /// The opening's night sky, at the bottom and at the top.
     public static let yours = Color(hex: 0x8F7CE6)
     public static let yoursInk = Color(hex: 0x14102E)
-    /// The light filling the screen as you reach Earth.
-    public static let bloom = RadialGradient(
-        colors: [Color(hex: 0xFFF3D6), Color(hex: 0xFFD9A0), Color(hex: 0xFFD9A0).opacity(0)], center: .center,
-        startRadius: 0, endRadius: 100)
-    static let glass = Color(hex: 0xFFFFFF).opacity(0.12)
-    static let glassEdge = Color(hex: 0xFFFFFF).opacity(0.42)
     static let night = Color(hex: 0x0C0E28)
-    static let form = Color(hex: 0x0E102C).opacity(0.44)
     static let soap: [Color] = [
         Color(hex: 0x96E1FF).opacity(0.26), Color(hex: 0xFFD696).opacity(0.2), Color(hex: 0xFFAAE1).opacity(0.24),
         Color(hex: 0xAAA0FF).opacity(0.26), Color(hex: 0x96F0DC).opacity(0.22), Color(hex: 0x96E1FF).opacity(0.26),

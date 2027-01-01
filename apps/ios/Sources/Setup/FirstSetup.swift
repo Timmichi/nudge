@@ -35,8 +35,7 @@ struct SetupHasAccount: View {
 
     var body: some View {
         ZStack {
-            StoryBackdrop(.home)
-            StoryStage { NudgeFilm(.idle, height: 260).standing(at: StoryArrival.nudge) }.ignoresSafeArea()
+            StoryScene(step: .signIn)
             StoryPage(
                 title: "Welcome back", line: session?.errorMessage ?? "Sign in to see your friends.",
                 // No way back while Apple's answer is on its way.
@@ -46,6 +45,8 @@ struct SetupHasAccount: View {
                 StorySignInButtons(session: session)
             }
         }
+        .modifier(StoryRoom())
+        .environment(\.colorScheme, .light)
         .onChange(of: session?.state, initial: true) { _, state in
             if case .signedIn = state { onEnd() }
         }
@@ -60,7 +61,7 @@ struct StorySignInButtons: View {
         AppleSignInButton(session: session)
         #if DEBUG
             if let session {
-                StoryQuietButton("Test sign-in") { Task { await session.signInAsTestUser() } }
+                NudgeButton("Test sign-in", kind: .quiet) { Task { await session.signInAsTestUser() } }
             }
         #endif
     }

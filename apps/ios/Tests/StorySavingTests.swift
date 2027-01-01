@@ -13,27 +13,19 @@ import Testing
         return flow
     }
 
-    /// Break: "I'm not sure" leaves a note on Leo's page, or the note says "tomorrow", which is wrong a day later.
+    /// Break: saying nothing leaves a note on Leo's page, or the note says "tomorrow", which is wrong a day later.
     @Test func theNoteSaysWhatAndWhichDay() throws {
         let flow = try leo()
-        flow.tell(.interview)
-        flow.pickDay("2026-12-31")
-        #expect(flow.note == "Interview on Thursday, Dec 31")
-
-        let undated = try leo()
-        undated.tell(.job)
-        undated.pickDay(nil)
-        #expect(undated.note == "New job")
-
-        let unsure = try leo()
-        unsure.tell(.unsure)
-        #expect(unsure.note.isEmpty)
+        #expect(flow.note.isEmpty)
+        flow.tell("The wedding", on: "2026-12-31")
+        #expect(flow.note == "The wedding on Thursday, Dec 31")
+        flow.tell("The wedding", on: nil)
+        #expect(flow.note == "The wedding")
     }
 
     /// Break: a text you didn't send is saved as a catch-up, which pays stars and moves Leo's due day.
     @Test func onlyATextYouSentIsACatchUp() throws {
         let flow = try leo()
-        flow.skipNews()
         flow.openedMessages()
         #expect(flow.picks.did == nil)
         flow.texted()
@@ -54,8 +46,6 @@ import Testing
     /// Break: a reminder whose hour has passed is refused by the server and lost.
     @Test func aReminderWhoseTimeHasPassedWaitsInTodaysTray() throws {
         let flow = try leo()
-        flow.skipNews()
-        flow.text = "Good luck!"
         flow.remind(.init(day: "2026-12-29", hour: 19))
         let back = flow.comeback
         let evening = back.draft(friendId: "leo", tellsMe: true, at: flow.now())
@@ -65,7 +55,7 @@ import Testing
         let late = back.draft(friendId: "leo", tellsMe: true, at: flow.now().addingTimeInterval(24 * 3600))
         #expect(late.happensOn == "2026-12-30")
         #expect(late.pings == [])
-        #expect(late.details == "Good luck!")
+        #expect(late.details == "What made you think of Leo?")
     }
 
     /// Break: signed out after a failed save, you start with Sam instead, and the next sign-in still saves Leo.
@@ -83,15 +73,13 @@ import Testing
         #expect(flow.picks.friend.firstName == "Sam")
     }
 
-    /// Spec 015: words the server flags are never saved. Break: they come back in the reminder and its text, or the crisis
+    /// Spec 015: words the server flags are never saved. Break: they come back in the reminder, or the crisis
     /// screen opens again each time you try to save someone you miss.
     @Test func refusedWordsArentInTheReminder() async throws {
         let flow = try leo()
         flow.toggle(.back)
         flow.miss(first: "Priya", last: "", startNow: false)
-        flow.tell(.other)
-        flow.typeNews("words only the server knows")
-        flow.pickDay(nil)
+        flow.tell("words only the server knows", on: nil)
         flow.remind(flow.morning)
         flow.go(to: .signIn)
         let leo =
@@ -138,7 +126,6 @@ import Testing
     /// Break: "I'll check the app myself" still sends a notification.
     @Test func checkingTheAppYourselfSendsNoPing() throws {
         let flow = try leo()
-        flow.skipNews()
         let draft = flow.comeback.draft(friendId: nil, tellsMe: false, at: flow.now())
         #expect(draft.happensOn == "2027-01-03")
         #expect(draft.pings == [])
