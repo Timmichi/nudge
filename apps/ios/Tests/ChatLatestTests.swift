@@ -126,7 +126,7 @@ struct LatestRuleTests {
         #expect(abs(chat.contentOffset.y - top) < 2, "At \(chat.contentOffset.y), its top is \(top)")
     }
 
-    /// As the chat closes, its box and ＋ chips are gone at once (spec 010, "Opening and closing"). Break: "Tell Nudge
+    /// As the chat closes, its box is gone at once (spec 010, "Opening and closing"). Break: "Tell Nudge
     /// anything…" twice, in Today's pill and in the chat's own box under it.
     @Test func theBoxGoesAtOnceAsTheChatCloses() async throws {
         let page = Page()
@@ -196,8 +196,8 @@ struct LatestRuleTests {
                 page: page,
                 chat: ChatSheet(
                     store: store, speaking: Speaking(api: api, listener: SpeakingTests.FakeListener()),
-                    friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
-                    onReminder: {}, onNote: {}, openFriend: { _ in }, openPromise: { _ in },
+                    friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] },
+                    openFriend: { _ in }, openPromise: { _ in },
                     close: {})
             )
             .dynamicTypeSize(textSize))

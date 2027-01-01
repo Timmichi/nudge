@@ -11,7 +11,7 @@ struct ChatCardTray: View {
     let plans: [String: [PromiseItem]]
     let friends: FriendsStore
     let photos: ContactPhotos
-    /// The whole tray's height: what it covers (the chips, the box and the keyboard).
+    /// The whole tray's height: what it covers (the box, the row over it and the keyboard).
     let height: CGFloat
     let cancel: () -> Void
     let keep: () -> Void

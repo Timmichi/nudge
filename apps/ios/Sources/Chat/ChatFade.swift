@@ -1,16 +1,17 @@
 import NudgeUI
 import SwiftUI
 
-/// How the chat's words dim as they near the title and the chips (spec 010, "Soft glass at the edges"). iOS's soft edge
+/// How the chat's words dim as they near the title and the box (spec 010, "Soft glass at the edges"). iOS's soft edge
 /// alone left them readable there. Eased, so it doesn't show where the dimming starts or ends.
 struct ChatFade {
     /// From where a line is gone to where it's whole.
     let height: CGFloat
-    /// How much of that is behind the header or the box's bar, in the gap before its words or chips.
+    /// How much of that is behind the header or the box's bar, in the gap before its words or box.
     let under: CGFloat
 
     static let top = ChatFade(height: 40, under: NudgeSpace.l)
-    static let bottom = ChatFade(height: 48, under: NudgeSpace.s)
+    /// All of it behind the ⌄ button's row, which is empty until you scroll up: the words go on nearly to the box.
+    static let bottom = ChatFade(height: 48, under: 48)
 
     /// The room the chat keeps at this end, so at rest its first or last line is whole.
     var room: CGFloat { height - under }

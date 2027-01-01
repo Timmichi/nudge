@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Back to the newest in the chat (spec 010, "Back to the newest"; Tim, 2026-12-17, moved 2026-12-20): a round glass ⌄
-/// at the right end of the ＋ chips row, once you've scrolled up more than about a screen, with a count when messages
-/// came while you were up there. It keeps its place in the row while hidden, so showing it moves nothing and it covers
-/// nothing; it fades both ways.
+/// over the right end of the box, once you've scrolled up more than about a screen, with a count when messages came
+/// while you were up there. It keeps its place while hidden, so showing it moves nothing, and it lies over the
+/// chat's last words as they fade; it fades both ways.
 public struct LatestPill: View {
     let shown: Bool
     let newCount: Int
@@ -20,7 +20,6 @@ public struct LatestPill: View {
         self.action = action
     }
 
-    /// The chips' height, so the row keeps its height with it in.
     static let size: CGFloat = 36
 
     public var body: some View {
@@ -58,27 +57,18 @@ public struct LatestPill: View {
     }
 }
 
-/// The ＋ chips with the button hidden, shown, and with "2", for previews, the gallery and the snapshot tests. At the
-/// chat's width (its bottom is inset 8, not the sheet's side), where the three chips and the button share one row on a
-/// 6.3-inch or bigger phone.
+/// The button hidden, shown, and with "2", for previews, the gallery and the snapshot tests.
 public struct LatestPillStates: View {
     public init() {}
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.l) {
+        VStack(alignment: .trailing, spacing: NudgeSpace.l) {
             // Hidden: it keeps its place and draws nothing.
-            MakeChips(
-                onSoftPage: true, latest: LatestPill(shown: false, newCount: 0) {}, onPromise: {}, onReminder: {},
-                onNote: {})
-            MakeChips(
-                onSoftPage: true, latest: LatestPill(shown: true, newCount: 0) {}, onPromise: {}, onReminder: {},
-                onNote: {})
-            MakeChips(
-                onSoftPage: true, latest: LatestPill(shown: true, newCount: 2) {}, onPromise: {}, onReminder: {},
-                onNote: {})
+            LatestPill(shown: false, newCount: 0) {}
+            LatestPill(shown: true, newCount: 0) {}
+            LatestPill(shown: true, newCount: 2) {}
         }
-        .padding(.horizontal, NudgeChrome.keyboardInset - NudgeSheetSpace.side)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

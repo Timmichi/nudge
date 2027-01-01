@@ -33,9 +33,8 @@ final class ChatCardEditJourneyTests: XCTestCase {
                 .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
             // The drag also scrolled the chat up: back to the newest, where the card is. The chat runs on behind the
-            // chips and the box, where a row still counts as hittable but the box gets the tap.
-            let chips = app.buttons["New promise"].firstMatch
-            for _ in 0..<5 where !(dayRow.exists && dayRow.frame.maxY < chips.frame.minY) { chat.swipeUp() }
+            // box, where a row still counts as hittable but the box gets the tap.
+            for _ in 0..<5 where !(dayRow.exists && dayRow.frame.maxY < topOfTheBox(app)) { chat.swipeUp() }
         }
         dayRow.tap()
         let trayBar = app.staticTexts["Changing the day"]
@@ -206,7 +205,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         tapKeys("\n", in: app)
 
         let row = detailsRow(app)
-        scrollAboveChips(row, in: app)
+        scrollAboveTheBox(row, in: app)
         row.tap()
         let title = app.staticTexts["Adding details"]
         XCTAssertTrue(title.waitForExistence(timeout: 3), "The box should edit Details")
@@ -221,7 +220,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons["Keep it"].firstMatch.tap()
         let who = app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch
         // Scrolled to by hand: a tap that has to scroll first lands while the chat still moves. Held at the end, or the
-        // chat coasts on and leaves the row under the chips.
+        // chat coasts on and leaves the row under the box.
         for _ in 0..<3 where who.frame.minY < app.buttons["Done"].firstMatch.frame.maxY {
             let chat = app.scrollViews.firstMatch
             chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
@@ -266,7 +265,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
-        scrollAboveChips(words, in: app)
+        scrollAboveTheBox(words, in: app)
         words.tap()
         XCTAssertTrue(keys.waitForExistence(timeout: 5), "The words bring it up")
         app.buttons["More"].firstMatch.tap()
@@ -347,7 +346,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
                 .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
         }
-        scrollAboveChips(who, in: app)
+        scrollAboveTheBox(who, in: app)
         who.tap()
         XCTAssertTrue(
             app.staticTexts["Nobody picked yet"].waitForExistence(timeout: 3), "The tray says nobody's picked")
@@ -355,16 +354,20 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons["Keep it"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Promise it"].firstMatch.waitForExistence(timeout: 3), "Promise it should show")
         guard let promise = newestPromiseIt(app) else { return }
-        scrollAboveChips(promise, in: app)
+        scrollAboveTheBox(promise, in: app)
         Thread.sleep(forTimeInterval: 1)
         whatBefore = lastWhat(app)
         promise.tap()
     }
 
-    /// Scrolls up until a button clears the row above the box, where a tap would land on that row instead.
+    /// The chat's box, with the edge around its words.
     @MainActor
-    private func scrollAboveChips(_ button: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 where button.frame.maxY > app.buttons["New promise"].firstMatch.frame.minY {
+    private func topOfTheBox(_ app: XCUIApplication) -> CGFloat { app.textFields.firstMatch.frame.minY - 24 }
+
+    /// Scrolls up until a button clears the box, where a tap would land on the box instead.
+    @MainActor
+    private func scrollAboveTheBox(_ button: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<5 where button.frame.maxY > topOfTheBox(app) {
             // From inside the chat, above the keyboard.
             let chat = app.scrollViews.firstMatch
             chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
