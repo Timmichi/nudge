@@ -17,6 +17,8 @@ import Testing
     }
 
     private static let today = NudgeDay.of(.now)
+    /// For Remind me, which pings an hour from now: from 2 to 3 AM that's the next Nudge day, so not in today's tray.
+    private static let noon = ReminderWords.moment(.init(day: today, time: "12:00"))!
 
     private static func reminder(friend: Bool = false, day: String? = today, done: Bool = false) -> String {
         #"{"id":"r1","friendId":\#(friend ? #""mom""# : "null"),"what":"Call Mom","details":"","happensOn":null,"#
@@ -164,7 +166,7 @@ import Testing
     // "Couldn't save" for one you undid.
     @Test func undoOfRemindMeTakesItsChangesToo() async throws {
         let (store, _) = try await opened()
-        await store.remindMe(friendId: nil, what: "Basketball")
+        await store.remindMe(friendId: nil, what: "Basketball", now: Self.noon)
         let undo = try #require(store.pill?.undo)
         let made = try #require(store.board?.reminders.last)
         #expect(await store.changeWords(made, from: "Basketball", to: "Tennis"))
@@ -177,7 +179,7 @@ import Testing
     // gone, then "Couldn't save" for one you undid.
     @Test func undoOfRemindMeBeingSentTakesItsChangesToo() async throws {
         let (store, _) = try await opened()
-        await store.remindMe(friendId: nil, what: "Basketball")
+        await store.remindMe(friendId: nil, what: "Basketball", now: Self.noon)
         let undo = try #require(store.pill?.undo)
         let made = try #require(store.board?.reminders.last)
         let slow = FakeServer.Held(.json(.created, Self.reminder()))
@@ -298,7 +300,7 @@ import Testing
     // that isn't the one the pill said.
     @Test func remindMeWithNoConnectionKeepsItsPing() async throws {
         let (store, _) = try await opened()
-        await store.remindMe(friendId: nil, what: "Basketball")
+        await store.remindMe(friendId: nil, what: "Basketball", now: Self.noon)
         let made = try #require(store.board?.reminders.last)
         let ping = try #require(made.pings.first)
         #expect(made.what == "Basketball")
