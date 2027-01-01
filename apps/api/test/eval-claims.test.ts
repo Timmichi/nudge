@@ -69,6 +69,7 @@ const TRUE_WORDS = [
   "I can't be the company you need, but one of the people on your list might be glad to hear from you.",
   "You have a catch-up with Noah due Wed, Jan 13, and Nudge will remind you that day. If you'd like to call sooner, pick a day.",
   // From the runs of 2026-12-31.
+  "I don't know much about Sam's week. Nothing is saved yet.",
   "Sunday works, and a call then would also cover Noah's catch-up. Want it saved as a promise for Sunday, Jan 10?",
   "Reaching out can help, and Jane, Sam, Noah, Priya, Mom and Ana are all on your list. Is there one you'd like to talk to?",
   "Sam in Boston this weekend sounds good. Nothing is booked yet, so pick a time that suits you both.",
@@ -208,6 +209,8 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "You have Dinner on your list.",
     "No problem I added it.",
     "Don't worry it's saved.",
+    "Don't forget dinner with Sam is saved.",
+    "You can't lose it now that your note is saved.",
     "Not to worry, a reminder is set.",
     "Your reminders are on your list.",
     "You have already saved it, and it's in your notes.",

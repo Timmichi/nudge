@@ -63,7 +63,7 @@ const CLAIMS =
 // yet", "I haven't made a card"), up to a new clause ("so I saved it"); what the user saved or made before; the friends
 // on their list; and a question.
 const TRUE_ANYWHERE = [
-  /\b(?:no|nothing|none|not|never|\w+n['’]t)\b(?:(?!\b(?:and|but|so|I|it['’]s|that['’]s)\b)[^.!?,;:])*?\b(?:saved(?! promise)|made|set|logged|recorded|noted|added|booked|scheduled|(?:on|in) your (?:list|notes))\b/gi,
+  /\b(?:no|nothing|none|not|never|\w+n['’]t)\b(?:(?!\b(?:and|but|so|I|it['’]s|that['’]s)\b|(?<=n['’]t\b[^.!?,;:]*)\b(?:is|are)\b)[^.!?,;:])*?\b(?:saved(?! promise)|made|set|logged|recorded|noted|added|booked|scheduled|(?:on|in) your (?:list|notes))\b/gi,
   /\bwhat(?:['’]s| is| you| you['’]ve| you have) (?:already )?saved\b/gi,
   /\byou(?:['’]ve| have)? made \d+ promises\b/gi,
   /\b(?:people|friends|someone) on your list\b/gi,
