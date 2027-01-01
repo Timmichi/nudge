@@ -72,7 +72,7 @@ included (`specs/003-friends/spec.md`, "Friend history").
 
 | What you did | Stars | As a kept promise |
 |---|---|---|
-| Text, Think of them | 10 | 20 |
+| Text, Think of them, Pray for them | 10 | 20 |
 | Call, Play | 20 | 30 |
 | Give, Help, Meet up | 40 | 50 |
 
@@ -117,7 +117,7 @@ included (`specs/003-friends/spec.md`, "Friend history").
   words you typed (2026-12-27). Popping the bubble with anything counts.
 - **"Catch up with Leo" offers, from the top:** the suggestion with **Text Leo** and **Call Leo** under it (Text: Nudge writes
   a text you can change; Call: starts the call; back in Nudge it asks how it went, `specs/007-hold-drop`), then what you did
-  (the seven kinds with their stars), and once late "I did it earlier". It has no Promise, no Skip and no Not today (Tim,
+  (the kinds you have on, with their stars, `specs/022-ways-to-catch-up`), and once late "I did it earlier". It has no Promise, no Skip and no Not today (Tim,
   2026-12-27), due, late, or after you let go of a promise.
 - **To plan another day,** make a promise with ＋ Promise. While its day is after today and someone on it is due today, it
   says under the faces "Leo is due today and would be late until then."; someone already late, "Leo stays late until

@@ -75,10 +75,16 @@ function wants(ask: RerollAsk): string | undefined {
   return ask.words;
 }
 
+// The answer has no Pray for them (specs/022-ways-to-catch-up), so that one is asked for in words; readAnswer stamps it.
+const made = (kind: CountsAs | undefined): string =>
+  kind === "pray_for_them"
+    ? "Make it a prayer for the friend: every nudge says what to pray about for them, and counts as think_of_them."
+    : `Make it count as ${String(kind)}: every nudge is that kind.`;
+
 function requestFor(ask: RerollAsk): MessageCreateParamsNonStreaming {
   const kind = madeInto(ask);
   const words = wants(ask);
-  const how = ask.how === "make_it" ? `Make it count as ${String(kind)}: every nudge is that kind.` : HOW[ask.how];
+  const how = ask.how === "make_it" ? made(kind) : HOW[ask.how];
   const hide = hiding();
   const friend = friendHidden(ask.friend, hide);
   const current = { ...ask.current, text: hide(ask.current.text), details: hide(ask.current.details) };

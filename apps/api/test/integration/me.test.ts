@@ -33,18 +33,18 @@ describe("your account", () => {
 
     const made = await put(a.authorization, "America/Los_Angeles");
     expect(made.statusCode).toBe(200);
-    expect(made.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", hopes: [], agentConsent: false, searchConsent: false, notifications });
+    expect(made.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
 
     const read = await get(a.authorization);
     expect(read.statusCode).toBe(200);
-    expect(read.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", hopes: [], agentConsent: false, searchConsent: false, notifications });
+    expect(read.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
   });
 
   it("follows the phone to a new time zone", async () => {
     const a = await accounts.account();
     await put(a.authorization, "America/Los_Angeles");
     expect((await put(a.authorization, "Europe/Paris")).statusCode).toBe(200);
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", hopes: [], agentConsent: false, searchConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
   });
 
   // Break: the setup's answers dropped, or wiped by the next opening, which sends only the time zone
@@ -65,7 +65,7 @@ describe("your account", () => {
     const bad = await put(a.authorization, "Mars/Olympus_Mons");
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toEqual({ error: "bad_time_zone" });
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", hopes: [], agentConsent: false, searchConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
   });
 
   it("never lets account B change account A", async () => {
@@ -73,8 +73,8 @@ describe("your account", () => {
     const b = await accounts.account();
     await put(a.authorization, "America/Los_Angeles");
     await put(b.authorization, "Europe/Paris");
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", hopes: [], agentConsent: false, searchConsent: false, notifications });
-    expect((await get(b.authorization)).json()).toEqual({ id: b.id, timeZone: "Europe/Paris", hopes: [], agentConsent: false, searchConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
+    expect((await get(b.authorization)).json()).toEqual({ id: b.id, timeZone: "Europe/Paris", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
   });
 
   it("answers 401 to PUT without a sign-in, and makes nothing", async () => {
@@ -112,7 +112,7 @@ describe("your account", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: "bad_request" });
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", hopes: [], agentConsent: false, searchConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", hopes: [], agentConsent: false, searchConsent: false, notifications, hiddenKinds: ["pray_for_them"] });
   });
 });
 
@@ -161,6 +161,32 @@ describe("PATCH /v1/me", () => {
     await put(b.authorization, "America/New_York");
     await patch(b.authorization, { notifications: { reviewOn: false } });
     expect((await get(a.authorization)).json()).toMatchObject({ notifications });
+  });
+
+  // specs/022-ways-to-catch-up: the list sent replaces the old one, and a change to one setting leaves the other.
+  // Break: turning Pray for them on not saved, an empty list read as "not sent", or notifications reset by it.
+  it("saves the ways to catch up you turned off, and leaves the other settings", async () => {
+    const a = await accounts.account();
+    const b = await accounts.account();
+    await put(a.authorization, "America/New_York");
+    await put(b.authorization, "America/New_York");
+    await patch(a.authorization, { notifications: { reviewOn: false } });
+    expect((await patch(a.authorization, { hiddenKinds: ["play", "give"] })).json()).toMatchObject({ hiddenKinds: ["play", "give"] });
+    await patch(a.authorization, { hiddenKinds: [] });
+    await patch(a.authorization, { notifications: { stillOpenOn: false } });
+    expect((await get(a.authorization)).json()).toMatchObject({
+      hiddenKinds: [],
+      notifications: { ...notifications, reviewOn: false, stillOpenOn: false },
+    });
+    expect((await get(b.authorization)).json()).toMatchObject({ hiddenKinds: ["pray_for_them"] });
+  });
+
+  // Text, Call and Meet up always stay, so there's always a way to log a catch-up. Break: one of them saved as hidden.
+  it.each(["text", "call", "meet_up"])("refuses to turn off %s", async (kind) => {
+    const a = await accounts.account();
+    await put(a.authorization, "America/New_York");
+    expect((await patch(a.authorization, { hiddenKinds: ["play", kind] })).statusCode).toBe(400);
+    expect((await get(a.authorization)).json()).toMatchObject({ hiddenKinds: ["pray_for_them"] });
   });
 });
 

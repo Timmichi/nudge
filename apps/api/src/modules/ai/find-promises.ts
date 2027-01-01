@@ -14,7 +14,9 @@ const GROUPS_MOST = 20;
 type Asked = Extract<Lookup, { name: "find_promises" }>;
 
 export async function findPromises(db: Db, userId: string, lookup: Asked, sent: SentSoFar): Promise<LookupResult> {
-  const { friendIds, when, states, kinds } = lookup;
+  const { friendIds, when, states } = lookup;
+  // The AI has no Pray for them to ask for, so Think of them finds both (specs/022-ways-to-catch-up).
+  const kinds = lookup.kinds.includes("think_of_them") ? [...lookup.kinds, "pray_for_them"] : lookup.kinds;
   const names = sent.friends.filter((f) => friendIds.includes(f.id)).map((f) => f.shortName);
   // A title doesn't say its friends' names. A word finds "Dinners" and "dinner" alike, or the start
   // of a word ("din"), never the middle of one: "run" isn't in "Brunch".

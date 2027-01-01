@@ -7,7 +7,7 @@ import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk
 import { z } from "zod";
 import type { LineDate } from "../../rules/line-dates.js";
 import { checkWritten, quoteIn } from "../../rules/nudges.js";
-import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
+import { suggestedKinds, type CountsAs } from "../../rules/stars.js";
 import { MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { askCounted, formatOf, hiding, HOPES_RULE, hopesSent, HOW_TO_WRITE, nameSent, parsed, withoutMarkers, type Ai, type Read } from "./nudges.js";
 import { lineSent, savedNotes } from "./saved-notes.js";
@@ -65,7 +65,7 @@ const Answer = z.object({
     z.object({
       ref: z.string().describe("The line's ref, as given"),
       nudge: z
-        .object({ text: z.string(), countsAs: z.enum(countsAsKinds), quote: z.string() })
+        .object({ text: z.string(), countsAs: z.enum(suggestedKinds), quote: z.string() })
         .nullable()
         .describe("The nudge, or null when the line isn't worth one"),
     }),

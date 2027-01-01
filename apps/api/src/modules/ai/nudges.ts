@@ -9,7 +9,7 @@ import { z } from "zod";
 import { fallbackFor } from "../../rules/fallbacks.js";
 import { edged, plainName } from "../../rules/friend-names.js";
 import { firstPassing } from "../../rules/nudges.js";
-import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
+import { suggestedKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
 import type { FriendNotes } from "../notes/for-ai.js";
 import { hasOtherMarker, masker, nameWithoutMarkers } from "./contact-details.js";
@@ -163,7 +163,7 @@ export function hopesSent(hopes: string[] = []): { hopes?: string[] } {
 }
 
 export const ThreeNudges = z
-  .array(z.object({ text: z.string(), countsAs: z.enum(countsAsKinds) }))
+  .array(z.object({ text: z.string(), countsAs: z.enum(suggestedKinds) }))
   .describe("Three nudges");
 const Answer = z.object({
   friends: z.array(z.object({ friend: z.number().describe("The friend's number, as given"), nudges: ThreeNudges })),

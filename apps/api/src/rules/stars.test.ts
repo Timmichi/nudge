@@ -18,9 +18,9 @@ const part = (friendId: string | null, worth: Stars, paid: Stars = worth, day = 
 
 describe("what each kind earns", () => {
   // Break: a value left at the old, doubled amount.
-  it("is Text and Think of them 10, Call and Play 20, Give, Help and Meet up 40", () => {
-    const kinds = ["text", "think_of_them", "call", "play", "give", "help", "meet_up"] as const;
-    expect(kinds.map(starsFor)).toEqual([10, 10, 20, 20, 40, 40, 40]);
+  it("is Text, Think of them and Pray for them 10, Call and Play 20, Give, Help and Meet up 40", () => {
+    const kinds = ["text", "think_of_them", "pray_for_them", "call", "play", "give", "help", "meet_up"] as const;
+    expect(kinds.map(starsFor)).toEqual([10, 10, 10, 20, 20, 40, 40, 40]);
   });
 });
 

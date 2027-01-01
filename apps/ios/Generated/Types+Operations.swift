@@ -448,6 +448,18 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications`.
                         internal var notifications: Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/hiddenKindsPayload`.
+                        internal enum hiddenKindsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case play = "play"
+                            case give = "give"
+                            case help = "help"
+                            case think_of_them = "think_of_them"
+                            case pray_for_them = "pray_for_them"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/hiddenKinds`.
+                        internal typealias hiddenKindsPayload = [Operations.getMe.Output.Ok.Body.jsonPayload.hiddenKindsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/hiddenKinds`.
+                        internal var hiddenKinds: Operations.getMe.Output.Ok.Body.jsonPayload.hiddenKindsPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -458,6 +470,7 @@ internal enum Operations {
                         ///   - searchConsent:
                         ///   - agentPausedUntil:
                         ///   - notifications:
+                        ///   - hiddenKinds:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
@@ -465,7 +478,8 @@ internal enum Operations {
                             agentConsent: Swift.Bool,
                             searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
-                            notifications: Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                            notifications: Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload,
+                            hiddenKinds: Operations.getMe.Output.Ok.Body.jsonPayload.hiddenKindsPayload? = nil
                         ) {
                             self.id = id
                             self.timeZone = timeZone
@@ -474,6 +488,7 @@ internal enum Operations {
                             self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
                             self.notifications = notifications
+                            self.hiddenKinds = hiddenKinds
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
@@ -483,6 +498,7 @@ internal enum Operations {
                             case searchConsent
                             case agentPausedUntil
                             case notifications
+                            case hiddenKinds
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/application\/json`.
@@ -704,9 +720,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change your notification settings
+    /// Change your notification settings, or the ways to catch up you turned off
     ///
-    /// Changes only the settings sent. 404 until the first PUT /v1/me makes your account.
+    /// Changes only the settings sent; hiddenKinds replaces the whole list. 404 until the first PUT /v1/me makes your account.
     ///
     /// - Remark: HTTP `PATCH /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)`.
@@ -771,16 +787,34 @@ internal enum Operations {
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications`.
-                    internal var notifications: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload
+                    internal var notifications: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload?
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/hiddenKindsPayload`.
+                    internal enum hiddenKindsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case think_of_them = "think_of_them"
+                        case pray_for_them = "pray_for_them"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/hiddenKinds`.
+                    internal typealias hiddenKindsPayload = [Operations.patchMe.Input.Body.jsonPayload.hiddenKindsPayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/hiddenKinds`.
+                    internal var hiddenKinds: Operations.patchMe.Input.Body.jsonPayload.hiddenKindsPayload?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - notifications:
-                    internal init(notifications: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload) {
+                    ///   - hiddenKinds:
+                    internal init(
+                        notifications: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload? = nil,
+                        hiddenKinds: Operations.patchMe.Input.Body.jsonPayload.hiddenKindsPayload? = nil
+                    ) {
                         self.notifications = notifications
+                        self.hiddenKinds = hiddenKinds
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case notifications
+                        case hiddenKinds
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/content/application\/json`.
@@ -872,6 +906,18 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications`.
                         internal var notifications: Operations.patchMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/hiddenKindsPayload`.
+                        internal enum hiddenKindsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case play = "play"
+                            case give = "give"
+                            case help = "help"
+                            case think_of_them = "think_of_them"
+                            case pray_for_them = "pray_for_them"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/hiddenKinds`.
+                        internal typealias hiddenKindsPayload = [Operations.patchMe.Output.Ok.Body.jsonPayload.hiddenKindsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/hiddenKinds`.
+                        internal var hiddenKinds: Operations.patchMe.Output.Ok.Body.jsonPayload.hiddenKindsPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -882,6 +928,7 @@ internal enum Operations {
                         ///   - searchConsent:
                         ///   - agentPausedUntil:
                         ///   - notifications:
+                        ///   - hiddenKinds:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
@@ -889,7 +936,8 @@ internal enum Operations {
                             agentConsent: Swift.Bool,
                             searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
-                            notifications: Operations.patchMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                            notifications: Operations.patchMe.Output.Ok.Body.jsonPayload.notificationsPayload,
+                            hiddenKinds: Operations.patchMe.Output.Ok.Body.jsonPayload.hiddenKindsPayload? = nil
                         ) {
                             self.id = id
                             self.timeZone = timeZone
@@ -898,6 +946,7 @@ internal enum Operations {
                             self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
                             self.notifications = notifications
+                            self.hiddenKinds = hiddenKinds
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
@@ -907,6 +956,7 @@ internal enum Operations {
                             case searchConsent
                             case agentPausedUntil
                             case notifications
+                            case hiddenKinds
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/application\/json`.
@@ -1345,6 +1395,18 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications`.
                         internal var notifications: Operations.putMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/hiddenKindsPayload`.
+                        internal enum hiddenKindsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case play = "play"
+                            case give = "give"
+                            case help = "help"
+                            case think_of_them = "think_of_them"
+                            case pray_for_them = "pray_for_them"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/hiddenKinds`.
+                        internal typealias hiddenKindsPayload = [Operations.putMe.Output.Ok.Body.jsonPayload.hiddenKindsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/hiddenKinds`.
+                        internal var hiddenKinds: Operations.putMe.Output.Ok.Body.jsonPayload.hiddenKindsPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -1355,6 +1417,7 @@ internal enum Operations {
                         ///   - searchConsent:
                         ///   - agentPausedUntil:
                         ///   - notifications:
+                        ///   - hiddenKinds:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
@@ -1362,7 +1425,8 @@ internal enum Operations {
                             agentConsent: Swift.Bool,
                             searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
-                            notifications: Operations.putMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                            notifications: Operations.putMe.Output.Ok.Body.jsonPayload.notificationsPayload,
+                            hiddenKinds: Operations.putMe.Output.Ok.Body.jsonPayload.hiddenKindsPayload? = nil
                         ) {
                             self.id = id
                             self.timeZone = timeZone
@@ -1371,6 +1435,7 @@ internal enum Operations {
                             self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
                             self.notifications = notifications
+                            self.hiddenKinds = hiddenKinds
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
@@ -1380,6 +1445,7 @@ internal enum Operations {
                             case searchConsent
                             case agentPausedUntil
                             case notifications
+                            case hiddenKinds
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/application\/json`.
@@ -5163,6 +5229,7 @@ internal enum Operations {
                                 case give = "give"
                                 case help = "help"
                                 case meet_up = "meet_up"
+                                case pray_for_them = "pray_for_them"
                             }
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/history/GET/responses/200/content/json/itemsPayload/countsAs`.
                             internal var countsAs: Operations.getFriendHistory.Output.Ok.Body.jsonPayload.itemsPayloadPayload.countsAsPayload?
@@ -5523,6 +5590,7 @@ internal enum Operations {
                                     case give = "give"
                                     case help = "help"
                                     case meet_up = "meet_up"
+                                    case pray_for_them = "pray_for_them"
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/countsAs`.
                                 internal var countsAs: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.countsAsPayload
@@ -6670,6 +6738,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/countsAs`.
                     internal var countsAs: Operations.makePromise.Input.Body.jsonPayload.countsAsPayload
@@ -7284,6 +7353,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/countsAs`.
                     internal var countsAs: Operations.changePromise.Input.Body.jsonPayload.countsAsPayload?
@@ -8196,6 +8266,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/countsAs`.
                     internal var countsAs: Operations.promiseNudge.Input.Body.jsonPayload.countsAsPayload?
@@ -11438,6 +11509,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/requestBody/json/countsAs`.
                     internal var countsAs: Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload
@@ -14718,6 +14790,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/requestBody/json/kind`.
                     internal var kind: Operations.rerollNudge.Input.Body.jsonPayload.kindPayload?
@@ -30644,6 +30717,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/countsAs`.
                     internal var countsAs: Operations.makeRegular.Input.Body.jsonPayload.countsAsPayload?
@@ -31237,6 +31311,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/countsAs`.
                     internal var countsAs: Operations.changeRegular.Input.Body.jsonPayload.countsAsPayload?
@@ -33190,6 +33265,7 @@ internal enum Operations {
                                 case give = "give"
                                 case help = "help"
                                 case meet_up = "meet_up"
+                                case pray_for_them = "pray_for_them"
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/countsAs`.
                             internal var countsAs: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.countsAsPayload
@@ -37135,6 +37211,7 @@ internal enum Operations {
                         case give = "give"
                         case help = "help"
                         case meet_up = "meet_up"
+                        case pray_for_them = "pray_for_them"
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/countsAs`.
                     internal var countsAs: Operations.answerCheckIn.Input.Body.jsonPayload.countsAsPayload?
@@ -37855,6 +37932,8 @@ internal enum Operations {
                             internal var help: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/stars/GET/responses/200/content/json/values/meet_up`.
                             internal var meet_up: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/stars/GET/responses/200/content/json/values/pray_for_them`.
+                            internal var pray_for_them: Swift.Int?
                             /// Creates a new `valuesPayload`.
                             ///
                             /// - Parameters:
@@ -37865,6 +37944,7 @@ internal enum Operations {
                             ///   - give:
                             ///   - help:
                             ///   - meet_up:
+                            ///   - pray_for_them:
                             internal init(
                                 text: Swift.Int,
                                 call: Swift.Int,
@@ -37872,7 +37952,8 @@ internal enum Operations {
                                 play: Swift.Int,
                                 give: Swift.Int,
                                 help: Swift.Int,
-                                meet_up: Swift.Int
+                                meet_up: Swift.Int,
+                                pray_for_them: Swift.Int? = nil
                             ) {
                                 self.text = text
                                 self.call = call
@@ -37881,6 +37962,7 @@ internal enum Operations {
                                 self.give = give
                                 self.help = help
                                 self.meet_up = meet_up
+                                self.pray_for_them = pray_for_them
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case text
@@ -37890,6 +37972,7 @@ internal enum Operations {
                                 case give
                                 case help
                                 case meet_up
+                                case pray_for_them
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/stars/GET/responses/200/content/json/values`.
@@ -39740,6 +39823,7 @@ internal enum Operations {
                                 case give = "give"
                                 case help = "help"
                                 case meet_up = "meet_up"
+                                case pray_for_them = "pray_for_them"
                             }
                             /// - Remark: Generated from `#/paths/v1/debug/run-nudges/POST/responses/200/content/json/madePayload/countsAs`.
                             internal var countsAs: Operations.runNudges.Output.Ok.Body.jsonPayload.madePayloadPayload.countsAsPayload
@@ -40829,6 +40913,7 @@ internal enum Operations {
                             case give = "give"
                             case help = "help"
                             case meet_up = "meet_up"
+                            case pray_for_them = "pray_for_them"
                         }
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/countsAs`.
                         internal var countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload?

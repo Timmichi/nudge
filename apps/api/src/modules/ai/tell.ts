@@ -5,7 +5,7 @@
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
-import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
+import { suggestedKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome, reminderDay } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
@@ -420,7 +420,7 @@ const PromiseForm = z.object({
   time: z.string(),
   timeWords: z.string(),
   friends: z.array(PersonForm),
-  countsAs: z.enum(countsAsKinds),
+  countsAs: z.enum(suggestedKinds),
   pings: z.array(PingForm),
   needed: z.array(z.enum(["what", "day", "friends"])),
 });
@@ -439,7 +439,7 @@ const ReminderForm = z.object({
 const NoteForm = z.object({ kind: z.literal("note"), line: z.string(), friend: PersonForm.nullable() });
 const IdeaForm = z.object({
   text: z.string(),
-  countsAs: z.enum(countsAsKinds),
+  countsAs: z.enum(suggestedKinds),
   friends: z.array(z.string()).describe("The refs of the friends it's for"),
 });
 const CardForms = z.array(z.union([PromiseForm, ReminderForm, NoteForm]));
@@ -1394,6 +1394,10 @@ function shownCards(
     const ref = open?.kind === card.kind ? open.ref : undefined;
     if (said !== null) sent.delete(said);
     if (ref === undefined) return plain;
+    // The AI has no Pray for them to answer with: a card you set to it comes back as Think of them, and stays as you set
+    // it unless you said "think" (specs/022-ways-to-catch-up).
+    const stillPray = open?.countsAs === "pray_for_them" && !/\bth(?:ink|ought)/iu.test(ask.text);
+    if (plain.kind === "promise" && plain.countsAs === "think_of_them" && stillPray) plain.countsAs = "pray_for_them";
     // A day or time the change left as it was stays Nudge's guess until you pick it or tap ✓ (from /code-review), or
     // name it in this message: "make it Saturday" on a "this weekend" card for Sat makes Saturday yours.
     if (plain.kind !== "promise" || form?.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };

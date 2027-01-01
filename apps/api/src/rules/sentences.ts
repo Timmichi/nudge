@@ -128,7 +128,7 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
     return `${title.slice(0, after)} ${who}${title.slice(after)}`;
   }
 
-  // Anything else: "with" them, or "for" them when it counts as Give or Help. The name goes before what the title ends
+  // Anything else: "with" them, or "for" them when it counts as Give, Help or Pray for them. The name goes before what the title ends
   // on.
   const ending = title.match(ENDING)?.[0] ?? "";
   const body = ending.length === title.length ? title : title.slice(0, title.length - ending.length);
@@ -140,8 +140,8 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
   const lastWith = words.findLastIndex((w) => w.text.toLowerCase() === "with");
   const afterWith = lastWith === -1 ? undefined : words[lastWith + 1];
   const withAName = !titleCase && afterWith !== undefined && afterWith.text.charAt(0) !== afterWith.text.charAt(0).toLowerCase();
-  const forThem = countsAs === "give" || countsAs === "help";
-  // Give and Help say "for" even after a name: "Lunch with Sam" given to Priya is for Priya, not with Priya.
+  const forThem = countsAs === "give" || countsAs === "help" || countsAs === "pray_for_them";
+  // These say "for" even after a name: "Lunch with Sam" given to Priya is for Priya, not with Priya.
   const joiner = forThem ? " for" : withAName ? " &" : lastWith === -1 ? " with" : ", with";
   return `${body}${joiner} ${who}${tail === "" ? "" : tail.match(/^[.!?…]/u) ? tail : ` ${tail}`}`;
 }

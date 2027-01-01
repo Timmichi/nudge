@@ -139,6 +139,16 @@ describe("rerollNudge", () => {
     expect(rolled).toEqual({ status: "rerolled", nudge: { ...coffee, countsAs: "give" } });
   });
 
+  // specs/022-ways-to-catch-up (from /code-review). Break: Nudge asked for a kind its answer can't hold, or the new
+  // nudge counting as Think of them.
+  it("makes it Pray for them without asking for a kind the answer can't hold", async () => {
+    const prayer = { text: "Pray for Noah's interview", countsAs: "think_of_them" };
+    const anthropic = fakeAnthropic(answer([prayer]));
+    const rolled = await rerollNudge(anthropic.ai, pool, await newUser(), { ...ask, how: "make_it", kind: "pray_for_them" }, NOW);
+    expect(rolled).toEqual({ status: "rerolled", nudge: { ...prayer, countsAs: "pray_for_them" } });
+    expect(JSON.stringify(anthropic.sent[0])).not.toContain("pray_for_them");
+  });
+
   // 6c: "A reroll waits at most 15 seconds; if it fails ... the roll isn't used". Break: a reroll waiting the nightly
   // job's 5 minutes, a failure answered as a nudge, or a failed call counted.
   it("gives up after 15 seconds and answers nudge_unavailable when the call fails", async () => {
